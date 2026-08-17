@@ -14,11 +14,17 @@ If any of these files don't exist yet, **proceed silently**. Don't flag their ab
 This project is the successor to **Task_IQ** (sibling repo, local path
 `../Task_IQ`), a Telegram capture bot that stored everything in a Google
 Sheet. Life View Task Manager is migrating off that datastore in a phased
-cutover — see `updates/MAP.md`. When a decision touches migration, the
-capture surface, or anything Task_IQ already solved, read Task_IQ's
-`CONTEXT.md` and `docs/adr/` for the prior domain language and load-bearing
-decisions (e.g. stable non-reused IDs, soft-delete only) before deciding
-whether to carry the constraint forward or explicitly supersede it.
+cutover — see `updates/MAP.md`.
+
+**Read `docs/adr/README.md` first, not the Task_IQ repo.** That index carries
+every inherited Task_IQ decision with its status here (carried forward /
+superseded / reopened / still live), so you do not need to leave this repo to
+know where a constraint stands. Task_IQ's contributed vocabulary is already
+inlined in this repo's `CONTEXT.md`.
+
+Only [08 — Migration](../../updates/backlog/08-migration-phased-cutover-plan.md)
+genuinely needs to read `../Task_IQ` — it needs the live Sheet's shape and the
+bot's current code. Everything else that mentions Task_IQ is provenance.
 
 ## File structure
 

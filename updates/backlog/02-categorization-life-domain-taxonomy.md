@@ -18,6 +18,6 @@ Specifically:
 - Is the domain list fixed at four (Fitness, Financial, Professional,
   Daily) or user-extensible later?
 
-Interacts with [01-domain-model-task-goal-habit](./01-domain-model-task-goal-habit.md)
+Interacts with [01-domain-model-task-goal-habit](../shipped/01-domain-model-task-goal-habit.md) ✅
 (not strictly blocked by it, but the two should stay consistent) — the
 Web UI & Views ticket and UI Mockups ticket are blocked on this one.

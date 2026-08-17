@@ -3,7 +3,7 @@
 Status: ready-for-human
 Type: wayfinder:grilling
 
-Blocked by: [01-domain-model-task-goal-habit](./01-domain-model-task-goal-habit.md), [02-categorization-life-domain-taxonomy](./02-categorization-life-domain-taxonomy.md)
+Blocked by: [01-domain-model-task-goal-habit](../shipped/01-domain-model-task-goal-habit.md) ✅, [02-categorization-life-domain-taxonomy](./02-categorization-life-domain-taxonomy.md), [10-limits-and-allowances](./10-limits-and-allowances.md)
 
 ## Question
 
