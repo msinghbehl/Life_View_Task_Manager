@@ -229,4 +229,4 @@ work — filed as
   [07 — Notifications & motivational-nudge evolution](../backlog/07-notifications-motivational-nudges.md).
 - **ADR-0001** (Sheets as datastore) — superseded by this effort;
   replacement decided in
-  [03 — Backend & data architecture](../backlog/03-backend-data-architecture.md).
+  [03 — Backend & data architecture](../shipped/03-backend-data-architecture.md).

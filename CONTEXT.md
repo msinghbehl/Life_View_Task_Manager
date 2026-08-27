@@ -11,7 +11,8 @@ language) are indexed with their current status in
 Filled in as wayfinder tickets resolve. Current sources:
 [01 — Domain model](./updates/shipped/01-domain-model-task-goal-habit.md),
 [02 — Categorization](./updates/shipped/02-categorization-life-domain-taxonomy.md),
-[10 — Limits & allowances](./updates/shipped/10-limits-and-allowances.md).
+[10 — Limits & allowances](./updates/shipped/10-limits-and-allowances.md),
+[03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md).
 
 ## Language
 
@@ -98,10 +99,28 @@ _Avoid_: routine, recurring task, repeating todo
 
 **Period**:
 The unit a commitment's schedule and streak are counted in — a scheduled
-*day* for a weekday-set Habit, a *week* for an N-per-week Habit, and the
-`day`, `week` or `month` an **Allowance** is set to (calendar-aligned, so a
-monthly one resets on the 1st). Because non-scheduled days are not periods,
-a weekday Habit can never be broken by a weekend.
+*day* for a weekday-set Habit, a **7-day anchored week** for an N-per-week
+Habit, and the `day`, `week` or `month` an **Allowance** is set to
+(calendar-aligned, so a monthly one resets on the 1st). Because
+non-scheduled days are not periods, a weekday Habit can never be broken by
+a weekend.
+
+Alignment is not one global setting: it follows whether the period must
+reconcile against something outside the app
+(**LVTM-0008**). A gym week reconciles against nothing, so it is anchored
+to the day you started — start on a Wednesday and your week runs Wed–Tue,
+counting immediately, never a squeezed first period. A dollar month
+reconciles against paychecks, rent and statements, so it stays on the
+calendar. Where a *fixed* week is needed — Allowance weeks, the heatmap —
+it starts **Sunday**. Period boundaries use `America/Los_Angeles`, fixed
+and recorded so "midnight" cannot drift across DST.
+
+**Anchor**:
+The weekday an N-per-week Habit's period grid is fixed to, set once at
+creation and **never moved** — a **Pause** marks periods `paused` but does
+not shift it. If the anchor moved, the period grid would slide underneath
+the streak and the fold would stop being reproducible.
+_Avoid_: start day, week offset
 
 **Period outcome**:
 What a period settles into once it **closes**: `met`, `failed`, `shielded`
@@ -186,14 +205,39 @@ optional note. Direction-neutral by design, since for a Floor you are
 contributing rather than consuming. **Not an Item** — it never enters the
 capture inbox or the Open Loop view. One Entry may count **fully against
 several Allowances** at once.
+
+Append-only, but **voidable**: a mis-logged amount ($12 typed as $120) is
+marked void rather than erased, and the fold skips it. Nothing is ever hard
+-deleted, so the correction is visible in history instead of replacing it.
 _Avoid_: consumption, transaction, log line
 
+**Void**:
+Marking a row as no longer counting, without removing it. The row keeps its
+id and stays readable; every fold skips it. Applies to **Entries** and to
+soft-deleted Items, Goals, Habits and Allowances — but never to the
+**Ledger**, which is economy truth and immutable.
+_Avoid_: delete, remove, undo
+
 **Unit**:
-What an Allowance's amounts are measured in, from a fixed code enum:
-`USD` (2 dp), `KCAL`, `MINUTES`, `GRAMS`, `COUNT` (integers). Unlike
-**Area**, this is a genuine code enum rather than seed data — a unit
-carries arithmetic and display semantics, so adding one is necessarily a
-code change.
+What an amount is measured in, from a fixed code enum: `USD` (2 dp),
+`POUNDS` (1 dp), `CALORIES`, `MINUTES`, `GRAMS`, `COUNT`. Unlike **Area**,
+this is a genuine code enum rather than seed data — a unit carries
+arithmetic and display semantics, so adding one is necessarily a code
+change.
+
+Each unit owns a **scale**, and every amount is stored as an integer count
+of that unit's smallest increment: $12.00 is `1200`, 2.5 lbs is `25`
+(**LVTM-0007**). The rule forbids *floats*, not *fractions* — you type and
+read decimals; cents and tenths are storage detail. This matters because
+**Remaining** is a fold over every Entry rather than a stored total, so
+float drift would accumulate onto the number the product exists to show
+you.
+
+**Amount-plus-unit is one shared value type**, carried by Allowance bounds,
+Entry amounts *and* Goal target/current values alike.
+
+`GRAMS` is deliberately kept alongside US units: a US nutrition label lists
+protein and fiber in grams, so it *is* the native unit here.
 
 **Breach**:
 Crossing a Cap. Fires **the moment you cross**, mid-period, because that is
@@ -326,3 +370,25 @@ completion log's *domain truth*.
   **period outcome** vocabulary. What looked like a shared *entity* was
   really a shared *mechanism*: streaks and shields need only the outcome
   sequence, not the thing that produced it.
+
+- **Currency was written as `GBP` throughout ticket 10** — sterling, in
+  every example and in the Unit enum. Resolved as an outright error: the
+  user is in the United States. Corrected to **`USD`** across the glossary,
+  the map and tickets 01, 04 and 10, along with `KCAL` → **`CALORIES`**
+  (what a US nutrition label says). Read any older `£` or `GBP` as `$` or
+  `USD`.
+
+- **Which week an N-per-week Habit streaks in was never specified** —
+  ticket 01 said "consecutive weeks hitting quota" and `CONTEXT.md`'s
+  "calendar-aligned" note attached only to **Allowance**. Resolved as an
+  **anchored** week (**LVTM-0008**), because a fixed week would give a
+  habit started on a Wednesday a 4-day first period still owing a full
+  quota. Not a contradiction — a genuine hole.
+
+- **"Sums" and "levels" were treated as one kind of number.** Ticket 10
+  built **Entries** to add up, which is true of dollars, calories and
+  minutes — and false of body weight, where each reading *replaces* the
+  last and summing weigh-ins is nonsense. **Unresolved**, and owned by
+  [13 — Measured Goals](./updates/backlog/13-measured-goal-reading-log.md).
+  A Goal's `current_value` is already a level; nobody had noticed, because
+  no example needed one until a weight tracker.

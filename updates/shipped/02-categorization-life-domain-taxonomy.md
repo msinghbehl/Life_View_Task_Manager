@@ -297,7 +297,7 @@ the views that matter most. Split, at the user's direction:
 
 ### Downstream effects on other tickets
 
-- **[03 — Backend & data architecture](../backlog/03-backend-data-architecture.md)**
+- **[03 — Backend & data architecture](../shipped/03-backend-data-architecture.md)**
   — schema gains an `areas` table (D5's record shape), an `area_id` on
   four entities (D7), and an `area_id` column on the Ledger (D10).
 - **[04 — Telegram bot evolution](../backlog/04-telegram-bot-evolution.md)**

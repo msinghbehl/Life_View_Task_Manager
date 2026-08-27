@@ -113,7 +113,7 @@ pace-awareness.
 All of the following need to know Limits exist before they can be
 resolved, so they are blocked on this:
 
-- [03 — Backend & data architecture](../backlog/03-backend-data-architecture.md)
+- [03 — Backend & data architecture](../shipped/03-backend-data-architecture.md)
   — the schema is missing a whole entity and its consumption log without
   this.
 - [05 — View grammar & widget kit](../backlog/05-view-grammar-and-widget-kit.md)
@@ -392,7 +392,7 @@ Allowance needed somewhere to live.
 
 ### Downstream effects on other tickets
 
-- **[03 — Backend & data architecture](../backlog/03-backend-data-architecture.md)**
+- **[03 — Backend & data architecture](../shipped/03-backend-data-architecture.md)**
   — unblocked. Gains a fifth entity plus a join: `Allowance`
   (area, unit, direction, amount, period, active), `Entry`
   (amount, occurred_on, note), and an **Entry↔Allowance join** per D8.

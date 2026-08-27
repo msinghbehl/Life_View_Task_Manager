@@ -79,3 +79,21 @@ Two new events to price, and one firewall widened:
 - Note the timing asymmetry when pricing: a breach *fires* mid-period but
   the period's **verdict settles at close**. Award at close, or the ledger
   can record a loss for a period that a shield then absorbs.
+
+### Settled since this ticket was written — [03 — Backend & data architecture](../shipped/03-backend-data-architecture.md)
+
+- **XP total and level are folded from the Ledger on every read**, with no
+  stored total and no cache
+  ([LVTM-0006](../../docs/adr/0006-nothing-derived-is-stored.md)). Whatever
+  economy this ticket designs, it prices events at award time and never
+  writes a running total.
+- **Ledger rows are the one thing that is never voidable** (03 D7). Items,
+  Goals, Habits, Allowances and Entries all soft-delete; the Ledger is
+  economy truth and stays immutable. A "correction" is a new compensating
+  row, if this ticket decides corrections exist at all.
+- **Amounts are scaled integers** where XP touches money
+  ([LVTM-0007](../../docs/adr/0007-amounts-are-scaled-integers.md)); XP
+  itself is a plain integer with no unit.
+- **Per-Area XP is available cheaply** — every Ledger row already stamps
+  its Area (02 D10), and folding by Area is the same query with a
+  `GROUP BY`.

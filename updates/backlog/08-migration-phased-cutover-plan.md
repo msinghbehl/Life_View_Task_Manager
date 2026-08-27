@@ -3,7 +3,7 @@
 Status: ready-for-human
 Type: wayfinder:grilling
 
-Blocked by: [03-backend-data-architecture](./03-backend-data-architecture.md)
+Blocked by: [03-backend-data-architecture](../shipped/03-backend-data-architecture.md) ✅
 
 ## Question
 
@@ -48,3 +48,36 @@ Nothing maps to `Leisure` — it's a new Area and fills by hand. Expected.
 Note also that this ticket is the reason the field was renamed at all
 (D11): the Sheet's `Category` column stays live throughout the cutover,
 so `Category → Area` has to be an unambiguous line in this script.
+
+### Settled since this ticket was written — [03 — Backend & data architecture](../shipped/03-backend-data-architecture.md)
+
+**This ticket is now unblocked.** The target is a SQLite file on a single
+VPS ([LVTM-0005](../../docs/adr/0005-single-vps-sqlite-tailscale.md)), and
+three concrete instructions fall out:
+
+- ⚠️ **Bump `sqlite_sequence` after the import.** Migrated Items keep their
+  original Task_IQ ids, inserted explicitly — so the per-table
+  `AUTOINCREMENT` counter must then be set past the highest migrated id, or
+  the first new capture after cutover collides with a migrated row. This is
+  the single most likely way to silently corrupt the migration.
+- **The Sheet's `Calendar Event ID` column now maps to nothing** (03 D9).
+  Google Calendar integration was dropped, so the column is simply not
+  carried across. Existing calendar events stay where they are, orphaned
+  and harmless.
+- **Backups must run before the first write, not after** (03 D10).
+  `VACUUM INTO` nightly, **pulled by the Mac** (never pushed — the Mac
+  sleeps), retained daily 90 days / weekly 1 year / monthly forever. A
+  cutover with no restore path is not a cutover.
+
+Also relevant to phasing:
+
+- **Nothing derived is stored**
+  ([LVTM-0006](../../docs/adr/0006-nothing-derived-is-stored.md)), which
+  makes shadow-mode parity checking much easier than expected: you can
+  re-derive every streak and total from imported logs and compare, rather
+  than trying to migrate counter state.
+- **Amounts are scaled integers, and currency is `USD`**
+  ([LVTM-0007](../../docs/adr/0007-amounts-are-scaled-integers.md)) — the
+  Sheet has no money columns today, but any hand-entered figures picked up
+  during cutover must be scaled on the way in.
+- The **`Category` → `Area` mapping above is unchanged** by 03.

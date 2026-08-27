@@ -13,19 +13,55 @@ The live decision map for this evolution is [updates/MAP.md](./updates/MAP.md)
 (built with the `/wayfinder` skill). Read it before picking up any ticket.
 
 ## Status
-Pre-implementation. Currently working through the wayfinder map's tickets
-(domain model, categorization, backend architecture, bot evolution, UI
-& mockups, notifications, migration plan) before any code is written.
-`CONTEXT.md`, `docs/adr/`, and `PLAN.md`'s real content get filled in as
-those tickets resolve.
+Pre-implementation. Four map tickets have resolved — domain model (01),
+categorization (02), limits & allowances (10) and backend & data
+architecture (03) — producing eight ADRs and a settled stack. Still open:
+bot evolution (04), view grammar (05), UI mockups (06), notifications (07),
+migration (08), progression (09), area views (11), dashboard & heatmap (12),
+measured-Goal reading log (13). `CONTEXT.md` and `docs/adr/` fill in as
+those resolve; `PLAN.md` gets written once the UI and migration tickets
+land.
 
-## Stack (default — confirm/override via the Backend & Data Architecture ticket)
-- Python for backend/AI logic (matches Task_IQ and the workspace default)
-- TypeScript/JavaScript for the web frontend
+## Stack — settled by [03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md)
+- **Host**: one small always-on Linux VPS (~$4–5/mo). The Mac is dev-only.
+- **Backend**: Python. One `core/` package, two entrypoints — `bot.py`
+  (Telegram long-poll + scheduler) and `api.py` (FastAPI). Every rule has
+  exactly one implementation; the bot does *not* call the API over HTTP.
+- **Database**: SQLite in WAL mode, one file. **No ORM** — stdlib `sqlite3`
+  and hand-written SQL. Migrations are numbered `.sql` files against a
+  `schema_version` table.
+- **Frontend**: Vite + React + TypeScript, built to static files and served
+  by the same FastAPI process. **Mobile-first** — the iPhone is a primary
+  viewing surface.
+- **Network**: reachable **only over Tailscale**, zero public ports. There
+  is therefore **no authentication code in this repo** — no passwords, no
+  sessions, no login rate limiting. Do not add a public port; it would
+  reintroduce all of it. See
+  [LVTM-0005](./docs/adr/0005-single-vps-sqlite-tailscale.md).
+- **LLM**: ⚠️ **OpenRouter**, deliberately overriding the workspace
+  `CLAUDE.md` default of the Claude API — the key is already provisioned
+  and models swap without code changes (03 D9).
+- **No Google dependency.** Calendar integration was dropped; there is no
+  OAuth flow, no `client_secret.json`, no `token.json`.
 - Keep dependencies minimal — no over-engineering
 
 ## Conventions
 - Secrets only in `.env` (gitignored); never hardcode. Validate at startup.
+- **Never store a derived number.** Streaks, shields, `Remaining`, `Pace`
+  and XP totals are folded from append-only logs on every read
+  ([LVTM-0006](./docs/adr/0006-nothing-derived-is-stored.md)). `best_streak`
+  is the only stored exception.
+- **Never put a float in an amount.** Amounts are integer counts of the
+  unit's smallest increment — $12.00 is `1200`, 2.5 lbs is `25`
+  ([LVTM-0007](./docs/adr/0007-amounts-are-scaled-integers.md)).
+- **Never hard-delete.** Soft-delete via `deleted_at`; read through the
+  `_live` views. The Ledger is immutable even to voids
+  ([LVTM-0002](./docs/adr/0002-stable-ids-and-soft-delete.md)).
+- **`INTEGER PRIMARY KEY AUTOINCREMENT`, always.** Plain
+  `INTEGER PRIMARY KEY` is `max(rowid)+1` and silently reuses ids — the
+  exact Task_IQ bug.
+- Period boundaries use `America/Los_Angeles`, fixed and recorded
+  ([LVTM-0008](./docs/adr/0008-period-alignment-follows-reconciliation.md)).
 - No `print()`/`console.log()` in production runtime code.
 - Enforce fixed enums at classification/validation boundaries — never write
   an off-list value to storage (this held in Task_IQ and should hold here).

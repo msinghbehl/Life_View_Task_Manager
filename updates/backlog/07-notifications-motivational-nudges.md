@@ -38,3 +38,25 @@ Specifically:
   falling behind **Pace** earns a nudge at all. 10 D5 deliberately made Pace
   informational; pushing it is this ticket's call, and it competes for the
   same budget as the breach alert.
+
+### Settled since this ticket was written — [03 — Backend & data architecture](../shipped/03-backend-data-architecture.md)
+
+- **The nightly job is the only scheduled sender**, it lives in the bot
+  process, and it **mutates nothing** — it folds current state, compares
+  against what was already sent, and pushes
+  ([LVTM-0006](../../docs/adr/0006-nothing-derived-is-stored.md)).
+- **`notifications_sent` is the dedupe mechanism**, keyed
+  `(kind, entity, period_start)`. This ticket owns what `kind` values
+  exist. Because the job writes nothing else, re-running it is harmless —
+  the guard exists purely so you are not texted twice.
+- **A missed run is a late nudge, never a wrong one.** State is derived, so
+  a box reboot at 11:58pm leaves streaks correct at 8am. That means catch-up
+  behaviour is a *product* choice — silently skip a stale nudge, or send it
+  late — not a correctness constraint.
+- ⚠️ **Google Calendar is gone** (03 D9). TIQ-0003's "one Reminder before a
+  timed Task" is now the *only* thing putting a dated Task in front of you
+  at the right moment — it used to share that job with a calendar event.
+  That raises the stakes on the reminder rules this ticket defines.
+- **Push is Telegram-only.** With no public port and no web push
+  ([LVTM-0005](../../docs/adr/0005-single-vps-sqlite-tailscale.md)), the
+  bot is the notification channel. The web UI cannot nudge you.

@@ -40,9 +40,16 @@ each view** as part of "done." Ready to hand off to implementation.
   message (e.g. setting up a new goal with a target date).
 - **Migration is a phased cutover**, not a big-bang rewrite. Task_IQ keeps
   running until each phase is trusted.
-- **Stack default** (per workspace conventions, confirm/override via the
-  Backend & Data Architecture ticket): Python backend, TypeScript/JavaScript
-  frontend.
+- **Stack — settled** by [03](./shipped/03-backend-data-architecture.md):
+  one small always-on Linux VPS; Python `core/` package with two entrypoints
+  (`bot.py`, `api.py`); SQLite in WAL mode, no ORM, hand-written SQL; Vite +
+  React + TypeScript built to static files and served by FastAPI. Reachable
+  **only over Tailscale** — zero public ports, and therefore no auth code
+  anywhere in the repo. Google Calendar dropped; OpenRouter kept for
+  classification. ⚠️ Ongoing cost ~$4–5/month for the VPS.
+- **Mobile-first is a hard constraint**, not a preference — the iPhone is a
+  primary *viewing* surface, not just a capture surface. Views are designed
+  for a phone screen first and expand to the Mac.
 - Skills every session should consult: `/grilling` + `/domain-modeling` for
   the grilling tickets; `/prototype` for the mockups ticket (and the
   anti-template design-quality standard in the user's global web rules —
@@ -106,6 +113,30 @@ each view** as part of "done." Ready to hand off to implementation.
   code enum (`USD/KCAL/MINUTES/GRAMS/COUNT`). The glossary form lives in
   [CONTEXT.md](../CONTEXT.md).
 
+- [03 — Backend & data architecture](./shipped/03-backend-data-architecture.md)
+  — **One small always-on VPS running SQLite over Tailscale, with zero
+  public ports and no authentication code at all**
+  ([LVTM-0005](../docs/adr/0005-single-vps-sqlite-tailscale.md)) — available
+  only because sharing is out of scope, so it is coupled to that scope. The
+  Mac became dev-only, because a web UI on a sleeping Mac would be *less*
+  available from a phone than the Google Sheet was — TIQ-0001's exact
+  warning. Two processes share one `core/` package so every rule has one
+  implementation; `store.py` is a **rewrite**, not an adapter. The biggest
+  idea: **nothing derived is stored at all** — not even period outcomes,
+  since `shielded` is derivable by folding history against the earn
+  thresholds — which turns the nightly job into a pure **notifier** and
+  makes a missed night a non-event
+  ([LVTM-0006](../docs/adr/0006-nothing-derived-is-stored.md)). Amounts are
+  **scaled integers** and currency was corrected `GBP → USD` with `POUNDS`
+  added ([LVTM-0007](../docs/adr/0007-amounts-are-scaled-integers.md)).
+  Period alignment turned out to be **per tracked thing, not global**: a gym
+  week reconciles against nothing so it is anchored to the day you started,
+  a dollar month reconciles against your paycheck so it stays on the
+  calendar ([LVTM-0008](../docs/adr/0008-period-alignment-follows-reconciliation.md)).
+  Google Calendar dropped, closing TIQ-0002; OpenRouter kept over the
+  workspace default. Backups: `VACUUM INTO`, **the Mac pulls**, kept
+  daily/weekly/monthly forever.
+
 ## Not yet specified
 
 - Whether a **user-built generic view can ever be promoted to a bespoke
@@ -135,9 +166,6 @@ each view** as part of "done." Ready to hand off to implementation.
   first push here that fires at an unpredictable moment. Graduates once
   [07 — Notifications](./backlog/07-notifications-motivational-nudges.md)
   fixes the nudge surface.
-- Data-migration script mechanics (Sheets → new DB) — graduates once
-  [03-backend-data-architecture](../updates/backlog/03-backend-data-architecture.md)
-  resolves; will likely fold into the Migration & Phased Cutover ticket.
 - Whether/how the Task_IQ repo itself is archived or kept after full
   cutover — low priority, revisit once migration is underway.
 - Whether the progression economy (XP, level, shields) is exposed on the
@@ -147,10 +175,14 @@ each view** as part of "done." Ready to hand off to implementation.
   fixes the nudge surface. Note 02 D10 widened this: per-**Area** XP
   breakdowns are now possible too, so the question is what gets exposed,
   not just where.
-- Whether Goal `current_value` is ever updated automatically (e.g. a
-  finance number pulled from somewhere) or is always entered by hand —
-  touches both the bot and the backend; revisit after
-  [03 — Backend & data architecture](./backlog/03-backend-data-architecture.md).
+- **Offline viewing.** The Google Sheets app cached offline; a web app
+  behind Tailscale does not. With no signal or Tailscale off, nothing is
+  viewable — Telegram *capture* still queues, so nothing is lost, but this
+  is a real regression against TIQ-0001's phone-native property. A
+  read-only service-worker cache is the obvious answer; deliberately not
+  designed in [03](./shipped/03-backend-data-architecture.md). Graduates
+  once [06 — UI mockups](./backlog/06-ui-mockups.md) shows how much of a
+  view is worth caching.
 
 ## Out of scope
 
