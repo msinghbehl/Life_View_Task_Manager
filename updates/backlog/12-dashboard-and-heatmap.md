@@ -101,3 +101,25 @@ ticket owns two calls 10 deliberately did not make:
   signal, nothing is viewable. Recorded on the map's *Not yet specified*;
   a read-only service-worker cache is the obvious answer if these views
   turn out to be worth caching.
+
+## Settled since this ticket was written — [04 — Telegram bot evolution](../shipped/04-telegram-bot-evolution.md)
+
+- **A second drainable queue to surface.** Alongside the `Unsorted` count
+  (02 D7) there is now an **Unclassified** count (04 D8): raw captured text
+  held after the classifier failed outright — the model was unreachable or
+  returned garbage twice. Deliberately *not* an Item, because it is not yet
+  known what it is. Design the two as a pair; both must read as queues that
+  drain rather than permanent badges.
+- ⚠️ **Unclassified is more urgent than Unsorted.** A misfiled Item is
+  cosmetic; a held row might be an **Entry** (so a gauge is under-counting)
+  or a **Completion** (so a streak breaks at midnight for something you
+  actually did). It should rank accordingly in whatever attention ordering
+  this ticket defines.
+- **`Remaining` already has a text rendering** (04 D7) — every Telegram
+  write receipt states the resulting gauge, and `/remaining` lists them all.
+  That is a fallback for Tailscale being off, not a competing design; the
+  dashboard gauge is still this ticket's. Worth knowing the number is
+  reachable two ways when deciding how many gauges earn dashboard space.
+- **Streaks, Goals, XP and the heatmap stay web-only** (04 D7) — the bot
+  deliberately does not render them, so this ticket remains the single
+  place they are designed.

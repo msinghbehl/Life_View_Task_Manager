@@ -13,12 +13,12 @@ The live decision map for this evolution is [updates/MAP.md](./updates/MAP.md)
 (built with the `/wayfinder` skill). Read it before picking up any ticket.
 
 ## Status
-Pre-implementation. Four map tickets have resolved — domain model (01),
-categorization (02), limits & allowances (10) and backend & data
-architecture (03) — producing eight ADRs and a settled stack. Still open:
-bot evolution (04), view grammar (05), UI mockups (06), notifications (07),
-migration (08), progression (09), area views (11), dashboard & heatmap (12),
-measured-Goal reading log (13). `CONTEXT.md` and `docs/adr/` fill in as
+Pre-implementation. Five map tickets have resolved — domain model (01),
+categorization (02), limits & allowances (10), backend & data
+architecture (03) and Telegram bot evolution (04) — producing nine ADRs, a
+settled stack and a settled capture surface. Still open: view grammar (05),
+UI mockups (06), notifications (07), migration (08), progression (09), area
+views (11), dashboard & heatmap (12), measured-Goal reading log (13). `CONTEXT.md` and `docs/adr/` fill in as
 those resolve; `PLAN.md` gets written once the UI and migration tickets
 land.
 
@@ -40,7 +40,13 @@ land.
   [LVTM-0005](./docs/adr/0005-single-vps-sqlite-tailscale.md).
 - **LLM**: ⚠️ **OpenRouter**, deliberately overriding the workspace
   `CLAUDE.md` default of the Claude API — the key is already provisioned
-  and models swap without code changes (03 D9).
+  and models swap without code changes (03 D9). Default is the
+  **mid-tier Flash/Haiku class** with an `OPENROUTER_FALLBACKS` list
+  (04 D9) — ⚠️ ~$0.25–1/month on top of the VPS.
+- **Telegram**: **two bots on two tokens** through cutover — Telegram
+  allows only one long-poll consumer per token, so the new bot cannot
+  share Task_IQ's. The new bot takes all capture; the old one is left
+  running as free rollback (04 D13).
 - **No Google dependency.** Calendar integration was dropped; there is no
   OAuth flow, no `client_secret.json`, no `token.json`.
 - Keep dependencies minimal — no over-engineering
@@ -62,6 +68,14 @@ land.
   exact Task_IQ bug.
 - Period boundaries use `America/Los_Angeles`, fixed and recorded
   ([LVTM-0008](./docs/adr/0008-period-alignment-follows-reconciliation.md)).
+- **Never write an Entry against zero Allowances.** An unplaced Item falls
+  back to `Unsorted`; an unplaced Entry has no such fallback, because
+  `Remaining` is a fold over Entries — it would not queue, it would make
+  the gauge silently wrong. Ask instead of guessing (04 D2).
+- **The bot records events; the web UI configures**
+  ([LVTM-0009](./docs/adr/0009-bot-records-events-web-configures.md)). If
+  you are designing a multi-turn chat flow to set a value, it belongs in a
+  form instead.
 - No `print()`/`console.log()` in production runtime code.
 - Enforce fixed enums at classification/validation boundaries — never write
   an off-list value to storage (this held in Task_IQ and should hold here).

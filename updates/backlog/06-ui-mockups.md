@@ -59,3 +59,36 @@ a fallback.
   signal, nothing is viewable. Recorded on the map's *Not yet specified*;
   a read-only service-worker cache is the obvious answer if these views
   turn out to be worth caching.
+
+## Settled since this ticket was written — [04 — Telegram bot evolution](../shipped/04-telegram-bot-evolution.md)
+
+Two surfaces the mockups must now cover, both created by 04:
+
+- **A prefilled create-Habit / create-Goal form, reachable by deep link**
+  (04 D12). `promote 7 habit` in Telegram creates *nothing* — it replies
+  with a link, and the source Item flips to `Promoted` only when the form
+  is submitted. So the form must accept a `?from=<item id>`-style prefill,
+  and must be usable **on a phone, arriving cold from a chat** — no
+  surrounding navigation context, thumb-reachable, one screen if possible.
+  This is the mockup with the hardest constraint in the set.
+- **A second drainable queue on the dashboard.** Beside the `Unsorted`
+  count (02 D7) sits an **Unclassified** count (04 D8) — raw text held
+  after the classifier failed outright. They are siblings worth designing
+  as a pair: *Unsorted* means we know what it is but not where it goes;
+  *Unclassified* means we do not yet know what it is. Both must look like
+  queues that drain, not badges that live there.
+
+Also relevant:
+
+- **The web UI is where configuration lives**
+  ([LVTM-0009](../../docs/adr/0009-bot-records-events-web-configures.md)) —
+  bounds, units, periods, schedules, Area management, bulk re-tag sweeps.
+  That is a real weight of forms landing on these mockups, and it is
+  deliberate: the bot deliberately does *not* build chat flows for them.
+- **Single-item Area correction is no longer web-exclusive** (04 D6
+  narrowing 02 D8), but **bulk re-tag sweeps and Unsorted triage are** —
+  those need a list surface, which is the argument that kept them here.
+- **The offline gap is partly floored.** 04 D7 keeps a text path alive with
+  Tailscale off (write receipts carry the resulting gauge; `/remaining`
+  exists). How much *more* is worth a service-worker cache is still this
+  ticket's graduation, but the floor is no longer zero.

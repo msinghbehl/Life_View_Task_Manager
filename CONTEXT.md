@@ -12,7 +12,8 @@ Filled in as wayfinder tickets resolve. Current sources:
 [01 — Domain model](./updates/shipped/01-domain-model-task-goal-habit.md),
 [02 — Categorization](./updates/shipped/02-categorization-life-domain-taxonomy.md),
 [10 — Limits & allowances](./updates/shipped/10-limits-and-allowances.md),
-[03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md).
+[03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md),
+[04 — Telegram bot evolution](./updates/shipped/04-telegram-bot-evolution.md).
 
 ## Language
 
@@ -303,6 +304,49 @@ inherited — history can't be re-derived once the parent's Area is changed
 or merged. This is *economy truth*, deliberately separate from the Habit
 completion log's *domain truth*.
 
+### Capture surface
+
+**Operation**:
+One write the classifier proposes from a single message. A message yields a
+*list* of them, freely mixed — "gym done, $12 on lunch, call the dentist
+friday" is a **Completion**, an **Entry** and an **Item** at once. The five
+kinds are `Item`, `Entry`, `Completion`, `GoalProgress` and an action on an
+existing row. Operations creating new rows land immediately; operations
+naming an existing id wait for a confirming tap (**LVTM-0009**).
+_Avoid_: command, intent, action (for the whole set — `action` means
+specifically the id-naming kind)
+
+**Receipt**:
+The reply confirming a write, which always states the resulting figure —
+logging $12 answers *"how much is left"* in the same breath. Not a read
+command: it is the moment the gauge is most worth showing, so it costs
+nothing to show it. This is why the bot needs so few read commands
+(**LVTM-0009**).
+
+**Unclassified**:
+Raw captured text held after classification failed outright — the model was
+unreachable or returned garbage twice. Its own state, and deliberately not
+an **Item**: it is not yet known *what* it is, so filing it as a Note would
+assert something untrue.
+
+The sibling of **Unsorted**, and the pair is worth reading together:
+*Unsorted* means we know what it is but not where it goes; *Unclassified*
+means we do not yet know what it is. Both are machine-reachable only, both
+are surfaced as a dashboard count, and both are queues that must **drain**.
+The state exists because a dropped message used to cost a retyped thought
+and now costs a wrong gauge or a broken streak.
+_Avoid_: failed, error, pending, inbox
+
+**Id prefix**:
+How a reference names which entity it means, since five tables each carry
+their own ids. A **bare number is an Item**; `G`, `H`, `A` and `E` prefix
+**Goal**, **Habit**, **Allowance** and **Entry** — `done 4`, `done H3`,
+`void E19`, `pause A5`, `extend G2`. Purely a reference convention over
+per-table ids: storage is unchanged, and every table keeps
+`INTEGER PRIMARY KEY AUTOINCREMENT`. Items keep the bare form because they
+are by far the most-referenced, and because it lets the same command mean
+the same thing in both bots during cutover.
+
 ## Relationships
 
 - Every **Item**, **Goal**, and **Habit** has a stable ID, assigned at
@@ -329,6 +373,11 @@ completion log's *domain truth*.
   so a backdated Entry can only ever change the period it lands in
 - Everything that earns or loses XP appends to the **Ledger**; nothing
   mutates an XP total directly
+- An **Entry** always names at least one **Allowance**. Where an **Item**
+  that cannot be placed falls back to `Unsorted`, an Entry has no such
+  fallback — **Remaining** is a fold over Entries, so an unplaced one
+  would not queue, it would make the gauge silently wrong. The bot asks
+  rather than guessing, and never writes an Entry against nothing
 - Every **Item**, **Goal**, **Habit** and **Allowance** carries exactly one
   **Area**, required. **Completions** and **Ledger** entries carry none of
   their own — they inherit from their parent, except the Ledger's stamped
@@ -384,6 +433,17 @@ completion log's *domain truth*.
   **anchored** week (**LVTM-0008**), because a fixed week would give a
   habit started on a Wednesday a 4-day first period still owing a full
   quota. Not a contradiction — a genuine hole.
+
+- **"Re-tagging is web UI only" (02 D8) was stated more broadly than it
+  could hold.** [04](./updates/shipped/04-telegram-bot-evolution.md) D1
+  puts the proposed **Area** on screen before the write, so correcting it
+  is structurally unavoidable — and Task_IQ already ships a
+  `category N <value>` verb, making strict enforcement a *removal* rather
+  than a non-addition. Resolved by **narrowing, not dropping**
+  (**LVTM-0009**): correcting one thing's Area is *capture*; bulk sweeps,
+  Area merges and draining `Unsorted` are *curation* and stay web-only,
+  because curating means scanning first and Telegram is a poor list
+  surface. Read 02 D8 as scoped to bulk curation.
 
 - **"Sums" and "levels" were treated as one kind of number.** Ticket 10
   built **Entries** to add up, which is true of dollars, calories and

@@ -60,3 +60,33 @@ Specifically:
 - **Push is Telegram-only.** With no public port and no web push
   ([LVTM-0005](../../docs/adr/0005-single-vps-sqlite-tailscale.md)), the
   bot is the notification channel. The web UI cannot nudge you.
+
+## Settled since this ticket was written — [04 — Telegram bot evolution](../shipped/04-telegram-bot-evolution.md)
+
+- **A nudge must be answerable in place, where an answer exists** (04 D5,
+  [LVTM-0009](../../docs/adr/0009-bot-records-events-web-configures.md)).
+  The bot may accept answers to questions it asked — Goal
+  Achieved/Extend/Missed, a Habit check-off — because a daily nudge you can
+  only answer by opening a laptop is one you train yourself to ignore, and
+  an ignored nudge is worse than none: it spends attention and buys
+  nothing. This ticket still owns *what* is pushed and *when*; 04 only
+  guarantees the reply path exists.
+- ⚠️ **Notifications address the new bot's chat, not Task_IQ's** (04 D13).
+  Cutover runs **two bots on two tokens**, since Telegram permits one
+  long-poll consumer per token. During overlap Task_IQ's scheduler is still
+  live and still texting its own chat — so "did I get nudged twice?" is a
+  real cutover question, and silencing the old bot's digest is a phase gate
+  for [08](./08-migration-phased-cutover-plan.md) to place.
+- **Two drainable queues now need surfacing, not one**: `Unsorted` (02 D7)
+  and **Unclassified** (04 D8, raw text held after the classifier failed).
+  Whether either earns a *push* — as opposed to a dashboard count — is this
+  ticket's call.
+- **The Pace question is unchanged and still lands here.** 04 D7 makes the
+  figure visible on demand via `/remaining` and on every write receipt, but
+  deliberately does not push it. Whether "$30 left and it's only the 8th"
+  is *pushed* remains open, on the same nudge budget as the D9 breach alert.
+- **A breach alert has a natural carrier now.** 04 D7 has every write
+  receipt state the resulting gauge, so a Cap crossing is already announced
+  at the moment of crossing *for the Entry that caused it*. What is left
+  for this ticket is whether anything additional fires — and note the
+  breach is already visible without a separate push.

@@ -81,3 +81,30 @@ Also relevant to phasing:
   Sheet has no money columns today, but any hand-entered figures picked up
   during cutover must be scaled on the way in.
 - The **`Category` → `Area` mapping above is unchanged** by 03.
+
+## Settled since this ticket was written — [04 — Telegram bot evolution](../shipped/04-telegram-bot-evolution.md)
+
+**The bot topology is fixed; the phase gates are still this ticket's.**
+
+- **Two bots, two tokens** (04 D13). Telegram allows only one process to
+  long-poll a token — a second consumer gets `409 Conflict` — so a phased
+  cutover *cannot* reuse Task_IQ's token. A second bot is forced, not
+  chosen.
+- **The new bot takes all capture from cutover day.** Splitting capture by
+  concern (Goals/Habits/Allowances new, Items old) was rejected: it makes
+  the user the router, and "which bot do I text for this?" is the one cost
+  capture cannot absorb.
+- **Rollback is a chat, not a deploy.** Task_IQ keeps running, untexted;
+  reverting means resuming the old chat. This ticket should lean on that —
+  it means a phase gate can fail without an incident.
+- **The Sheet keeps filling during overlap**, so it stays a live
+  reconciliation source rather than a frozen snapshot. Combined with
+  [LVTM-0006](../../docs/adr/0006-nothing-derived-is-stored.md)'s
+  re-derivable state, shadow-mode parity checking is cheap.
+- **`store.py` is deleted, not adapted** (03 D2), and `VALID_CATEGORIES`
+  has no successor — the classifier prompt is built at runtime from the
+  live `areas` table (04 D3 extends this to Habits and Allowances too).
+- **Gates this ticket now owns that 04 surfaced**: when Task_IQ's scheduler
+  is silenced (else both bots nudge — see
+  [07](./07-notifications-motivational-nudges.md)), and what "trusted"
+  means per phase.

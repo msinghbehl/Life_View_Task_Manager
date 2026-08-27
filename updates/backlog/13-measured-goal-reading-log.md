@@ -61,3 +61,31 @@ mechanism exists, it has just never been examined.
   progress percentage is folded from it on read, never cached.
 - **Rows are never hard-deleted** (03 D7); a mis-typed reading would be
   voided via `deleted_at`, as Entries are.
+
+## Settled since this ticket was written — [04 — Telegram bot evolution](../shipped/04-telegram-bot-evolution.md)
+
+**The capture shape is fixed and deliberately fold-agnostic — the fold is
+still entirely this ticket's.**
+
+- The Telegram bot emits a **`GoalProgress` operation** carrying
+  `amount + unit + target Goal` (04 D11). "read 40 pages" and "weighed 182"
+  both produce one. The bot never decides whether that log **sums** or
+  **replaces** — that is a property of the Goal, and this ticket's call.
+- This was free rather than a concession: `CONTEXT.md` already makes
+  amount-plus-unit **one shared value type** across Allowance bounds, Entry
+  amounts and Goal target/current values, so the bot's extraction job is
+  identical whichever it points at — parse a decimal, resolve a unit, scale
+  to an integer per
+  [LVTM-0007](../../docs/adr/0007-amounts-are-scaled-integers.md).
+- **Deferring capture until this ticket resolved was considered and
+  rejected**, on the grounds that the likeliest first measured Goal is a
+  reading log and you finish a chapter in bed, not at a laptop.
+- **Whatever this ticket decides, the bot's operation does not change.**
+  If the answer is a reading log with a `latest`-style fold, it folds; if
+  readings sum, they sum. Check that assumption holds against whatever you
+  land on — if it does not, 04 D11 needs revisiting rather than quietly
+  bending.
+- **Backdating is free** (via
+  [LVTM-0006](../../docs/adr/0006-nothing-derived-is-stored.md)): "weighed
+  182 on Tuesday" needs no repair path, because nothing derived is stored
+  and the next fold simply reads differently.

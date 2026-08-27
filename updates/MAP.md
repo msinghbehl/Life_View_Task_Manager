@@ -38,6 +38,11 @@ each view** as part of "done." Ready to hand off to implementation.
   capture channel (text/voice); the web UI is for viewing, organizing, and
   managing what's captured, plus manual entry where a form beats a chat
   message (e.g. setting up a new goal with a target date).
+  Sharpened by [04](./shipped/04-telegram-bot-evolution.md) into
+  [LVTM-0009](../docs/adr/0009-bot-records-events-web-configures.md):
+  **the bot records events, the web UI configures**. Note the cutover
+  topology this forces — **two bots on two tokens**, since Telegram allows
+  only one long-poll consumer per token.
 - **Migration is a phased cutover**, not a big-bang rewrite. Task_IQ keeps
   running until each phase is trusted.
 - **Stack — settled** by [03](./shipped/03-backend-data-architecture.md):
@@ -46,7 +51,9 @@ each view** as part of "done." Ready to hand off to implementation.
   React + TypeScript built to static files and served by FastAPI. Reachable
   **only over Tailscale** — zero public ports, and therefore no auth code
   anywhere in the repo. Google Calendar dropped; OpenRouter kept for
-  classification. ⚠️ Ongoing cost ~$4–5/month for the VPS.
+  classification, at a mid-tier model default fixed by
+  [04](./shipped/04-telegram-bot-evolution.md) D9. ⚠️ Ongoing cost
+  ~$4–5/month for the VPS plus ~$0.25–1/month for classification.
 - **Mobile-first is a hard constraint**, not a preference — the iPhone is a
   primary *viewing* surface, not just a capture surface. Views are designed
   for a phone screen first and expand to the Mac.
@@ -137,6 +144,32 @@ each view** as part of "done." Ready to hand off to implementation.
   workspace default. Backups: `VACUUM INTO`, **the Mac pulls**, kept
   daily/weekly/monthly forever.
 
+- [04 — Telegram bot evolution](./shipped/04-telegram-bot-evolution.md)
+  — The ticket asked "what new *verbs*?"; the answer is a **boundary**, not
+  a list: **the bot records what happened, the web UI defines what is
+  tracked**, plus answers to nudges the bot itself sent
+  ([LVTM-0009](../docs/adr/0009-bot-records-events-web-configures.md)).
+  That line settles every verb question and **narrows 02 D8** — correcting
+  one thing's Area is *capture* and stays in chat; bulk sweeps, Area merges
+  and draining `Unsorted` are *curation* and stay web. Mechanically, one LLM
+  call per message returns a **mixed operation list**, so a real brain-dump
+  splits into a Completion, an Entry and an Item at once; **new rows land
+  immediately** with a receipt stating the resulting gauge, while anything
+  naming an existing id waits for a tap. Habits are checked off **by name**
+  from the runtime-injected live list (LVTM-0003's trick again), and a bare
+  number stays an Item while `G/H/A/E` prefix the rest. The sharpest
+  constraint found: **an Entry with no Allowance is worse than no Entry** —
+  `Remaining` is a fold, so an unplaced one does not queue, it makes the
+  gauge silently wrong; the bot therefore asks rather than guesses, and a
+  failed classification is held as a new **Unclassified** row with a Retry
+  button instead of being dropped as it is today. Model default moves up a
+  tier (~$0.25–1/mo; frontier was rejected on arithmetic, not capability —
+  it would triple the project's running cost). Cutover needs **two bots on
+  two tokens**, because Telegram allows only one long-poll consumer per
+  token — which makes rollback a chat you resume texting rather than a
+  redeploy. Backdating turned out to need no mechanism at all: LVTM-0006
+  stores nothing derived, so a late Completion just changes the next fold.
+
 ## Not yet specified
 
 - Whether a **user-built generic view can ever be promoted to a bespoke
@@ -150,14 +183,6 @@ each view** as part of "done." Ready to hand off to implementation.
   so, but user-extensibility (02 D5) means it can grow — and a flat list
   of fifteen navigates badly. Not worth deciding on speculation; revisit
   only if the list actually gets long in use.
-- **How an Entry's target Allowances get resolved at capture.**
-  [10](./shipped/10-limits-and-allowances.md) D8 lets one Entry count
-  against several Allowances, and D4's unit enum means several can share a
-  unit — so "spent $12 on lunch" may be genuinely ambiguous between
-  `Frivolous` and `Takeaways`. Does the bot ask, guess and let you correct,
-  or hit every matching Allowance? Graduates once
-  [04 — Telegram bot evolution](./backlog/04-telegram-bot-evolution.md)
-  fixes the capture dialogue.
 - **Whether falling behind Pace earns a nudge.**
   [10](./shipped/10-limits-and-allowances.md) D5 made Pace a derived display
   figure and explicitly not breachable. Whether "$30 left and it's only the
@@ -174,15 +199,22 @@ each view** as part of "done." Ready to hand off to implementation.
   economy and [07 — Notifications](./backlog/07-notifications-motivational-nudges.md)
   fixes the nudge surface. Note 02 D10 widened this: per-**Area** XP
   breakdowns are now possible too, so the question is what gets exposed,
-  not just where.
+  not just where. [04](./shipped/04-telegram-bot-evolution.md) D7 set the
+  standing default to argue against: streaks, Goals and XP are **web-only**
+  in Telegram, because every text read duplicates a view 05/11/12 are
+  designing and the two then drift.
 - **Offline viewing.** The Google Sheets app cached offline; a web app
   behind Tailscale does not. With no signal or Tailscale off, nothing is
   viewable — Telegram *capture* still queues, so nothing is lost, but this
   is a real regression against TIQ-0001's phone-native property. A
   read-only service-worker cache is the obvious answer; deliberately not
-  designed in [03](./shipped/03-backend-data-architecture.md). Graduates
-  once [06 — UI mockups](./backlog/06-ui-mockups.md) shows how much of a
-  view is worth caching.
+  designed in [03](./shipped/03-backend-data-architecture.md).
+  [04](./shipped/04-telegram-bot-evolution.md) D7 banked a partial floor
+  against this — write receipts carry the resulting gauge and `/remaining`
+  exists — on the grounds that Telegram is the only surface that survives
+  Tailscale being off. How much *more* is worth reaching that way is still
+  open. Graduates once [06 — UI mockups](./backlog/06-ui-mockups.md) shows
+  how much of a view is worth caching.
 
 ## Out of scope
 

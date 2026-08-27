@@ -415,7 +415,7 @@ Allowance needed somewhere to live.
   breach. The magnitude of the overshoot is available to price against
   but D9 keeps the streak verdict binary. The shield firewall of D10 is
   now a three-way separation: Goals, Habits, Allowances.
-- **[04 — Telegram bot evolution](../backlog/04-telegram-bot-evolution.md)** — the
+- **[04 — Telegram bot evolution](./04-telegram-bot-evolution.md)** — the
   classifier gains an Entry branch, which must extract an amount, resolve
   a unit against D4's enum, and resolve a **set** of target Allowances per
   D8. It must be able to abstain, as 02 established.
@@ -434,7 +434,7 @@ Two questions these decisions made specifiable, moved to the map's
   "spent $12 on lunch" may be genuinely ambiguous between `Frivolous` and
   `Takeaways`. Does the bot ask, guess and let you correct, or default to
   all matching Allowances? Graduates once
-  [04](../backlog/04-telegram-bot-evolution.md) fixes the capture dialogue.
+  [04](./04-telegram-bot-evolution.md) fixes the capture dialogue.
 - **Whether Pace earns a nudge.** D5 made Pace a derived display figure.
   Whether falling behind pace is *pushed* at you — the "$30 left and it
   is only the 8th" warning — is a notification decision, not a modelling

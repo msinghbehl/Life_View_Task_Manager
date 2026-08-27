@@ -300,7 +300,7 @@ the views that matter most. Split, at the user's direction:
 - **[03 — Backend & data architecture](../shipped/03-backend-data-architecture.md)**
   — schema gains an `areas` table (D5's record shape), an `area_id` on
   four entities (D7), and an `area_id` column on the Ledger (D10).
-- **[04 — Telegram bot evolution](../backlog/04-telegram-bot-evolution.md)**
+- **[04 — Telegram bot evolution](./04-telegram-bot-evolution.md)**
   — classifier prompt is runtime-built from the live Area list, must
   offer abstention, and the bot does not re-tag (D8).
 - **[08 — Migration](../backlog/08-migration-phased-cutover-plan.md)** —

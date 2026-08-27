@@ -72,7 +72,7 @@ A whole entity and a join arrive with 10, and this ticket is now unblocked:
 
 ## Blocks
 
-- [04 — Telegram bot evolution](../backlog/04-telegram-bot-evolution.md) —
+- [04 — Telegram bot evolution](./04-telegram-bot-evolution.md) —
   needed the process topology and the verdict on `store.py`.
 - [08 — Migration & phased cutover](../backlog/08-migration-phased-cutover-plan.md)
   — needed the target schema, the ID mechanism, and the backup story.
@@ -445,7 +445,7 @@ conventions with no use here, and a second runtime on the box.
 
 ## Blocks — downstream effects
 
-- **[04 — Telegram bot evolution](../backlog/04-telegram-bot-evolution.md)**
+- **[04 — Telegram bot evolution](./04-telegram-bot-evolution.md)**
   — unblocked. Its deferred question is answered: **`store.py` is a
   rewrite**, replaced by `core/` repositories; the bot imports `core`
   directly rather than calling an HTTP API. It also inherits the scheduler

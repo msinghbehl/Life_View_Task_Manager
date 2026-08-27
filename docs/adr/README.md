@@ -25,6 +25,7 @@ Two kinds of decision are indexed here:
 | [LVTM-0006](./0006-nothing-derived-is-stored.md) | No period state is stored at all, so the nightly job is a notifier rather than a state mutator | [03 — Backend & data architecture](../../updates/shipped/03-backend-data-architecture.md) D8 |
 | [LVTM-0007](./0007-amounts-are-scaled-integers.md) | Amounts are integer counts of the unit's smallest increment; currency is `USD`, and `POUNDS` joins the enum | [03 — Backend & data architecture](../../updates/shipped/03-backend-data-architecture.md) D4 |
 | [LVTM-0008](./0008-period-alignment-follows-reconciliation.md) | Period alignment follows whether the period must reconcile with the outside world — anchored Habit weeks, calendar-aligned Allowances | [03 — Backend & data architecture](../../updates/shipped/03-backend-data-architecture.md) D5 |
+| [LVTM-0009](./0009-bot-records-events-web-configures.md) | The Telegram bot records what happened; the web UI defines what is tracked — which narrows 02 D8's blanket "no re-tagging in chat" to bulk curation only | [04 — Telegram bot evolution](../../updates/shipped/04-telegram-bot-evolution.md) D5/D6/D10 |
 
 ## Inherited from Task_IQ
 
