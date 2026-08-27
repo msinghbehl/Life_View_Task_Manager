@@ -21,3 +21,20 @@ Specifically:
   notification timing, to avoid notification fatigue)? If so, what
   replaces that reasoning now that streaks/goals create a stronger case
   for timely, personalized nudges?
+
+### Settled since this ticket was written — [10 — Limits & allowances](../shipped/10-limits-and-allowances.md)
+
+10 D9 created a push trigger unlike any existing one:
+
+- **The Cap breach fires mid-period, on crossing** — at 19:04, not at a
+  scheduled hour. It is the first notification here that fires at an
+  *unpredictable* moment, which is precisely the shape **TIQ-0003** warned
+  about. It is still fully deterministic (a threshold crossing, not a model
+  decision), so the ADR's real advice — prefer a simple deterministic rule —
+  is satisfied. The open question is volume, not mechanism.
+- **Shield-spend announcements** (10 D10) are a second new event, at period
+  close.
+- **Open, and now specifiable** (on the map's *Not yet specified*): whether
+  falling behind **Pace** earns a nudge at all. 10 D5 deliberately made Pace
+  informational; pushing it is this ticket's call, and it competes for the
+  same budget as the breach alert.

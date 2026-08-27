@@ -92,7 +92,7 @@ elif linked Tasks:    done / total
 else:                 binary (Active / Achieved)
 ```
 
-One optional numeric measure covers "Save £10k by Dec"; the middle rung
+One optional numeric measure covers "Save $10k by Dec"; the middle rung
 covers "Get promoted by EOY"; the floor covers "Run a half marathon".
 Rejected milestones-only (forces fake milestones onto numeric goals) and a
 declared measure type (three progress subsystems plus a setup choice every

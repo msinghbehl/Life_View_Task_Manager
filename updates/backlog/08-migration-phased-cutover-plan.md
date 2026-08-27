@@ -21,3 +21,30 @@ Specifically:
 - What "trust threshold" has to be met at each phase before advancing
   (e.g. N days of shadow-mode parity) before Task_IQ is fully retired
   or archived.
+
+### `Category` → `Area` mapping, fixed by [02 — Categorization](../shipped/02-categorization-life-domain-taxonomy.md) D9
+
+Seven values map deterministically, at zero API cost:
+
+| Task_IQ `Category` | → | `Area` |
+|---|---|---|
+| `Work` | → | `Work` |
+| `Side Projects` | → | `Career` |
+| `Learning` | → | `Career` |
+| `Health` | → | `Fitness` |
+| `Finance` | → | `Financial` |
+| `Errands` | → | `Personal` |
+| `Personal` | → | `Personal` |
+| `Other` | → | **re-classified** — new prompt, falling back to `Unsorted` |
+
+`Other` is the only pile re-classified, because it's the only one where
+the information is genuinely absent — it's where the old classifier
+already failed. ⚠️ **Ongoing cost:** one Claude API call per `Other` row.
+This ticket owns finding that row count from the live Sheet; the mapping
+itself is settled and shouldn't be reopened.
+
+Nothing maps to `Leisure` — it's a new Area and fills by hand. Expected.
+
+Note also that this ticket is the reason the field was renamed at all
+(D11): the Sheet's `Category` column stays live throughout the cutover,
+so `Category → Area` has to be an unambiguous line in this script.

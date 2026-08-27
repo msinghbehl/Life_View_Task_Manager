@@ -42,12 +42,40 @@ What this ticket must settle:
   farmable by capturing trivial Tasks. Does that matter? Any daily cap?
 - **Where it surfaces.** Dashboard only, or also in the Telegram bot and
   notifications? (Coordinate with
-  [05 — Web UI & views spec](./05-web-ui-views-spec.md) and
+  [12 — Dashboard & heatmap](./12-dashboard-and-heatmap.md) and
   [07 — Notifications & motivational-nudge evolution](./07-notifications-motivational-nudges.md);
   those tickets own the presentation, this one owns the economy.)
+- **Per-Area breakdowns — newly possible, not yet decided.**
+  [02 — Categorization](../shipped/02-categorization-life-domain-taxonomy.md)
+  D10 stamps an **Area** on every Ledger entry at award time, so
+  "78% of my XP this month was Work" is answerable. The global
+  single-number decision above is *unchanged* and still not up for
+  renegotiation — but this ticket may now choose to expose per-Area
+  *breakdowns* of that one number, and should say explicitly whether it
+  does. Note this cuts at the risk named below: a global score is easy to
+  ignore, whereas a breakdown showing your `Career` Area earned 4% this
+  month is a specific, uncomfortable, actionable fact.
 
 Worth naming the risk up front so the grilling can confront it: in a
 single-user tool with no leaderboard and no external audience, an invented
 score can become noise you learn to ignore. The design needs a reason the
 number stays meaningful to *you*, or the honest answer may be a smaller
 subsystem than a full RPG levelling curve.
+
+### Settled since this ticket was written — [10 — Limits & allowances](../shipped/10-limits-and-allowances.md)
+
+Two new events to price, and one firewall widened:
+
+- **New earn source**: an Allowance period closing `met` — a day under the
+  calorie Cap, a month under the spend Cap, a week hitting the protein
+  Floor. Plus Allowance streak milestones, which mirror Habit ones.
+- **New loss source**: a **breach** (10 D9). The breach is **binary for
+  streak purposes**, but the **overshoot magnitude is recorded on the
+  period**, so this ticket *may* price it proportionally if it wants to —
+  that choice is deliberately left here, not made there.
+- **The shield firewall is now three-way**: Goals, Habits and Allowances
+  each keep their own pool (10 D10). An overdue Goal must not burn a Habit
+  shield, and a blown calorie day must not burn either.
+- Note the timing asymmetry when pricing: a breach *fires* mid-period but
+  the period's **verdict settles at close**. Award at close, or the ledger
+  can record a loss for a period that a shield then absorbs.

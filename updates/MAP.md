@@ -7,8 +7,9 @@ new backend & data model (replacing Google Sheets), the categorization
 scheme (tasks vs. long-standing to-dos vs. goals vs. habits/streaks), the
 streaks & urgency-countdown mechanics, the **daily limits/allowances gauge**
 (calories, discretionary spend, leisure time — "how much am I still allowed
-today"), the **XP/levelling progression economy**, the domain-specific views (Fitness,
-Financial, Professional, Daily) plus a main dashboard, the calendar/heatmap
+today"), the **XP/levelling progression economy**, the six Area views (Fitness,
+Financial, Work, Career, Personal, Leisure — settled by ticket 02) plus the
+Daily time view and a main dashboard, the calendar/heatmap
 completion view, the evolved notifications/motivational-nudge system, and
 the phased migration/cutover plan from Task_IQ — **including UI mockups for
 each view** as part of "done." Ready to hand off to implementation.
@@ -64,11 +65,76 @@ each view** as part of "done." Ready to hand off to implementation.
   reach Goals and Habits while preserving the source Item. The glossary form
   lives in [CONTEXT.md](../CONTEXT.md).
 
+- [02 — Categorization / life-domain taxonomy](./shipped/02-categorization-life-domain-taxonomy.md)
+  — Task_IQ's `Category` is **replaced**, not supplemented, by a single
+  axis renamed **`Area`** (the old name stays live on the Sheet through
+  cutover, so sharing it would be ambiguous). Six seeded Areas —
+  `Fitness, Financial, Work, Career, Personal, Leisure` — plus `Unsorted`,
+  which is a *state of not having decided*, machine-reachable only, so it
+  drains instead of becoming Task_IQ's `Other`. Two reframings did the
+  work: **a view is a saved question, an Area is stored data** (so wanting
+  many views implies nothing about the tag list), and **Daily is a time
+  view, not an area**. Exactly one required Area on every Item, Goal,
+  Habit and Limit; cross-area items reach a second view through their
+  **Goal link**, shown as *contributing* — no second tag. Areas and views
+  are **user-extensible from v1**, so Areas become seed data rather than a
+  code enum ([LVTM-0003](../docs/adr/0003-areas-are-extensible-seed-data.md))
+  and the classifier prompt is built at runtime and may abstain. Every
+  Ledger entry **stamps its Area** at award time, keeping per-area
+  progression open for 09. Migration maps seven old values by table and
+  re-classifies only `Other`.
+
+- [10 — Limits & allowances ("how much is left today")](./shipped/10-limits-and-allowances.md)
+  — The entity is **`Allowance`**, a fifth entity, *not* a merged
+  Habit — but streaks, best, shields and pause are shared one level down,
+  over a `met / failed / shielded / paused` **period outcome** sequence
+  ([LVTM-0004](../docs/adr/0004-period-outcomes-not-a-merged-entity.md)), so
+  ticket 01 is untouched. Every Allowance has a **direction** — a **Cap**
+  (stay under; abstinence is just `Cap 0`) or a **Floor** (reach it) —
+  because minimums like protein and sleep turned out to be real, which is
+  what broke the name "Limit". Its live gauge is **Remaining**, plus a
+  derived **Pace** on multi-day periods. **One** calendar-aligned period
+  (day/week/month), **no rollover** — so periods stay independent and a
+  backdated entry can't cascade. Consumption rows are **Entries**: their own
+  append-only records, never `Item`s, logged manually from both Telegram and
+  web, and **many-to-many with Allowances**, which buys sub-allowances
+  without nesting. A Cap **breach fires on crossing** (the gauge goes
+  negative and keeps counting) but the streak verdict settles at period
+  close; overshoot is recorded, the breach is binary. Shield pools are
+  **per-Allowance and strictly separate** from Habits'. Allowances link to
+  Goals M2M but do **not** move the progress percentage. Units are a real
+  code enum (`USD/KCAL/MINUTES/GRAMS/COUNT`). The glossary form lives in
+  [CONTEXT.md](../CONTEXT.md).
+
 ## Not yet specified
 
-- Exact per-view widget/interaction depth (specific dashboard metrics,
-  exact heatmap interactions) — graduates once
-  [02-web-ui-views-spec](../updates/backlog/05-web-ui-views-spec.md) resolves.
+- Whether a **user-built generic view can ever be promoted to a bespoke
+  one**. [02](./shipped/02-categorization-life-domain-taxonomy.md) D6 drew
+  a hard line between the six hand-designed pages and everything you
+  build; it's unclear whether that line should be permeable, and what it
+  would even mean to hand-design a page for an Area invented later.
+  Graduates once [11 — The six Area views](./backlog/11-area-views-spec.md)
+  shows how much of a bespoke page is genuinely bespoke.
+- Whether **Areas ever need nesting**. The list is flat and deliberately
+  so, but user-extensibility (02 D5) means it can grow — and a flat list
+  of fifteen navigates badly. Not worth deciding on speculation; revisit
+  only if the list actually gets long in use.
+- **How an Entry's target Allowances get resolved at capture.**
+  [10](./shipped/10-limits-and-allowances.md) D8 lets one Entry count
+  against several Allowances, and D4's unit enum means several can share a
+  unit — so "spent $12 on lunch" may be genuinely ambiguous between
+  `Frivolous` and `Takeaways`. Does the bot ask, guess and let you correct,
+  or hit every matching Allowance? Graduates once
+  [04 — Telegram bot evolution](./backlog/04-telegram-bot-evolution.md)
+  fixes the capture dialogue.
+- **Whether falling behind Pace earns a nudge.**
+  [10](./shipped/10-limits-and-allowances.md) D5 made Pace a derived display
+  figure and explicitly not breachable. Whether "$30 left and it's only the
+  8th" is *pushed* at you is a notification decision, not a modelling one —
+  and it lands on the same nudge budget as the D9 breach alert, which is the
+  first push here that fires at an unpredictable moment. Graduates once
+  [07 — Notifications](./backlog/07-notifications-motivational-nudges.md)
+  fixes the nudge surface.
 - Data-migration script mechanics (Sheets → new DB) — graduates once
   [03-backend-data-architecture](../updates/backlog/03-backend-data-architecture.md)
   resolves; will likely fold into the Migration & Phased Cutover ticket.
@@ -78,7 +144,9 @@ each view** as part of "done." Ready to hand off to implementation.
   Telegram bot as well as the web UI, and how loudly — graduates once
   [09 — Progression system](./backlog/09-progression-xp-levels.md) fixes the
   economy and [07 — Notifications](./backlog/07-notifications-motivational-nudges.md)
-  fixes the nudge surface.
+  fixes the nudge surface. Note 02 D10 widened this: per-**Area** XP
+  breakdowns are now possible too, so the question is what gets exposed,
+  not just where.
 - Whether Goal `current_value` is ever updated automatically (e.g. a
   finance number pulled from somewhere) or is always entered by hand —
   touches both the bot and the backend; revisit after

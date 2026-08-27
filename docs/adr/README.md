@@ -19,6 +19,8 @@ Two kinds of decision are indexed here:
 |----|----------|--------|
 | [LVTM-0001](./0001-derive-dont-store-counters.md) | Streaks, shields and XP are derived from append-only logs, never stored as mutable counters | [01 — Domain model](../../updates/shipped/01-domain-model-task-goal-habit.md) D1/D6/D13 |
 | [LVTM-0002](./0002-stable-ids-and-soft-delete.md) | Stable never-reused IDs and soft-delete only — re-adopted, but on new grounds | [01 — Domain model](../../updates/shipped/01-domain-model-task-goal-habit.md) D1/D14 |
+| [LVTM-0003](./0003-areas-are-extensible-seed-data.md) | Areas are user-extensible seed data, not a code enum — the fixed-enum rule is kept but validates against the live list | [02 — Categorization](../../updates/shipped/02-categorization-life-domain-taxonomy.md) D5 |
+| [LVTM-0004](./0004-period-outcomes-not-a-merged-entity.md) | Habit and Allowance stay separate entities; streaks and shields are shared one level down, over a `met / failed / shielded / paused` period-outcome sequence | [10 — Limits & allowances](../../updates/shipped/10-limits-and-allowances.md) D2 |
 
 ## Inherited from Task_IQ
 
