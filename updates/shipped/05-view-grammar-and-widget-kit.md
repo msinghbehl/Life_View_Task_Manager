@@ -403,16 +403,21 @@ through a `_live` view ([LVTM-0002](../../docs/adr/0002-stable-ids-and-soft-dele
   urgency ordering. Its `Unsorted`/`Unclassified` counts link to D6's
   `/inbox` — 12 owns their prominence, 05 owns where the tap lands.
 - **[06 — UI mockups](../backlog/06-ui-mockups.md)** — gains the component
-  inventory it needs to mock: seven widgets, four empty/failure states, the
-  bottom bar + hub, the Inbox, and the grouped sweep preview. D5 sharpens its
+  inventory it needs to mock: seven widgets (**eight** since
+  [13](./13-measured-goal-reading-log.md) D6 added `MeasureChart`), four
+  empty/failure states, the bottom bar + hub, the Inbox, and the grouped
+  sweep preview. D5 sharpens its
   own warning about a visual language that "hand-tunes six Area identities
   and breaks on the seventh" — the generic layout is now the *default* path
   rather than a fallback, so it must be designed first, with the bespoke six
   as departures from it.
-- **[13 — Measured Goals](../backlog/13-measured-goal-reading-log.md)** — if a
-  measured Goal gets a reading log, it needs a **chart** widget the kit does
-  not currently have. 13 owns whether the log exists; 05's kit takes the
-  eighth widget if it does.
+- **[13 — Measured Goals](./13-measured-goal-reading-log.md)** — ✅ resolved,
+  and **the kit is now eight**. 13 D1 landed on the reading log, so D6 added
+  **`MeasureChart`** under all three of this ticket's rules unchanged:
+  scope-bound (D3), its own endpoint (D9), its own `reason` for empty (D8).
+  The empty case turned out smaller than feared — a measured Goal's series
+  begins at `(start_date, start_value)`, so the *first* reading is already a
+  two-point line.
 - **[07 — Notifications](../backlog/07-notifications-motivational-nudges.md)** —
   D10 means every nudge can deep-link to the exact question it is about,
   since any state is a URL. A breach alert links to that gauge's Area view

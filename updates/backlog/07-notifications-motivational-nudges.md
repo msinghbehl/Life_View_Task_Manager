@@ -107,3 +107,23 @@ Also relevant: 05 D8 makes **unreachable a named state** ("you're off
 Tailscale"). A notification whose link lands on that screen is not broken —
 but it is worth knowing that a pushed link is reachable exactly when
 Tailscale is, whereas the Telegram text fallback (04 D7) always is.
+
+## Settled since this ticket was written — [13 — Measured Goals](../shipped/13-measured-goal-reading-log.md)
+
+13 hands this ticket **one new event and one widened old question**.
+
+- **Target reached** (13 D7) is a concrete event to price, and notably the
+  **first *win* nudge in the system** — everything TIQ-0003 contemplated, and
+  everything 10 D9 added, is a warning or a reminder. 13 deliberately did
+  *not* auto-close the Goal, on the grounds that the prompt **is** the
+  celebration; that makes the nudge load-bearing rather than decorative, and
+  it fires at an unpredictable moment, like the breach alert.
+- **There are now two Paces.** The map's open question — *does falling behind
+  Pace earn a nudge?* — was written about **Allowance** Pace. 13 D4 added
+  **Goal** Pace (`(target − current) ÷ weeks left`, Dated Goals only), which
+  has the same informational-never-breachable character. Decide them together
+  or decide them differently, but do not answer one and leave the other
+  implied.
+- **Measured Goals never streak** (13 D5), so there is no new streak-loss
+  nudge here. If a weigh-in cadence wants nudging, it is a **Habit** linked to
+  the Goal, and it uses the Habit nudges this ticket already owns.

@@ -79,7 +79,10 @@ bot never offers it as a choice; it only ever falls back to it.
 The same boundary sets write timing (04 D10):
 
 - **New rows land immediately** — `Item`, `Entry`, `Completion`,
-  `GoalProgress` — each with a receipt stating the resulting figure.
+  `Reading` — each with a receipt stating the resulting figure.
+  (04 called this last one `GoalProgress`; renamed by
+  [13](../../updates/shipped/13-measured-goal-reading-log.md) D8 to match the
+  entity and clear a clash with the widget of that name.)
 - **Operations naming an existing id wait for a ✅ Run tap** — `done`,
   `delete`, `void`, `promote`, `extend`, the edit verbs.
 

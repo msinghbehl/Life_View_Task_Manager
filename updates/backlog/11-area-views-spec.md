@@ -142,3 +142,29 @@ from a gauge, not a widget.
   sections still reads as designed.
 - **Four empty states exist** (05 D8) and are shared. Do not invent per-Area
   empty copy beyond the `empty` reason's message.
+
+## Settled since this ticket was written — [13 — Measured Goals](../shipped/13-measured-goal-reading-log.md)
+
+**Fitness now has a candidate answer to 05's sharpened question** — *what does
+a hand-written page do that the generic layout pointed at Fitness does not?*
+
+13 D6 added an eighth widget, **`MeasureChart`**, and a weight chart with a
+Pace line is the most obviously Fitness-shaped thing in the kit. But it is
+scope-bound like everything else (05 D3), so the generic layout renders it
+too, for any Area holding a measured Goal. That is precisely the test this
+ticket exists to apply: if "Fitness gets a weight chart" is the whole
+argument for a bespoke page, there is no argument — the generic layout
+already does it. A bespoke page has to earn itself on *arrangement and
+emphasis*, not on inventory.
+
+Two smaller inheritances:
+
+- The **Remaining gauge** is no longer the only quantitative widget competing
+  for the top of Fitness. Calories (a Cap) and body weight (a measured Goal)
+  are different mechanisms — 13 D3 kept **Entry** and **Reading** as separate
+  entities — but they will sit next to each other and must not read as the
+  same kind of number.
+- A weigh-in **cadence** is a Habit linked to the Goal (13 D5), not a
+  property of the Goal. So Fitness may show one Goal, one chart *and* a
+  streak panel that all concern body weight, from three different entities.
+  Worth checking that reads as one story rather than three widgets.

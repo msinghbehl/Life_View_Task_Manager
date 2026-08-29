@@ -474,7 +474,10 @@ conventions with no use here, and a second runtime on the box.
 ### Graduated fog
 
 - **Whether a measured Goal gets an append-only reading log** — new ticket
-  [13](../backlog/13-measured-goal-reading-log.md). Surfaced by a weight
+  [13](./13-measured-goal-reading-log.md), since ✅ resolved: **yes**, and
+  `current_value` was removed
+  ([LVTM-0011](../../docs/adr/0011-measured-goals-fold-a-reading-log.md)),
+  which closes the last hole in D8's *nothing derived is stored*. Surfaced by a weight
   tracker: ticket 10 built Entries to **add up** (`Remaining = bound −
   Σ Entries`), which is true of dollars, calories and minutes and **false
   of weight** — you weigh 200, then 197.5; each reading *replaces* the

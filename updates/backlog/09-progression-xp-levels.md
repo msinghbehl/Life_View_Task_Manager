@@ -97,3 +97,23 @@ Two new events to price, and one firewall widened:
 - **Per-Area XP is available cheaply** — every Ledger row already stamps
   its Area (02 D10), and folding by Area is the same query with a
   `GROUP BY`.
+
+## Settled since this ticket was written — [13 — Measured Goals](../shipped/13-measured-goal-reading-log.md)
+
+13 created a **Reading** entity and deliberately left its economy open, so
+this ticket inherits two questions:
+
+- **Does logging a Reading earn XP?**
+- **Is hitting a measured target a Ledger event?**
+
+13 D5's reasoning is a warning worth weighing before answering. It refused to
+streak a measured Goal because streaks reward *behaviour* and body weight is
+an *outcome* — spending a shield on physiology is incoherent, and streaking a
+±2 lb water swing trains you to weigh in at flattering moments. The same
+argument transfers: rewarding the **reading** rewards logging, while
+rewarding the **movement** rewards your metabolism, and only one of those is
+a thing you did.
+
+Note also that a Reading is not an Entry (**LVTM-0011**), so whatever the
+Ledger does for Entries does not automatically apply here — it is a separate
+pricing decision, not an inherited one.

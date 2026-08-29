@@ -55,7 +55,7 @@ like the user's reality, not more.
 
 - **Amount-plus-unit is one shared value type.** It is used by Allowance
   bounds, Entry amounts **and** Goal target/current values, so a measured
-  Goal (see [13](../../updates/backlog/13-measured-goal-reading-log.md)) is
+  Goal (see [13](../../updates/shipped/13-measured-goal-reading-log.md)) is
   precision-safe by the same rule. Do not invent a second amount
   representation for Goals.
 - **Changing a unit's scale later means multiplying every stored row.**

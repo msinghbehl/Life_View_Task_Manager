@@ -93,6 +93,46 @@ _Avoid_: reschedule, push back
 How many times a Goal has been extended. Permanent and displayed on the
 Goal forever.
 
+**Measured Goal**:
+A Goal carrying a numeric measure — a `start_value`, a `target_value`, a
+**Unit** and a **measure kind**. This is the top rung of the progress
+ladder; a Goal without one falls through to the share of its linked Tasks
+that are Done, and then to plain Active/Achieved. It stores **no current
+value**: that is folded from its **Readings** on every read
+(**LVTM-0011**).
+_Avoid_: numeric goal, quantified goal, tracker
+
+**Measure kind**:
+Whether a **Measured Goal**'s Readings add up or replace one another —
+`sum` or `level`. Dollars saved and pages read are sums; body weight,
+salary and a rep max are levels, where each reading supersedes the last and
+adding them up is nonsense. The distinction is a **fold**, not a kind of
+Goal: both produce a `current`, and one progress formula reads it.
+
+Deliberately *not* inferable from the **Unit** — `USD` is a sum for money
+saved and a level for net worth, `COUNT` a sum for pages and a level for a
+rep max. Also deliberately not the same thing as an **Allowance**'s
+**direction**: a bound is compared against, so `Cap`/`Floor` is real
+data, whereas a target is interpolated toward, so ascending vs descending
+falls out of the arithmetic's sign and needs no field.
+_Avoid_: measure type, goal type, aggregation
+
+**Reading**:
+One append-only row on a **Measured Goal**: amount, date, optional note.
+Carries **no unit of its own** — it inherits the Goal's, because it names
+**exactly one** Goal and a second copy could only ever disagree. Voidable
+like an **Entry**, never hard-deleted.
+
+Deliberately **not an Entry**, despite the identical shape: an Entry is
+*period-scoped*, driving **Remaining** against a bound inside a day, week or
+month, while a Reading is *goal-lifetime-scoped*, driving a percentage
+toward a target date with no periods at all. The same split that kept
+**Habit** and **Allowance** apart (**LVTM-0004**). One event that is
+genuinely both — "$500 into savings" — is captured as two operations from
+one message, never derived one from the other.
+_Avoid_: measurement, datapoint, weigh-in (that is the **Habit**), progress
+entry
+
 **Habit**:
 A recurring commitment tracked by consecutive completions, with its own
 entity and its own completion log. Its **schedule** is either a set of
@@ -195,11 +235,22 @@ both ways — remaining allowance for a Cap, remaining to reach for a Floor.
 Goes **negative and keeps counting** once a Cap is breached.
 
 **Pace**:
-A derived second line on Allowances whose period is longer than a day:
-`Remaining ÷ days left`, i.e. today's share. Purely informational — never
-breachable, never streak-affecting — and absent on daily Allowances, where
-elapsed hours are noise. It exists because "$30 left" and "$30 left, and
-it's only the 8th" are different signals.
+A derived second line saying what today's — or this week's — share is.
+Purely informational everywhere it appears: never breachable, never
+streak-affecting. It exists because "$30 left" and "$30 left, and it's only
+the 8th" are different signals.
+
+Two forms, same idea. On an **Allowance** whose period is longer than a day
+it is `Remaining ÷ days left`, and it is absent on daily Allowances, where
+elapsed hours are noise. On a **measured Goal** it is the *required rate*,
+`(target_value − current) ÷ weeks left` — per week rather than per day,
+because a Goal runs in weeks-to-months and "0.36 lbs today" is noise of the
+same kind. Dated Goals only: an Open-ended Goal has no time left to divide
+by, and needs none, because a **Review** is already its reckoning.
+
+Goal Pace is deliberately derived rather than stored, and that is what makes
+it honest — "about 2.5 lbs a week" was only ever true on day one, whereas a
+folded Pace **steepens when you fall behind**.
 
 **Entry**:
 One append-only consumption row on an Allowance: amount, unit, date,
@@ -236,7 +287,7 @@ float drift would accumulate onto the number the product exists to show
 you.
 
 **Amount-plus-unit is one shared value type**, carried by Allowance bounds,
-Entry amounts *and* Goal target/current values alike.
+Entry amounts *and* Goal target/start values alike.
 
 `GRAMS` is deliberately kept alongside US units: a US nutrition label lists
 protein and fiber in grams, so it *is* the native unit here.
@@ -311,9 +362,10 @@ _Avoid_: filter, context, selection
 One self-resolving component on a view. It carries its own
 `{type, status, window, sort}` and asks its **scope** for everything
 matching — "every Allowance in this Area" — rather than being told which
-rows to show. Seven exist: `FilteredList`, `RemainingGauge`, `StreakPanel`
+rows to show. Eight exist: `FilteredList`, `RemainingGauge`, `StreakPanel`
 (one component for Habits *and* Allowances, since both streak over **period
-outcomes**), `GoalProgress`, `Heatmap`, `ProgressionBadge` and `QueueCount`.
+outcomes**), `GoalProgress`, `MeasureChart`, `Heatmap`, `ProgressionBadge`
+and `QueueCount`.
 Logging an **Entry** is a sheet raised from a gauge, not a widget of its own,
 because backdating and correction need a form.
 _Avoid_: card, tile, module, block
@@ -364,7 +416,7 @@ completion log's *domain truth*.
 One write the classifier proposes from a single message. A message yields a
 *list* of them, freely mixed — "gym done, $12 on lunch, call the dentist
 friday" is a **Completion**, an **Entry** and an **Item** at once. The five
-kinds are `Item`, `Entry`, `Completion`, `GoalProgress` and an action on an
+kinds are `Item`, `Entry`, `Completion`, `Reading` and an action on an
 existing row. Operations creating new rows land immediately; operations
 naming an existing id wait for a confirming tap (**LVTM-0009**).
 _Avoid_: command, intent, action (for the whole set — `action` means
@@ -415,6 +467,13 @@ the same thing in both bots during cutover.
   if it has one, else the share of its linked Tasks that are Done, else
   simply Active/Achieved. **Habit** and **Allowance** adherence do *not*
   feed the percentage — they are linked to a Goal to show what serves it
+- A **measured Goal** owns many **Readings** and stores no current value at
+  all. Its `current` is a fold — the **latest** live Reading for a `level`,
+  `start_value + Σ` for a `sum` — and progress is
+  `(current − start_value) / (target_value − start_value)`, one formula for
+  ascending and descending alike (**LVTM-0011**). A **Reading** names
+  **exactly one** Goal, unlike an **Entry**, which may name several
+  **Allowances**: the M2M exists for containment, and Goals have none
 - A **Habit** owns many **Completions**; its **Streak** and **Shields** are
   both derived from them plus its schedule
 - An **Allowance** owns many **Entries**, and one **Entry** may count fully
@@ -522,10 +581,40 @@ the same thing in both bots during cutover.
 - **"Sums" and "levels" were treated as one kind of number.** Ticket 10
   built **Entries** to add up, which is true of dollars, calories and
   minutes — and false of body weight, where each reading *replaces* the
-  last and summing weigh-ins is nonsense. **Unresolved**, and owned by
-  [13 — Measured Goals](./updates/backlog/13-measured-goal-reading-log.md).
-  A Goal's `current_value` is already a level; nobody had noticed, because
-  no example needed one until a weight tracker.
+  last and summing weigh-ins is nonsense. Resolved by
+  [13](./updates/shipped/13-measured-goal-reading-log.md) as **two folds
+  onto one number, not two kinds of Goal** (**LVTM-0011**): both produce a
+  `current`, and a single formula reads progress off it. The distinction
+  needed a name — **measure kind** — but not a second subsystem.
+
+- **A Goal's `current_value` was a stored derived number, and nobody
+  noticed** — because no example needed a *level* until a weight tracker,
+  and a sum could be read as a running total. Resolved by
+  [13](./updates/shipped/13-measured-goal-reading-log.md) D1: the column is
+  **removed** in favour of an append-only **Reading** log. It was the last
+  thing in the schema violating **LVTM-0006**, and the only column where
+  writing a new fact *destroyed* the old one — a hard delete wearing an
+  `UPDATE`, in a repo whose rule is that nothing is hard-deleted.
+
+- **01 D3's progress formula was simply wrong for a level.**
+  `current_value / target_value` reports a 197.5 lb weigh-in against a 180 lb
+  target as **110% complete** while you are still 17.5 lbs away. Not an
+  ambiguity but a live bug in a shipped decision, found by
+  [13](./updates/shipped/13-measured-goal-reading-log.md) on the way in and
+  fixed there by adding `start_value`:
+  `(current − start_value) / (target_value − start_value)`, which also makes
+  ascending and descending Goals one formula. The *ladder* D3 established is
+  untouched.
+
+- **`GoalProgress` named two different things.** 04 D11 used it for the
+  bot's capture operation, and 05's widget kit for the component that renders
+  a Goal — a collision that only became visible when
+  [13](./updates/shipped/13-measured-goal-reading-log.md) D6 parked a second
+  chart component (`MeasureChart`) beside the widget. Resolved by renaming
+  **the operation** to `Reading`, which also restores the pattern in 04's
+  list (`Item`, `Entry`, `Completion`, `Reading` — all entity names; the odd
+  one out was odd only because the entity did not exist yet). The widget
+  keeps its name; no mechanism changed.
 
 - **"Area views vs time views" read as two kinds of object** — 02 listed
   them as a split in what a view *is*. Resolved as **one grammar with a

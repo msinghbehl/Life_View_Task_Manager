@@ -50,7 +50,7 @@ Item      { id, type: Task|Idea|Note, title, category, priority,
             due_date?, due_time?, status, created_at }
 Goal      { id, title, category, kind: Dated|OpenEnded,
             start_date, target_date?, review_interval?, next_review_date?,
-            target_value?, current_value?, unit?,
+            target_value?, current_value?, unit?,   # see note below
             status, slip_count, previous_target_dates[] }
 Habit     { id, title, category, schedule_kind, weekdays[]|per_week_target,
             state: Active|Paused, best_streak }
@@ -58,6 +58,18 @@ HabitLog  { habit_id, date }                     # domain truth
 GoalLink  { goal_id, entity_type, entity_id }    # many-to-many
 Ledger    { ts, source_type, source_id, event, xp_delta }   # economy truth
 ```
+
+> **Amended by [13 — Measured Goals](./13-measured-goal-reading-log.md) D1/D2.**
+> `Goal.current_value` is **removed**: a measured Goal owns an append-only
+> `Reading` log and its current value is folded from it
+> ([LVTM-0011](../../docs/adr/0011-measured-goals-fold-a-reading-log.md)). Two
+> fields join it — `start_value` and `measure_kind: sum | level`. Read the
+> Goal row as:
+>
+> ```
+> Goal     { …, target_value?, start_value?, unit?, measure_kind? }
+> Reading  { id, goal_id, amount, date, note?, created_at, deleted_at? }
+> ```
 
 **D2 — "Long-standing to-do" is not a stored type.** It is an Open Task
 with no due date. Task_IQ already splits on *commitment* (Task = will do,
@@ -87,7 +99,7 @@ Note = just know* survives intact.
 measure:
 
 ```
-if target_value:      current_value / target_value
+if target_value:      current_value / target_value      # ← wrong; see below
 elif linked Tasks:    done / total
 else:                 binary (Active / Achieved)
 ```
@@ -97,6 +109,25 @@ covers "Get promoted by EOY"; the floor covers "Run a half marathon".
 Rejected milestones-only (forces fake milestones onto numeric goals) and a
 declared measure type (three progress subsystems plus a setup choice every
 time).
+
+> **The top rung was a live bug, fixed by
+> [13](./13-measured-goal-reading-log.md) D2.** `current_value / target_value`
+> reports a 197.5 lb weigh-in against a 180 lb target as **110% complete**
+> while you are still 17.5 lbs away — it assumes progress runs upward from
+> zero. Adding a `start_value` fixes it and makes ascending and descending
+> Goals one formula:
+>
+> ```
+> if target_value:      (current − start_value) / (target_value − start_value)
+> elif linked Tasks:    done / total
+> else:                 binary (Active / Achieved)
+> ```
+>
+> **The ladder itself is untouched**, and so is this decision's rejection of a
+> declared measure *type*: 13's `measure_kind` is one boolean *inside* the top
+> rung selecting a fold (`sum` or `level`), not a fourth rung and not a choice
+> about which rung applies. `current` is folded from the Reading log, never
+> stored.
 
 **D4 — Tasks and Habits link to Goals many-to-many** via a join table.
 *(User overrode the recommended single nullable parent.)* Rationale

@@ -13,15 +13,15 @@ The live decision map for this evolution is [updates/MAP.md](./updates/MAP.md)
 (built with the `/wayfinder` skill). Read it before picking up any ticket.
 
 ## Status
-Pre-implementation. Six map tickets have resolved — domain model (01),
+Pre-implementation. Seven map tickets have resolved — domain model (01),
 categorization (02), limits & allowances (10), backend & data
-architecture (03), Telegram bot evolution (04) and view grammar (05) —
-producing ten ADRs, a settled stack, a settled capture surface and a settled
-view grammar. Still open: UI mockups (06), notifications (07), migration
-(08), progression (09), area views (11), dashboard & heatmap (12),
-measured-Goal reading log (13). `CONTEXT.md` and `docs/adr/` fill in as
-those resolve; `PLAN.md` gets written once the UI and migration tickets
-land.
+architecture (03), Telegram bot evolution (04), view grammar (05) and
+measured Goals (13) — producing eleven ADRs, a settled stack, a settled
+capture surface, a settled view grammar and a settled measure model. Still
+open: UI mockups (06), notifications (07), migration (08), progression (09),
+area views (11), dashboard & heatmap (12). `CONTEXT.md` and `docs/adr/` fill
+in as those resolve; `PLAN.md` gets written once the UI and migration
+tickets land.
 
 ## Stack — settled by [03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md)
 - **Host**: one small always-on Linux VPS (~$4–5/mo). The Mac is dev-only.
@@ -54,10 +54,12 @@ land.
 
 ## Conventions
 - Secrets only in `.env` (gitignored); never hardcode. Validate at startup.
-- **Never store a derived number.** Streaks, shields, `Remaining`, `Pace`
-  and XP totals are folded from append-only logs on every read
-  ([LVTM-0006](./docs/adr/0006-nothing-derived-is-stored.md)). `best_streak`
-  is the only stored exception.
+- **Never store a derived number.** Streaks, shields, `Remaining`, `Pace`,
+  XP totals **and a measured Goal's current value** are folded from
+  append-only logs on every read
+  ([LVTM-0006](./docs/adr/0006-nothing-derived-is-stored.md),
+  [LVTM-0011](./docs/adr/0011-measured-goals-fold-a-reading-log.md)).
+  `best_streak` is the only stored exception.
 - **Never put a float in an amount.** Amounts are integer counts of the
   unit's smallest increment — $12.00 is `1200`, 2.5 lbs is `25`
   ([LVTM-0007](./docs/adr/0007-amounts-are-scaled-integers.md)).
@@ -82,6 +84,15 @@ land.
   widget list, no widget order, no ids. Widgets resolve themselves from the
   scope. If something wants a column on `views`, it almost certainly belongs
   on the entity row instead; that is where `pinned` went.
+- **A measured Goal folds a `Reading` log; `sum` and `level` are folds, not
+  kinds** ([LVTM-0011](./docs/adr/0011-measured-goals-fold-a-reading-log.md)).
+  Progress is `(current − start_value) / (target_value − start_value)` for
+  both, so descending Goals need no direction field. A **Reading** is not an
+  **Entry** — an Entry is period-scoped and may name several Allowances, a
+  Reading is goal-lifetime-scoped and names exactly one Goal, carrying no
+  unit of its own. Never derive one from the other; the bot emits both from
+  one message instead. Measured Goals never streak — that is a linked
+  **Habit** — and never auto-close on reaching target.
 - **Never give `Unsorted` a route.** Triage lives at `/inbox`, outside the
   view grammar. A scope value for `Unsorted` would hand it a hub row and a
   permanent identity — how Task_IQ's `Other` became a junk drawer.

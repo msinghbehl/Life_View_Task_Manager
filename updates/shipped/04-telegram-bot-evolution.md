@@ -118,7 +118,7 @@ of this ticket is generalising two proven mechanisms, not inventing.
 
 `Classification(items, actions)` generalises to a **flat list of typed
 operations**. One message can produce any mix of `Item`, `Entry`,
-`Completion`, `GoalProgress` and lifecycle/edit actions:
+`Completion`, `Reading` and lifecycle/edit actions:
 
 ```
 "gym done, $12 on lunch, call the dentist friday"
@@ -362,7 +362,7 @@ before it ever reaches D8's retry button.
 
 | Lands immediately, with a receipt | Waits for ✅ Run |
 |---|---|
-| `Item` · `Entry` · `Completion` · `GoalProgress` | `done` · `delete` · `void` · `promote` · `extend` · edit verbs |
+| `Item` · `Entry` · `Completion` · `Reading` | `done` · `delete` · `void` · `promote` · `extend` · edit verbs |
 
 This generalises Task_IQ's existing split rather than replacing it.
 [`capture.py:75`](../../../Task_IQ/capture.py#L75) already stores new
@@ -386,14 +386,21 @@ action hardest, which is backwards.
 
 #### D11 — A Goal-progress op ships, deliberately fold-agnostic
 
+> **Renamed by [13](./13-measured-goal-reading-log.md) D8: this operation is
+> `Reading`, not `GoalProgress`.** The mechanism below is confirmed unchanged
+> — 13 verified it against the fold it landed on — but the name collided with
+> the `GoalProgress` *widget* in 05's kit, and 13 added a second chart
+> component beside it. `Reading` is now the entity name too, which restores
+> the pattern in the operation list above.
+
 The bot records `amount + unit + target Goal`. Whether that log **sums**
 (pages read) or **replaces** (weigh-ins) is a property of the Goal and
-remains [13](../backlog/13-measured-goal-reading-log.md)'s call — the bot never
+remains [13](./13-measured-goal-reading-log.md)'s call — the bot never
 needs to know.
 
 The seam is free because `CONTEXT.md` already establishes that
 *amount-plus-unit is one shared value type, carried by Allowance bounds,
-Entry amounts and Goal target/current values alike*. The bot's extraction
+Entry amounts and Goal target/start values alike*. The bot's extraction
 job is **identical** whether the target is an Allowance or a Goal: parse a
 decimal, resolve a unit, scale to an integer per
 [LVTM-0007](../../docs/adr/0007-amounts-are-scaled-integers.md).
@@ -513,9 +520,11 @@ consequence of a runtime-built prompt.
 - **[12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md)** — gains a
   second drainable queue to surface: **unclassified** rows (D8) alongside
   `Unsorted` (02 D7).
-- **[13 — Measured Goals](../backlog/13-measured-goal-reading-log.md)** — D11
-  hands it a capture shape that is deliberately fold-agnostic. 13 decides
-  sums-vs-levels; whatever it decides, the bot's op does not change.
+- **[13 — Measured Goals](./13-measured-goal-reading-log.md)** — ✅ resolved.
+  D11's bet paid: 13 landed on an append-only **Reading** log with a
+  `sum | level` fold, and **the bot's operation did not change** — same
+  `amount + unit + target Goal`, one target, fold still on the Goal. The
+  only edit is D8's rename of the op to `Reading`.
 - **[05 — View grammar](../shipped/05-view-grammar-and-widget-kit.md)** — D7 keeps
   streaks/goals/XP rendering out of Telegram, so 05 stays the single place
   those are designed. The one exception is the `Remaining` figure, which

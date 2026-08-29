@@ -173,3 +173,18 @@ success rather than hiding.
 - **One endpoint per widget type** (05 D9) — a dashboard drawing from every
   Area is N parallel requests, not one fat call. Worth knowing when deciding
   how much converges on one screen.
+
+## Settled since this ticket was written — [13 — Measured Goals](../shipped/13-measured-goal-reading-log.md)
+
+- **One more widget competes for dashboard space.** 13 D6 made the kit eight
+  with **`MeasureChart`**, and a chart is physically larger than every other
+  widget in the kit — it is the first one that cannot shrink to a row. That
+  sharpens this ticket's own "how many gauges before the dashboard is
+  wallpaper" question rather than adding a new one; the mechanism to spend is
+  still `pinned` plus urgency ordering (05 D3).
+- **A second `Pace` exists** (13 D4), on Dated measured Goals. If the
+  dashboard surfaces Allowance Pace, decide whether Goal Pace joins it or
+  stays on the Goal.
+- **Nothing new lands on the heatmap.** Measured Goals do not streak (13 D5)
+  and have no period outcomes, so there is no per-day mark to draw. A
+  weigh-in cadence appears on the heatmap only as the **Habit** it is.

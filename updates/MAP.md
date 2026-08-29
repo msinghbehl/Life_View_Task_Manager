@@ -197,6 +197,39 @@ each view** as part of "done." Ready to hand off to implementation.
   across four (**empty-and-complete is a win**, and unreachable must name
   **Tailscale**, since behind LVTM-0005 that is routine rather than a crash).
 
+- [13 — Measured Goals: levels vs. sums, and the reading log](./shipped/13-measured-goal-reading-log.md)
+  — The ticket priced an append-only reading log against the chart widget it
+  drags in. The answer came from a cheaper direction: **`current_value` was
+  the one column in this schema where writing a new fact destroyed the old
+  one** — a hard delete wearing an `UPDATE`, in a repo whose rule is that
+  nothing is hard-deleted. So the log is justified whether or not a chart
+  ever ships, which is what let the chart become a separable call
+  ([LVTM-0011](../docs/adr/0011-measured-goals-fold-a-reading-log.md)). The
+  reframing that did the rest: **`sum` and `level` are two folds onto one
+  number, not two kinds of Goal** — both produce a `current`, and adding a
+  **`start_value`** makes one formula,
+  `(current − start)/(target − start)`, cover ascending and descending
+  alike with no direction field, unlike **Allowance**, where a *compared*
+  bound made `Cap`/`Floor` real data. That repair mattered beyond this
+  ticket: **01 D3's formula was a live bug**, reporting a 197.5 lb weigh-in
+  against a 180 lb target as 110% complete. A **Reading** stays its own
+  entity beside **Entry** on LVTM-0004's test — an Entry is *period-scoped*,
+  a Reading *goal-lifetime-scoped* — and names **exactly one** Goal, since
+  the Entry M2M exists for containment and Goals have none. "$500 into
+  savings" is genuinely both, and is captured as two operations from one
+  message rather than derived either way. Two things were refused for the
+  same reason: **the required rate is a derived Pace** (per week, Dated
+  Goals only), not a Floor Allowance that would double-log or store derived
+  state; and **measured Goals never streak**, because a Shield would forgive
+  physiology and a ±2 lb water swing would decide a streak — wanting one
+  means a **Habit** linked to the Goal, which was already free. The kit
+  grows to **eight** with `MeasureChart`, under all three of 05's rules
+  unchanged. Hitting the target **prompts, never auto-closes** — the prompt
+  is the celebration, and status is the one thing here that mutates rather
+  than appends. Finally, 04 D11's mechanism was checked and **holds
+  unchanged**; only its *name* moved, since `GoalProgress` was also a
+  widget.
+
 ## Not yet specified
 
 - Whether a **user-built generic view can ever be promoted to a bespoke
@@ -210,17 +243,24 @@ each view** as part of "done." Ready to hand off to implementation.
   generic layout already render gauges, streaks, goals and lists unprompted.
   Graduates once [11 — The six Area views](./backlog/11-area-views-spec.md)
   answers what a hand-written Fitness page does that the generic layout
-  pointed at Fitness does not.
+  pointed at Fitness does not. [13](./shipped/13-measured-goal-reading-log.md)
+  D6 made that question concrete rather than abstract: `MeasureChart` is the
+  most Fitness-shaped widget in the kit, and it is scope-bound like all the
+  rest — so the generic layout already renders it, and a bespoke page has to
+  earn itself on arrangement, not inventory.
 - Whether **Areas ever need nesting**. The list is flat and deliberately
   so, but user-extensibility (02 D5) means it can grow — and a flat list
   of fifteen navigates badly. Not worth deciding on speculation; revisit
   only if the list actually gets long in use.
-- **Whether falling behind Pace earns a nudge.**
-  [10](./shipped/10-limits-and-allowances.md) D5 made Pace a derived display
-  figure and explicitly not breachable. Whether "$30 left and it's only the
-  8th" is *pushed* at you is a notification decision, not a modelling one —
-  and it lands on the same nudge budget as the D9 breach alert, which is the
-  first push here that fires at an unpredictable moment. Graduates once
+- **Whether falling behind Pace earns a nudge — now for *two* Paces.**
+  [10](./shipped/10-limits-and-allowances.md) D5 made Allowance Pace a
+  derived display figure and explicitly not breachable;
+  [13](./shipped/13-measured-goal-reading-log.md) D4 added **Goal Pace**
+  with the same character. Whether "$30 left and it's only the 8th" — or
+  "you need 3.1 lbs a week now" — is *pushed* at you is a notification
+  decision, not a modelling one, and it lands on the same nudge budget as
+  10 D9's breach alert and 13 D7's **target-reached** prompt, which is the
+  system's first *win* nudge rather than a warning. Graduates once
   [07 — Notifications](./backlog/07-notifications-motivational-nudges.md)
   fixes the nudge surface.
 - Whether/how the Task_IQ repo itself is archived or kept after full
@@ -235,6 +275,16 @@ each view** as part of "done." Ready to hand off to implementation.
   standing default to argue against: streaks, Goals and XP are **web-only**
   in Telegram, because every text read duplicates a view 05/11/12 are
   designing and the two then drift.
+- **Whether a Reading earns XP, and whether hitting a measured target is a
+  Ledger event.** [13](./shipped/13-measured-goal-reading-log.md) created the
+  **Reading** entity and deliberately left its economy alone. A Reading is
+  *not* an Entry ([LVTM-0011](../docs/adr/0011-measured-goals-fold-a-reading-log.md)),
+  so whatever the Ledger does for Entries does not carry over by default.
+  13 D5's reasoning is the live tension: rewarding the *reading* rewards
+  logging, rewarding the *movement* rewards your metabolism, and only one of
+  those is something you did. Graduates once
+  [09 — Progression](./backlog/09-progression-xp-levels.md) fixes the economy.
+
 - **Offline viewing.** The Google Sheets app cached offline; a web app
   behind Tailscale does not. With no signal or Tailscale off, nothing is
   viewable — Telegram *capture* still queues, so nothing is lost, but this

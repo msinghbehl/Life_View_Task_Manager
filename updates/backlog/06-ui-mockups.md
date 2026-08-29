@@ -100,10 +100,12 @@ mock and sharpens this ticket's own warning.
 
 ### The inventory
 
-- **Seven widgets** — `FilteredList`, `RemainingGauge` (Cap *and* Floor, four
+- **Eight widgets** — `FilteredList`, `RemainingGauge` (Cap *and* Floor, four
   states: under, at, breached-and-still-counting, shielded-with-overshoot-shown;
   Pace line only on multi-day periods), `StreakPanel`, `GoalProgress`,
-  `Heatmap` (Sunday-first), `ProgressionBadge`, `QueueCount`.
+  `MeasureChart` (added by [13](../shipped/13-measured-goal-reading-log.md) D6
+  — see the section at the foot of this ticket), `Heatmap` (Sunday-first),
+  `ProgressionBadge`, `QueueCount`.
 - **A `LogEntry` sheet** raised from a gauge — supports backdating and
   correction (10 D7), so it is a form, not a tile.
 - **Bottom bar + Areas hub** (05 D4), with pinned Areas floated.
@@ -136,3 +138,25 @@ the ticket set out to avoid.
   still look designed?
 - **The drained Inbox.** It is the state you should see most often, and it is
   a success. It should not look like a page that failed to load.
+
+## Settled since this ticket was written — [13 — Measured Goals](../shipped/13-measured-goal-reading-log.md)
+
+**The component inventory above is now eight, not seven.** 13 D6 added
+**`MeasureChart`** — the only widget in the kit that plots a series, and
+therefore the only one whose states differ *visually* rather than only in
+copy. Three things are its job to draw, and none of them exist elsewhere:
+
+- **The Pace line** (13 D4) — where you would need to be, on a Dated Goal.
+  Two series on one chart, and the more important one is the *fainter* one.
+- **A clamped bar with an unclamped number** (13 D7). Progress may exceed
+  100%: losing 25 lbs against a 20 lb target is a fact worth showing, and the
+  bar cannot show it.
+- **The near-empty state**, which is smaller than 05 D8 implied. A measured
+  Goal's series begins at `(start_date, start_value)`, so the *first* reading
+  already draws a two-point line. Genuine emptiness is only "no readings at
+  all" on a Goal created this morning — empty-and-correct, never broken.
+
+Also worth mocking: **reaching the target is a prompt, not a state change**
+(13 D7). "You hit 180 — mark it Achieved?" is the celebration moment in this
+product, and it is the one screen where getting the tone right matters more
+than getting the density right.
