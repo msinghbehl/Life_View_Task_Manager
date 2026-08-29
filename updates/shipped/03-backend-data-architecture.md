@@ -459,7 +459,7 @@ conventions with no use here, and a second runtime on the box.
   collides. The Sheet's **`Calendar Event ID` column now maps to nothing**
   (D9). And the cutover needs the D10 backup running *before* the first
   write, not after.
-- **[05](../backlog/05-view-grammar-and-widget-kit.md),
+- **[05](../shipped/05-view-grammar-and-widget-kit.md),
   [06](../backlog/06-ui-mockups.md),
   [11](../backlog/11-area-views-spec.md),
   [12](../backlog/12-dashboard-and-heatmap.md)** — all bound by D11's

@@ -13,7 +13,8 @@ Filled in as wayfinder tickets resolve. Current sources:
 [02 — Categorization](./updates/shipped/02-categorization-life-domain-taxonomy.md),
 [10 — Limits & allowances](./updates/shipped/10-limits-and-allowances.md),
 [03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md),
-[04 — Telegram bot evolution](./updates/shipped/04-telegram-bot-evolution.md).
+[04 — Telegram bot evolution](./updates/shipped/04-telegram-bot-evolution.md),
+[05 — View grammar & widget kit](./updates/shipped/05-view-grammar-and-widget-kit.md).
 
 ## Language
 
@@ -281,12 +282,65 @@ _Avoid_: other, uncategorized, misc
 
 **View**:
 A saved question over stored data — *not* a stored value. Nothing is ever
-tagged with a view's name. Two kinds by what they ask:
-**area views** (everything in one Area) and **time views** (Daily, the
-dashboard — today's work and Open Loops drawn from *every* Area). Two
-kinds by how they're built: six **bespoke** pages with Area-specific
-widgets, and **generic** views you compose yourself.
+tagged with a view's name. Mechanically a view is a **scope** plus the
+**widgets** that read it, and it stores *nothing else* — no widget list, no
+widget order, no ids (**LVTM-0010**).
+
+Two kinds by what they ask, which turned out to be **one grammar with a
+different axis pinned**: an **area view** fixes `areas` and lets each widget
+choose its time; a **time view** (Daily, the dashboard) leaves `areas` open
+and lets each widget fix its own time. Two kinds by how they are built: six
+**bespoke** pages, which are hand-written components keyed to an Area's
+stable id, and the **generic** layout every other Area and every user-built
+view gets. Only user-built views are rows in a table; an area view is a route
+derived from its **Area**.
+
+A view is always addressable as a URL carrying its whole question, so an
+unsaved ad-hoc question is a real thing you can bookmark. Saving one is
+naming the URL you are already looking at.
 _Avoid_: page, tab, screen, filter (as the concept)
+
+**Scope**:
+The one axis a view pins — a set of **Areas**, or all of them. The only
+thing a view holds in common across its widgets, and the reason adding an
+Area yields a working page with no configuration: the scope is the Area,
+and everything else resolves from it.
+_Avoid_: filter, context, selection
+
+**Widget**:
+One self-resolving component on a view. It carries its own
+`{type, status, window, sort}` and asks its **scope** for everything
+matching — "every Allowance in this Area" — rather than being told which
+rows to show. Seven exist: `FilteredList`, `RemainingGauge`, `StreakPanel`
+(one component for Habits *and* Allowances, since both streak over **period
+outcomes**), `GoalProgress`, `Heatmap`, `ProgressionBadge` and `QueueCount`.
+Logging an **Entry** is a sheet raised from a gauge, not a widget of its own,
+because backdating and correction need a form.
+_Avoid_: card, tile, module, block
+
+**Pinned**:
+A flag on an **Allowance**, **Habit**, **Goal** or **Area** row saying it
+sorts first. Deliberately on the entity, never on a view — so one toggle
+holds everywhere that entity appears, and so nothing about ordering has to
+be stored per view. Unpinned things follow a computed urgency order
+(breached first, then nearest to bound).
+_Avoid_: favourite, starred, featured, priority
+
+**Inbox**:
+The single screen where **Unclassified** and **Unsorted** are drained,
+Unclassified first. Deliberately **not a view**: it has no **scope**, which
+is what stops `Unsorted` from becoming selectable as an Area anywhere in the
+UI. Empty is its success state, and reads as such.
+_Avoid_: triage queue, pending, review (as the screen name)
+
+**Sweep**:
+The optional bulk re-tag offered when you add an **Area** — the one
+operation that overwrites correctly-classified data on a machine's
+suggestion. Previewed grouped by the Area things would move *from*, opted
+out per group, and applied under a single batch id so it undoes as a unit.
+It cannot touch the **Ledger**, whose Areas are stamped at award time and
+immutable, so it only ever rewrites present tagging, never history.
+_Avoid_: bulk edit, reclassify, migration
 
 **Progression**:
 The global XP and level economy — one number for the whole system. Backed
@@ -392,6 +446,26 @@ the same thing in both bots during cutover.
   classifier prompt at runtime, which is what lets a newly added Area
   receive items
 
+- A **View** holds a **scope** and nothing else. Its **widgets** each
+  resolve independently against that scope, carrying their own type, status,
+  window and sort — which is why **Daily** can show today's due Tasks and
+  dateless **Open Loops** at once, and why **Open Loop** needs no code of its
+  own: it is one `FilteredList` widget
+  (**LVTM-0010**)
+- Only **user-built views** are rows. An **area view** is a route derived
+  from its **Area** row, so creating an Area yields a populated page with no
+  configuration; the six bespoke pages are components keyed to an Area's
+  stable id, with the generic layout as fallback
+- Retiring or merging an **Area** re-points every saved view referencing it,
+  in the same transaction that re-tags the rows — so a saved view cannot be
+  left pointing at something dead
+- Every list response says **why** it is empty, because `[]` alone cannot
+  distinguish an Area with nothing in it from a view asking about a retired
+  one. Four states, never one: empty-and-correct, empty-and-complete (a
+  **win**, e.g. a drained **Inbox**), empty-and-broken, and unreachable —
+  which behind Tailscale (**LVTM-0005**) is routine, and must name Tailscale
+  rather than blame the server
+
 ## Flagged ambiguities
 
 - "Goal" was initially used loosely for both dated targets and open-ended
@@ -452,3 +526,18 @@ the same thing in both bots during cutover.
   [13 — Measured Goals](./updates/backlog/13-measured-goal-reading-log.md).
   A Goal's `current_value` is already a level; nobody had noticed, because
   no example needed one until a weight tracker.
+
+- **"Area views vs time views" read as two kinds of object** — 02 listed
+  them as a split in what a view *is*. Resolved as **one grammar with a
+  different axis pinned**: an area view fixes `areas`, a time view lets each
+  widget fix its own window. The **Daily** view is what forced it — it wants
+  today's due Tasks *and* dateless **Open Loops** on one screen, which a
+  single view-wide filter cannot express, since `window:today` and
+  `due:none` cannot both hold.
+
+- **"A view is a saved question" was true but mechanically empty.** 02 D6
+  established it and nothing said what was actually *stored*. Resolved by
+  **LVTM-0010**: a scope, and nothing else — no widget list, no order, no
+  ids. The test that settles new proposals: if something wants to live on a
+  view row, it almost always belongs on the entity row instead, which is
+  where `pinned` went.

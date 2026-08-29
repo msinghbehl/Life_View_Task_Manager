@@ -3,7 +3,7 @@
 Status: ready-for-human
 Type: wayfinder:prototype
 
-Blocked by: [05-view-grammar-and-widget-kit](./05-view-grammar-and-widget-kit.md), [11-area-views-spec](./11-area-views-spec.md), [12-dashboard-and-heatmap](./12-dashboard-and-heatmap.md)
+Blocked by: [05-view-grammar-and-widget-kit](../shipped/05-view-grammar-and-widget-kit.md) ✅, [11-area-views-spec](./11-area-views-spec.md), [12-dashboard-and-heatmap](./12-dashboard-and-heatmap.md)
 
 ## Question
 
@@ -92,3 +92,47 @@ Also relevant:
   Tailscale off (write receipts carry the resulting gauge; `/remaining`
   exists). How much *more* is worth a service-worker cache is still this
   ticket's graduation, but the floor is no longer zero.
+
+## Settled since this ticket was written — [05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)
+
+Still blocked by 11 and 12, but 05 supplies the **component inventory** to
+mock and sharpens this ticket's own warning.
+
+### The inventory
+
+- **Seven widgets** — `FilteredList`, `RemainingGauge` (Cap *and* Floor, four
+  states: under, at, breached-and-still-counting, shielded-with-overshoot-shown;
+  Pace line only on multi-day periods), `StreakPanel`, `GoalProgress`,
+  `Heatmap` (Sunday-first), `ProgressionBadge`, `QueueCount`.
+- **A `LogEntry` sheet** raised from a gauge — supports backdating and
+  correction (10 D7), so it is a form, not a tile.
+- **Bottom bar + Areas hub** (05 D4), with pinned Areas floated.
+- **`/inbox`** (05 D6) — two queues, Unclassified above Unsorted.
+- **The grouped sweep preview** (05 D7) — collapsed groups by source Area
+  with counts, expandable, one Apply.
+- **Four empty/failure states** (05 D8), which must be visibly different from
+  each other: empty-and-correct, empty-and-complete (**a win**),
+  empty-and-broken (**with a Fix action**), and unreachable (**naming
+  Tailscale**, with Retry).
+
+### ⚠️ Design the generic layout first
+
+This ticket already warned against "a visual language that hand-tunes six
+Area identities and breaks on the seventh". 05 D1/D5 make that sharper than
+when it was written: the generic layout is now the **default path**, not a
+fallback. Every user-added Area gets it, every user-built view gets it, and
+05 D5's self-configuring rule means it is a fully populated page rather than
+a degraded one.
+
+So mock the generic layout as a first-class design, then treat the six
+bespoke pages as **departures from it**. Mocking six bespoke pages and
+deriving a generic one by subtraction will produce exactly the fallback look
+the ticket set out to avoid.
+
+### Two states worth mocking that are easy to forget
+
+- **A brand-new Area**, one minute old — populated layout, every section
+  empty, omitted per 05 D5. Does a page that renders two of seven sections
+  still look designed?
+- **The drained Inbox.** It is the state you should see most often, and it is
+  a success. It should not look like a page that failed to load.

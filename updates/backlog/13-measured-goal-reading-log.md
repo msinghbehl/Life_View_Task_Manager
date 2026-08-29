@@ -89,3 +89,23 @@ still entirely this ticket's.**
   [LVTM-0006](../../docs/adr/0006-nothing-derived-is-stored.md)): "weighed
   182 on Tuesday" needs no repair path, because nothing derived is stored
   and the next fold simply reads differently.
+
+## Settled since this ticket was written — [05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)
+
+05 fixed the widget kit at **seven** components, and none of them plots a
+series over time. So if this ticket decides a measured Goal gets an
+append-only **reading log**, it also adds the kit's **eighth widget** — a
+chart — and 05's rules apply to it unchanged:
+
+- It must be **scope-bound** (05 D3): "every measured Goal in this Area",
+  ordered by `pinned` then urgency — not a chart you place and point at
+  Goal #4.
+- It gets **its own endpoint** (05 D9), so a reading arriving invalidates the
+  chart alone.
+- It needs a **`reason` for empty** (05 D8): a measured Goal with one reading
+  and no trend yet is empty-*and-correct*, and must not read as broken.
+
+That is a real cost to weigh against a single overwritten `current_value`,
+which needs **no new widget at all** — `GoalProgress` already renders it.
+The chart is the strongest argument *for* the log and the largest piece of
+work it drags in; price them together.

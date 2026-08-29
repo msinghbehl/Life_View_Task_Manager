@@ -3,7 +3,7 @@
 Status: ready-for-human
 Type: wayfinder:grilling
 
-Blocked by: [05-view-grammar-and-widget-kit](./05-view-grammar-and-widget-kit.md), [10-limits-and-allowances](../shipped/10-limits-and-allowances.md) ✅
+Blocked by: [05-view-grammar-and-widget-kit](../shipped/05-view-grammar-and-widget-kit.md) ✅, [10-limits-and-allowances](../shipped/10-limits-and-allowances.md) ✅
 
 ## Question
 
@@ -98,3 +98,47 @@ it*, like Habits.
   signal, nothing is viewable. Recorded on the map's *Not yet specified*;
   a read-only service-worker cache is the obvious answer if these views
   turn out to be worth caching.
+
+## Settled since this ticket was written — [05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)
+
+**Unblocked — and this ticket's central question has changed shape.**
+
+[LVTM-0010](../../docs/adr/0010-views-are-scopes-not-stored-layouts.md) makes
+a bespoke page a **hand-written component keyed to an Area's stable id** —
+not a row, not a stored layout. And 05 D5's generic layout already renders
+gauges, streaks, goal progress, task lists and the contributing group for
+**any** Area, unprompted, ordered by `pinned` then urgency.
+
+So the question is no longer "which widgets does Fitness get" — it gets them
+all already. It is:
+
+> **What does a hand-written Fitness page do that the generic layout pointed
+> at Fitness does not?**
+
+If an Area has no answer, say so. The ticket already allowed that an Area
+"may not deserve a bespoke page", and 05 D5 makes that outcome **cheap
+rather than embarrassing** — the Area still gets a good page, it just isn't a
+bespoke one. A finding of "two of the six deserve bespoke treatment" is a
+legitimate result here.
+
+### What the kit gives you, so you spec against it rather than inventing
+
+`FilteredList` · `RemainingGauge` · `StreakPanel` (one component for Habits
+*and* Allowances, over period outcomes) · `GoalProgress` · `Heatmap` ·
+`ProgressionBadge` · `QueueCount`. Logging an **Entry** is a sheet raised
+from a gauge, not a widget.
+
+### Constraints this ticket now inherits
+
+- **Widgets are scope-bound.** You cannot spec "the Fitness page shows the
+  calorie Cap first" by naming it — that ordering is expressed by `pinned`
+  on the Allowance row (05 D3). Spec the *ordering rule*, not the ids.
+- **Each widget carries its own `{type, status, window, sort}`** (05 D2), so
+  "recent Goals plus all-time streaks on one page" is expressible. There is
+  no page-wide filter to fight.
+- **Empty sections are omitted, not stubbed** (05 D5). `Leisure` being
+  near-empty at launch (02 D9) therefore renders as a short honest page, not
+  a wall of placeholders — but check that a page which omits five of seven
+  sections still reads as designed.
+- **Four empty states exist** (05 D8) and are shared. Do not invent per-Area
+  empty copy beyond the `empty` reason's message.

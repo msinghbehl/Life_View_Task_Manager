@@ -26,6 +26,7 @@ Two kinds of decision are indexed here:
 | [LVTM-0007](./0007-amounts-are-scaled-integers.md) | Amounts are integer counts of the unit's smallest increment; currency is `USD`, and `POUNDS` joins the enum | [03 — Backend & data architecture](../../updates/shipped/03-backend-data-architecture.md) D4 |
 | [LVTM-0008](./0008-period-alignment-follows-reconciliation.md) | Period alignment follows whether the period must reconcile with the outside world — anchored Habit weeks, calendar-aligned Allowances | [03 — Backend & data architecture](../../updates/shipped/03-backend-data-architecture.md) D5 |
 | [LVTM-0009](./0009-bot-records-events-web-configures.md) | The Telegram bot records what happened; the web UI defines what is tracked — which narrows 02 D8's blanket "no re-tagging in chat" to bulk curation only | [04 — Telegram bot evolution](../../updates/shipped/04-telegram-bot-evolution.md) D5/D6/D10 |
+| [LVTM-0010](./0010-views-are-scopes-not-stored-layouts.md) | A view stores one axis pinned and nothing else — no widget list, no widget order, no ids; every widget resolves itself from that scope, so a newly added Area gets a working page for free | [05 — View grammar & widget kit](../../updates/shipped/05-view-grammar-and-widget-kit.md) D1/D2/D3/D5 |
 
 ## Inherited from Task_IQ
 

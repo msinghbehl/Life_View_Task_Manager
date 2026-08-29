@@ -3,7 +3,7 @@
 Status: ready-for-human
 Type: wayfinder:grilling
 
-Blocked by: [05-view-grammar-and-widget-kit](./05-view-grammar-and-widget-kit.md), [10-limits-and-allowances](../shipped/10-limits-and-allowances.md) ✅
+Blocked by: [05-view-grammar-and-widget-kit](../shipped/05-view-grammar-and-widget-kit.md) ✅, [10-limits-and-allowances](../shipped/10-limits-and-allowances.md) ✅
 
 ## Question
 
@@ -123,3 +123,53 @@ ticket owns two calls 10 deliberately did not make:
 - **Streaks, Goals, XP and the heatmap stay web-only** (04 D7) — the bot
   deliberately does not render them, so this ticket remains the single
   place they are designed.
+
+## Settled since this ticket was written — [05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)
+
+**Unblocked**, with two things handed to this ticket to finish and one
+mechanism to spend.
+
+### ⚠️ This ticket fills the bottom-bar slots
+
+05 D4 settled navigation as a **fixed bottom bar plus a scrolling Areas
+hub** — the bar never grows, the hub absorbs Area #15 and saved view #9. But
+05 deliberately did **not** name the slots, because the list depends on this
+ticket's own open question: *"Daily vs Dashboard: are they two screens or
+one?"* Answer that and the slots follow.
+
+The rule 05 set: a slot is for something opened **daily**; everything else
+lives in the hub. `pinned` on the **Area** row floats your daily Areas to the
+top of the hub, so an Area does not need a slot to be reachable fast.
+
+### The gauge-ranking question now has a mechanism
+
+"How many gauges before the dashboard becomes wallpaper" can be answered with
+05 D3's existing machinery rather than new invention: **`pinned` on the
+entity row, then computed urgency** (breached first, then nearest to bound).
+So the decision is a *policy* one — how many pinned gauges the dashboard
+shows, and whether an unpinned breached gauge can push its way in — not a
+data-model one. 05 D3 also recorded the failure mode to design against: a
+page that reorders itself daily is hard to read.
+
+### `Unsorted` and `Unclassified` have a destination
+
+05 D6 put both queues on **`/inbox`**, Unclassified first, deliberately
+outside the view grammar. This ticket still owns their **prominence** on the
+dashboard and at what count they start nagging; 05 owns where the tap lands.
+Note the Inbox's empty state is a **win** (`drained`, "✓ Inbox clear"), which
+is distinct from empty-and-correct — so a zero count is worth rendering as
+success rather than hiding.
+
+### Other inherited constraints
+
+- **Heatmap is a kit widget** (05 D5), scope-bound like the rest. Whether it
+  is per-Area, per-Goal or global is still this ticket's call — but it is
+  expressible either way, since `areas:*` is a legal scope.
+- **`ProgressionBadge` exists in the kit**; 09 owns the economy, 05 owns the
+  rendering, and this ticket owns whether it is on the dashboard and how
+  loudly.
+- **Every state is a URL** (05 D10), so a dashboard tile can deep-link to the
+  exact filtered question behind its number.
+- **One endpoint per widget type** (05 D9) — a dashboard drawing from every
+  Area is N parallel requests, not one fat call. Worth knowing when deciding
+  how much converges on one screen.

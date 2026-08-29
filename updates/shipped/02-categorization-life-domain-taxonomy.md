@@ -287,7 +287,7 @@ D6 gave the Web UI ticket six bespoke pages plus a dashboard plus a
 heatmap — more than one session can hold without going shallow on exactly
 the views that matter most. Split, at the user's direction:
 
-- **[05 — View grammar & widget kit](../backlog/05-view-grammar-and-widget-kit.md)**
+- **[05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)**
   — what a view *is*, the generic layout, navigation, the shared widget
   set. Blocks the other two.
 - **[11 — The six Area views](../backlog/11-area-views-spec.md)** — the

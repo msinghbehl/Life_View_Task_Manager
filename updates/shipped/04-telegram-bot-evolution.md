@@ -287,7 +287,7 @@ carry forward.
 The receipt is not a read command, it is a **write receipt** — which is
 why it escapes the objection that sank the richer options. Every read
 command is a rendering surface duplicating a view that
-[05](../backlog/05-view-grammar-and-widget-kit.md),
+[05](../shipped/05-view-grammar-and-widget-kit.md),
 [11](../backlog/11-area-views-spec.md) and [12](../backlog/12-dashboard-and-heatmap.md) are
 actively designing; build it here and the spec lives in two places and
 drifts. `/remaining` survives that objection because it is a **number,
@@ -516,7 +516,7 @@ consequence of a runtime-built prompt.
 - **[13 — Measured Goals](../backlog/13-measured-goal-reading-log.md)** — D11
   hands it a capture shape that is deliberately fold-agnostic. 13 decides
   sums-vs-levels; whatever it decides, the bot's op does not change.
-- **[05 — View grammar](../backlog/05-view-grammar-and-widget-kit.md)** — D7 keeps
+- **[05 — View grammar](../shipped/05-view-grammar-and-widget-kit.md)** — D7 keeps
   streaks/goals/XP rendering out of Telegram, so 05 stays the single place
   those are designed. The one exception is the `Remaining` figure, which
   the bot renders as plain text.

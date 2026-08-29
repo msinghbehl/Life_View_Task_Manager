@@ -13,12 +13,13 @@ The live decision map for this evolution is [updates/MAP.md](./updates/MAP.md)
 (built with the `/wayfinder` skill). Read it before picking up any ticket.
 
 ## Status
-Pre-implementation. Five map tickets have resolved — domain model (01),
+Pre-implementation. Six map tickets have resolved — domain model (01),
 categorization (02), limits & allowances (10), backend & data
-architecture (03) and Telegram bot evolution (04) — producing nine ADRs, a
-settled stack and a settled capture surface. Still open: view grammar (05),
-UI mockups (06), notifications (07), migration (08), progression (09), area
-views (11), dashboard & heatmap (12), measured-Goal reading log (13). `CONTEXT.md` and `docs/adr/` fill in as
+architecture (03), Telegram bot evolution (04) and view grammar (05) —
+producing ten ADRs, a settled stack, a settled capture surface and a settled
+view grammar. Still open: UI mockups (06), notifications (07), migration
+(08), progression (09), area views (11), dashboard & heatmap (12),
+measured-Goal reading log (13). `CONTEXT.md` and `docs/adr/` fill in as
 those resolve; `PLAN.md` gets written once the UI and migration tickets
 land.
 
@@ -76,6 +77,14 @@ land.
   ([LVTM-0009](./docs/adr/0009-bot-records-events-web-configures.md)). If
   you are designing a multi-turn chat flow to set a value, it belongs in a
   form instead.
+- **A view stores a scope and nothing else**
+  ([LVTM-0010](./docs/adr/0010-views-are-scopes-not-stored-layouts.md)) — no
+  widget list, no widget order, no ids. Widgets resolve themselves from the
+  scope. If something wants a column on `views`, it almost certainly belongs
+  on the entity row instead; that is where `pinned` went.
+- **Never give `Unsorted` a route.** Triage lives at `/inbox`, outside the
+  view grammar. A scope value for `Unsorted` would hand it a hub row and a
+  permanent identity — how Task_IQ's `Other` became a junk drawer.
 - No `print()`/`console.log()` in production runtime code.
 - Enforce fixed enums at classification/validation boundaries — never write
   an off-list value to storage (this held in Task_IQ and should hold here).

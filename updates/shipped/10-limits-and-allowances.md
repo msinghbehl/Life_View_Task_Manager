@@ -116,7 +116,7 @@ resolved, so they are blocked on this:
 - [03 — Backend & data architecture](../shipped/03-backend-data-architecture.md)
   — the schema is missing a whole entity and its consumption log without
   this.
-- [05 — View grammar & widget kit](../backlog/05-view-grammar-and-widget-kit.md)
+- [05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)
   — the limit gauge belongs to the shared widget kit.
 - [11 — The six Area views](../backlog/11-area-views-spec.md) — the gauge
   is the primary widget on Fitness, Financial and Leisure.
@@ -399,7 +399,7 @@ Allowance needed somewhere to live.
   Period outcomes and Remaining are **derived**, never stored, per
   [LVTM-0001](../../docs/adr/0001-derive-dont-store-counters.md). The
   shared period-outcome machinery of D2 is a real module it must place.
-- **[05 — View grammar & widget kit](../backlog/05-view-grammar-and-widget-kit.md)**
+- **[05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)**
   — unblocked. The gauge is a widget-kit primitive with four states:
   under bound, at bound, breached (negative, keeps counting), and
   shielded. It must render Cap and Floor from one component and show Pace

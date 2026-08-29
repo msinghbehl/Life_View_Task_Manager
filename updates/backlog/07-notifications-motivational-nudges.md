@@ -90,3 +90,20 @@ Specifically:
   at the moment of crossing *for the Entry that caused it*. What is left
   for this ticket is whether anything additional fires — and note the
   breach is already visible without a separate push.
+
+## Settled since this ticket was written — [05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)
+
+**Every nudge can deep-link to the exact question it is about.** 05 D10 puts
+a view's whole question in its URL, so a breach alert links to that gauge's
+Area view with the range already applied, and an Overdue Goal nudge links to
+that Goal in context — no "open the app and find it" step.
+
+That interacts with LVTM-0009's nudge-answer clause: a push can now offer
+*answer in chat* **and** *see it in context* as two distinct affordances,
+rather than the second being unavailable because there was nowhere precise to
+send you.
+
+Also relevant: 05 D8 makes **unreachable a named state** ("you're off
+Tailscale"). A notification whose link lands on that screen is not broken —
+but it is worth knowing that a pushed link is reachable exactly when
+Tailscale is, whereas the Telegram text fallback (04 D7) always is.

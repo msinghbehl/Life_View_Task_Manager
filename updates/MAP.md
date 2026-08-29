@@ -170,15 +170,47 @@ each view** as part of "done." Ready to hand off to implementation.
   redeploy. Backdating turned out to need no mechanism at all: LVTM-0006
   stores nothing derived, so a late Completion just changes the next fold.
 
+- [05 — View grammar & widget kit](./shipped/05-view-grammar-and-widget-kit.md)
+  — The ticket asked "what *is* a view, mechanically" and expected a filter
+  grammar; the answer is that **a view stores one axis pinned and nothing
+  else** ([LVTM-0010](../docs/adr/0010-views-are-scopes-not-stored-layouts.md)).
+  No widget list, no widget order, no ids — every widget resolves itself from
+  the scope, which is what makes **Area #7 arrive with a populated page**
+  rather than an empty shell. The reframing that did the work: 02's *area
+  views vs time views* is not two kinds of object but **one grammar with a
+  different axis pinned**, and the **Daily view** is what forced it — today's
+  due Tasks and dateless **Open Loops** cannot both satisfy one view-wide
+  filter, so time moved down to the widget, and `Open Loop` stopped needing
+  code of its own. Consequences ran outward: the six bespoke pages are
+  components keyed to an Area's stable id and **are not rows**; `pinned` went
+  on the **entity** row (and the Area row) rather than any view, so one toggle
+  holds everywhere; the generic layout **self-configures from the query**, so
+  `widgets:[]` is not a page you can build; one endpoint per widget type keeps
+  the backend ignorant of layout and lets an Entry invalidate gauges alone.
+  Navigation is a **fixed bottom bar plus a scrolling Areas hub** — the bar
+  never grows — with 12 filling the slots. Triage is `/inbox`, deliberately
+  **outside** the grammar, because giving `Unsorted` a scope value would hand
+  it a route and a permanent identity, which is how Task_IQ's `Other` became a
+  junk drawer. The **sweep** — the only operation that overwrites
+  correctly-classified data — previews grouped by *source* Area and undoes as
+  one batch. And empty stopped being one state: the server reports *why*,
+  across four (**empty-and-complete is a win**, and unreachable must name
+  **Tailscale**, since behind LVTM-0005 that is routine rather than a crash).
+
 ## Not yet specified
 
 - Whether a **user-built generic view can ever be promoted to a bespoke
   one**. [02](./shipped/02-categorization-life-domain-taxonomy.md) D6 drew
   a hard line between the six hand-designed pages and everything you
-  build; it's unclear whether that line should be permeable, and what it
-  would even mean to hand-design a page for an Area invented later.
+  build. **Narrowed by [05](./shipped/05-view-grammar-and-widget-kit.md) D1**:
+  the *mechanism* is no longer mysterious — a bespoke page is a component
+  keyed to an Area's stable id, so "promoting" means writing one, and nothing
+  in the data model stands in the way. What remains open is only whether it is
+  ever *worth* it, which D5 made a genuinely live question by having the
+  generic layout already render gauges, streaks, goals and lists unprompted.
   Graduates once [11 — The six Area views](./backlog/11-area-views-spec.md)
-  shows how much of a bespoke page is genuinely bespoke.
+  answers what a hand-written Fitness page does that the generic layout
+  pointed at Fitness does not.
 - Whether **Areas ever need nesting**. The list is flat and deliberately
   so, but user-extensibility (02 D5) means it can grow — and a flat list
   of fifteen navigates badly. Not worth deciding on speculation; revisit
@@ -212,9 +244,13 @@ each view** as part of "done." Ready to hand off to implementation.
   [04](./shipped/04-telegram-bot-evolution.md) D7 banked a partial floor
   against this — write receipts carry the resulting gauge and `/remaining`
   exists — on the grounds that Telegram is the only surface that survives
-  Tailscale being off. How much *more* is worth reaching that way is still
-  open. Graduates once [06 — UI mockups](./backlog/06-ui-mockups.md) shows
-  how much of a view is worth caching.
+  Tailscale being off. [05](./shipped/05-view-grammar-and-widget-kit.md) D8
+  banked a second, smaller one: unreachable is now a **designed state that
+  names Tailscale** rather than a generic error, so the failure at least
+  points at its own one-toggle fix. Neither makes anything *viewable*. How
+  much more is worth reaching that way is still open; graduates once
+  [06 — UI mockups](./backlog/06-ui-mockups.md) shows how much of a view is
+  worth caching.
 
 ## Out of scope
 
