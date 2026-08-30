@@ -448,11 +448,11 @@ It settled the **language** and proved it on four surfaces. The remaining
 twelve surfaces are graduated into five tickets, all of which now inherit
 LVTM-0028 and are cheap because of it:
 
-- [17 — Forms, sheets & the correction affordance](../backlog/17-forms-sheets-and-corrections.md)
-- [18 — Curation surfaces: the queues, the sweep, the library](../backlog/18-curation-surfaces.md)
-- [19 — Growth in full](../backlog/19-growth-view-in-full.md)
-- [20 — The two Telegram message shapes](../backlog/20-telegram-message-shapes.md)
-- [21 — Empty states & the app shell](../backlog/21-empty-states-and-app-shell.md)
+- [17 — Forms, sheets & the correction affordance](./17-forms-sheets-and-corrections.md) ✅
+- [18 — Curation surfaces: the queues, the sweep, the library](./18-curation-surfaces.md) ✅
+- [19 — Growth in full](./19-growth-view-in-full.md) ✅
+- [20 — The two Telegram message shapes](./20-telegram-message-shapes.md) ✅
+- [21 — Empty states & the app shell](./21-empty-states-and-app-shell.md) ✅
 
 ⚠️ The prototype is **throwaway and still holds all four directions**, kept as
 the evidence for this decision. It is not the component kit — do not extend it.

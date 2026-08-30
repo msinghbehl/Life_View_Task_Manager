@@ -75,6 +75,17 @@ history*, which is LVTM-0024's bug with extra steps.
 The version-history strip is not optional: it is the only honest way to read a
 long streak, and it is where correction lives.
 
+> ✅ **Clarified 2026-08-30 by
+> [17 — Forms, sheets & the correction affordance](../../updates/shipped/17-forms-sheets-and-corrections.md)
+> D3** — "quieter" does not require *hiding* the affordance behind a text link
+> or burying it inside the version-history strip. A correction action can be
+> named and always visible as long as its visual weight stays secondary to the
+> ordinary edit action — smaller, outlined, never the primary button. An early
+> draft gave both actions equal weight specifically to test this, and
+> confirmed the risk: equal weight reads as "these are two normal ways to
+> edit," which is exactly the inference this ADR forbids the app from
+> inviting.
+
 ## Where this leaves the Ledger
 
 ⚠️ **This ADR states the boundary. It does not price it.**

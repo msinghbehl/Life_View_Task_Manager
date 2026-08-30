@@ -1,9 +1,16 @@
 # PLAN
 
-This project is still being charted with the `/wayfinder` skill, so the
-living plan remains [updates/MAP.md](./updates/MAP.md). A full phased
-implementation plan waits on the UI tickets (05, 06, 11, 12) and the
-migration ticket (08).
+The wayfinder map is **reached** — all twenty-one tickets in
+[updates/MAP.md](./updates/MAP.md) are closed, the fog is clear, and the spec
+is build-ready.
+
+⚠️ What is still missing is **this file's actual job**: the phased
+implementation plan — the order the thing gets built in, and the trust
+threshold each phase must clear before the next begins. Until that is
+written, the sections below are only the skeleton it hangs on. The
+phase *content* is already decided and lives in
+[08 — Migration & phased cutover plan](./updates/shipped/08-migration-phased-cutover-plan.md);
+what it has never been is sequenced into a build order here.
 
 What **is** settled — as of [03 — Backend & data
 architecture](./updates/shipped/03-backend-data-architecture.md), 2026-08-18

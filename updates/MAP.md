@@ -1,5 +1,9 @@
 # Wayfinder Map: Life View Task Manager
 
+**Status: reached.** All twenty-one tickets are closed and the fog is
+clear — no open tickets, nothing left in "Not yet specified." The spec
+below is build-ready; `PLAN.md` is the next artifact, not another ticket.
+
 ## Destination
 
 A complete, build-ready spec for Life View Task Manager v1 — covering the
@@ -13,6 +17,20 @@ Daily time view and a main dashboard, the calendar/heatmap
 completion view, the evolved notifications/motivational-nudge system, and
 the phased migration/cutover plan from Task_IQ — **including UI mockups for
 each view** as part of "done." Ready to hand off to implementation.
+
+⚠️ **Where the answer diverged from this framing.** Two items named above
+resolved into something other than what they call themselves; the spec uses
+the new names throughout:
+
+- *"the six Area views"* — there are **no six bespoke pages**. Every Area
+  renders one generic layout ([11 — The six Area views](./shipped/11-area-views-spec.md),
+  [LVTM-0017](../docs/adr/0017-every-area-page-is-the-generic-layout.md),
+  ⚠️ superseding 02 D6), which is what lets it reach Area #7 too.
+- *"the Daily time view and a main dashboard"* — these are **`Today` and
+  `Growth`**, split on **act vs review** rather than time horizon
+  ([12 — Dashboard, Daily view & calendar heatmap](./shipped/12-dashboard-and-heatmap.md),
+  [LVTM-0020](../docs/adr/0020-today-acts-growth-reviews.md)). There is no
+  third screen.
 
 ## Notes
 
@@ -64,7 +82,7 @@ each view** as part of "done." Ready to hand off to implementation.
   primary *viewing* surface, not just a capture surface. Views are designed
   for a phone screen first and expand to the Mac.
 - Skills every session should consult: `/grilling` + `/domain-modeling` for
-  the grilling tickets; `/prototype` for the mockups ticket (and the
+  the grilling tickets; `/prototype` for the mockup tickets (06, 17–21) (and the
   anti-template design-quality standard in the user's global web rules —
   avoid generic dashboard-by-numbers layouts).
 
@@ -659,6 +677,147 @@ each view** as part of "done." Ready to hand off to implementation.
   **language** and proved it on four surfaces; the remaining twelve graduated
   into 17–21, which all inherit it.
 
+- [17 — Forms, sheets & the correction affordance](./shipped/17-forms-sheets-and-corrections.md)
+  — The first of the five surfaces graduated from 06, drawn as three
+  click-through variants for the two surfaces carrying a real tension —
+  Surface 1 (the deep-linked create form) and Surface 3 (supersede vs.
+  correct) — plus one confident design for Surface 2 (the `LogEntry` sheet,
+  whose shape 10 D7/D8 had already pinned). The winning create-form shape
+  concentrates friction in one bordered "Set once" card holding `direction`,
+  `schedule` and `period` — the only fields this form ever sets, per 15's
+  archive-and-recreate rule — cut out from the everyday-editable fields
+  around it, rather than distributing a lock tag per field or gating them
+  behind an extra step. The `LogEntry` sheet needed no contest, only a build
+  fix: both entry points (a Today gauge's `+`, an Area streak's dashed today
+  cell per 11 D8) now raise it, not just the first gauge row. ⚠️ **The real
+  find was Surface 3**: naming both "Change (from tomorrow)" and "Fix a past
+  entry" as always-visible, explicitly-labeled buttons beat hiding correction
+  behind a text link or burying it in the version-history strip — but only
+  once "Fix a past entry" was **visually de-weighted**, smaller and outlined
+  beneath the full-weight primary button. A first draft gave both equal
+  prominence on purpose, to test the risk
+  [LVTM-0025](../docs/adr/0025-a-correction-differs-a-backfill-completes.md)
+  warns about, and confirmed it: equal weight reads as "two normal ways to
+  edit," exactly the inference that ADR forbids. Filed as a **clarification**
+  of LVTM-0025 rather than a new ADR — "quieter" means differentiated visual
+  weight, not necessarily hidden.
+
+- [18 — Curation surfaces: the queues, the sweep, the library](./shipped/18-curation-surfaces.md)
+  — The second of the five surfaces graduated from 06, drawn as one live
+  prototype covering all four: `/inbox`, the grouped sweep preview, the
+  Areas hub, and the Motivation library. Two of the four had a shape 05
+  already settled (`/inbox`'s two-queue ordering, the hub's pinned-then-list
+  layout), so each got one confident design checked at two data densities
+  instead of a contest. The other two carried a real, ticket-named tension
+  and got three variants apiece. ⚠️ **The sweep's new XP line** — needed
+  because 16 D5 made a sweep re-attribute historical XP with no Ledger left
+  to shield it — resolved to **neither** of the two single-number answers: a
+  header aggregate ("moves 400 XP into Reading") *and* a muted per-group
+  secondary line, together, because a lone inline number on the collapsed
+  row competed with the item count and read like a reward rather than the
+  neutral re-attribution it actually is. ⚠️ **The un-previewable Telegram
+  clip** — a `file_id`, never a file, so no thumbnail can exist — resolved to
+  a **Telegram bridge**: a metadata-only row plus an explicit "Open in
+  Telegram" hand-off, turning what could only ever be a limitation into a
+  routed capability instead of a dead end. That costs one small addition
+  beyond 07 D4's spec: the clip's message link has to be stored alongside
+  its `file_id`, not just the id alone, so the bridge has somewhere to
+  point. Everything else — the batch-undo round trip (05 D7/16 D5), the
+  drained-Inbox win state (05 D8), the fold behind "shown recently"
+  (`motivation_shown`, never a stored `seen` flag) — carried through
+  unchanged from the ticket's own brief.
+
+- [19 — Growth in full](./shipped/19-growth-view-in-full.md)
+  — The last surface graduated from 06, drawn as one live prototype covering
+  the five things 12 D12 left undrawn: the merged growth panel, Lost/Forgone,
+  the Level, the coaching archive, and the measured-Goal target-reached
+  prompt. Three carried a ticket-named tension and got a three-way variant
+  contest; the Level and the archive had a shape already settled (09 D3,
+  16 D5) and got one confident design each, checked at two states. ⚠️ **The
+  merged panel resolved to horizontal-scroll window chips over a compact
+  hero**, trading the guarantee that all four windows show at once for a
+  shorter panel — chosen over both a fixed 4-up segment with roomier
+  two-line Area rows and the same segment with 12 D8's single-line dense
+  rows. Proven directly in the build: `All`'s `since` date is a real
+  calendar date (launch day), never "the beginning of time," which is what
+  keeps it from reading as the lifetime total LVTM-0012 forbids. **Lost/Forgone
+  resolved to stacked rows, each carrying its own definition** — 09 D4's
+  "must not read as one number doubled" turned out to be a words problem,
+  not a layout one: explicit differing definitions are what separates the
+  two events, and the side-by-side twin-card variant was rejected for
+  reproducing the exact doubled-number failure 09 D4 named. The Level drew
+  a milestone marker with **no filling bar at any state** — discrete dots
+  for milestones passed, never a fractional distance to the next one — and
+  the coaching archive reused 17's version-strip shape for a **generated**
+  document instead of a configured number, keeping a superseded note
+  readable beneath the current one after a 16 D5 repair. ⚠️ **The
+  target-reached prompt broke from LVTM-0028 on purpose**: of three tones
+  built, the **celebratory takeover** won over both a minimal confirm and a
+  restrained `--good`-accented mark, on the explicit argument that 13 D7
+  names this as the one screen where tone matters more than density. It is
+  recorded as a scoped, one-screen exception to Sodium's near-black-
+  plus-one-accent restraint — not a precedent, and it adds no third
+  typeface. [21](./shipped/21-empty-states-and-app-shell.md) is now fully
+  unblocked.
+
+- [20 — The two Telegram message shapes](./shipped/20-telegram-message-shapes.md)
+  — Not a web screen, so the ticket asked for something 06 never had to
+  answer: how do three stake-ranked questions, a quote and four fact lines
+  read as one Telegram message without becoming a wall? The ticket didn't
+  name the real obstacle; the build found it — **a Telegram inline keyboard
+  attaches below an entire bubble**, so any two questions sharing a bubble
+  are forced to share one keyboard, disambiguated by label, and every fact
+  line and the quote get pushed above the buttons whether they're read or
+  not. Three variants were screen-tested against a live iPhone-SE fold: a
+  single-bubble "one card" **failed outright**, its keyboard landing ~140px
+  past the fold; a tier-weighted hybrid gave the top question its own bubble
+  but reintroduced the same label-matching cost one tier down. ⚠️ **Paired
+  bubbles won**: a silent context bubble, then each question in its own
+  bubble with its own unambiguous keyboard, then one silent trailer holding
+  every fact line and the quote — six bubbles sent as one burst, only the
+  first buzzing, which keeps 07 D2's "one interruption" true literally
+  rather than by bubble count. It also solved the ticket's fact-vs-question
+  requirement for free: a fact line carries no keyboard at all, so it cannot
+  *look* answerable in a client whose styling this project doesn't own — a
+  stronger guarantee than any font-weight trick. The Last Call and the
+  1st-of-month Check-in both inherit the shape unchanged; the 1st only swaps
+  what rides the silent trailer, the coaching note in place of the quote. No
+  new ADR — CONTEXT.md's `Check-in` and `Last Call` entries gained one line
+  each naming the delivery shape. **21 is now the map's only open ticket.**
+
+- [21 — Empty states & the app shell](./shipped/21-empty-states-and-app-shell.md)
+  — The cross-cutting pass, deliberately last, and the map's final ticket.
+  Four sub-questions, each its own surface, but only one carried a real
+  tension: two of the four empty/failure states — **empty-and-broken** and
+  **unreachable** — were never drawn at all, and had to share a palette
+  [LVTM-0028](../docs/adr/0028-the-visual-language-is-sodium-instrument-light-first.md)
+  had deliberately kept thin. ⚠️ **`--bad` widens from "a breach" to "a
+  breach or a real failure," never to "routine"** — empty-and-broken borrows
+  the alert treatment because a genuine fetch failure earns it, while
+  unreachable stays in a neutral zone, since LVTM-0005 makes it routine
+  rather than a crash and naming Tailscale plus Retry is the point, not an
+  apology. Filed as an addendum on LVTM-0028, not a new ADR. The other three
+  sub-questions each had a shape already mostly settled and needed one
+  confident design apiece: day one draws
+  [11](./shipped/11-area-views-spec.md) D10 directly, and a page with two of
+  seven sections populated stays legible because the five empty ones reuse
+  the *same quiet, undecorated* empty-and-correct treatment — nothing on the
+  page competes with empty-and-broken's alarm colour, so real gaps never
+  read as a bug. The app shell needed no contest at all:
+  [LVTM-0005](../docs/adr/0005-single-vps-sqlite-tailscale.md) already means
+  there is no login screen to design, so the only real work was an icon and
+  confirming a chrome-free standalone launch. And the offline cache — the
+  map's oldest open fog patch — sized exactly where the ticket's own
+  reasoning pointed: **`Today` and the app shell chrome are cached
+  read-only; `Growth` and all six Area pages stay dark without Tailscale**,
+  since [07](./shipped/07-notifications-motivational-nudges.md)'s Check-in
+  already carries the day ahead, at-risk streaks and the coaching note into
+  chat, and [04](./shipped/04-telegram-bot-evolution.md) D7 keeps
+  `/remaining` alive there too — `Today`'s live gauges were the one real
+  browsing gap left to close, and closing it uses D1's own unreachable
+  treatment rather than a second failure design. **The map has no open
+  tickets after this one — the destination is reached.**
+
 
 ## Not yet specified
 
@@ -666,49 +825,6 @@ each view** as part of "done." Ready to hand off to implementation.
   so, but user-extensibility (02 D5) means it can grow — and a flat list
   of fifteen navigates badly. Not worth deciding on speculation; revisit
   only if the list actually gets long in use.
-- **Offline viewing.** The Google Sheets app cached offline; a web app
-  behind Tailscale does not. With no signal or Tailscale off, nothing is
-  viewable — Telegram *capture* still queues, so nothing is lost, but this
-  is a real regression against TIQ-0001's phone-native property. A
-  read-only service-worker cache is the obvious answer; deliberately not
-  designed in [03](./shipped/03-backend-data-architecture.md).
-  [04](./shipped/04-telegram-bot-evolution.md) D7 banked a partial floor
-  against this — write receipts carry the resulting gauge and `/remaining`
-  exists — on the grounds that Telegram is the only surface that survives
-  Tailscale being off. [05](./shipped/05-view-grammar-and-widget-kit.md) D8
-  banked a second, smaller one: unreachable is now a **designed state that
-  names Tailscale** rather than a generic error, so the failure at least
-  points at its own one-toggle fix. Neither makes anything *viewable*. How
-  much more is worth reaching that way is still open; graduates on
-  [21 — Empty states & the app shell](./backlog/21-empty-states-and-app-shell.md),
-  which owns the sizing. [09](./shipped/09-progression-xp-levels.md) D13 widened the
-  gap slightly rather than closing it: the bot carries XP on *write receipts*
-  and announces level-ups, but the growth panel and Area breakdown are
-  web-only by design, so with Tailscale off you can still record and still be
-  told what your write did — you just cannot look back.
-  [07](./shipped/07-notifications-motivational-nudges.md) banked the largest
-  partial floor yet, without setting out to: because **a push is a question**
-  and Telegram is the only surface surviving Tailscale being off, the daily
-  **Check-in** now *pushes* the day ahead, the at-risk streaks, the Pace
-  warnings and the whole monthly coaching note into a chat that works
-  offline — so the things most worth seeing arrive without a view being
-  reachable at all. What stays unreachable is **browsing**: history, charts,
-  the heatmap, and anything you did not think to ask for.
-  [11](./shipped/11-area-views-spec.md) D1 sharpened that without changing
-  it: the six Area pages are now explicitly a **review layer**, which is
-  precisely the browsing that goes dark — so the gap is no longer diffuse,
-  it is six named routes.
-  [12](./shipped/12-dashboard-and-heatmap.md) sharpened it once more in the
-  same direction: `Growth` is now a **named route that is entirely browsing**
-  — XP, the Area breakdown, the heatmap, the coaching archive — so the dark
-  region is `Growth` plus the six Area pages, while `Today` is the one screen
-  whose contents are *also* reachable through chat (04 D7's `/remaining`, 07's
-  Check-in). ⚠️ That is not a floor for `Today` either: its live gauges are
-  what chat can only answer one question at a time. Now graduates on
-  [21 — Empty states & the app shell](./backlog/21-empty-states-and-app-shell.md),
-  which owns the sizing: [06](./shipped/06-ui-mockups.md) settled the visual
-  language but drew only four surfaces, so *how much of a view is worth
-  caching* stays unanswerable until the rest are drawn.
 
 ## Out of scope
 

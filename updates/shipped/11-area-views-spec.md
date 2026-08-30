@@ -1,6 +1,6 @@
 # 11 — The six Area views
 
-Status: ready-for-human
+Status: shipped
 Type: wayfinder:grilling
 Assignee: msinghbehl
 

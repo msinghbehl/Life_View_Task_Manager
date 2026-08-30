@@ -13,33 +13,54 @@ The live decision map for this evolution is [updates/MAP.md](./updates/MAP.md)
 (built with the `/wayfinder` skill). Read it before picking up any ticket.
 
 ## Status
-Pre-implementation. Sixteen map tickets have resolved — domain model (01),
+Pre-implementation, but the map is **reached**. All twenty-one map tickets
+have resolved — domain model (01),
 categorization (02), limits & allowances (10), backend & data
 architecture (03), Telegram bot evolution (04), view grammar (05),
 measured Goals (13), progression (09), notifications (07), migration
 (08), area views (11), dashboard & heatmap (12), Check-in stake
 ranking (14), versioning the counterfactual (15), backdating
-vs. XP (16) and **UI mockups (06)** — producing twenty-eight ADRs, a
-settled stack, a settled capture surface, a settled view grammar, a
-settled measure model, a settled XP economy, a settled notification
-surface **including how its questions rank**, a settled cutover plan,
-**one Area layout instead of six**, **two cross-Area screens instead of a
-dashboard**, a history that **no longer rewrites itself when you retune a
-commitment**, **no Ledger at all** — the economy having become a fold like
-everything else derived — and, as of 06, **one visual language**.
-**Every known correctness bug in shipped work is now closed.**
+vs. XP (16), UI mockups (06), forms, sheets & the correction
+affordance (17), curation surfaces (18), **Growth in full (19)** and now
+**the two Telegram message shapes (20)** — producing twenty-eight ADRs, a
+settled stack, a settled capture surface, a settled view grammar, a settled
+measure model, a settled XP economy, a settled notification surface
+**including how its questions rank**, a settled cutover plan, **one Area
+layout instead of six**, **two cross-Area screens instead of a dashboard**,
+a history that **no longer rewrites itself when you retune a commitment**,
+**no Ledger at all** — the economy having become a fold like everything else
+derived — a settled visual language, a **named-but-secondary shape for the
+correction affordance** — clarifying rather than amending
+[LVTM-0025](./docs/adr/0025-a-correction-differs-a-backfill-completes.md) —
+**a sweep preview that shows its XP blast radius as a total plus a
+per-group breakdown, and an un-previewable Telegram clip that bridges back
+to Telegram instead of dead-ending** (18), **every surface of `Growth`
+beyond the heatmap** — the merged panel drawn with a horizontal-scroll
+window picker, Lost/Forgone differentiated by words rather than layout
+alone, the Level as a milestone marker with no progress bar, a
+version-stripped coaching archive, and one deliberate, scoped exception to
+Sodium's restraint for the measured-Goal target-reached prompt (19), and now
+**the Check-in and Last Call delivered as paired Telegram bubbles** — one
+question per bubble with its own unambiguous keyboard, only the first
+buzzing, facts and the quote riding a silent trailer that carries no
+keyboard at all and so cannot look answerable (20), and finally **empty
+states & the app shell (21)** — the cross-cutting pass drawn deliberately
+last, once every other surface existed to check it against. It settled the
+four empty/failure states as one small shared component (`--bad` widening
+to cover a genuine technical failure, but never a routine one — unreachable
+stays neutral and only names Tailscale), confirmed day one and a
+two-of-seven-sections page both still read as designed rather than broken,
+found there was nothing to design for the app shell's login screen because
+[LVTM-0005](./docs/adr/0005-single-vps-sqlite-tailscale.md) means there
+isn't one, and sized the offline cache at exactly `Today` plus the app
+shell chrome — `Growth` and the six Area pages stay dark without
+Tailscale, since 07's Check-in already carries the day's essentials into
+chat. **Every known correctness bug in shipped work is closed, and the map
+has no open tickets and no unresolved fog.**
 
-Still open: **five prototype tickets, all of them drawing** —
-[17 forms & corrections](./updates/backlog/17-forms-sheets-and-corrections.md),
-[18 curation surfaces](./updates/backlog/18-curation-surfaces.md),
-[19 Growth in full](./updates/backlog/19-growth-view-in-full.md),
-[20 Telegram message shapes](./updates/backlog/20-telegram-message-shapes.md)
-and [21 empty states & app shell](./updates/backlog/21-empty-states-and-app-shell.md),
-which is blocked on 17–19. They are the remaining blockers of the cutover
-date (08 D3 puts the switch behind a fully built v1). ⚠️ **No decision
-about the visual direction is open** — 06 settled it; these tickets draw
-*within* [LVTM-0028](./docs/adr/0028-the-visual-language-is-sodium-instrument-light-first.md),
-they do not revisit it. `PLAN.md` gets written once they land.
+**The destination is reached**: a complete, build-ready v1 spec, including
+UI mockups for every view. `PLAN.md` is the next artifact to write, not
+another wayfinder ticket.
 
 ## Stack — settled by [03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md)
 - **Host**: one small always-on Linux VPS (~$4–5/mo). The Mac is dev-only.

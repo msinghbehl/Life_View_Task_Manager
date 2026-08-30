@@ -103,6 +103,15 @@ clause given a procedure.
   activity* — gauge fill, satisfied days, the current tab, a Goal's progress.
   It is never decoration. `--bad` is reserved for a breach and the alert zone;
   `--good` for the drained-inbox and empty-and-complete wins (05 D8).
+  ⚠️ **Addendum from
+  [21 — Empty states & the app shell](../../updates/shipped/21-empty-states-and-app-shell.md):**
+  `--bad` also covers **empty-and-broken** — a genuine fetch/technical
+  failure, not a domain breach, but real enough to earn the same alarm
+  treatment. **Unreachable** does *not* get it: LVTM-0005 makes an
+  off-Tailscale state routine rather than a crash, so it stays in a neutral
+  zone, told apart from empty-and-broken by glyph and copy rather than
+  colour. The reservation widens from *"a breach"* to *"a breach or a real
+  failure,"* and still excludes anything routine.
 - **Never introduce a card grid.** 12 D16 makes `Today` unbounded, so a
   bounded tile composition is unbuildable — the direction is carried by type,
   hairline rules and row rhythm, and every surface added later inherits that.

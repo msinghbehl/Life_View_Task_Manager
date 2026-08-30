@@ -1,6 +1,6 @@
 # 01 — Domain model: Task vs. To-do vs. Goal vs. Habit/Streak
 
-Status: resolved
+Status: shipped
 Type: wayfinder:grilling
 Assignee: msinghbehl (agent session 2026-08-16)
 

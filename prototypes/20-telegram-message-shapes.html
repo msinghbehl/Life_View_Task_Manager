@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>20 — The two Telegram message shapes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  :root {
+    --page-bg: #f4f5f7;
+    --ink: #1c1e21;
+    --sub: #6b7280;
+    --line: #e2e5ea;
+    --card: #ffffff;
+    --accent: #3390ec;
+    --wallpaper: #e7ebf0;
+    --bubble: #ffffff;
+    --bubble-silent: #f4f6f8;
+    --kb-bg: #f7f8fa;
+    --kb-text: #3390ec;
+    --kb-border: #e6e8eb;
+    --fold: #d64545;
+    --good: #2f9e63;
+    --tier-repair: #c0392b;
+    --tier-prevent: #b8860b;
+    --tier-exit: #6b7280;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page-bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 28px 20px 80px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+
+  header.page { margin-bottom: 24px; }
+  header.page h1 { font-size: 1.4rem; margin: 0 0 6px; }
+  header.page p.q {
+    margin: 0; color: var(--sub); font-size: 0.92rem; line-height: 1.5; max-width: 760px;
+  }
+  header.page .note {
+    margin-top: 10px; font-size: 0.82rem; color: var(--sub); background: #fff;
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; max-width: 760px;
+  }
+  header.page .note b { color: var(--ink); }
+
+  .tabbar {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 22px;
+    border-bottom: 1px solid var(--line); padding-bottom: 12px;
+  }
+  .tabbar button {
+    border: 1px solid var(--line); background: #fff; color: var(--sub);
+    padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; cursor: pointer;
+    font-weight: 600; transition: all .15s ease;
+  }
+  .tabbar button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .tabbar button:hover:not(.active) { border-color: #b8bcc4; }
+
+  .panel { display: none; }
+  .panel.active { display: grid; grid-template-columns: 340px 1fr; gap: 32px; align-items: start; }
+  @media (max-width: 880px) { .panel.active { grid-template-columns: 1fr; } }
+
+  /* --- Phone frame --- */
+  .phone {
+    width: 340px; border-radius: 40px; background: #111;
+    padding: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.18);
+    position: relative;
+  }
+  .phone .screen {
+    background: var(--wallpaper); border-radius: 28px; overflow: hidden;
+    display: flex; flex-direction: column; height: 660px; position: relative;
+  }
+  .tg-header {
+    background: #fff; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    font-size: 0.9rem; flex-shrink: 0; z-index: 3;
+  }
+  .tg-header .back { color: var(--accent); font-size: 1.1rem; }
+  .tg-header .avatar {
+    width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#3390ec,#7c5cff);
+    color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700;
+  }
+  .tg-header .who b { display: block; font-size: 0.9rem; }
+  .tg-header .who span { display: block; font-size: 0.72rem; color: var(--sub); }
+
+  .tg-body {
+    flex: 1; overflow-y: auto; padding: 12px 10px 90px;
+    display: flex; flex-direction: column; gap: 10px;
+    position: relative;
+  }
+  .tg-body::-webkit-scrollbar { width: 3px; }
+
+  .fold-line {
+    position: absolute; left: 0; right: 0; height: 0;
+    border-top: 2px dashed var(--fold);
+    z-index: 5; pointer-events: none;
+  }
+  .fold-label {
+    position: absolute; right: 8px; top: -18px; background: var(--fold); color: #fff;
+    font-size: 0.6rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; letter-spacing: .02em;
+  }
+
+  .bubble-group { display: flex; flex-direction: column; gap: 2px; max-width: 88%; }
+  .bubble-group.silent { opacity: 0.94; }
+  .bubble {
+    background: var(--bubble); border-radius: 14px; border-top-left-radius: 4px;
+    padding: 10px 12px; font-size: 0.78rem; line-height: 1.5; box-shadow: 0 1px 1px rgba(0,0,0,0.04);
+    white-space: pre-wrap;
+  }
+  .bubble.silent-bubble { background: var(--bubble-silent); color: #4b5157; }
+  .bubble .time { display: block; text-align: right; font-size: 0.6rem; color: #a7acb3; margin-top: 4px; }
+  .bubble b.q-num { color: var(--ink); }
+
+  .tier-tag {
+    display: inline-block; font-size: 0.58rem; font-weight: 800; letter-spacing: .04em;
+    text-transform: uppercase; padding: 1px 5px; border-radius: 4px; margin-right: 5px; color: #fff;
+  }
+  .tier-repair { background: var(--tier-repair); }
+  .tier-prevent { background: var(--tier-prevent); }
+  .tier-exit { background: var(--tier-exit); }
+
+  .kb {
+    background: var(--bubble); border-radius: 0 0 14px 14px; margin-top: -3px;
+    overflow: hidden; border: 1px solid var(--kb-border); border-top: none;
+    box-shadow: 0 1px 1px rgba(0,0,0,0.03);
+  }
+  .kb-row { display: flex; border-top: 1px solid var(--kb-border); }
+  .kb-row:first-child { border-top: none; }
+  .kb-btn {
+    flex: 1; text-align: center; padding: 9px 4px; font-size: 0.72rem; color: var(--kb-text);
+    border-right: 1px solid var(--kb-border); font-weight: 500;
+  }
+  .kb-btn:last-child { border-right: none; }
+  .kb-btn.wide { flex: 1.4; }
+
+  .clip-box {
+    display: flex; align-items: center; gap: 8px; background: #12141a; color: #fff;
+    border-radius: 10px; padding: 8px; margin-top: 4px; font-size: 0.68rem;
+  }
+  .clip-box .play {
+    width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+
+  .tg-inputbar {
+    position: absolute; bottom: 0; left: 0; right: 0; background: #fff;
+    border-top: 1px solid var(--line); padding: 10px 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .tg-inputbar .box { flex: 1; background: var(--wallpaper); border-radius: 18px; height: 30px; }
+  .tg-inputbar .send { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); }
+
+  .scroll-hint {
+    position: absolute; bottom: 46px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.55); color: #fff; font-size: 0.62rem; padding: 3px 10px;
+    border-radius: 10px; letter-spacing: .02em;
+  }
+
+  /* --- Notes column --- */
+  .notes h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  .notes .verdict {
+    display: inline-block; font-size: 0.68rem; font-weight: 800; letter-spacing: .03em;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 5px; margin-bottom: 14px;
+  }
+  .verdict.pass { background: #e4f5ec; color: var(--good); }
+  .verdict.fail { background: #fbe9e7; color: var(--fold); }
+  .verdict.mixed { background: #fff4e0; color: #a86b0a; }
+
+  .notes p { font-size: 0.86rem; line-height: 1.6; color: #333; max-width: 620px; }
+  .notes ul { padding-left: 18px; font-size: 0.86rem; line-height: 1.6; color: #333; max-width: 620px; }
+  .notes .card {
+    background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+    margin-top: 14px; font-size: 0.84rem; line-height: 1.55; max-width: 620px;
+  }
+  .notes .card b { display: block; margin-bottom: 4px; font-size: 0.8rem; }
+  .legend { display: flex; gap: 14px; margin: 10px 0 18px; font-size: 0.72rem; color: var(--sub); flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="page">
+    <h1>20 — The two Telegram message shapes</h1>
+    <p class="q">Mocking the <b>Check-in</b> and the <b>Last Call</b> — not web screens, so
+      <a href="../docs/adr/0028-the-visual-language-is-sodium-instrument-light-first.md">LVTM-0028</a>
+      doesn't apply. What's designable is ordering, line shape and rhythm — rendered here inside
+      an actual Telegram chat shell, in Telegram's own visual language, because that's what will
+      really be on screen.</p>
+    <p class="note">
+      ⚠️ The constraint the ticket doesn't name directly, but that turned out to be the real fight:
+      a Telegram inline keyboard attaches <b>below an entire message</b> — you cannot interleave
+      button rows between lines of text within one bubble. Every question inside a bubble has to
+      share that bubble's one keyboard, disambiguated by label. That fact is what the three variants
+      below actually disagree about.
+    </p>
+  </header>
+
+  <div class="tabbar">
+    <button class="active" data-tab="a">Check-in — A: One card</button>
+    <button data-tab="b">Check-in — B: Paired bubbles</button>
+    <button data-tab="c">Check-in — C: Tier-weighted</button>
+    <button data-tab="lastcall">Last Call</button>
+    <button data-tab="firstofmonth">1st-of-month Check-in</button>
+  </div>
+
+  <!-- ============ VARIANT A ============ -->
+  <div class="panel active" id="panel-a">
+    <div class="phone">
+      <div class="screen">
+        <div class="tg-header">
+          <span class="back">‹</span>
+          <div class="avatar">LV</div>
+          <div class="who"><b>Life View</b><span>bot</span></div>
+        </div>
+        <div class="tg-body">
+          <div class="fold-line" style="top:498px;"><span class="fold-label">iPhone SE fold</span></div>
+
+          <div class="bubble-group">
+            <div class="bubble">Good morning.
+
+Today: Dentist 2:30p · Submit Q3 expense report
+
+<span class="tier-tag tier-repair">repair</span><b class="q-num">1.</b> Gym — did yesterday happen?
+<span class="tier-tag tier-prevent">prevent</span><b class="q-num">2.</b> Learn Spanish — 30-day check-in is due
+<span class="tier-tag tier-exit">exit</span><b class="q-num">3.</b> AWS Certification — 4 days overdue (1 of 3 extensions used)
+
++2 more → /inbox
+
+🛡️ Meditation held at 21 days (shield spent)
+📉 Reading streak broke at 6 days
+💸 Discretionary spend — on pace to run out by the 24th
+📥 3 Unsorted · 1 Unclassified
+
+"Discipline is choosing between what you want now and what you want most." — Rohn<span class="time">8:04 AM</span></div>
+            <div class="kb">
+              <div class="kb-row"><div class="kb-btn">1. Yes, log it</div><div class="kb-btn">1. No, missed it</div></div>
+              <div class="kb-row"><div class="kb-btn">2. Log progress</div><div class="kb-btn">2. Set date</div><div class="kb-btn">2. Abandon</div></div>
+              <div class="kb-row"><div class="kb-btn">3. Achieved</div><div class="kb-btn">3. Extend</div><div class="kb-btn">3. Missed</div></div>
+            </div>
+          </div>
+          <div class="scroll-hint">↓ scroll to reach the buttons ↓</div>
+        </div>
+        <div class="tg-inputbar"><div class="box"></div><div class="send"></div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <h2>A — One card</h2>
+      <span class="verdict fail">Fails the one-screen test</span>
+      <p>Every line of text — greeting, day-ahead, three questions, tail link, four fact lines, the
+        quote — precedes a single grouped keyboard at the very bottom, because that's the only place
+        Telegram lets a keyboard attach to a bubble. On an iPhone SE the buttons sit roughly 140px
+        below the fold: you'd scroll past a wall of un-actionable text to reach anything tappable.</p>
+      <p>The button labels also have to carry the disambiguation ("1. Yes" / "2. Log progress")
+        since three questions share one keyboard — which is exactly the kind of cross-referencing
+        the ticket warned an answerable message shouldn't need.</p>
+      <div class="card"><b>What it gets right</b>Genuinely one message, one notification, one
+        bubble — the most literal reading of 07 D2's "one interruption." If Telegram supported
+        inline text-button interleaving, this would be the shape. It doesn't.</div>
+    </div>
+  </div>
+
+  <!-- ============ VARIANT B ============ -->
+  <div class="panel" id="panel-b">
+    <div class="phone">
+      <div class="screen">
+        <div class="tg-header">
+          <span class="back">‹</span>
+          <div class="avatar">LV</div>
+          <div class="who"><b>Life View</b><span>bot</span></div>
+        </div>
+        <div class="tg-body">
+          <div class="fold-line" style="top:498px;"><span class="fold-label">iPhone SE fold</span></div>
+
+          <div class="bubble-group">
+            <div class="bubble">Good morning. Today: Dentist 2:30p · Submit Q3 expense report<span class="time">8:04 AM</span></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble"><span class="tier-tag tier-repair">repair</span>Gym — did yesterday happen?<span class="time">8:04 AM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">✅ Yes, log it</div><div class="kb-btn">No, missed it</div></div></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble"><span class="tier-tag tier-prevent">prevent</span>Learn Spanish — 30-day check-in is due<span class="time">8:04 AM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">📝 Log progress</div><div class="kb-btn">Set date</div><div class="kb-btn">Abandon</div></div></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble"><span class="tier-tag tier-exit">exit</span>AWS Certification — 4 days overdue (1 of 3 extensions used)<span class="time">8:04 AM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">✅ Achieved</div><div class="kb-btn">➕ Extend</div><div class="kb-btn">Missed</div></div></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble">+2 more → /inbox<span class="time">8:04 AM</span></div>
+          </div>
+
+          <div class="bubble-group silent">
+            <div class="bubble silent-bubble">🛡️ Meditation held at 21 days (shield spent)
+📉 Reading streak broke at 6 days
+💸 Discretionary spend — on pace to run out by the 24th
+📥 3 Unsorted · 1 Unclassified
+
+"Discipline is choosing between what you want now and what you want most." — Rohn<span class="time">8:04 AM · 🔕</span></div>
+          </div>
+        </div>
+        <div class="tg-inputbar"><div class="box"></div><div class="send"></div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <h2>B — Paired bubbles</h2>
+      <span class="verdict pass">Passes the one-screen test</span>
+      <p>Six small bubbles sent as one rapid burst: a silent-arriving context line, then each
+        question in its own bubble with its own unambiguous keyboard directly beneath it — no
+        label cross-referencing needed — then the tail link, then one silent, un-buzzing bubble
+        holding every fact line and the quote.</p>
+      <p>Only the first bubble triggers the notification buzz (Telegram's <code>disable_notification</code>
+        flag on the rest), so it is still <b>one interruption</b> in the sense 07 D2 means it —
+        the phone buzzes once. All three questions and their buttons clear the fold with room to
+        spare; the facts and quote are reachable below but cost nothing to skip.</p>
+      <div class="card"><b>The fact/question distinction, solved structurally</b>Fact lines have
+        no keyboard at all — they physically cannot look answerable, because nothing sits under
+        them. That's a stronger guarantee than any font-weight or color trick could give inside a
+        chat client you don't control the styling of.</div>
+    </div>
+  </div>
+
+  <!-- ============ VARIANT C ============ -->
+  <div class="panel" id="panel-c">
+    <div class="phone">
+      <div class="screen">
+        <div class="tg-header">
+          <span class="back">‹</span>
+          <div class="avatar">LV</div>
+          <div class="who"><b>Life View</b><span>bot</span></div>
+        </div>
+        <div class="tg-body">
+          <div class="fold-line" style="top:498px;"><span class="fold-label">iPhone SE fold</span></div>
+
+          <div class="bubble-group">
+            <div class="bubble">Good morning. Today: Dentist 2:30p · Submit Q3 expense report<span class="time">8:04 AM</span></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble"><span class="tier-tag tier-repair">repair</span><b>Gym — did yesterday happen?</b>
+Your 12-day streak is still live, but only if this gets answered.<span class="time">8:04 AM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">✅ Yes, log it</div><div class="kb-btn">No, missed it</div></div></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble"><span class="tier-tag tier-prevent">prevent</span><b class="q-num">2.</b> Learn Spanish — 30-day check-in is due
+<span class="tier-tag tier-exit">exit</span><b class="q-num">3.</b> AWS Certification — 4 days overdue (1 of 3 extensions used)
+
++2 more → /inbox<span class="time">8:04 AM</span></div>
+            <div class="kb">
+              <div class="kb-row"><div class="kb-btn">2. Log progress</div><div class="kb-btn">2. Set date</div><div class="kb-btn">2. Abandon</div></div>
+              <div class="kb-row"><div class="kb-btn">3. Achieved</div><div class="kb-btn">3. Extend</div><div class="kb-btn">3. Missed</div></div>
+            </div>
+          </div>
+
+          <div class="bubble-group silent">
+            <div class="bubble silent-bubble">🛡️ Meditation held at 21 days (shield spent)
+📉 Reading streak broke at 6 days
+💸 Discretionary spend — on pace to run out by the 24th
+📥 3 Unsorted · 1 Unclassified
+
+"Discipline is choosing between what you want now and what you want most." — Rohn<span class="time">8:04 AM · 🔕</span></div>
+          </div>
+        </div>
+        <div class="tg-inputbar"><div class="box"></div><div class="send"></div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <h2>C — Tier-weighted</h2>
+      <span class="verdict mixed">Passes, but spends its weight on rank alone</span>
+      <p>A middle path: the single <b>repair</b> question — the one that can still undo a loss
+        already taken, per LVTM-0023 D2 — gets its own bubble and a short second line explaining
+        the stake. <b>Prevent</b> and <b>exit</b>, both lower-tier, share a bubble and a two-row
+        labeled keyboard, the same cross-referencing cost Variant A pays everywhere.</p>
+      <p>This is the only variant that renders the tier ordering as a <em>visual</em> distinction,
+        not just a sort order and a small tag — repair genuinely looks more important, because it
+        takes up more room and gets its own explanation.</p>
+      <div class="card"><b>The tradeoff</b>It buys emphasis for rank 1 at the cost of reintroducing
+        Variant A's label problem for ranks 2–3 — a smaller version of the same wall, one tier down.
+        Worth it only if "the order carries meaning" needs to be felt, not just followed.</div>
+    </div>
+  </div>
+
+  <!-- ============ LAST CALL ============ -->
+  <div class="panel" id="panel-lastcall">
+    <div class="phone">
+      <div class="screen">
+        <div class="tg-header">
+          <span class="back">‹</span>
+          <div class="avatar">LV</div>
+          <div class="who"><b>Life View</b><span>bot</span></div>
+        </div>
+        <div class="tg-body">
+          <div class="fold-line" style="top:498px;"><span class="fold-label">iPhone SE fold</span></div>
+
+          <div class="bubble-group">
+            <div class="bubble">⏰ Last Call — closing tonight:<span class="time">9:12 PM</span></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble">Gym — not logged. 12-day streak on the line.<span class="time">9:12 PM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">✅ Log it now</div></div></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble">Protein — 38g short of your 140g Floor.<span class="time">9:12 PM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">+ Log intake</div></div></div>
+          </div>
+
+          <div class="bubble-group silent">
+            <div class="bubble silent-bubble">
+              <div class="clip-box"><div class="play">▶</div><div>90-sec clip · sent by file_id, no re-upload</div></div>
+            <span class="time">9:12 PM · 🔕</span></div>
+          </div>
+        </div>
+        <div class="tg-inputbar"><div class="box"></div><div class="send"></div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <h2>Last Call</h2>
+      <span class="verdict pass">Shown using the Variant B shape</span>
+      <p>21:00–23:00 window, sent only when something will genuinely close un-met tonight. Under
+        LVTM-0023 D8, every candidate here is already in the <em>prevent</em> tier by construction —
+        there's nothing to rank by kind, only by magnitude — so no tier tags appear; the two
+        questions are already in their final order.</p>
+      <p>Same paired-bubble shape as the Check-in: each at-risk item gets its own bubble and its
+        own unambiguous button, capped at three. The clip (per 07 D5) rides the trailing silent
+        bubble, exactly where the quote sits on the Check-in — the lighter medium opens the day,
+        the heavier one shows only when something is actually about to be lost.</p>
+    </div>
+  </div>
+
+  <!-- ============ 1ST OF MONTH ============ -->
+  <div class="panel" id="panel-firstofmonth">
+    <div class="phone">
+      <div class="screen">
+        <div class="tg-header">
+          <span class="back">‹</span>
+          <div class="avatar">LV</div>
+          <div class="who"><b>Life View</b><span>bot</span></div>
+        </div>
+        <div class="tg-body">
+          <div class="fold-line" style="top:498px;"><span class="fold-label">iPhone SE fold</span></div>
+
+          <div class="bubble-group">
+            <div class="bubble">Good morning. Today: Dentist 2:30p · Submit Q3 expense report<span class="time">8:04 AM</span></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble"><span class="tier-tag tier-repair">repair</span>Gym — did yesterday happen?<span class="time">8:04 AM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">✅ Yes, log it</div><div class="kb-btn">No, missed it</div></div></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble"><span class="tier-tag tier-prevent">prevent</span>Learn Spanish — 30-day check-in is due<span class="time">8:04 AM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">📝 Log progress</div><div class="kb-btn">Set date</div><div class="kb-btn">Abandon</div></div></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble"><span class="tier-tag tier-exit">exit</span>AWS Certification — 4 days overdue (1 of 3 extensions used)<span class="time">8:04 AM</span></div>
+            <div class="kb"><div class="kb-row"><div class="kb-btn">✅ Achieved</div><div class="kb-btn">➕ Extend</div><div class="kb-btn">Missed</div></div></div>
+          </div>
+
+          <div class="bubble-group">
+            <div class="bubble">+2 more → /inbox<span class="time">8:04 AM</span></div>
+          </div>
+
+          <div class="bubble-group silent">
+            <div class="bubble silent-bubble">🛡️ Meditation held at 21 days (shield spent)
+📉 Reading streak broke at 6 days
+💸 Discretionary spend — on pace to run out by the 24th
+📥 3 Unsorted · 1 Unclassified
+
+📖 <b>August in review</b> — You held Gym and Meditation all month: 26/31 days combined, your best run since March. Discretionary spend ran over twice, both weekends — worth a lower weekly sub-cap if that keeps happening. AWS Certification is your one open thread; it's the only Goal that slipped this month.
+
+→ See the full picture in Growth<span class="time">8:04 AM · 🔕</span></div>
+          </div>
+        </div>
+        <div class="tg-inputbar"><div class="box"></div><div class="send"></div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <h2>1st-of-month Check-in</h2>
+      <span class="verdict pass">Shown using the Variant B shape</span>
+      <p>Identical to every other morning's Check-in in the questions bubble — the three
+        stake-ranked questions and their buttons are untouched, because 07 D6 only swaps what
+        rides the <em>silent</em> bubble. The quote is gone; the coaching note takes its place,
+        in full, with a deep link to the Growth panel underneath for the numbers behind it.</p>
+      <p>Because the note has to fit inside one Telegram message, the length limit that forces the
+        model to stay short and specific (07 D6's stated feature) is enforced automatically by the
+        same bubble that would otherwise hold four fact lines and a one-line quote — there's no
+        separate size budget to define.</p>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--tier-repair)"></i>repair — the record is wrong right now</span>
+    <span><i style="background:var(--tier-prevent)"></i>prevent — a boundary is coming</span>
+    <span><i style="background:var(--tier-exit)"></i>exit — nothing is getting worse</span>
+    <span><i style="background:var(--fold)"></i>iPhone SE fold — 667pt visible chat height</span>
+  </div>
+
+</div>
+
+<script>
+  const tabs = document.querySelectorAll('.tabbar button');
+  const panels = {
+    a: document.getElementById('panel-a'),
+    b: document.getElementById('panel-b'),
+    c: document.getElementById('panel-c'),
+    lastcall: document.getElementById('panel-lastcall'),
+    firstofmonth: document.getElementById('panel-firstofmonth'),
+  };
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabs.forEach(b => b.classList.remove('active'));
+      Object.values(panels).forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      panels[btn.dataset.tab].classList.add('active');
+    });
+  });
+</script>
+</body>
+</html>

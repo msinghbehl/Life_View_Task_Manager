@@ -760,6 +760,13 @@ and a **Motivation** quote. On the 1st the quote is replaced by the monthly
 Exactly three things are questions: a **Backfill**, an **Overdue** Goal, and
 a due **Review**. Everything else is a fact line, a **Receipt**, or belongs
 to the **Last Call** — a question about the *present* is noise at 08:00.
+⚠️ Delivered as **paired bubbles**, not one message: a silent context bubble,
+then each question in its own bubble with its own unambiguous keyboard
+directly beneath it, then a silent trailer holding the fact lines and quote.
+Only the first bubble buzzes, so it is still one interruption
+(**[20](./updates/shipped/20-telegram-message-shapes.md)**) — Telegram
+inline keyboards attach below a whole message, so a shared keyboard across
+questions would force every fact line and the quote above the buttons.
 _Avoid_: digest, summary, daily — its predecessor was a *Digest*, which was
 informational; this is a form you fill in
 
@@ -771,7 +778,9 @@ clip. It needs no ranking of its own: every candidate is in **Stake**'s
 *prevent* tier by construction, so the tier term is constant and only
 magnitude bites (**LVTM-0023**). It exists
 because a question about the *present* has exactly one useful hour: asked at
-08:00 it is noise, since the day has not happened yet.
+08:00 it is noise, since the day has not happened yet. Same **paired-bubble**
+delivery as the **Check-in**; the clip rides the trailing silent bubble where
+the quote would sit (**[20](./updates/shipped/20-telegram-message-shapes.md)**).
 _Avoid_: evening digest, nightly reminder
 
 **Reminder**:
@@ -905,7 +914,16 @@ means *absent from the fold*, which never needs resetting.
   one. Four states, never one: empty-and-correct, empty-and-complete (a
   **win**, e.g. a drained **Inbox**), empty-and-broken, and unreachable —
   which behind Tailscale (**LVTM-0005**) is routine, and must name Tailscale
-  rather than blame the server
+  rather than blame the server. ⚠️ Drawn at last in
+  **[21](./updates/shipped/21-empty-states-and-app-shell.md)**:
+  empty-and-broken is a genuine fetch failure and gets its own `--bad`-tinted
+  zone, extending **LVTM-0028**'s reservation of `--bad` beyond a domain
+  breach to any real technical failure; unreachable stays deliberately
+  calmer — a neutral zone, never `--bad` — since it names its own one-toggle
+  fix rather than describing an error. The offline service-worker cache
+  covers `Today` and the app shell chrome only; `Growth` and all six Area
+  pages stay dark without Tailscale, since 07's Check-in already carries the
+  day ahead, at-risk streaks and the coaching note into chat.
 
 ## Flagged ambiguities
 

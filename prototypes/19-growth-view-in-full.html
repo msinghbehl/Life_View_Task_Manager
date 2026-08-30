@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Growth in full — panel, Lost/Forgone, Level, coaching archive, target prompt</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<!--
+  PROTOTYPE — throwaway. Ticket 19 (Growth in full), wayfinder:prototype,
+  child of the Life View Task Manager map.
+
+  Question: 06 drew the heatmap only. This draws the rest of Growth, in
+  12 D12's order — merged growth panel, Lost/Forgone, Level, coaching
+  archive — plus the measured-Goal target-reached prompt named as "also
+  here." All five inherit LVTM-0028 (Sodium instrument, light-first)
+  unmodified; this file does not re-litigate the visual language.
+
+  Three surfaces carry a genuine, ticket-named tension and get three
+  variants each: the merged panel (09's two phone hazards — a window
+  picker and a six-row Area breakdown — sitting together for the first
+  time), Lost/Forgone (must not read as one number doubled), and the
+  target-reached prompt (the one screen where tone matters more than
+  density). The Level and the coaching archive have a shape already
+  settled by 09 D3 / 16 D5, so each gets one confident design, shown
+  instead at two states/densities.
+
+  Not production code — no backend, no persistence, hardcoded example
+  content.
+-->
+
+<style>
+/* ============================================================
+   HARNESS CHROME — neutral, deliberately different from the
+   Sodium palette so it never contaminates the design under test.
+   ============================================================ */
+:root{
+  --c-bg:#eceef1; --c-panel:#ffffff; --c-ink:#14181d; --c-ink2:#535d6b;
+  --c-rule:#d3d8de; --c-accent:#1f4bd8; --c-shadow:rgba(18,24,33,.16);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--c-bg); color:var(--c-ink);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased; padding-bottom:104px;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 0}
+.masthead{padding-bottom:14px}
+.masthead h1{font-size:clamp(1.15rem,.9rem+1vw,1.5rem);margin:0 0 6px;letter-spacing:-.02em}
+.masthead p{margin:0;color:var(--c-ink2);font-size:.82rem;line-height:1.55;max-width:74ch}
+.masthead code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+
+.tabs{
+  position:sticky; top:0; z-index:40; background:var(--c-bg);
+  padding:12px 0; border-bottom:1px solid var(--c-rule);
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+}
+.tabs .seg{display:flex;gap:2px;background:var(--c-panel);border:1px solid var(--c-rule);border-radius:9px;padding:2px}
+.tabs button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink2);
+  font:inherit;font-size:.8rem;font-weight:500;padding:7px 12px;border-radius:7px;cursor:pointer;
+  white-space:nowrap;
+}
+.tabs button:hover{color:var(--c-ink)}
+.tabs button[aria-pressed="true"]{background:var(--c-accent);color:#fff}
+.tabs button:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:24px 0 40px;align-items:start}
+@media (max-width:940px){ .stage{grid-template-columns:1fr} }
+.deviceCol{display:flex;justify-content:center}
+.device{
+  width:390px;max-width:100%;border-radius:34px;overflow:hidden;
+  border:1px solid var(--c-rule); box-shadow:0 18px 50px var(--c-shadow);
+  background:#000; position:relative;
+}
+@media (max-width:460px){ .device{border-radius:0;border-left:0;border-right:0;box-shadow:none} }
+
+.notes{background:var(--c-panel);border:1px solid var(--c-rule);border-radius:14px;padding:16px 16px 18px;position:sticky;top:74px}
+.notes h2{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--c-ink2);margin:0 0 10px}
+.notes h3{font-size:.92rem;margin:16px 0 5px;letter-spacing:-.01em}
+.notes h3:first-of-type{margin-top:0}
+.notes p{margin:0 0 8px;font-size:.79rem;line-height:1.55;color:var(--c-ink2)}
+.notes strong{color:var(--c-ink);font-weight:600}
+.notes .tag{
+  display:inline-block;font-size:.66rem;font-weight:600;letter-spacing:.04em;
+  padding:2px 7px;border-radius:5px;background:var(--c-rule);color:var(--c-ink);margin:0 4px 4px 0;
+}
+
+/* the floating variant/state switcher — visually distinct from the design under test */
+.switcher{
+  position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60;
+  display:flex; align-items:stretch; gap:0; background:var(--c-panel);
+  border:1px solid var(--c-rule); border-radius:999px; box-shadow:0 8px 28px var(--c-shadow);
+  overflow:hidden; max-width:calc(100vw - 24px);
+}
+.switcher button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink);
+  font:inherit;font-size:1rem;padding:0 16px;cursor:pointer;line-height:1;
+}
+.switcher button:hover{background:var(--c-rule)}
+.switcher button:focus-visible{outline:2px solid var(--c-accent);outline-offset:-3px}
+.switcher .cur{
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  padding:8px 10px;min-width:0;text-align:center;
+}
+.switcher .cur b{font-size:.83rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.switcher .cur span{font-size:.66rem;color:var(--c-ink2);letter-spacing:.05em}
+
+/* ============================================================
+   THE PHONE SURFACE — fixed Sodium instrument (light) tokens.
+   LVTM-0028: near-neutral ground, one sodium-amber signal,
+   Archivo for text, IBM Plex Mono for every figure.
+   ============================================================ */
+.phone{
+  --fBody:"Archivo",system-ui,sans-serif;
+  --fNum:"IBM Plex Mono",ui-monospace,monospace;
+  --bg:#F7F7F8; --bg2:#FFFFFF; --ink:#15171A; --ink2:#5A616A; --ink3:#666D76;
+  --rule:#D2D7DD; --ruleFaint:#E9ECEF; --accent:#A85F00; --track:#DCE0E5;
+  --fill:#A85F00; --good:#12805A; --bad:#C41F2C; --zoneBg:#FDF1EF; --zoneRule:#F0D4D0;
+  height:800px; overflow-y:auto; overflow-x:hidden;
+  background:var(--bg); color:var(--ink);
+  font-family:var(--fBody); font-size:15px; line-height:1.45;
+  -webkit-font-smoothing:antialiased; scrollbar-width:thin;
+  display:flex; flex-direction:column; position:relative;
+}
+.phone *{box-sizing:border-box}
+.num{font-family:var(--fNum);font-variant-numeric:tabular-nums}
+
+.statusbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 20px 4px;font-family:var(--fNum);font-size:12px;color:var(--ink);flex:none;
+}
+.statusbar .dots{display:flex;gap:3px;align-items:center}
+.statusbar .dots i{width:3px;height:8px;background:var(--ink);border-radius:1px;display:inline-block}
+
+.header{
+  display:flex;align-items:center;gap:10px;padding:6px 16px 14px;flex:none;
+  border-bottom:1px solid var(--ruleFaint);
+}
+.header .back{color:var(--ink2);font-size:20px;line-height:1;background:none;border:0;padding:4px;cursor:pointer}
+.header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:-.01em;flex:1}
+.header .sub{font-size:11px;color:var(--ink3)}
+
+.scroll{flex:1;overflow-y:auto;padding-bottom:24px}
+
+.section{padding:16px 16px 4px}
+.section + .section{border-top:1px solid var(--ruleFaint);padding-top:16px}
+.eyebrow{
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);
+  margin:0 0 3px;font-weight:700;
+}
+.eyebrow .n{font-family:var(--fNum);color:var(--ink2);font-weight:600;letter-spacing:0;text-transform:none}
+.section-hint{font-size:11.5px;color:var(--ink3);margin:0 0 10px;line-height:1.4}
+
+.btn{
+  display:block;text-align:center;appearance:none;border:0;border-radius:10px;
+  font:inherit;font-size:15px;font-weight:600;padding:14px;cursor:pointer;
+}
+.btn-primary{background:var(--accent);color:#fff;flex:1}
+.btn-good{background:var(--good);color:#fff;flex:1}
+.btn-ghost{background:transparent;color:var(--ink2);font-weight:500;font-size:14px;padding:14px;border:1px solid var(--rule);border-radius:10px;flex:1}
+.btn-quiet{background:transparent;color:var(--ink3);font-weight:500;font-size:12.5px;text-decoration:underline;padding:8px;text-underline-offset:2px;border:0;cursor:pointer;font-family:inherit}
+.tabbar{
+  display:flex;justify-content:space-around;padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--ruleFaint);background:var(--bg2);flex:none;
+}
+.tabbar span{font-size:11.5px;color:var(--ink3)}
+.tabbar span.on{color:var(--accent);font-weight:600}
+
+/* ---------- surface 1: merged growth panel ---------- */
+.window-pick{
+  display:flex;gap:2px;background:var(--track);border-radius:9px;padding:2px;margin:0 16px;
+}
+.window-pick button{
+  flex:1;appearance:none;border:0;background:transparent;color:var(--ink2);
+  font:inherit;font-family:var(--fNum);font-size:11.5px;font-weight:600;padding:8px 4px;border-radius:7px;cursor:pointer;
+}
+.window-pick button[aria-pressed="true"]{background:var(--bg2);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.window-scroll{display:flex;gap:8px;overflow-x:auto;padding:0 16px;margin:0}
+.window-scroll button{
+  appearance:none;border:1px solid var(--rule);background:var(--bg2);color:var(--ink2);
+  font:inherit;font-family:var(--fNum);font-size:12px;font-weight:600;padding:7px 13px;border-radius:999px;cursor:pointer;white-space:nowrap;
+}
+.window-scroll button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.gp-hero{padding:18px 16px 6px}
+.gp-hero .figure{font-family:var(--fNum);font-size:34px;font-weight:600;letter-spacing:-.01em;color:var(--accent)}
+.gp-hero .since{font-size:11.5px;color:var(--ink3);margin-top:2px}
+.gp-hero.compact{padding:14px 16px 2px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.gp-hero.compact .figure{font-size:26px}
+
+.arow{display:flex;align-items:center;gap:10px;padding:9px 16px}
+.arow .name{width:78px;flex:none;font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .barwrap{flex:1;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.arow .barwrap i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.arow .pct{width:34px;flex:none;text-align:right;font-family:var(--fNum);font-size:11.5px;color:var(--ink3)}
+.arow .xp{width:56px;flex:none;text-align:right;font-family:var(--fNum);font-size:12px;color:var(--ink2)}
+
+.arow2{padding:11px 16px;border-top:1px solid var(--ruleFaint)}
+.arow2:first-of-type{border-top:0}
+.arow2 .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.arow2 .name{font-size:13.5px;font-weight:500}
+.arow2 .xp{font-family:var(--fNum);font-size:12.5px;color:var(--ink2)}
+.arow2 .barwrap{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.arow2 .barwrap i{display:block;height:100%;background:var(--accent);border-radius:3px}
+
+/* ---------- surface 2: lost / forgone ---------- */
+.lf-cards{display:flex;gap:10px;padding:14px 16px}
+.lf-card{flex:1;background:var(--bg2);border:1px solid var(--rule);border-radius:12px;padding:14px 12px}
+.lf-card .lbl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-weight:700;margin-bottom:6px}
+.lf-card .fig{font-family:var(--fNum);font-size:22px;font-weight:600;color:var(--bad)}
+.lf-card .sub{font-size:11px;color:var(--ink3);margin-top:4px;line-height:1.4}
+.lf-vs{align-self:center;color:var(--ink3);font-size:11px;font-weight:600}
+
+.lf-stack{padding:14px 16px}
+.lf-row{display:flex;gap:11px;padding:12px 0;border-top:1px solid var(--ruleFaint)}
+.lf-row:first-child{border-top:0}
+.lf-icon{flex:none;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--zoneBg);color:var(--bad);border:1px solid var(--zoneRule)}
+.lf-body{flex:1}
+.lf-body .lbl{font-size:13px;font-weight:600}
+.lf-body .fig{font-family:var(--fNum);font-size:19px;font-weight:600;color:var(--bad);margin-top:1px}
+.lf-body .sub{font-size:11.5px;color:var(--ink3);margin-top:3px;line-height:1.4}
+
+.lf-split{display:flex;margin:14px 16px;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.lf-half{flex:1;padding:13px 12px}
+.lf-half + .lf-half{border-left:1px solid var(--rule)}
+.lf-half .def{font-size:11px;color:var(--ink3);line-height:1.4;margin-bottom:7px}
+.lf-half .fig{font-family:var(--fNum);font-size:21px;font-weight:600;color:var(--bad)}
+
+/* ---------- surface 3: level ---------- */
+.lvl-block{padding:20px 16px 8px;text-align:center}
+.lvl-num{font-family:var(--fNum);font-size:48px;font-weight:600;color:var(--ink);line-height:1}
+.lvl-word{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);font-weight:700;margin-top:2px}
+.lvl-caption{font-size:12px;color:var(--ink3);max-width:30ch;margin:10px auto 0;line-height:1.5}
+.lvl-flash{
+  margin:14px 16px 0;padding:10px 12px;border-radius:9px;background:var(--zoneBg);border:1px solid var(--zoneRule);
+  font-size:12.5px;color:var(--ink);text-align:center;font-weight:500;
+}
+.lvl-flash b{font-family:var(--fNum);color:var(--accent)}
+.milestones{display:flex;justify-content:center;gap:7px;margin:16px 0 2px}
+.milestones i{width:8px;height:8px;border-radius:50%;background:var(--track);display:block}
+.milestones i.on{background:var(--accent)}
+.lvl-hist{padding:6px 16px 4px}
+.lvl-hist .row{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--ruleFaint);font-size:12.5px}
+.lvl-hist .row:first-child{border-top:0}
+.lvl-hist .row .when{color:var(--ink3);font-family:var(--fNum);font-size:11.5px}
+
+/* ---------- surface 4: coaching archive ---------- */
+.note-card{margin:14px 16px 0;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--bg2)}
+.note-head{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px 0}
+.note-head .month{font-size:12.5px;font-weight:600}
+.note-head .badge{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--accent);background:var(--zoneBg);border:1px solid var(--zoneRule);padding:2px 6px;border-radius:5px}
+.note-body{padding:9px 14px 13px;font-size:13px;font-style:italic;color:var(--ink2);line-height:1.55}
+.note-meta{padding:0 14px 12px;font-size:10.5px;color:var(--ink3);font-family:var(--fNum)}
+.note-older{border-top:1px dashed var(--ruleFaint);padding:9px 14px 4px;display:none}
+.note-older.open{display:block}
+.note-older .row{padding:8px 0;border-top:1px solid var(--ruleFaint);font-size:12px;color:var(--ink3);font-style:italic;line-height:1.5}
+.note-older .row:first-child{border-top:0}
+.note-older .row .meta{font-style:normal;font-family:var(--fNum);font-size:10px;color:var(--ink3);margin-top:3px;display:block}
+.note-toggle{width:100%;text-align:center;background:none;border:0;padding:9px;font:inherit;font-size:11px;color:var(--ink3);cursor:pointer;border-top:1px solid var(--ruleFaint);text-decoration:underline;text-underline-offset:2px}
+
+/* ---------- surface 5: target-reached prompt ---------- */
+.sheet-scrim{position:absolute;inset:0;background:rgba(21,23,26,.42);display:flex;align-items:flex-end;z-index:5}
+.sheet{width:100%;background:var(--bg2);border-radius:20px 20px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.sheet .drag{width:36px;height:4px;border-radius:2px;background:var(--rule);margin:0 auto 16px}
+.sheet-min h2{margin:0 0 6px;font-size:16px;font-weight:600}
+.sheet-min p{margin:0 0 18px;font-size:12.5px;color:var(--ink3);line-height:1.5}
+.sheet-actions{display:flex;gap:10px}
+
+.sheet-celeb{text-align:center}
+.sheet-celeb .emoji{font-size:38px;margin-bottom:6px}
+.sheet-celeb h2{margin:0 0 4px;font-size:20px;font-weight:700;color:var(--accent)}
+.sheet-celeb .figrow{font-family:var(--fNum);font-size:15px;color:var(--ink2);margin-bottom:16px}
+.sheet-celeb p{margin:0 0 18px;font-size:12.5px;color:var(--ink3);line-height:1.5}
+
+.sheet-restrained .rule-accent{height:3px;width:44px;background:var(--good);border-radius:2px;margin:0 0 14px}
+.sheet-restrained h2{margin:0 0 4px;font-size:18px;font-weight:600}
+.sheet-restrained .figrow{font-family:var(--fNum);font-size:14px;color:var(--ink2);margin-bottom:4px}
+.sheet-restrained p{margin:0 0 18px;font-size:12px;color:var(--ink3);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="masthead">
+    <h1>Growth in full — the panel, Lost/Forgone, Level, coaching archive, target prompt</h1>
+    <p>Ticket 19. 06 drew only the heatmap; this draws the rest of <strong>Growth</strong> in 12 D12's order, all inheriting <strong>LVTM-0028 — Sodium instrument, light-first</strong> (not re-litigated here). The merged panel, Lost/Forgone and the target-reached prompt each carry a real, ticket-named tension and get three variants; the Level and the coaching archive have a shape already settled (09 D3, 16 D5), so each gets one confident design shown at two states instead. <code>?surface=1..5</code>, <code>?opt=</code>.</p>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="seg" role="tablist" aria-label="Surface">
+      <button data-surface="1" aria-pressed="true">1 · Growth panel</button>
+      <button data-surface="2" aria-pressed="false">2 · Lost/Forgone</button>
+      <button data-surface="3" aria-pressed="false">3 · Level</button>
+      <button data-surface="4" aria-pressed="false">4 · Coaching archive</button>
+      <button data-surface="5" aria-pressed="false">5 · Target prompt</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="deviceCol">
+      <div class="device"><div class="phone" id="phone"></div></div>
+    </div>
+    <aside class="notes" id="notes"></aside>
+  </div>
+</div>
+
+<div class="switcher" id="switcher">
+  <button id="prevBtn" aria-label="Previous">‹</button>
+  <div class="cur"><b id="curLabel">A</b><span id="curSub">option</span></div>
+  <button id="nextBtn" aria-label="Next">›</button>
+</div>
+
+<script>
+const OPTIONS = {
+  1: { kind:'variant', keys:['stackedTabs','segmentHero','denseRows'] },
+  2: { kind:'variant', keys:['cards','stacked','split'] },
+  3: { kind:'state', keys:['justLeveled','quiet'] },
+  4: { kind:'state', keys:['single','superseded'] },
+  5: { kind:'variant', keys:['minimal','celebratory','restrained'] },
+};
+
+const META = {
+  1: {
+    stackedTabs: { name: 'Segmented window + two-line rows', desc: 'A 4-up segmented control (30d/6mo/1yr/All) sits above a hero XP figure with its since date, then six two-line Area rows (name + XP on line one, bar on line two). Most breathing room per row, but the page runs long before the heatmap even starts — six two-line rows is close to a full screen.' },
+    segmentHero: { name: 'Horizontal-scroll window chips + compact hero — WINNER', desc: 'The window picker is scrollable pill chips instead of a fixed 4-up segment, freeing width, and the hero figure shares a line with its since date instead of stacking. Breakdown rows stay two-line. Chosen over the dense single-line rows and the fixed segment: the scroll affordance reads clearly enough in practice, and pairing it with the compact hero keeps the panel shorter without the single-line rows\' loss of per-Area breathing room.' },
+    denseRows: { name: 'Segmented window + single-line dense rows', desc: 'Same 4-up segment and hero as A, but every Area row collapses to one line — name, thin full-width bar beneath the row, percentage and XP right-aligned — matching 12 D8\'s "gauges are rows" density used everywhere else in the product. Fits without scrolling, but was passed over in favour of the roomier two-line rows paired with the scroll-chip picker.' },
+  },
+  2: {
+    cards:   { name: 'Two stat cards, side by side', desc: 'Lost and Forgone as twin cards of equal size and colour, joined visually by proximity. Fast to scan, but the equal weight and shared red risk reading as one number cut in half rather than two different kinds of loss — the exact failure 09 D4 named.' },
+    stacked: { name: 'Stacked rows, each with its own icon and definition — WINNER', desc: 'Lost above Forgone, full width, each with a distinct micro-icon and a one-line definition under the figure ("a streak or shield broke" vs. "a due commitment went unanswered"). Chosen over the two other layouts: the extra vertical space buys words-first differentiation, which is what actually stops it reading as a doubled number — position and colour alone (the cards variant) don\'t carry that on their own.' },
+    split:   { name: 'One row, hard-split by a rule, defined above each figure', desc: 'A single bordered block cut by a vertical rule into two halves, each headed by its own short definition text before the number. Compact and does differentiate through words like the winner, but was passed over for the fuller stacked layout.' },
+  },
+  3: {
+    justLeveled: { name: 'Just leveled up', desc: 'The level ticked over this window — a quiet flash line names it ("Reached Level 8 · Aug 22") above the block, but the block itself is unchanged: same size number, same absence of a bar. The event gets one line of acknowledgement, not a takeover.' },
+    quiet:       { name: 'Ordinary day, mid-level', desc: 'No level-up in the visible window. The block reads identically minus the flash line — deliberately unremarkable, since 09 D3 wants the Level to be "rarely-changing," and a page that dramatizes every visit would contradict that.' },
+  },
+  4: {
+    single:      { name: 'One note this month', desc: 'The current month\'s card shows the note as commentary — small, italic, visually subordinate to any numeric figure on the page — with no version history to show, since nothing has been regenerated.' },
+    superseded:  { name: 'Regenerated after a repair — two versions', desc: 'A backdated repair regenerated this month\'s note. The current one (latest by created_at) is the visible card; a "1 earlier version" toggle reveals the superseded note beneath, kept readable rather than deleted — the same version-strip shape as 17\'s bound history, applied to a generated document instead of a configured number.' },
+  },
+  5: {
+    minimal:    { name: 'Minimal confirm', desc: 'A plain bottom sheet: "Target reached. Mark Achieved?" with two buttons. No colour, no scale change from any other confirm sheet in the app. Lowest risk of feeling off-brand, but this is named as the one screen where tone should matter — treating it exactly like a delete-confirmation may undersell the moment. Passed over as too flat for the one screen the ticket calls the product\'s actual celebration.' },
+    celebratory: { name: 'Celebratory takeover — WINNER', desc: 'Large centred type, an emoji, a bold accent headline. Chosen deliberately over the restrained mark: 13 D7 names this as the one screen where tone matters more than density, and the user\'s call is that it should look and feel like a real congratulations rather than stay inside Sodium\'s otherwise disciplined, near-black-plus-one-accent voice (LVTM-0028). Scoped as a one-screen exception to that restraint, not a precedent for other confirms.' },
+    restrained:  { name: 'Restrained mark — a good-coloured accent line, no bar, no emoji', desc: 'Keeps Sodium\'s vocabulary: a short --good accent rule (the colour already reserved for empty-and-complete wins), a headline one size up from a normal sheet title, the reading shown as a plain mono figure against the target. Consistent with the rest of the language, but read as underselling the moment next to the celebratory variant.' },
+  },
+};
+
+const state = { surface: '1', opt: { 1:'segmentHero', 2:'stacked', 3:'justLeveled', 4:'single', 5:'celebratory' } };
+
+function qs(sel, root=document){ return root.querySelector(sel); }
+function qsa(sel, root=document){ return [...root.querySelectorAll(sel)]; }
+
+function readParams(){
+  const p = new URLSearchParams(location.search);
+  if (p.get('surface')) state.surface = p.get('surface');
+  if (p.get('opt')) state.opt[state.surface] = p.get('opt');
+}
+function writeParams(){
+  const p = new URLSearchParams();
+  p.set('surface', state.surface);
+  p.set('opt', state.opt[state.surface]);
+  history.replaceState(null, '', '?' + p.toString());
+}
+function setSurface(s){
+  state.surface = s;
+  qsa('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.surface === s)));
+  render();
+  writeParams();
+}
+function cycle(dir){
+  const keys = OPTIONS[state.surface].keys;
+  const cur = state.opt[state.surface];
+  const i = (keys.indexOf(cur) + dir + keys.length) % keys.length;
+  state.opt[state.surface] = keys[i];
+  render();
+  writeParams();
+}
+
+function statusbar(){
+  return `<div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>`;
+}
+function tabbar(active){
+  const items = ['Today','Growth','Areas'];
+  return `<div class="tabbar">${items.map(i => `<span class="${i===active?'on':''}">${i}</span>`).join('')}</div>`;
+}
+
+/* ================= SURFACE 1 — merged growth panel ================= */
+const WINDOWS = {
+  '30d': { label:'30d', since:'since Jul 31', xp: 420,
+    areas:[ {name:'Fitness',xp:180,pct:43},{name:'Work',xp:120,pct:29},{name:'Personal',xp:70,pct:17},
+            {name:'Financial',xp:30,pct:7},{name:'Leisure',xp:20,pct:4},{name:'Career',xp:0,pct:0} ] },
+  '6mo': { label:'6mo', since:'since Mar 2', xp: 2150,
+    areas:[ {name:'Work',xp:810,pct:38},{name:'Fitness',xp:640,pct:30},{name:'Personal',xp:340,pct:16},
+            {name:'Financial',xp:210,pct:10},{name:'Career',xp:100,pct:5},{name:'Leisure',xp:50,pct:1} ] },
+  '1yr': { label:'1yr', since:'since Aug 30, 2025', xp: 6830,
+    areas:[ {name:'Fitness',xp:2460,pct:36},{name:'Work',xp:2050,pct:30},{name:'Personal',xp:1100,pct:16},
+            {name:'Financial',xp:750,pct:11},{name:'Career',xp:340,pct:5},{name:'Leisure',xp:130,pct:2} ] },
+  'all': { label:'All', since:'since May 15 — launch day', xp: 8940,
+    areas:[ {name:'Fitness',xp:3120,pct:35},{name:'Work',xp:2680,pct:30},{name:'Personal',xp:1430,pct:16},
+            {name:'Financial',xp:990,pct:11},{name:'Career',xp:490,pct:5},{name:'Leisure',xp:230,pct:3} ] },
+};
+
+function windowPicker(mode, current){
+  const keys = ['30d','6mo','1yr','all'];
+  if (mode === 'segmentHero'){
+    return `<div class="window-scroll">${keys.map(k => `<button data-win="${k}" aria-pressed="${k===current}">${WINDOWS[k].label}</button>`).join('')}</div>`;
+  }
+  return `<div class="window-pick">${keys.map(k => `<button data-win="${k}" aria-pressed="${k===current}">${WINDOWS[k].label}</button>`).join('')}</div>`;
+}
+
+function renderSurface1(){
+  const mode = state.opt['1'];
+  const phone = qs('#phone');
+  const win = phone.dataset.win || '30d';
+  const w = WINDOWS[win];
+
+  const heroHtml = mode === 'segmentHero'
+    ? `<div class="gp-hero compact"><span class="figure">+${w.xp.toLocaleString()} XP</span><span class="since">${w.since}</span></div>`
+    : `<div class="gp-hero"><div class="figure">+${w.xp.toLocaleString()} XP</div><div class="since">${w.since}</div></div>`;
+
+  let rowsHtml;
+  if (mode === 'denseRows'){
+    rowsHtml = w.areas.map(a => `
+      <div class="arow">
+        <div class="name">${a.name}</div>
+        <div class="barwrap"><i style="width:${a.pct}%"></i></div>
+        <div class="pct">${a.pct}%</div>
+        <div class="xp">${a.xp}</div>
+      </div>`).join('');
+  } else {
+    rowsHtml = w.areas.map(a => `
+      <div class="arow2">
+        <div class="top"><span class="name">${a.name}</span><span class="xp">${a.xp} XP · ${a.pct}%</span></div>
+        <div class="barwrap"><i style="width:${a.pct}%"></i></div>
+      </div>`).join('');
+  }
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><h1>Growth</h1></div>
+    <div class="scroll">
+      ${windowPicker(mode, win)}
+      ${heroHtml}
+      <div class="section" style="padding-top:10px">
+        <div class="eyebrow"><span>By Area</span><span class="n">6</span></div>
+        ${rowsHtml}
+      </div>
+      <div class="section-hint" style="padding:4px 16px 16px">Heatmap, Lost/Forgone and Level continue below this panel — drawn as their own surfaces here.</div>
+    </div>
+    ${tabbar('Growth')}`;
+
+  qsa('[data-win]', phone).forEach(btn => btn.addEventListener('click', () => {
+    phone.dataset.win = btn.dataset.win;
+    renderSurface1();
+  }));
+}
+
+/* ================= SURFACE 2 — Lost / Forgone ================= */
+function renderSurface2(){
+  const mode = state.opt['2'];
+  const phone = qs('#phone');
+  let body;
+
+  if (mode === 'cards'){
+    body = `
+      <div class="lf-cards">
+        <div class="lf-card"><div class="lbl">Lost</div><div class="fig">−340 XP</div><div class="sub">accumulated state destroyed this window</div></div>
+        <div class="lf-card"><div class="lbl">Forgone</div><div class="fig">−890 XP</div><div class="sub">due commitments left unanswered</div></div>
+      </div>`;
+  } else if (mode === 'stacked'){
+    body = `
+      <div class="lf-stack">
+        <div class="lf-row">
+          <div class="lf-icon">⚠</div>
+          <div class="lf-body">
+            <div class="lbl">Lost</div>
+            <div class="fig">−340 XP</div>
+            <div class="sub">A streak broke and a Shield pool spent — accumulated state that was destroyed, not merely missed.</div>
+          </div>
+        </div>
+        <div class="lf-row">
+          <div class="lf-icon">○</div>
+          <div class="lf-body">
+            <div class="lbl">Forgone</div>
+            <div class="fig">−890 XP</div>
+            <div class="sub">What you could have earned from things that were due but went unanswered — the counterfactual, not a penalty.</div>
+          </div>
+        </div>
+      </div>`;
+  } else {
+    body = `
+      <div class="lf-split">
+        <div class="lf-half">
+          <div class="def">Lost — a streak or shield broke</div>
+          <div class="fig">−340 XP</div>
+        </div>
+        <div class="lf-half">
+          <div class="def">Forgone — a due commitment went unanswered</div>
+          <div class="fig">−890 XP</div>
+        </div>
+      </div>`;
+  }
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><button class="back">‹</button><h1>Growth</h1></div>
+    <div class="scroll">
+      <div class="section" style="padding-bottom:0">
+        <div class="eyebrow"><span>Last 30 days</span></div>
+        <p class="section-hint">Two different kinds of negative figure — never summed, never shown as one total.</p>
+      </div>
+      ${body}
+      <div class="section-hint" style="padding:2px 16px 16px">09 D4: these must not read as one number doubled. Lost prices only the destruction of accumulated state (LVTM-0014); Forgone is the pre-commitment counterfactual (LVTM-0013). Neither is priced from the other.</div>
+    </div>
+    ${tabbar('Growth')}`;
+}
+
+/* ================= SURFACE 3 — Level ================= */
+function renderSurface3(){
+  const mode = state.opt['3'];
+  const phone = qs('#phone');
+
+  const flash = mode === 'justLeveled'
+    ? `<div class="lvl-flash">Reached <b>Level 8</b> · Aug 22</div>`
+    : '';
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><button class="back">‹</button><h1>Growth</h1></div>
+    <div class="scroll">
+      ${flash}
+      <div class="lvl-block">
+        <div class="lvl-num">${mode === 'justLeveled' ? '8' : '8'}</div>
+        <div class="lvl-word">Level</div>
+        <div class="lvl-caption">A milestone, not a meter — climbs only when growth compounds, and falls only on a Correction.</div>
+      </div>
+      <div class="milestones">
+        <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+        <i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i>
+      </div>
+      <div class="lvl-hist">
+        <div class="eyebrow"><span>Recent level-ups</span></div>
+        <div class="row"><span>Level 8</span><span class="when">Aug 22</span></div>
+        <div class="row"><span>Level 7</span><span class="when">Jun 3</span></div>
+        <div class="row"><span>Level 6</span><span class="when">Mar 11</span></div>
+      </div>
+      <div class="section-hint" style="padding:6px 16px 16px">09 D3: unwindowed, rarely-changing, no filling bar — a bar would misrepresent what this number does. The dots mark discrete milestones passed, not fractional progress toward the next one.</div>
+    </div>
+    ${tabbar('Growth')}`;
+}
+
+/* ================= SURFACE 4 — coaching archive ================= */
+function renderSurface4(){
+  const mode = state.opt['4'];
+  const phone = qs('#phone');
+
+  const olderHtml = mode === 'superseded' ? `
+      <div class="note-older" id="olderNote">
+        <div class="row">"Calorie tracking has been steady, but the gym streak is fragile — two shields spent this month already. Consider a lighter week rather than pushing through."
+          <span class="meta">Generated Aug 3, 08:02 — superseded</span>
+        </div>
+      </div>
+      <button class="note-toggle" id="toggleOlder">Show 1 earlier version</button>` : '';
+
+  const noteBody = mode === 'superseded'
+    ? `"After the backfill on Aug 21, the gym streak repair changed the picture — you're actually ahead of the shielded pace from the last two weeks. Keep the current rhythm; the calorie side needs no change."`
+    : `"Steady month — the gym streak is the strongest it's been since March, and Financial is quietly ahead of Pace for the first time this quarter."`;
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><button class="back">‹</button><h1>Growth</h1></div>
+    <div class="scroll">
+      <div class="section" style="padding-bottom:0">
+        <div class="eyebrow"><span>Coaching archive</span></div>
+        <p class="section-hint">Commentary beside the folded numbers, never as the number — generated monthly, and never the thing you'd cite as your actual XP.</p>
+      </div>
+      <div class="note-card">
+        <div class="note-head"><span class="month">August 2026</span><span class="badge">Current</span></div>
+        <div class="note-body">${noteBody}</div>
+        <div class="note-meta">Generated ${mode === 'superseded' ? 'Aug 22, 06:14' : 'Sep 1, 06:00'}</div>
+        ${olderHtml}
+      </div>
+      <div class="note-card">
+        <div class="note-head"><span class="month">July 2026</span></div>
+        <div class="note-body">"Leisure logging dropped off mid-month — not a failure, just under-tracked. Worth a text reminder if it keeps trending down."</div>
+        <div class="note-meta">Generated Aug 1, 06:00</div>
+      </div>
+    </div>
+    ${tabbar('Growth')}`;
+
+  const toggle = qs('#toggleOlder', phone);
+  if (toggle){
+    toggle.addEventListener('click', () => {
+      const el = qs('#olderNote', phone);
+      el.classList.toggle('open');
+      toggle.textContent = el.classList.contains('open') ? 'Hide earlier version' : 'Show 1 earlier version';
+    });
+  }
+}
+
+/* ================= SURFACE 5 — target-reached prompt ================= */
+function renderSurface5(){
+  const mode = state.opt['5'];
+  const phone = qs('#phone');
+
+  let sheetInner;
+  if (mode === 'minimal'){
+    sheetInner = `
+      <div class="sheet-min">
+        <h2>Target reached</h2>
+        <p>Your last reading (180 lbs) reached this Goal's target. Mark it Achieved?</p>
+        <div class="sheet-actions">
+          <button class="btn-ghost">Not yet</button>
+          <button class="btn-primary">Mark Achieved</button>
+        </div>
+      </div>`;
+  } else if (mode === 'celebratory'){
+    sheetInner = `
+      <div class="sheet-celeb">
+        <div class="emoji">🎯</div>
+        <h2>You hit 180 lbs!</h2>
+        <div class="figrow">Target reached — started at 210 lbs</div>
+        <p>This is the moment — want to mark "Lose weight" as Achieved?</p>
+        <div class="sheet-actions">
+          <button class="btn-ghost">Keep going</button>
+          <button class="btn-good">Mark Achieved</button>
+        </div>
+      </div>`;
+  } else {
+    sheetInner = `
+      <div class="sheet-restrained">
+        <div class="rule-accent"></div>
+        <h2>You reached your target</h2>
+        <div class="figrow num">180 lbs — target was 180 lbs</div>
+        <p>"Lose weight" has hit its target. Mark it Achieved, or keep the Goal open and logging.</p>
+        <div class="sheet-actions">
+          <button class="btn-ghost">Keep open</button>
+          <button class="btn-good">Mark Achieved</button>
+        </div>
+      </div>`;
+  }
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><button class="back">‹</button><h1>Lose weight</h1></div>
+    <div class="scroll">
+      <div class="section">
+        <div class="eyebrow"><span>Weight</span></div>
+        <p class="section-hint">A Reading just logged 180 lbs, crossing the Goal's target — the prompt below appears immediately after, in place, per 13 D7.</p>
+      </div>
+    </div>
+    <div class="sheet-scrim">
+      <div class="sheet"><div class="drag"></div>${sheetInner}</div>
+    </div>`;
+}
+
+/* ================= notes panel ================= */
+function notesShell(title, body){ return `<h2>${title}</h2>${body}`; }
+
+const SURFACE_TITLE = {
+  1: 'The merged growth panel — windowed XP header is the breakdown\'s denominator',
+  2: 'Lost / Forgone — two negative figures that must not read as one',
+  3: 'The Level — a milestone marker, not a progress bar',
+  4: 'The coaching archive — commentary beside the folded numbers',
+  5: 'The target-reached prompt — the one screen where tone beats density',
+};
+
+function renderNotes(){
+  const s = state.surface, opt = state.opt[s];
+  const m = META[s][opt];
+  const notes = qs('#notes');
+  let extra = '';
+
+  if (s === '1'){
+    extra = `
+      <h3>Why the header and the breakdown are one widget</h3>
+      <p>12 D12: the windowed XP figure <em>is</em> the Area breakdown's header, not a separate widget — the breakdown needs it as a denominator for each Area's share. There is no version of this panel where the two are drawn apart.</p>
+      <h3>The since date is not decoration</h3>
+      <p>LVTM-0012 forbids a lifetime total anywhere in the UI. "All" still carries a concrete <code>since</code> — the app's real launch day, not "the beginning of time" — which is exactly the thing that stops it reading as a lifetime counter.</p>`;
+  } else if (s === '2'){
+    extra = `
+      <h3>Why these can't share a formula</h3>
+      <p>Lost prices <strong>destruction of accumulated state</strong> (LVTM-0014) — a broken streak, a spent Shield. Forgone prices the <strong>pre-commitment counterfactual</strong> (LVTM-0013) — what a due commitment would have paid had you answered it. They're computed from different events and can be true independently; summing or juxtaposing them without labels invites reading them as one loss.</p>
+      <h3>09 D4's original wording</h3>
+      <p>"Side by side, but must not read as one number doubled" — the ticket named the failure mode before any layout existed. Position alone (variant A) doesn't satisfy that; the words in B and C do the differentiating work.</p>`;
+  } else if (s === '3'){
+    extra = `
+      <h3>Why no bar exists in either state</h3>
+      <p>09 D3: a filling bar misrepresents what the Level does — it is the <em>Best</em> of all-time positive XP growth, all-time, monotonic except a Correction (LVTM-0027). A bar implies a countdown to the next level; the Level is not counting down to anything, it is marking a floor that rarely moves.</p>
+      <h3>The dots are milestones passed, not percent complete</h3>
+      <p>Filled dots mark levels already reached; the two empty dots are simply "not yet," with no numeric distance shown — showing "3,200 XP to next level" would re-introduce the progress-bar reading in text form.</p>`;
+  } else if (s === '4'){
+    extra = `
+      <h3>Why this needs a version strip at all</h3>
+      <p>16 D5 (the coaching note repair): a backdated repair regenerates the note <strong>async</strong>, and it <strong>appends</strong> rather than replaces, so advice you already read and acted on stays readable. That's the same shape as 17's bound-history strip, applied to a generated document instead of a configured number.</p>
+      <h3>Visually subordinate is the whole point</h3>
+      <p>09 D12: "commentary beside the folded numbers, never as the number." The note is italic, small, and sits in its own card — never sized or coloured like a stat, so it can never be mistaken for one, even though its figures can disagree with the folded ones (it's generated, they're derived).</p>`;
+  } else {
+    extra = `
+      <h3>Why this is the one place tone was named explicitly</h3>
+      <p>13 D7: reaching a measured Goal's target is a prompt, not a state change — "the celebration moment in this product." Every other confirm sheet in the app is deliberately neutral; the ticket is asking whether this one should be the exception.</p>
+      <h3>The tension the variants make visible</h3>
+      <p>LVTM-0028 named Sodium's whole personality as "near-black-plus-one-accent," restrained by design. The celebratory variant spends that restraint in exactly the place the ticket says tone matters most — worth reacting to directly rather than assuming either extreme.</p>`;
+  }
+
+  notes.innerHTML = notesShell(SURFACE_TITLE[s], `
+    <h3>${m.name}</h3>
+    <p>${m.desc}</p>
+    ${extra}
+  `);
+}
+
+/* ================= wiring ================= */
+function render(){
+  if (state.surface === '1') renderSurface1();
+  else if (state.surface === '2') renderSurface2();
+  else if (state.surface === '3') renderSurface3();
+  else if (state.surface === '4') renderSurface4();
+  else renderSurface5();
+
+  const kind = OPTIONS[state.surface].kind;
+  qs('#curLabel').textContent = META[state.surface][state.opt[state.surface]].name;
+  qs('#curSub').textContent = kind;
+  renderNotes();
+}
+
+qsa('#tabs button').forEach(b => b.addEventListener('click', () => setSurface(b.dataset.surface)));
+qs('#prevBtn').addEventListener('click', () => cycle(-1));
+qs('#nextBtn').addEventListener('click', () => cycle(1));
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+
+readParams();
+qsa('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.surface === state.surface)));
+render();
+</script>
+</body>
+</html>
