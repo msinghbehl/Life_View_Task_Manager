@@ -228,6 +228,24 @@ class TestRetireAndMergeOrphanNothing:
         labels = {row["label"] for row in list_live_areas(conn)}
         assert "Leisure" not in labels
 
+    def test_retire_default_discovers_and_repoints_real_item_rows(
+        self, conn: sqlite3.Connection
+    ):
+        """The default (no explicit `tables=`) must re-point a real
+        area-bearing table discovered from the live schema — not merely a
+        table some other module happened to register at import time.
+        This module (`tests/test_areas.py`) never imports `core.items`,
+        so this pins that discovery works from the database alone."""
+        from core.items import Kind, create_item, get_item
+
+        leisure_id = _area_id(conn, "Leisure")
+        fitness_id = _area_id(conn, "Fitness")
+        item_id = create_item(conn, Kind.NOTE, "filed under Leisure", leisure_id)
+
+        retire_area(conn, leisure_id, reassign_to_id=fitness_id)  # no `tables=`
+
+        assert get_item(conn, item_id)["area_id"] == fitness_id
+
     def test_retire_is_atomic_on_bad_table_identifier(self, conn: sqlite3.Connection):
         leisure_id = _area_id(conn, "Leisure")
         fitness_id = _area_id(conn, "Fitness")

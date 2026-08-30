@@ -9,7 +9,11 @@ hand-edit or an API-supplied value.
 
 Every later phase's Item/Goal/Habit/Allowance write should validate its
 incoming `area_id` through `validate_area_id` before storing it — that
-one call is what keeps Unsorted unreachable by hand.
+one call is what keeps Unsorted unreachable by hand. Retiring or merging
+an Area re-points every row that references it by discovering
+area-bearing tables directly from the schema (`_discover_area_bearing_tables`)
+— no later phase needs to register its table anywhere; a migration that
+adds an `area_id` column is enough.
 """
 from __future__ import annotations
 
@@ -18,14 +22,35 @@ import sqlite3
 
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
-# (table, column) pairs of every table carrying an area_id foreign key.
-#
-# Empty in this phase because no entity exists yet — Items, Habits,
-# Allowances and Goals are phases 2-4. Each of those phases should
-# `AREA_BEARING_TABLES.append(("item", "area_id"))` (etc.) as its
-# migration lands, so `retire_area` keeps re-pointing every area-bearing
-# row without this module ever needing to know what those entities are.
-AREA_BEARING_TABLES: list[tuple[str, str]] = []
+
+def _discover_area_bearing_tables(conn: sqlite3.Connection) -> list[tuple[str, str]]:
+    """Every table (other than `area` itself) carrying an `area_id`
+    column, discovered from the live schema.
+
+    Deliberately *not* a Python-level registry that entity modules
+    populate as an import-time side effect: a registry only reflects
+    whichever modules happen to have been imported into the current
+    process, so a standalone script that imports `core.areas` without
+    (say) `core.items` would silently re-point nothing and let
+    `retire_area` orphan a live row while still reporting success.
+    Reading `sqlite_master`/`PRAGMA table_info` instead answers the
+    question directly from the database this connection is actually
+    touching, independent of what Python has imported.
+    """
+    table_names = [
+        row["name"]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'area'"
+        ).fetchall()
+    ]
+    bearing: list[tuple[str, str]] = []
+    for table in table_names:
+        columns = {
+            row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
+        }
+        if "area_id" in columns:
+            bearing.append((table, "area_id"))
+    return bearing
 
 
 def list_live_areas(conn: sqlite3.Connection) -> list[sqlite3.Row]:
@@ -126,7 +151,7 @@ def retire_area(
     so `merge_areas` is an alias, not a second implementation.
     """
     if tables is None:
-        tables = AREA_BEARING_TABLES
+        tables = _discover_area_bearing_tables(conn)
 
     row = get_area(conn, area_id)
     if row is None:
