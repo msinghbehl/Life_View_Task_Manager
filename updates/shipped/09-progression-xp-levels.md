@@ -44,7 +44,7 @@ What this ticket must settle:
 - **Where it surfaces.** Dashboard only, or also in the Telegram bot and
   notifications? (Coordinate with
   [12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md) and
-  [07 — Notifications & motivational-nudge evolution](../backlog/07-notifications-motivational-nudges.md);
+  [07 — Notifications & motivational-nudge evolution](./07-notifications-motivational-nudges.md);
   those tickets own the presentation, this one owns the economy.)
 - **Per-Area breakdowns — newly possible, not yet decided.**
   [02 — Categorization](./02-categorization-life-domain-taxonomy.md)
@@ -671,7 +671,7 @@ economy rewards** — a clean split, with nothing counted twice.
   breakdown), the **Lost / Forgone** pair, the coaching-note block, and the
   level marker. Mobile-first matters here — the window picker and a six-row
   Area breakdown are the two things most likely to break on a phone.
-- **[07 — Notifications](../backlog/07-notifications-motivational-nudges.md)** — three
+- **[07 — Notifications](./07-notifications-motivational-nudges.md)** — three
   new events land on its nudge budget: **level-up** and **milestone reached**
   (both *wins*, joining 13 D7's target-reached), and the **coaching note at
   period close**, which is the first push in the system whose body is

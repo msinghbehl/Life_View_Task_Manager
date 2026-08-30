@@ -418,7 +418,7 @@ through a `_live` view ([LVTM-0002](../../docs/adr/0002-stable-ids-and-soft-dele
   The empty case turned out smaller than feared — a measured Goal's series
   begins at `(start_date, start_value)`, so the *first* reading is already a
   two-point line.
-- **[07 — Notifications](../backlog/07-notifications-motivational-nudges.md)** —
+- **[07 — Notifications](./07-notifications-motivational-nudges.md)** —
   D10 means every nudge can deep-link to the exact question it is about,
   since any state is a URL. A breach alert links to that gauge's Area view
   with the relevant range already applied.

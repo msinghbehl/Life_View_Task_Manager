@@ -235,7 +235,7 @@ The **nudge-answer** clause is the non-obvious half. An Overdue Goal pins
 to the dashboard with a daily nudge (01); a daily nudge you can only
 answer by opening a laptop is a nudge you train yourself to ignore. The
 bot may accept answers to questions it asked. *What* gets nudged remains
-[07](../backlog/07-notifications-motivational-nudges.md)'s call.
+[07](./07-notifications-motivational-nudges.md)'s call.
 
 Rejected **full parity**: it means building conversational flows for bound
 and schedule editing — duplicating the forms rather than complementing
@@ -504,7 +504,7 @@ consequence of a runtime-built prompt.
 
 ### Downstream effects on other tickets
 
-- **[07 — Notifications](../backlog/07-notifications-motivational-nudges.md)** —
+- **[07 — Notifications](./07-notifications-motivational-nudges.md)** —
   D5's nudge-answer clause is an input: whatever 07 decides to push, the
   push must be **answerable in place** where an answer exists (Goal
   Achieved/Extend/Missed, Habit check-off). 07 still owns *what* and

@@ -419,7 +419,7 @@ Allowance needed somewhere to live.
   classifier gains an Entry branch, which must extract an amount, resolve
   a unit against D4's enum, and resolve a **set** of target Allowances per
   D8. It must be able to abstain, as 02 established.
-- **[07 — Notifications](../backlog/07-notifications-motivational-nudges.md)** —
+- **[07 — Notifications](./07-notifications-motivational-nudges.md)** —
   the D9 crossing event is a new push trigger, and it is the first one
   that fires at an unpredictable moment rather than on a schedule. That
   is precisely what **TIQ-0003** warned about; 07 owns the call.
@@ -438,5 +438,5 @@ Two questions these decisions made specifiable, moved to the map's
 - **Whether Pace earns a nudge.** D5 made Pace a derived display figure.
   Whether falling behind pace is *pushed* at you — the "$30 left and it
   is only the 8th" warning — is a notification decision, not a modelling
-  one. Graduates once [07](../backlog/07-notifications-motivational-nudges.md)
+  one. Graduates once [07](./07-notifications-motivational-nudges.md)
   fixes the nudge budget.

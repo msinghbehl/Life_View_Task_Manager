@@ -106,7 +106,7 @@ Also relevant to phasing:
   live `areas` table (04 D3 extends this to Habits and Allowances too).
 - **Gates this ticket now owns that 04 surfaced**: when Task_IQ's scheduler
   is silenced (else both bots nudge — see
-  [07](./07-notifications-motivational-nudges.md)), and what "trusted"
+  [07](../shipped/07-notifications-motivational-nudges.md)), and what "trusted"
   means per phase.
 
 ### Settled since this ticket was written — [09 — Progression system](../shipped/09-progression-xp-levels.md)

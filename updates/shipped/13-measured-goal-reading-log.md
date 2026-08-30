@@ -399,7 +399,7 @@ that defines it is inherited.
 ### D7 — Reaching the target prompts; nothing auto-closes
 
 Crossing 100% fires an **event**: the Goal pins with "mark Achieved?", and
-[07](../backlog/07-notifications-motivational-nudges.md) owns the nudge.
+[07](./07-notifications-motivational-nudges.md) owns the nudge.
 Status changes only when you answer. Falling back below target simply
 un-fires it, because progress is a fold and nothing was written.
 
@@ -494,7 +494,7 @@ log already answers: you log a Reading, from Telegram or the web.
   single-point and dense states differ visually rather than just in copy.
   The Pace line (D4) and the clamped-bar-with-uncapped-number rule (D7) are
   both its job to draw.
-- **[07 — Notifications](../backlog/07-notifications-motivational-nudges.md)**
+- **[07 — Notifications](./07-notifications-motivational-nudges.md)**
   — gains a concrete event to price: **target reached** (D7), which is a
   *win* nudge rather than a warning, and the first of those in the system. It
   also inherits a second Pace to decide about — Goal Pace (D4) joins Allowance

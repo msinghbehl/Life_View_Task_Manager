@@ -257,7 +257,7 @@ work — filed as
   ticket; the overdue daily nudge and habit period-close announcements are
   deterministic, scheduler-driven, consistent with it. Formally reopened
   or reconfirmed by
-  [07 — Notifications & motivational-nudge evolution](../backlog/07-notifications-motivational-nudges.md).
+  [07 — Notifications & motivational-nudge evolution](./07-notifications-motivational-nudges.md).
 - **ADR-0001** (Sheets as datastore) — superseded by this effort;
   replacement decided in
   [03 — Backend & data architecture](../shipped/03-backend-data-architecture.md).

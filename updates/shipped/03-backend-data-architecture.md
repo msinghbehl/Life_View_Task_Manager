@@ -465,7 +465,7 @@ conventions with no use here, and a second runtime on the box.
   [12](../backlog/12-dashboard-and-heatmap.md)** — all bound by D11's
   **mobile-first** constraint and by URL-as-state. 12's heatmap renders
   **Sunday-first** (D5).
-- **[07 — Notifications](../backlog/07-notifications-motivational-nudges.md)**
+- **[07 — Notifications](./07-notifications-motivational-nudges.md)**
   — inherits D8's `notifications_sent` table as the dedupe mechanism, and
   the fact that the nightly job is the only scheduled sender.
 - **[09 — Progression](./09-progression-xp-levels.md)** — inherits

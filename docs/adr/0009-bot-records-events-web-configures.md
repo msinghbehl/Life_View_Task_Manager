@@ -48,7 +48,7 @@ ignore is worse than no nudge — it spends attention and buys nothing.
 This is a genuine extension of "events only", admitted deliberately. It is
 bounded by its own condition: the bot answers what the bot asked. It is not a
 licence to put arbitrary state changes in chat.
-[07](../../updates/backlog/07-notifications-motivational-nudges.md) still owns
+[07](../../updates/shipped/07-notifications-motivational-nudges.md) still owns
 *what* is pushed and *when*.
 
 ## What this narrows

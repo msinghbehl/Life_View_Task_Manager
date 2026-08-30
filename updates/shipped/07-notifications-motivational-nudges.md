@@ -77,7 +77,7 @@ Specifically:
   long-poll consumer per token. During overlap Task_IQ's scheduler is still
   live and still texting its own chat — so "did I get nudged twice?" is a
   real cutover question, and silencing the old bot's digest is a phase gate
-  for [08](./08-migration-phased-cutover-plan.md) to place.
+  for [08](../backlog/08-migration-phased-cutover-plan.md) to place.
 - **Two drainable queues now need surfacing, not one**: `Unsorted` (02 D7)
   and **Unclassified** (04 D8, raw text held after the classifier failed).
   Whether either earns a *push* — as opposed to a dashboard count — is this
