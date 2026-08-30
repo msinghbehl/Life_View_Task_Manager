@@ -47,5 +47,5 @@ honest statistic depend on.
   not spend two shields.
 - Timezone is load-bearing at period close. Fix a single local timezone for
   period boundaries and record it; "midnight" must not drift.
-- [09 — Progression system](../../updates/backlog/09-progression-xp-levels.md)
+- [09 — Progression system](../../updates/shipped/09-progression-xp-levels.md)
   may add XP sources, but must not change how they are stored.

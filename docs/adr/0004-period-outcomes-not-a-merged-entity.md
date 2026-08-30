@@ -71,7 +71,7 @@ streaking thing later costs only a mapping into the outcome vocabulary.
 shield pools to earn and display rather than one — deliberately separate,
 so a blown calorie day can never burn the cushion around a gym streak,
 extending the same firewall
-[09 — Progression](../../updates/backlog/09-progression-xp-levels.md) already
+[09 — Progression](../../updates/shipped/09-progression-xp-levels.md) already
 required for overdue Goals. And the outcome enum becomes a real coupling
 point: a fifth outcome value would touch both entities at once.
 

@@ -79,9 +79,17 @@ log progress, set a date, or abandon. Two missed reviews flag the Goal
 
 **Overdue**:
 Where a Dated Goal sits once its target date has passed un-achieved. It
-stays Active, pins to the top of the dashboard with a daily nudge, and its
-countdown runs negative. Nothing auto-closes — it waits to be answered with
-Achieved, Extend, or Missed.
+stays Active, pins to the top of the dashboard, and its countdown runs
+negative. Nothing auto-closes — it waits to be answered with Achieved,
+Extend, or Missed.
+
+It is also a **Check-in** question, but *not* a guaranteed daily one: it
+competes for one of three capped slots on **stake**, so an aging Overdue
+Goal fades from the push on its own, with no decay rule
+(**LVTM-0015**). That is deliberate and follows **LVTM-0014** — 09 gave
+overdue Goals no XP cost because the permanent **slip count**, the
+3-extension cap and the dashboard pin already punish them. Structure
+punishes; the notifier does not.
 
 **Extend**:
 Moving a Goal's target date. Always costs a written reason, increments the
@@ -395,16 +403,73 @@ immutable, so it only ever rewrites present tagging, never history.
 _Avoid_: bulk edit, reclassify, migration
 
 **Progression**:
-The global XP and level economy — one number for the whole system. Backed
-by an append-only **ledger** and layered *on top of* the structural rules
-(slip count, extension cap), never replacing them. Tuning is open; see
-[09 — Progression system](./updates/backlog/09-progression-xp-levels.md).
+The global XP economy — one economy for the whole system, never one per
+Area and never one per Goal. Backed by an append-only **Ledger** and
+layered *on top of* the structural rules (slip count, extension cap),
+never replacing them: **structure punishes, the economy rewards**
+([LVTM-0014](./docs/adr/0014-structure-punishes-the-economy-rewards.md)).
+XP is **growth measured from a baseline**, not a score — so there is no
+lifetime total anywhere in the UI
+([LVTM-0012](./docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)).
+_Avoid_: score, points, gamification
+
+**Growth**:
+The headline XP figure: `Σ xp_delta` between a chosen **baseline** and now.
+Always windowed and always shown with its `since` date — 30 days by
+default, with 6-month, 1-year and all-time as other picks on the same
+control. All-time is not a separate concept, only the window whose
+baseline is the first Ledger row. Broken down **per Area**, which is the
+load-bearing read: "your `Career` Area earned 4% of your growth this
+month" is the fact the aggregate cannot state.
+_Avoid_: total, score, lifetime XP
+
+**Level**:
+The high-water mark of the economy — `Best`, for XP. Folded from
+**positive** deltas only, all time, so it is monotonic by construction and
+**can never fall**; there is no demotion and no decay. The only unwindowed
+figure in the system, and deliberately coarse: it moves a handful of times
+a year so that each move is an event. The curve is quadratic over 100
+levels (`A·n²`), expressing **progressive overload** — doing the same
+amount next year as last visibly slows your leveling, because that is a
+plateau. There are **no per-Area levels**.
+_Avoid_: rank, tier, prestige
+
+**Forgone**:
+What consistency would have been worth — the XP of periods that were
+**due and not met**, priced at the rate and weight in force *at that time*.
+A counterfactual, never a Ledger row, and definable only where a schedule
+said something was due. Distinct from a **loss**: a loss prices the
+destruction of accumulated state, forgone prices the absence of activity.
+A **Goal** or **Task** that fails registers here and nowhere else, because
+neither banks anything before completion — *you can only lose what you
+had*.
+_Avoid_: missed XP, lost potential, penalty
+
+**Weight**:
+The effort multiplier on a Habit, Allowance, Goal or Task — `1` light,
+`2` standard, `3` heavy. Multiplies an award that is otherwise priced **per
+required completion**, never per period, so the same commitment expressed
+as a weekday set or as N-per-week earns identically. Changes are recorded
+with an `effective_from` date and **never overwritten**, because a mutable
+weight would silently re-price what you forwent last March
+([LVTM-0013](./docs/adr/0013-pre-commitment-earns-every-earn-has-a-forgone-twin.md)).
+_Avoid_: difficulty, multiplier, points value
+
+**Coaching note**:
+A short LLM-written commentary on a closed period, generated once at close
+and **stored** — the second thing in this system written down precisely
+because it cannot be re-derived, the Ledger's baked-in deltas being the
+first. Its figures are *generated, not folded*, so it is rendered as
+commentary beside the authoritative numbers, never as the number itself.
+_Avoid_: summary, insight, recommendation
 
 **Ledger**:
 The append-only record of XP-worthy events, each carrying the delta as
 priced at the moment it was awarded **and the Area it came from, stamped
-at that same moment**. XP total and level are derived by folding it, so
-retuning the economy affects future events only and never retroactively
+at that same moment**. Read four ways, all folds and none stored:
+**Level** (`Σ Δ>0`, all time), **Growth** (`Σ Δ` in window), **Lost**
+(`Σ Δ<0` in window) and **Forgone** (the counterfactual). Retuning the
+economy therefore affects future events only and never retroactively
 moves your level. The Area is the one place an Area is copied rather than
 inherited — history can't be re-derived once the parent's Area is changed
 or merged. This is *economy truth*, deliberately separate from the Habit
@@ -453,6 +518,80 @@ per-table ids: storage is unchanged, and every table keeps
 are by far the most-referenced, and because it lets the same command mean
 the same thing in both bots during cutover.
 
+### Notification surface
+
+**Push**:
+An unrequested interruption — the one genuinely scarce surface here, and the
+only one this project rations. There are exactly **three** kinds, and that
+number does not grow with the system: **Check-in**, **Last Call**,
+**Reminder** (**LVTM-0015**). Everything else reaches you by **Receipt**, a
+**Check-in line**, or the dashboard.
+
+The test for the scarce tier is one question: *does this need an answer from
+me?* Deliberately **not** importance — a level-up is important and needs
+nothing back. Importance decides what is worth showing; only answerability
+decides what is worth interrupting for.
+_Avoid_: notification, alert, ping (for the whole set — these blur the four
+surfaces back together)
+
+**Check-in**:
+The morning push, sent in a **window** of 08:00–11:00 and only when it has
+content. Carries at most **three** answerable questions — ranked by what
+stands to lose the most today — a `+N more →` link to `/inbox` for the rest,
+fact lines (a spent **Shield**, a broken streak, a **Pace** projection, the
+two queue counts), and a **Motivation** quote. On the 1st the quote is
+replaced by the monthly **coaching note**, in full.
+_Avoid_: digest, summary, daily — its predecessor was a *Digest*, which was
+informational; this is a form you fill in
+
+**Last Call**:
+The evening push, in a window of 21:00–23:00, sent **only** when something
+will close un-met tonight — an un-logged **Habit** period, an unreached
+**Floor**. Carries the at-risk question and a **Motivation** clip. It exists
+because a question about the *present* has exactly one useful hour: asked at
+08:00 it is noise, since the day has not happened yet.
+_Avoid_: evening digest, nightly reminder
+
+**Reminder**:
+The only push permitted to break the two scheduled windows, because it is
+the only event neither caused by a write nor knowable at a fixed hour. Fires
+**30 minutes** before a Task that has a date *and* a time, overridable per
+Task in the web UI (**LVTM-0009**), carrying `[Done]` and `[Snooze]`. A
+dated Task with no time gets nothing — the Check-in's day-ahead line already
+covers it. ⚠️ Load-bearing since 03 D9 dropped Calendar: it no longer
+*shares* the job of surfacing a timed Task, it is the only thing doing it.
+
+**Window**:
+A slot's delivery range rather than an instant. A run that misses its start
+still sends inside the window; past it the slot is skipped **in silence**
+and its questions reappear tomorrow, free, because **LVTM-0006** re-derives
+them. The window is **also the quiet-hours rule** — nothing pushes outside
+one — so no do-not-disturb setting exists.
+
+**Motivation**:
+Curated content that rides an existing push rather than being one — a quote
+on every **Check-in**, a clip on every **Last Call**. A quote is the purest
+*fact* in the system (it carries no information about your data), so under
+**LVTM-0015** it can never push on its own.
+
+Three sources, and the first is not a library at all: **derived history**
+("47 days running — your best ever", "12 lbs down since March 4th"), which
+is a fold, free, and impossible to exhaust. Then a **quote** repository and
+a **clip** repository you add to. Clips store a Telegram `file_id`, not a
+video — the bot re-sends by id forever, so the VPS grows no disk and takes
+no new network dependency. Adding is **capture** (send it to the bot; video
+needs no **Id prefix**, since nothing else here takes video); curating and
+retiring are **web** (**LVTM-0009**).
+_Avoid_: quote of the day, inspiration feed
+
+**Shown log**:
+The append-only record of which **Motivation** items have been sent.
+Rotation is *unseen first, then least-recently-shown*, on a 30-day cool-down
+that degrades to least-recently-shown when the pool is smaller than the
+window. Deliberately not a `seen` column: that would be stored derived state
+(**LVTM-0006**) and — worse — a flag needing a reset on every cycle. Unseen
+means *absent from the fold*, which never needs resetting.
+
 ## Relationships
 
 - Every **Item**, **Goal**, and **Habit** has a stable ID, assigned at
@@ -485,7 +624,20 @@ the same thing in both bots during cutover.
   is stored as a running total. Periods are **independent** — no rollover —
   so a backdated Entry can only ever change the period it lands in
 - Everything that earns or loses XP appends to the **Ledger**; nothing
-  mutates an XP total directly
+  mutates an XP total directly — and no XP total is stored to mutate
+- Only **pre-committed** things earn: a **Habit** period met, an
+  **Allowance** period closed `met`, a **dated** Goal achieved, a **dated**
+  Task completed, and streak milestones. A dateless Task, a captured Idea
+  or Note, and a **Reading** earn nothing, because none of them has a
+  schedule and therefore none has a **Forgone** twin (**LVTM-0013**). A
+  dated Task earns only if its due date was set on an *earlier day* than
+  its completion
+- Only **streak-bearing** things can suffer a realized loss, priced as a
+  share of what that streak banked. A spent **Shield** or a **Paused**
+  period costs nothing at all, in either fold. **Goals**, **Tasks**,
+  overdue and extensions cost **no XP** — they are punished structurally,
+  by `slip_count`, `previous_target_dates[]` and the 3-extension cap
+  (**LVTM-0014**)
 - An **Entry** always names at least one **Allowance**. Where an **Item**
   that cannot be placed falls back to `Unsorted`, an Entry has no such
   fallback — **Remaining** is a fold over Entries, so an unplaced one
@@ -534,6 +686,15 @@ the same thing in both bots during cutover.
 - "Streak freeze" and "pause" were conflated while grilling — resolved as
   two distinct concepts: a **Shield** forgives a miss, a **Pause** means
   nothing was due.
+- "XP" was used as though it were a **score** — resolved: it is **growth
+  measured from a baseline**, which is why every figure is windowed and no
+  lifetime total exists. A score accumulates; growth is always *since*
+  something.
+- "Losing XP" covered two different things while grilling — resolved as
+  **Lost** (a realized negative row, pricing accumulated state that was
+  destroyed) and **Forgone** (a counterfactual, pricing activity that never
+  happened). They are displayed side by side and neither double-counts the
+  other; conflating them prices one failure twice.
 - "View" and "Area" were used interchangeably while charting the map —
   resolved as two separate things: an **Area** is stored on a row, a
   **View** is a saved question over rows. Many views can read one Area,
@@ -630,3 +791,19 @@ the same thing in both bots during cutover.
   ids. The test that settles new proposals: if something wants to live on a
   view row, it almost always belongs on the entity row instead, which is
   where `pinned` went.
+
+- **"Daily nudge" promised something the notifier will not deliver.** 01
+  wrote the **Overdue** state as pinning to the dashboard *with a daily
+  nudge*, at a point when the only push design on the table was TIQ-0003's
+  two kinds. Resolved by **LVTM-0015**: it is a **Check-in** question
+  competing for one of three stake-ranked slots, so it is often *not* daily,
+  and deliberately fades as it ages. The dashboard pin — which is what
+  actually guarantees visibility — is unchanged.
+
+- **"Notification" was covering four different prices.** The word spanned a
+  scheduled digest, an interrupt, a line inside a digest, and a figure you
+  had to go and look at — which is how eighteen candidate pushes accumulated
+  without anyone noticing the count. Resolved by naming the four surfaces
+  separately (**Push**, **Receipt**, Check-in line, dashboard) and rationing
+  only the scarce one. The test that settles new proposals: *does it need an
+  answer from me?* If not, it is not a **Push**, however important it is.

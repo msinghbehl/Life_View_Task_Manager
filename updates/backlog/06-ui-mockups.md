@@ -160,3 +160,62 @@ Also worth mocking: **reaching the target is a prompt, not a state change**
 (13 D7). "You hit 180 — mark it Achieved?" is the celebration moment in this
 product, and it is the one screen where getting the tone right matters more
 than getting the density right.
+
+### Settled since this ticket was written — [09 — Progression system](../shipped/09-progression-xp-levels.md)
+
+New surfaces to mock, all of them mobile-first problems before they are
+desktop ones:
+
+- **The growth panel** — a windowed XP figure with its `since` date, a window
+  picker (30d / 6mo / 1yr / all), and a six-row **Area breakdown**. The
+  picker and a six-row breakdown are the two things most likely to break on a
+  phone screen, and they sit together.
+- **Lost / Forgone** — two related negative figures shown side by side
+  without reading as one number doubled.
+- **The coaching note** — a block of model-written prose that must be
+  visually subordinate to the folded figures beside it (09 D12), which is a
+  design problem, not a copy one.
+- **The Level** — unwindowed, rarely-changing, never falling. It is a
+  milestone marker, not a progress bar, and mocking it as a filling bar would
+  misrepresent what it does.
+
+Nothing here adds a widget *type* to 05's kit — these are dashboard surfaces
+resolving from scope like everything else.
+
+## Settled since this ticket was written — [07 — Notifications](../shipped/07-notifications-motivational-nudges.md)
+
+07 hands this ticket **two surfaces it did not know it had**, plus one hard
+layout constraint.
+
+- ⚠️ **Two of them are Telegram messages, not web screens** — the
+  **Check-in** and the **Last Call**. They are still designed artifacts and
+  they are the *most-read* surface in the product (the web UI needs
+  Tailscale; the chat does not), so they need mockups even though nothing
+  about them is HTML. What is designable: ordering, what a fact line looks
+  like next to a question, how three questions plus a `+N more →` plus a
+  quote plus a day-ahead line read on a phone without becoming a wall.
+- **The three-question cap is a layout constraint, not a suggestion**
+  ([LVTM-0015](../../docs/adr/0015-a-push-is-a-question.md)). The whole
+  Check-in must be answerable on one phone screen. If the mockup needs
+  scrolling to reach the buttons, the design is wrong, not the cap.
+- **On the 1st, the Check-in carries the monthly coaching note in full**
+  (07 D6) and drops that day's quote. That is a genuinely different message
+  shape — prose where questions usually are — and it is the one Check-in
+  most likely to be read slowly.
+- **A new web screen: the Motivation library** (07 D4). Manage quotes and
+  clips — retire, edit, re-tag, and see what has been shown recently.
+  Adding is capture (you send it to the bot), so this screen is curation
+  only, per [LVTM-0009](../../docs/adr/0009-bot-records-events-web-configures.md).
+  Note clips are stored as Telegram `file_id`s, so the screen must render a
+  library of things it **cannot preview locally** — a real design problem
+  worth solving deliberately rather than discovering late.
+- **`+N more →` lands on `/inbox`**, which this ticket already owns. It is
+  now a destination reached from a push several times a week, not just a
+  place you visit — so it carries more traffic than 05 assumed.
+
+Unchanged: the offline gap this ticket was to help size is **narrower than
+it was**. Because a push is a question and Telegram survives Tailscale being
+off, the day ahead, at-risk streaks, Pace warnings and the coaching note now
+arrive without any view being reachable. What is still unreachable is
+*browsing* — history, charts, the heatmap. Size the cache against that,
+not against everything.

@@ -230,6 +230,101 @@ each view** as part of "done." Ready to hand off to implementation.
   unchanged**; only its *name* moved, since `GoalProgress` was also a
   widget.
 
+- [09 — Progression system: XP, levels & penalties](./shipped/09-progression-xp-levels.md)
+  — The ticket asked how to tune an economy and named the risk that would
+  sink it: *"an invented score can become noise you learn to ignore."* The
+  answer was to stop it being a score. **XP is growth measured from a
+  baseline**, so every figure is windowed — `Σ Δ WHERE ts > baseline`, the
+  same fold with different bounds — and **no lifetime total exists anywhere
+  in the UI**, because a counter that only ever climbs carries no information
+  after month one
+  ([LVTM-0012](../docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)).
+  That reframing came from the user (*"how far have I come from that time"*
+  is a comparison, not a counter) and is
+  [LVTM-0011](../docs/adr/0011-measured-goals-fold-a-reading-log.md)'s
+  `start_value` applied to the whole profile. It paid immediately by
+  **dissolving decay** — a lazy month is a *smaller window*, not a
+  confiscation, so `Paused`'s holiday principle never has to be traded off.
+  The **Level** survives as `Best` for XP: monotonic, never lost, the only
+  unwindowed figure, and deliberately coarse so each move is an event — on a
+  quadratic 100-level curve expressing **progressive overload**, which gives
+  it a job nothing else has, *detecting a plateau* by visibly slowing when
+  output stops growing. The second reframing did the rest: forgone XP is only
+  definable where a schedule said something was **due**, so run backwards,
+  **you can only earn what you could have forgone** — the earn and forgone
+  views are mirror images, and the hole in the mirror was exactly the
+  trivial-Task farm the ticket feared
+  ([LVTM-0013](../docs/adr/0013-pre-commitment-earns-every-earn-has-a-forgone-twin.md)).
+  Anti-gaming is therefore structural, with **no daily cap**, which would have
+  punished your best day. Pricing is **per required completion, never per
+  period** — a flat per-period rate paid the *same* gym commitment 3:1
+  differently depending on which of 01 D5's two schedule kinds you picked,
+  a live bug. Rates and weights are **versioned, never overwritten**, which is
+  what lets forgone be derived on read without the nightly job mutating
+  anything (LVTM-0006 intact) while still pricing history at historical rates
+  (01 D13 intact). Losses exist but were narrowed hard: a loss prices **only
+  the destruction of accumulated state**, so a spent Shield or a `Paused`
+  period costs nothing automatically, **overshoot is never priced** (10 D9's
+  handoff — it would tax accurate logging, 13 D5's argument on a different
+  gauge), and **you can only lose what you had**, so overdue Goals and
+  extensions cost **no XP at all** — ⚠️ amending 01 D13's prose, since
+  structure already punishes them permanently
+  ([LVTM-0014](../docs/adr/0014-structure-punishes-the-economy-rewards.md)).
+  13's two deferred questions fell out of the same test: a **Reading never
+  earns** and a measured Goal pays on `Achieved`, so measured Goals need no
+  special economy rules whatsoever. Finally the user asked for something the
+  ticket never contemplated — *"tell me how to get back on track"* — answered
+  as a monthly **LLM coaching note**, ⚠️ the first push in the system whose
+  *body* is model-written, and **stored**, because LVTM-0006's converse is
+  that anything not re-derivable must be. Three new tables, no new columns,
+  nothing derived stored.
+
+- [07 — Notifications & motivational-nudge evolution](./shipped/07-notifications-motivational-nudges.md)
+  — The ticket arrived holding **eighteen** candidate pushes against
+  TIQ-0003's **two**, and every "settled since" section had added another.
+  It closed with **three**. The move was to stop pricing candidates and
+  replace the ADR's *enumeration* with a test that generates the list:
+  **a push is a question; a fact is never pushed**
+  ([LVTM-0015](../docs/adr/0015-a-push-is-a-question.md)) — because a list
+  must be defended item by item forever, while a rule defends itself, and at
+  eighteen the enumeration had already stopped protecting anything. The test
+  was not invented: 04 D7 (the breach rides a receipt), LVTM-0009 (a nudge
+  you cannot answer in place is one you learn to ignore) and 13 D7 (the
+  prompt *is* the celebration) were the same distinction in three
+  vocabularies. It resolves into **four surfaces at four prices** — receipt
+  (free, you sent the message), push (**scarce**), Check-in line (cheap),
+  dashboard (free) — and the test for the scarce tier is deliberately *not*
+  importance: a level-up is important and needs nothing back. The apparent
+  cost, that **no win is ever its own push**, dissolves structurally rather
+  than luckily: **every win is caused by a write you performed**, so
+  level-up, milestone, target-reached, breach and Unclassified all ride the
+  receipt of their own cause and land in the same second, at zero cost —
+  09 D13's call, generalised, dissolving four candidates without pricing
+  them. Questions batch into **two** slots, not one, because 10 D9's logic
+  splits them: a question about the *past* keeps, one about the *present*
+  has exactly one useful hour — hence a morning **Check-in** and an evening
+  **Last Call**, both conditional, so **a good day is one push**. The only
+  schedule-breaker is the **Reminder**, ⚠️ now load-bearing since 03 D9
+  dropped Calendar and it no longer *shares* the job of surfacing a timed
+  Task. Two bounds stop it rotting, both reusing machinery that existed: the
+  Check-in **caps at three questions** ranked by stake (nine at 08:00 is a
+  message nobody answers) — which ⚠️ **amends CONTEXT.md's Overdue "daily
+  nudge"**, since an aging Overdue Goal now fades on its own, LVTM-0014
+  applied consistently (structure already punishes it; the notifier need not
+  too) — and **Pace** is rate-limited to **once per period** by 03's
+  existing `(kind, entity, period_start)` dedupe, so it *structurally cannot
+  repeat*, leaving 10 D5 and 13 D4's non-breachable Pace untouched. Slots
+  are **windows**, which doubles as quiet hours, so no do-not-disturb
+  setting exists. The original ask — quotes and clips — was the one thing
+  D1 made awkward (a quote is the purest *fact* here), and it ships riding
+  the two slots: **derived history first** (a fold, free, inexhaustible),
+  then curated quotes and clips, where clips store a Telegram **`file_id`**
+  rather than a video, so the library costs no disk, no API and no new
+  dependency, and **`seen` is an append-only log, never a column**. ⚠️ And
+  the headline expectation was wrong in the good direction: 07 asked whether
+  it reopened TIQ-0003 and the answer is **no** — the ADR gains one kind,
+  keeps its prohibition on model-decided *timing*, and is **resolved**.
+
 ## Not yet specified
 
 - Whether a **user-built generic view can ever be promoted to a bespoke
@@ -252,39 +347,8 @@ each view** as part of "done." Ready to hand off to implementation.
   so, but user-extensibility (02 D5) means it can grow — and a flat list
   of fifteen navigates badly. Not worth deciding on speculation; revisit
   only if the list actually gets long in use.
-- **Whether falling behind Pace earns a nudge — now for *two* Paces.**
-  [10](./shipped/10-limits-and-allowances.md) D5 made Allowance Pace a
-  derived display figure and explicitly not breachable;
-  [13](./shipped/13-measured-goal-reading-log.md) D4 added **Goal Pace**
-  with the same character. Whether "$30 left and it's only the 8th" — or
-  "you need 3.1 lbs a week now" — is *pushed* at you is a notification
-  decision, not a modelling one, and it lands on the same nudge budget as
-  10 D9's breach alert and 13 D7's **target-reached** prompt, which is the
-  system's first *win* nudge rather than a warning. Graduates once
-  [07 — Notifications](./backlog/07-notifications-motivational-nudges.md)
-  fixes the nudge surface.
 - Whether/how the Task_IQ repo itself is archived or kept after full
   cutover — low priority, revisit once migration is underway.
-- Whether the progression economy (XP, level, shields) is exposed on the
-  Telegram bot as well as the web UI, and how loudly — graduates once
-  [09 — Progression system](./backlog/09-progression-xp-levels.md) fixes the
-  economy and [07 — Notifications](./backlog/07-notifications-motivational-nudges.md)
-  fixes the nudge surface. Note 02 D10 widened this: per-**Area** XP
-  breakdowns are now possible too, so the question is what gets exposed,
-  not just where. [04](./shipped/04-telegram-bot-evolution.md) D7 set the
-  standing default to argue against: streaks, Goals and XP are **web-only**
-  in Telegram, because every text read duplicates a view 05/11/12 are
-  designing and the two then drift.
-- **Whether a Reading earns XP, and whether hitting a measured target is a
-  Ledger event.** [13](./shipped/13-measured-goal-reading-log.md) created the
-  **Reading** entity and deliberately left its economy alone. A Reading is
-  *not* an Entry ([LVTM-0011](../docs/adr/0011-measured-goals-fold-a-reading-log.md)),
-  so whatever the Ledger does for Entries does not carry over by default.
-  13 D5's reasoning is the live tension: rewarding the *reading* rewards
-  logging, rewarding the *movement* rewards your metabolism, and only one of
-  those is something you did. Graduates once
-  [09 — Progression](./backlog/09-progression-xp-levels.md) fixes the economy.
-
 - **Offline viewing.** The Google Sheets app cached offline; a web app
   behind Tailscale does not. With no signal or Tailscale off, nothing is
   viewable — Telegram *capture* still queues, so nothing is lost, but this
@@ -300,7 +364,21 @@ each view** as part of "done." Ready to hand off to implementation.
   points at its own one-toggle fix. Neither makes anything *viewable*. How
   much more is worth reaching that way is still open; graduates once
   [06 — UI mockups](./backlog/06-ui-mockups.md) shows how much of a view is
-  worth caching.
+  worth caching. [09](./shipped/09-progression-xp-levels.md) D13 widened the
+  gap slightly rather than closing it: the bot carries XP on *write receipts*
+  and announces level-ups, but the growth panel and Area breakdown are
+  web-only by design, so with Tailscale off you can still record and still be
+  told what your write did — you just cannot look back.
+  [07](./shipped/07-notifications-motivational-nudges.md) banked the largest
+  partial floor yet, without setting out to: because **a push is a question**
+  and Telegram is the only surface surviving Tailscale being off, the daily
+  **Check-in** now *pushes* the day ahead, the at-risk streaks, the Pace
+  warnings and the whole monthly coaching note into a chat that works
+  offline — so the things most worth seeing arrive without a view being
+  reachable at all. What stays unreachable is **browsing**: history, charts,
+  the heatmap, and anything you did not think to ask for. Still graduates
+  once [06 — UI mockups](./backlog/06-ui-mockups.md) shows how much of a view
+  is worth caching.
 
 ## Out of scope
 

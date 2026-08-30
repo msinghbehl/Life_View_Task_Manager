@@ -529,5 +529,5 @@ consequence of a runtime-built prompt.
   streaks/goals/XP rendering out of Telegram, so 05 stays the single place
   those are designed. The one exception is the `Remaining` figure, which
   the bot renders as plain text.
-- **[09 — Progression](../backlog/09-progression-xp-levels.md)** — unaffected by
+- **[09 — Progression](./09-progression-xp-levels.md)** — unaffected by
   D7; whether XP is *exposed* in Telegram remains open on the map.

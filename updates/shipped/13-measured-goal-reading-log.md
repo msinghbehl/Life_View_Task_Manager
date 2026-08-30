@@ -499,7 +499,7 @@ log already answers: you log a Reading, from Telegram or the web.
   *win* nudge rather than a warning, and the first of those in the system. It
   also inherits a second Pace to decide about — Goal Pace (D4) joins Allowance
   Pace on the "does falling behind get pushed at you" question.
-- **[09 — Progression: XP & levels](../backlog/09-progression-xp-levels.md)**
+- **[09 — Progression: XP & levels](./09-progression-xp-levels.md)**
   — inherits a new question this ticket deliberately did not answer: whether
   logging a Reading earns XP, and whether hitting a measured target is a
   Ledger event. D5's reasoning is a warning it should weigh: rewarding a body

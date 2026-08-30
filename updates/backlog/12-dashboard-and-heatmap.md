@@ -39,7 +39,7 @@ words, *"metrics from all of them converge."*
   (ticket 01). Confirm placement and what "pinned" costs the rest of the
   layout when three Goals are overdue at once.
 - **Where XP and level live**, if anywhere — coordinate with
-  [09 — Progression](./09-progression-xp-levels.md), which owns the
+  [09 — Progression](../shipped/09-progression-xp-levels.md), which owns the
   economy and flags the risk that an invented score becomes noise. This
   ticket owns whether it's on the dashboard and how loudly.
 - **Per-Area XP breakdown** — now possible, since every Ledger entry
@@ -188,3 +188,69 @@ success rather than hiding.
 - **Nothing new lands on the heatmap.** Measured Goals do not streak (13 D5)
   and have no period outcomes, so there is no per-day mark to draw. A
   weigh-in cadence appears on the heatmap only as the **Habit** it is.
+
+### Settled since this ticket was written — [09 — Progression system](../shipped/09-progression-xp-levels.md)
+
+This ticket inherits the whole progression surface, plus one hard constraint.
+
+- **The growth panel** is a new primary surface: a windowed XP figure that
+  **always carries its `since` date**, a window picker (30d / 6mo / 1yr /
+  all), and the **per-Area breakdown**, which 09 D1 makes the load-bearing
+  read rather than a nice-to-have. ⚠️ **Never render an unbounded lifetime
+  total** — [LVTM-0012](../../docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)
+  exists to prevent exactly that, and it will look like a missing feature.
+- **Lost and Forgone are two figures, not one**, and are displayed together:
+  a loss prices accumulated state that was destroyed, forgone prices activity
+  that never happened. Showing only one understates the month; merging them
+  double-counts it.
+- **The Level** is the one unwindowed figure, moves a handful of times a
+  year, and never falls — so it wants a treatment closer to a milestone
+  marker than to a progress bar competing for attention.
+- ⚠️ **Hard constraint on the coaching note** (09 D12): its figures are
+  **generated, not folded**, so they can disagree with the folds. Render it
+  as commentary *beside* the authoritative numbers, never as the number
+  itself — otherwise the dashboard quotes two different values for the same
+  month with nothing to arbitrate between them.
+
+Per 05's rules all of this is scope-bound and resolves itself from the view's
+scope, so the per-Area breakdown is the same widget pointed at one Area.
+
+## Settled since this ticket was written — [07 — Notifications](../shipped/07-notifications-motivational-nudges.md)
+
+07 changes what this ticket **is**, in a useful way: it hands over a defined
+inventory instead of a blank page.
+
+**Every fact the notifier declines to push becomes this ticket's problem, by
+construction.** [LVTM-0015](../../docs/adr/0015-a-push-is-a-question.md)
+rations pushes to questions only, so the dashboard is where the facts land —
+and the list is now enumerable rather than open-ended:
+
+- Both **Pace** figures — Allowance and Goal (07 D7). The push mentions a
+  projected miss *once per period*; every other day, the dashboard is the
+  only place the number exists.
+- **XP** and the windowed growth panel — 09 D13 already made this web-only.
+- The **coaching note archive**. 07 D6 delivers the current month in chat,
+  but past notes are stored and have nowhere else to live.
+- The **`Unsorted`** and **Unclassified** queue counts, which appear as a
+  Check-in tail line and otherwise live here (04 D8, 05).
+- **Shield** pools, **best** streaks, **slip counts** — all facts, none
+  answerable, so none pushed.
+
+Two consequences worth taking seriously:
+
+- ⚠️ **This surface only works with Tailscale on**, and 07 made the chat
+  strictly more capable in the meantime. So the split is now sharp: chat
+  gets *what needs an answer and what just happened*, the dashboard gets
+  *everything you might go looking for*. Design for someone arriving here
+  deliberately, not someone being alerted here.
+- **An Overdue Goal's dashboard pin is now its primary guarantee of
+  visibility, not its secondary one.** 07 D9 capped the Check-in at three
+  stake-ranked questions, so an aging Overdue Goal **fades from the push**
+  by design ([LVTM-0014](../../docs/adr/0014-structure-punishes-the-economy-rewards.md)'s
+  logic — structure punishes, the notifier does not). CONTEXT.md's "daily
+  nudge" was amended accordingly. If the pin is weak here, nothing else
+  catches it.
+
+See also [14 — Check-in stake ranking](./14-checkin-stake-ranking.md), which
+decides which three questions win a slot — the same ordering problem this
+ticket faces when deciding what sits above the fold.

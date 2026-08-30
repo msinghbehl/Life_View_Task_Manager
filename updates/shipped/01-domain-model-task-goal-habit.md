@@ -246,7 +246,7 @@ emits events, that it is ledger-backed, and that it layers on top of the
 structural rules rather than replacing them. The level curve, earn rates,
 penalty magnitudes, and whether levels can be lost are a full session's
 work — filed as
-[09 — Progression system: XP, levels & penalties](../backlog/09-progression-xp-levels.md).
+[09 — Progression system: XP, levels & penalties](./09-progression-xp-levels.md).
 
 #### Carried-forward decisions from Task_IQ
 

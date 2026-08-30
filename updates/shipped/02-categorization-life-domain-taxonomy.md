@@ -262,7 +262,7 @@ that is deliberate.
 
 Costs one column. Leaves per-Area XP breakdowns, per-Area levels, and
 "where did my effort actually go this month" *available* to
-[09 — Progression](../backlog/09-progression-xp-levels.md) without
+[09 — Progression](./09-progression-xp-levels.md) without
 committing to any of them — 09's decision that XP is global and
 single-number stands untouched.
 
@@ -305,7 +305,7 @@ the views that matter most. Split, at the user's direction:
   offer abstention, and the bot does not re-tag (D8).
 - **[08 — Migration](../backlog/08-migration-phased-cutover-plan.md)** —
   D9's mapping table is an input; needs the `Other` row count.
-- **[09 — Progression](../backlog/09-progression-xp-levels.md)** — may now
+- **[09 — Progression](./09-progression-xp-levels.md)** — may now
   consider per-Area breakdowns; global-single-number is unchanged.
 - **[10 — Limits & allowances](./10-limits-and-allowances.md)** —
   a Limit carries a required Area (D7); `Leisure` exists for the

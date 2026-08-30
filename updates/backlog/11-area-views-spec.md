@@ -168,3 +168,26 @@ Two smaller inheritances:
   property of the Goal. So Fitness may show one Goal, one chart *and* a
   streak panel that all concern body weight, from three different entities.
   Worth checking that reads as one story rather than three widgets.
+
+### Settled since this ticket was written — [09 — Progression system](../shipped/09-progression-xp-levels.md)
+
+**Per-Area XP is now a real, populated figure** — 02 D10 stamped an Area on
+every Ledger row, and 09 D1 makes the per-Area breakdown the load-bearing
+read of the whole economy rather than a curiosity. So each Area view has a
+genuine progression figure available: *"this Area earned 480 XP in the last
+30 days, 38% of your growth."*
+
+It sharpens this ticket's central question in the same direction 13 D6 did,
+rather than answering it. Per-Area XP is **scope-bound like every other
+widget** (05's rules), so the generic layout renders it unprompted the moment
+you point a view at an Area — including Area #7. A bespoke Fitness page still
+has to earn itself on *arrangement*, not on inventory.
+
+Two constraints worth carrying in:
+
+- **There are no per-Area levels** (09 D1). The breakdown partitions one
+  economy's output; it does not create six economies. An Area view shows an
+  Area's *share*, never its own Level.
+- Every per-Area figure is **windowed** and must carry its `since` date, like
+  every other XP figure
+  ([LVTM-0012](../../docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)).

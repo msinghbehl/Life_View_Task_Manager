@@ -13,13 +13,14 @@ The live decision map for this evolution is [updates/MAP.md](./updates/MAP.md)
 (built with the `/wayfinder` skill). Read it before picking up any ticket.
 
 ## Status
-Pre-implementation. Seven map tickets have resolved — domain model (01),
+Pre-implementation. Nine map tickets have resolved — domain model (01),
 categorization (02), limits & allowances (10), backend & data
-architecture (03), Telegram bot evolution (04), view grammar (05) and
-measured Goals (13) — producing eleven ADRs, a settled stack, a settled
-capture surface, a settled view grammar and a settled measure model. Still
-open: UI mockups (06), notifications (07), migration (08), progression (09),
-area views (11), dashboard & heatmap (12). `CONTEXT.md` and `docs/adr/` fill
+architecture (03), Telegram bot evolution (04), view grammar (05),
+measured Goals (13), progression (09) and notifications (07) — producing
+fifteen ADRs, a settled stack, a settled capture surface, a settled view
+grammar, a settled measure model, a settled XP economy and a settled
+notification surface. Still open: UI mockups (06), migration (08), area
+views (11), dashboard & heatmap (12). `CONTEXT.md` and `docs/adr/` fill
 in as those resolve; `PLAN.md` gets written once the UI and migration
 tickets land.
 
@@ -43,7 +44,10 @@ tickets land.
   `CLAUDE.md` default of the Claude API — the key is already provisioned
   and models swap without code changes (03 D9). Default is the
   **mid-tier Flash/Haiku class** with an `OPENROUTER_FALLBACKS` list
-  (04 D9) — ⚠️ ~$0.25–1/month on top of the VPS.
+  (04 D9) — ⚠️ ~$0.25–1/month on top of the VPS. Classification is the
+  only per-message use; 09 D12 adds **one call per month** for the
+  coaching note, which is negligible against that budget and reuses the
+  same model default and fallback list.
 - **Telegram**: **two bots on two tokens** through cutover — Telegram
   allows only one long-poll consumer per token, so the new bot cannot
   share Task_IQ's. The new bot takes all capture; the old one is left
@@ -55,7 +59,7 @@ tickets land.
 ## Conventions
 - Secrets only in `.env` (gitignored); never hardcode. Validate at startup.
 - **Never store a derived number.** Streaks, shields, `Remaining`, `Pace`,
-  XP totals **and a measured Goal's current value** are folded from
+  XP **and a measured Goal's current value** are folded from
   append-only logs on every read
   ([LVTM-0006](./docs/adr/0006-nothing-derived-is-stored.md),
   [LVTM-0011](./docs/adr/0011-measured-goals-fold-a-reading-log.md)).
@@ -96,6 +100,43 @@ tickets land.
 - **Never give `Unsorted` a route.** Triage lives at `/inbox`, outside the
   view grammar. A scope value for `Unsorted` would hand it a hub row and a
   permanent identity — how Task_IQ's `Other` became a junk drawer.
+- **XP is growth from a baseline, never a score.** Every XP figure is
+  windowed and carries its `since` date; **no lifetime total is ever
+  rendered**. The **Level** is the sole exception — it folds *positive*
+  deltas only, all time, so it can never fall, and there are **no per-Area
+  levels** ([LVTM-0012](./docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)).
+- **Only pre-commitment earns, and every earn has a forgone twin.** Before
+  adding any earn source, name what it would be like to *forgo* it; if you
+  cannot, it must not earn. Dateless Tasks, captures and Readings earn
+  nothing. Pricing is **per required completion, never per period** —
+  per-period pays the same gym commitment 3:1 differently depending on its
+  schedule kind
+  ([LVTM-0013](./docs/adr/0013-pre-commitment-earns-every-earn-has-a-forgone-twin.md)).
+- **Never overwrite a row in `xp_rates` or `entity_weights`.** Append with a
+  new `effective_from`, and always look up **as-of-the-date**, never
+  as-of-now. A forgone figure computed at today's rates against last March's
+  misses is wrong in a way that looks entirely plausible.
+- **Structure punishes, the economy rewards.** A realized XP loss prices only
+  the **destruction of accumulated state**, so overdue Goals, extensions and
+  lapsed Tasks cost **no XP** — `slip_count` and the 3-extension cap already
+  punish them. Never scale a penalty by a self-reported magnitude: overshoot
+  is recorded and displayed but never priced, because that would pay you to
+  log it smaller
+  ([LVTM-0014](./docs/adr/0014-structure-punishes-the-economy-rewards.md)).
+- **A push is a question; a fact is never pushed.** There are exactly three
+  push kinds — `Check-in`, `Last Call`, `Reminder` — and adding a fourth
+  needs an argument against a stated number, not a vibe
+  ([LVTM-0015](./docs/adr/0015-a-push-is-a-question.md)). Before proposing
+  one, check whether the event is *caused by a write*: if it is, it rides
+  that write's **receipt** for free and lands in the same second. Every win
+  in this system already does. Facts otherwise go to a Check-in line or the
+  dashboard, and the test is answerability, **never importance**.
+- **Never store `seen`, `sent`, or any other consumed-flag.** Rotation and
+  dedupe are folds over append-only logs — `motivation_shown` for content,
+  `notifications_sent` keyed `(kind, entity, period_start)` for pushes. That
+  key is also the rate-limiter: point a repeating fact at it and the fact
+  *structurally cannot* repeat within its period, which is how Pace stays a
+  once-per-period line without a threshold to tune.
 - No `print()`/`console.log()` in production runtime code.
 - Enforce fixed enums at classification/validation boundaries — never write
   an off-list value to storage (this held in Task_IQ and should hold here).

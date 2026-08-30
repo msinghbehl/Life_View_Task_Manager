@@ -468,7 +468,7 @@ conventions with no use here, and a second runtime on the box.
 - **[07 — Notifications](../backlog/07-notifications-motivational-nudges.md)**
   — inherits D8's `notifications_sent` table as the dedupe mechanism, and
   the fact that the nightly job is the only scheduled sender.
-- **[09 — Progression](../backlog/09-progression-xp-levels.md)** — inherits
+- **[09 — Progression](./09-progression-xp-levels.md)** — inherits
   that XP is folded from the Ledger on every read, with no stored total.
 
 ### Graduated fog

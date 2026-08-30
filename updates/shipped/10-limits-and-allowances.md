@@ -76,7 +76,7 @@ the amendment on the shipped ticket and in `CONTEXT.md`.
 - **What a breach costs.** A hard stop is meaningless — nothing stops you
   eating. So the breach is soft and recorded. Does it break the streak?
   Spend a shield? Cost XP? (Coordinate with
-  [09 — Progression system](../backlog/09-progression-xp-levels.md), which owns the
+  [09 — Progression system](./09-progression-xp-levels.md), which owns the
   magnitudes; this ticket owns whether the event exists.)
 - **Is the gauge pace-aware?** "$30 left" vs "$30 left, and it's only the
   8th" are very different signals. Does Remaining account for elapsed time
@@ -337,7 +337,7 @@ The **streak verdict settles at period close** for both, honouring ticket
 **Overshoot magnitude is recorded on the period**, but the breach is
 **binary for streak purposes** — $1 over and $100 over both break it.
 Whether XP loss *scales* with overshoot belongs to
-[09 — Progression](../backlog/09-progression-xp-levels.md); this ticket only
+[09 — Progression](./09-progression-xp-levels.md); this ticket only
 guarantees the event exists and the magnitude is available to price.
 
 There is deliberately **no hard stop**. Nothing can stop you eating, so
@@ -352,7 +352,7 @@ streak **held not advanced**.
 
 The pools are **strictly separate** — a blown calorie day can never burn
 the shield protecting a gym streak. This extends the same firewall
-[09](../backlog/09-progression-xp-levels.md) already insisted on for overdue
+[09](./09-progression-xp-levels.md) already insisted on for overdue
 Goals. Rejected a single global pool for exactly that reason: one
 careless week would drain the cushion around a 90-day streak you care
 about far more.
@@ -410,7 +410,7 @@ Allowance needed somewhere to live.
   unblocked. Needs a rule for how many gauges the dashboard shows before
   it becomes wallpaper, and how a breached Allowance ranks against an
   overdue Goal for attention.
-- **[09 — Progression](../backlog/09-progression-xp-levels.md)** — gains two new
+- **[09 — Progression](./09-progression-xp-levels.md)** — gains two new
   earn/loss sources to price: an Allowance period closing `met`, and a
   breach. The magnitude of the overshoot is available to price against
   but D9 keeps the streak verdict binary. The shield firewall of D10 is

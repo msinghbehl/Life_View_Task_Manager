@@ -108,3 +108,57 @@ Also relevant to phasing:
   is silenced (else both bots nudge — see
   [07](./07-notifications-motivational-nudges.md)), and what "trusted"
   means per phase.
+
+### Settled since this ticket was written — [09 — Progression system](../shipped/09-progression-xp-levels.md)
+
+**The Ledger starts empty at cutover, and must not be backfilled.**
+
+Task_IQ has no XP to migrate, so there is nothing to map — but the more
+important point is that backfilling would be *wrong* even if the data
+existed. Forgone XP is priced from a **versioned rate table** precisely so
+history is valued at the rates in force at the time
+([LVTM-0013](../../docs/adr/0013-pre-commitment-earns-every-earn-has-a-forgone-twin.md));
+synthesising pre-cutover rows would price them all at day-one rates and
+manufacture a history that never happened.
+
+This is also the one place the design and the migration agree by accident:
+09's whole economy measures **growth from a baseline**, and the baseline is
+literally the day the new system starts. An empty Ledger at cutover is the
+intended initial state, not a gap to fill.
+
+One consequence for the phasing: because `best_streak` is the only stored
+derived value and everything else folds, the progression subsystem has **no
+migration step of its own**. It becomes correct the moment the first
+Completion, Entry or dated Task lands in the new store.
+
+## Settled since this ticket was written — [07 — Notifications](../shipped/07-notifications-motivational-nudges.md)
+
+07 hands this ticket **a concrete phase gate** it was owed but could not
+name until the notification surface existed.
+
+- ⚠️ **Silencing Task_IQ's old Digest is a gate, and it is not optional.**
+  04 D13 leaves **two bots on two tokens** running concurrently, and the old
+  bot's scheduler keeps texting its own chat throughout. Until it is
+  silenced, every morning delivers two competing digests — so "did I get
+  nudged twice?" is a daily lived experience, and worse, **the new Check-in
+  cannot be evaluated at all** while a second digest competes for the same
+  attention. Place this gate explicitly rather than letting it happen.
+- **The old and new pushes are not equivalent, so the cutover is not a
+  swap.** Task_IQ's Digest is informational; the **Check-in** is a form you
+  answer, and its buttons write to the *new* database only
+  ([LVTM-0015](../../docs/adr/0015-a-push-is-a-question.md)). Answering the
+  wrong bot's message during overlap is therefore a silent no-op against the
+  system you are trying to trust. Worth an explicit "stop answering the old
+  one" moment in the plan.
+- **Rollback keeps its shape.** 04 D13's property holds — reverting is
+  resuming the old chat, not a redeploy — and 07 adds nothing that breaks
+  it, because the notifier stores no state
+  ([LVTM-0006](../../docs/adr/0006-nothing-derived-is-stored.md)) beyond
+  `notifications_sent`, which is a dedupe guard. Re-running it is harmless.
+- **`notifications_sent` needs no migration.** It has no history worth
+  carrying: an empty table means the first run may re-send things you were
+  already told about by the old bot, which is a one-day annoyance, not a
+  correctness problem. Do not build an importer for it.
+- **Nothing in the Motivation library needs migrating either** (07 D4) —
+  it starts empty and fills by you sending clips and quotes to the new bot.
+  Worth seeding *before* cutover, though, so the first Check-in is not bare.
