@@ -65,19 +65,28 @@ core/
 
 ## Known build order constraints
 
-- The **schema** comes first; 04 (bot) and 08 (migration) both write against
-  it.
-- **Backups must run before the first real write** (03 D10), not after
-  cutover.
-- **`sqlite_sequence` must be bumped past the highest migrated Task_IQ id**
-  or the first post-cutover capture collides.
-- Task_IQ **keeps running** until each phase is trusted; 08 owns the trust
-  thresholds.
+- The **schema** comes first; `bot.py`, `api.py` and every `core/` module
+  write against it.
+- **The database starts truly empty** — six seeded Areas plus `Unsorted`,
+  nothing else. ⚠️ **There is no migration script and no import**
+  ([08](./updates/shipped/08-migration-phased-cutover-plan.md) D1/D2,
+  [LVTM-0016](./docs/adr/0016-the-new-system-starts-empty.md)). This deletes
+  a whole workstream that earlier drafts of this file assumed.
+- ⚠️ **Backups run from dogfood day one**, not from the flip — 03 D10's rule
+  is *before the first write*, and under 08 D4 the dogfood window's data is
+  kept rather than rehearsed.
+- ⚠️ **The old Digest is silenced at dogfood start, not at the flip** — the
+  new Check-in cannot be evaluated while a competing digest fires, and that
+  evaluation is the entire purpose of the window.
+- **Two bots on two tokens** — Telegram allows one long-poll consumer per
+  token, so the old bot needs its own to stay alive.
+- Task_IQ is **supervised and kept indefinitely** as a hot standby (08 D6/D7)
+  — permanent, not "until each phase is trusted".
 
 ## Ongoing costs
 
 | Item | Cost |
 |---|---|
 | VPS | ~$4–5/month |
-| OpenRouter (classification) | pennies/month, plus one call per `Other` row at migration |
+| OpenRouter (classification) | ~$0.25–1/month (04 D9's mid-tier default) |
 | Backups | $0 — pulled to the Mac |
