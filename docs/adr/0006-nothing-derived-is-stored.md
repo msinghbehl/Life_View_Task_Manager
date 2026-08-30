@@ -10,6 +10,18 @@ logical end.
 on every read. `best_streak` remains the single stored value, exactly as
 LVTM-0001 carved out, because a schedule change makes it non-recomputable.
 
+⚠️ **Amended 2026-08-30 by
+[LVTM-0026](./0026-the-economy-is-a-fold-not-a-ledger.md) and
+[LVTM-0027](./0027-high-water-marks-are-stored-folds-are-not.md).** *"XP total"*
+understated it — the whole economy is now a fold and the `ledger` table is
+**deleted**, so nothing about XP is stored either. And the carve-out is no
+longer *"the single stored value"*: it is a **class** — high-water marks are
+stored, folds are not — holding `best_streak` per Habit, `best_streak` per
+Allowance and the global `xp_high_water`, all three moved by
+[LVTM-0025](./0025-a-correction-differs-a-backfill-completes.md)'s three
+branches. The rule this ADR states is unchanged; it now has fewer exceptions
+to it, described more precisely.
+
 ## The design that was rejected, and why it matters
 
 The obvious build is a `period_outcomes` table with a

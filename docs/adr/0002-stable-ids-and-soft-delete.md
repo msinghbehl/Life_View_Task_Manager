@@ -57,7 +57,7 @@ conclusion doesn't get drawn.
   single global ID space; do not display a bare number without its entity.
 - Migrated Items must keep their **original Task_IQ IDs** — they are referenced
   by existing Calendar events and by the user's own memory. See
-  [08 — Migration](../../updates/backlog/08-migration-phased-cutover-plan.md).
+  [08 — Migration](../../updates/shipped/08-migration-phased-cutover-plan.md).
 - Soft-delete means every list, view, digest and statistic filters deleted rows
   by default. That filter is easy to forget in a new query; make it the default
   at the data-access layer rather than at each call site.

@@ -241,7 +241,7 @@ and D7's drainable-queue property dies on arrival.
 **Nothing maps to `Leisure`.** It fills by hand. Expected, not a defect.
 
 ⚠️ Execution belongs to
-[08 — Migration & phased cutover](../backlog/08-migration-phased-cutover-plan.md),
+[08 — Migration & phased cutover](../shipped/08-migration-phased-cutover-plan.md),
 which owns the row counts and the script. This ticket owns only the
 mapping. The `Other` pile's size is unknown until the live Sheet is read.
 
@@ -290,9 +290,9 @@ the views that matter most. Split, at the user's direction:
 - **[05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)**
   — what a view *is*, the generic layout, navigation, the shared widget
   set. Blocks the other two.
-- **[11 — The six Area views](../backlog/11-area-views-spec.md)** — the
+- **[11 — The six Area views](./11-area-views-spec.md)** — the
   bespoke pages.
-- **[12 — Dashboard & calendar heatmap](../backlog/12-dashboard-and-heatmap.md)**
+- **[12 — Dashboard & calendar heatmap](../shipped/12-dashboard-and-heatmap.md)**
   — the convergence surface.
 
 ### Downstream effects on other tickets
@@ -303,10 +303,39 @@ the views that matter most. Split, at the user's direction:
 - **[04 — Telegram bot evolution](./04-telegram-bot-evolution.md)**
   — classifier prompt is runtime-built from the live Area list, must
   offer abstention, and the bot does not re-tag (D8).
-- **[08 — Migration](../backlog/08-migration-phased-cutover-plan.md)** —
+- **[08 — Migration](../shipped/08-migration-phased-cutover-plan.md)** —
   D9's mapping table is an input; needs the `Other` row count.
 - **[09 — Progression](./09-progression-xp-levels.md)** — may now
   consider per-Area breakdowns; global-single-number is unchanged.
 - **[10 — Limits & allowances](./10-limits-and-allowances.md)** —
   a Limit carries a required Area (D7); `Leisure` exists for the
   screen-time case.
+
+
+---
+
+## ⚠️ Settled since — [16 — Backdating restores the streak but not the XP](./16-backdating-cannot-restore-xp.md)
+
+**D10 is superseded.** *"Every Ledger entry stamps its Area at award time"* —
+there is no Ledger. [LVTM-0026](../../docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md)
+deleted the table, and **Area is now inherited live** from the source entity at
+fold time.
+
+The deciding argument was D10's own reasoning turned against it. D10 said the
+Area *"cannot be derived later, because the parent's Area may have been changed
+or merged since"* — but **D5 permits merges**, so a stamped row can point at an
+Area that no longer exists. `Growth`'s breakdown then either renders a slice for
+a deleted Area or drops it and stops summing to 100%, and 11 built `AreaShare`
+with the rival **computed rather than named** precisely *"so it survives 02 D5's
+renames and merges."* The stamped id was the one thing on that screen that did
+not.
+
+⚠️ **Consequence for D8 and for 05's sweep**: re-filing an Area now re-files its
+XP history — which
+[LVTM-0024](../../docs/adr/0024-anything-the-closed-period-fold-reads-is-versioned.md)
+says is correct (*"re-filing re-files history, which is what filing means"*),
+and which makes a re-filing a **Correction** under
+[LVTM-0025](../../docs/adr/0025-a-correction-differs-a-backfill-completes.md).
+
+**D11 is unaffected** — the `Category` → `Area` rename stands on its own
+grounds.

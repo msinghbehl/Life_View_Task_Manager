@@ -1,0 +1,923 @@
+<title>Four Directions for Life View</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Caveat:wght@500;600&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap">
+
+<!--
+  PROTOTYPE — throwaway. Ticket 06 (UI mockups), wayfinder:prototype.
+  Question: which visual direction should Life View Task Manager inherit?
+  Four directions x four screens, switchable via ?dir= and ?screen=.
+  Delete or absorb once a direction wins. Not production code.
+-->
+
+<style>
+/* ============================================================
+   HARNESS CHROME — deliberately neutral so it does not
+   contaminate the four directions being judged.
+   ============================================================ */
+:root{
+  --c-bg:#eceef1; --c-panel:#ffffff; --c-ink:#14181d; --c-ink2:#535d6b;
+  --c-rule:#d3d8de; --c-accent:#1f4bd8; --c-shadow:rgba(18,24,33,.16);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --c-bg:#101317; --c-panel:#191d23; --c-ink:#e9edf2; --c-ink2:#96a1b0;
+    --c-rule:#2b313a; --c-accent:#6f92ff; --c-shadow:rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"]{
+  --c-bg:#101317; --c-panel:#191d23; --c-ink:#e9edf2; --c-ink2:#96a1b0;
+  --c-rule:#2b313a; --c-accent:#6f92ff; --c-shadow:rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--c-bg); color:var(--c-ink);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased; padding-bottom:104px;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 0}
+
+.masthead{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:baseline;padding-bottom:14px}
+.masthead h1{font-size:clamp(1.15rem,.9rem+1vw,1.5rem);margin:0;letter-spacing:-.02em}
+.masthead p{margin:0;color:var(--c-ink2);font-size:.82rem;line-height:1.5;max-width:62ch}
+.masthead code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+
+.controls{
+  position:sticky; top:0; z-index:40; background:var(--c-bg);
+  padding:10px 0 12px; border-bottom:1px solid var(--c-rule);
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+}
+.seg{display:flex;gap:2px;background:var(--c-panel);border:1px solid var(--c-rule);border-radius:9px;padding:2px}
+.seg button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink2);
+  font:inherit;font-size:.78rem;font-weight:500;padding:6px 10px;border-radius:7px;cursor:pointer;
+  white-space:nowrap;
+}
+.seg button:hover{color:var(--c-ink)}
+.seg button[aria-pressed="true"]{background:var(--c-accent);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+.seg-label{font-size:.68rem;letter-spacing:.09em;text-transform:uppercase;color:var(--c-ink2);padding:0 4px 0 2px;align-self:center}
+
+/* the floating direction switcher — visually distinct from the design under test */
+.switcher{
+  position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60;
+  display:flex; align-items:stretch; gap:0; background:var(--c-panel);
+  border:1px solid var(--c-rule); border-radius:999px; box-shadow:0 8px 28px var(--c-shadow);
+  overflow:hidden; max-width:calc(100vw - 24px);
+}
+.switcher button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink);
+  font:inherit;font-size:1rem;padding:0 16px;cursor:pointer;line-height:1;
+}
+.switcher button:hover{background:var(--c-rule)}
+.switcher button:focus-visible{outline:2px solid var(--c-accent);outline-offset:-3px}
+.switcher .cur{
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  padding:8px 6px;min-width:0;text-align:center;
+}
+.switcher .cur b{font-size:.83rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.switcher .cur span{font-size:.66rem;color:var(--c-ink2);letter-spacing:.05em}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding:20px 0 40px;align-items:start}
+@media (max-width:900px){ .stage{grid-template-columns:1fr} }
+
+.deviceCol{display:flex;justify-content:center}
+.device{
+  width:390px;max-width:100%;border-radius:34px;overflow:hidden;
+  border:1px solid var(--c-rule); box-shadow:0 18px 50px var(--c-shadow);
+  background:#000;
+}
+@media (max-width:460px){ .device{border-radius:0;border-left:0;border-right:0;box-shadow:none} }
+
+.notes{background:var(--c-panel);border:1px solid var(--c-rule);border-radius:14px;padding:16px 16px 18px}
+.notes h2{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--c-ink2);margin:0 0 10px}
+.notes h3{font-size:.9rem;margin:16px 0 5px;letter-spacing:-.01em}
+.notes h3:first-of-type{margin-top:0}
+.notes p{margin:0 0 8px;font-size:.79rem;line-height:1.55;color:var(--c-ink2)}
+.notes strong{color:var(--c-ink);font-weight:600}
+.notes .tag{
+  display:inline-block;font-size:.66rem;font-weight:600;letter-spacing:.04em;
+  padding:2px 7px;border-radius:5px;background:var(--c-rule);color:var(--c-ink);margin:0 4px 4px 0;
+}
+
+/* ============================================================
+   THE PHONE SURFACE — every direction restyles this vocabulary.
+   Section ORDER is fixed by the map (12 D9, 11 D6) and does not
+   vary between directions. What varies is form, not sequence.
+   ============================================================ */
+.phone{
+  height:760px; overflow-y:auto; overflow-x:hidden;
+  background:var(--bg); color:var(--ink);
+  font-family:var(--fBody); font-size:15px; line-height:1.45;
+  -webkit-font-smoothing:antialiased; scrollbar-width:thin;
+  display:flex; flex-direction:column;
+}
+.phone *{box-sizing:border-box}
+.scroll{flex:1;padding:0 0 20px}
+
+/* status strip + bottom bar */
+.statusbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:9px 18px 3px;font-size:11px;letter-spacing:.04em;color:var(--ink3);
+  font-family:var(--fNum);
+}
+.tabbar{
+  position:sticky;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);
+  border-top:1px solid var(--rule);background:var(--bg2);
+  padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));
+}
+.tabbar span{
+  text-align:center;font-size:11px;letter-spacing:.06em;color:var(--ink3);
+  font-family:var(--fLabel);text-transform:var(--labelCase);
+}
+.tabbar span[aria-current]{color:var(--accent);font-weight:600}
+
+/* page head */
+.head{padding:12px 18px 10px}
+.head h1{
+  margin:0;font-family:var(--fDisp);font-weight:var(--dispW);
+  font-size:var(--h1);line-height:1.05;letter-spacing:var(--h1Track);color:var(--ink);
+}
+.head .sub{margin:3px 0 0;color:var(--ink3);font-size:12.5px;font-family:var(--fLabel);letter-spacing:.03em}
+
+/* section */
+.sec{padding:0 18px}
+.sec + .sec{margin-top:var(--secGap)}
+.sec > h2{
+  margin:0 0 var(--h2Gap);font-family:var(--fLabel);font-size:var(--h2);
+  text-transform:var(--labelCase);letter-spacing:var(--labelTrack);
+  font-weight:var(--h2W);color:var(--h2Ink,var(--ink2));
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+}
+.sec > h2 .count{color:var(--ink3);font-variant-numeric:tabular-nums;font-weight:400}
+.rows{list-style:none;margin:0;padding:0}
+.rows > li{
+  display:flex;align-items:center;gap:10px;
+  padding:var(--rowPadY) 0; border-bottom:1px solid var(--ruleFaint);
+  min-height:var(--rowMin);
+}
+.rows > li:last-child{border-bottom:0}
+
+/* alert zone */
+.zone{background:var(--zoneBg);border-top:var(--zoneEdge);border-bottom:var(--zoneEdge);padding:10px 18px;margin-bottom:var(--secGap)}
+.zone ul{list-style:none;margin:0;padding:0}
+.zone li{
+  display:flex;align-items:center;gap:9px;padding:7px 0;
+  border-bottom:1px solid var(--zoneRule);font-size:14px;
+}
+.zone li:last-child{border-bottom:0}
+.zone .mark{color:var(--bad);font-weight:700;flex:none;font-family:var(--fLabel);font-size:13px}
+.zone .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zone .age{color:var(--ink3);font-family:var(--fNum);font-variant-numeric:tabular-nums;font-size:12.5px;flex:none}
+.zone .chev{color:var(--ink3);flex:none}
+.zone .terminal{color:var(--bad);font-family:var(--fLabel);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;flex:none}
+
+/* gauge row — 12 D8: a dense row, never a card */
+.g .g-name{flex:none;width:var(--gName);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.g .g-bar{
+  position:relative;flex:1;min-width:0;height:var(--barH);
+  background:var(--track);border-radius:var(--barR);overflow:visible;
+}
+.g .g-bar i{
+  position:absolute;inset:0 auto 0 0;width:calc(min(var(--f),1) * 100%);
+  background:var(--fill);border-radius:var(--barR);
+}
+.g .g-bar b{
+  position:absolute;top:-2px;bottom:-2px;left:calc(var(--p) * 100%);
+  width:var(--paceW);background:var(--ink2);border-radius:1px;
+}
+.g[data-state="breach"] .g-bar i{background:var(--bad)}
+.g[data-state="breach"] .g-num{color:var(--bad);font-weight:600}
+.g .g-num{
+  flex:none;width:var(--gNum);text-align:right;font-family:var(--fNum);
+  font-variant-numeric:tabular-nums;font-size:13.5px;
+}
+.g .g-per{flex:none;width:30px;font-family:var(--fLabel);font-size:10.5px;letter-spacing:.06em;color:var(--ink3);text-transform:var(--labelCase)}
+.g .g-flag{flex:none;width:12px;color:var(--bad);font-size:12px}
+
+/* streak strip + heatmap share one state vocabulary */
+.strip{display:inline-flex;gap:var(--markGap);flex:none;align-items:center}
+.mk{
+  width:var(--markW);height:var(--markH);flex:none;display:block;position:relative;
+}
+.meta{flex:none;font-family:var(--fNum);font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--ink2);min-width:46px;text-align:right}
+.name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.badge{
+  flex:none;font-family:var(--fLabel);font-size:10px;letter-spacing:.05em;
+  text-transform:var(--labelCase);color:var(--ink3);
+  border:1px solid var(--rule);border-radius:var(--badgeR);padding:1px 5px;
+}
+.age{flex:none;font-family:var(--fNum);font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--ink3)}
+
+/* win line — 05 D8: empty-and-complete is a win, not an absence */
+.win{
+  display:flex;align-items:center;gap:9px;padding:var(--rowPadY) 0;
+  color:var(--good);font-size:14px;
+}
+.win .tick{font-weight:700;font-family:var(--fLabel)}
+.win .chev{margin-left:auto;color:var(--ink3)}
+
+/* inbox row — 12 D14: identical weight at every count */
+.inbox{
+  margin-top:var(--secGap);padding:12px 18px;border-top:1px solid var(--rule);
+  display:flex;align-items:center;gap:9px;font-size:14px;
+}
+.inbox .chev{margin-left:auto;color:var(--ink3)}
+.inbox.clear{color:var(--good)}
+
+/* heatmap */
+.hm{padding:0}
+.hm{max-width:236px}
+.hm-cols{
+  display:grid;grid-template-columns:repeat(7,1fr);gap:var(--cellGap);
+  font-family:var(--fLabel);font-size:9.5px;letter-spacing:.08em;color:var(--ink3);
+  text-align:center;margin-bottom:5px;
+}
+.hm-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:var(--cellGap)}
+.hm-grid .cell{aspect-ratio:1;width:100%;height:auto;cursor:pointer}
+.hm-grid .cell[data-s="none"]::after{width:4px;height:4px}
+.hm-grid .cell[data-s="shield"]::after{width:8px;height:8px}
+.hm-grid .cell[data-s="part"]{background-size:100% 100%}
+.hm-grid .cell:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.legend{
+  display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin-top:14px;width:100%;max-width:none;
+  font-size:11.5px;color:var(--ink2);
+}
+.legend div{display:flex;align-items:center;gap:7px}
+.legend .mk{flex:none}
+
+/* day detail — 12 D15 */
+.daysheet{
+  margin-top:14px;padding:12px 13px;background:var(--bg2);
+  border:1px solid var(--rule);border-radius:var(--sheetR);
+}
+.daysheet h3{margin:0 0 8px;font-family:var(--fDisp);font-weight:var(--dispW);font-size:16px}
+.daysheet ul{list-style:none;margin:0;padding:0}
+.daysheet li{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:13.5px;border-bottom:1px solid var(--ruleFaint)}
+.daysheet li:last-child{border-bottom:0}
+.daysheet .over{color:var(--ink3);font-size:12px;margin-top:8px;font-style:var(--noteStyle)}
+
+/* AreaShare — 11 D4: two lines, a header, never a section */
+.share{padding:12px 18px 0}
+.share .a{font-family:var(--fDisp);font-weight:var(--dispW);font-size:var(--h1);letter-spacing:var(--h1Track);line-height:1.05}
+.share .b{margin-top:4px;font-size:12.5px;color:var(--ink2);line-height:1.4}
+.share .b em{font-style:normal;color:var(--ink);font-weight:600}
+
+/* Goal block — LVTM-0019: the goal absorbs what serves it */
+.goal{
+  border:var(--goalEdge);border-radius:var(--goalR);background:var(--goalBg);
+  padding:12px 13px 11px;margin-bottom:10px;
+}
+.goal > header{display:flex;align-items:baseline;gap:10px;margin-bottom:9px}
+.goal h3{margin:0;flex:1;min-width:0;font-family:var(--fDisp);font-weight:var(--dispW);font-size:17px;letter-spacing:var(--h1Track);line-height:1.15}
+.goal .pct{font-family:var(--fNum);font-variant-numeric:tabular-nums;font-size:15px;font-weight:600;color:var(--accent)}
+.chart{margin:0 0 4px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .fig{
+  display:flex;justify-content:space-between;font-family:var(--fNum);
+  font-size:11px;color:var(--ink3);margin-top:3px;font-variant-numeric:tabular-nums;
+}
+.serving{margin-top:9px;padding-top:8px;border-top:1px solid var(--rule)}
+.serving > h4{
+  margin:0 0 4px;font-family:var(--fLabel);font-size:var(--h2);font-weight:var(--h2W);
+  text-transform:var(--labelCase);letter-spacing:var(--labelTrack);color:var(--h2Ink,var(--ink2));
+}
+.serving .rows > li{padding:5px 0}
+
+/* chart marks */
+.pace{fill:none;stroke:var(--ink3);stroke-width:1.5;stroke-dasharray:3 3}
+.actual{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.actualFill{fill:var(--chartFill)}
+.endpt{fill:var(--accent);stroke:var(--goalBg);stroke-width:2}
+.axisline{stroke:var(--ruleFaint);stroke-width:1}
+.chartlab{font-family:var(--fLabel);font-size:8.5px;fill:var(--ink3);letter-spacing:.05em}
+
+/* empty page — 11 D10 */
+.emptypage{padding:40px 24px;text-align:center;color:var(--ink2)}
+.emptypage p{margin:0 0 16px;font-size:14px;line-height:1.55}
+.emptypage .cta{
+  display:inline-block;font-family:var(--fLabel);font-size:12px;letter-spacing:.05em;
+  text-transform:var(--labelCase);border:1px solid var(--accent);color:var(--accent);
+  padding:8px 16px;border-radius:var(--badgeR);
+}
+
+/* ============================================================
+   DIRECTION A — EDITORIAL LEDGER
+   Cream & ink, Fraunces over Newsreader, hairline rules, oxblood.
+   Marks are engraved circles reading as moon phases.
+   ============================================================ */
+.phone[data-dir="a"]{
+  --fDisp:"Fraunces",Georgia,serif; --fBody:"Newsreader",Georgia,serif;
+  --fNum:"Newsreader",Georgia,serif; --fLabel:"Fraunces",Georgia,serif;
+  --dispW:600; --h1:26px; --h1Track:-.015em;
+  --h2:11px; --h2W:600; --h2Gap:5px; --labelCase:uppercase; --labelTrack:.13em;
+  --secGap:20px; --rowPadY:7px; --rowMin:30px;
+  --gName:82px; --gNum:70px; --barH:7px; --barR:0px; --paceW:2px;
+  --markW:11px; --markH:11px; --markGap:3px; --cellGap:4px;
+  --badgeR:2px; --sheetR:3px; --goalR:2px; --noteStyle:italic;
+  --goalEdge:1px solid var(--rule); --zoneEdge:1px solid var(--bad);
+}
+.phone[data-dir="a"][data-mode="light"]{
+  --bg:#FBF7F0; --bg2:#F4EEE3; --ink:#1B1714; --ink2:#5E554A; --ink3:#8F8577;
+  --rule:#D8CEBE; --ruleFaint:#E7DFD2; --accent:#7A2E2E; --track:#E7DFD2;
+  --fill:#4A4139; --good:#3F5D3A; --bad:#9B2226; --zoneBg:#F6E9E4; --zoneRule:#E6D2CB;
+  --chartFill:rgba(122,46,46,.10); --goalBg:#FDFBF6;
+}
+.phone[data-dir="a"][data-mode="dark"]{
+  --bg:#17140F; --bg2:#211C16; --ink:#F3EDE2; --ink2:#B8AC9A; --ink3:#8A7F70;
+  --rule:#39322A; --ruleFaint:#2A241E; --accent:#D98A72; --track:#2A241E;
+  --fill:#C7BBA8; --good:#8FB07F; --bad:#E0736B; --zoneBg:#2A1B18; --zoneRule:#3E2A26;
+  --chartFill:rgba(217,138,114,.14); --goalBg:#1D1913;
+}
+.phone[data-dir="a"] .mk{border-radius:50%}
+.phone[data-dir="a"] .mk[data-s="none"]{background:transparent;box-shadow:inset 0 0 0 0 transparent}
+.phone[data-dir="a"] .mk[data-s="none"]::after{
+  content:"";position:absolute;inset:0;margin:auto;width:2.5px;height:2.5px;
+  border-radius:50%;background:var(--rule);
+}
+.phone[data-dir="a"] .mk[data-s="miss"]{box-shadow:inset 0 0 0 1.25px var(--ink3)}
+.phone[data-dir="a"] .mk[data-s="part"]{
+  box-shadow:inset 0 0 0 1.25px var(--accent);
+  background:linear-gradient(to right,var(--accent) 50%,transparent 50%);
+}
+.phone[data-dir="a"] .mk[data-s="met"]{background:var(--accent)}
+.phone[data-dir="a"] .mk[data-s="shield"]{
+  box-shadow:inset 0 0 0 1.25px var(--accent);
+}
+.phone[data-dir="a"] .mk[data-s="shield"]::after{
+  content:"";position:absolute;inset:0;margin:auto;width:4px;height:4px;
+  border-radius:50%;background:var(--accent);
+}
+.phone[data-dir="a"] .mk[data-s="pause"]{background:var(--rule)}
+.phone[data-dir="a"] .head h1{font-variation-settings:"SOFT" 20}
+.phone[data-dir="a"] .sec > h2{border-bottom:1px solid var(--rule);padding-bottom:4px}
+
+/* ============================================================
+   DIRECTION B — SWISS INSTRUMENT
+   Pure ground, IBM Plex, hairlines, tabular figures, one signal red.
+   Marks are hard squares on a ruled grid.
+   ============================================================ */
+.phone[data-dir="b"]{
+  --fDisp:"IBM Plex Sans",system-ui,sans-serif; --fBody:"IBM Plex Sans",system-ui,sans-serif;
+  --fNum:"IBM Plex Mono",ui-monospace,monospace; --fLabel:"IBM Plex Sans",system-ui,sans-serif;
+  --dispW:600; --h1:21px; --h1Track:-.02em;
+  --h2:9.5px; --h2W:600; --h2Gap:6px; --labelCase:uppercase; --labelTrack:.16em;
+  --secGap:22px; --rowPadY:8px; --rowMin:32px;
+  --gName:78px; --gNum:72px; --barH:6px; --barR:0px; --paceW:2px;
+  --markW:10px; --markH:10px; --markGap:3px; --cellGap:3px;
+  --badgeR:0px; --sheetR:0px; --goalR:0px; --noteStyle:normal;
+  --goalEdge:1px solid var(--rule); --zoneEdge:2px solid var(--bad);
+}
+.phone[data-dir="b"][data-mode="light"]{
+  --bg:#FFFFFF; --bg2:#F5F6F7; --ink:#0A0C0E; --ink2:#4C545C; --ink3:#8A939C;
+  --rule:#D5D9DD; --ruleFaint:#EAECEF; --accent:#0A0C0E; --track:#EAECEF;
+  --fill:#0A0C0E; --good:#0F7A4A; --bad:#D8002B; --zoneBg:#FFFFFF; --zoneRule:#EAECEF;
+  --chartFill:rgba(10,12,14,.07); --goalBg:#FFFFFF;
+}
+.phone[data-dir="b"][data-mode="dark"]{
+  --bg:#0B0D0F; --bg2:#14171A; --ink:#F2F4F6; --ink2:#A5AEB7; --ink3:#6E777F;
+  --rule:#2A2F34; --ruleFaint:#1C2024; --accent:#F2F4F6; --track:#1C2024;
+  --fill:#F2F4F6; --good:#3FBE84; --bad:#FF4D6D; --zoneBg:#0B0D0F; --zoneRule:#1C2024;
+  --chartFill:rgba(242,244,246,.08); --goalBg:#0B0D0F;
+}
+.phone[data-dir="b"] .mk[data-s="none"]::after{
+  content:"";position:absolute;inset:0;margin:auto;width:2px;height:2px;background:var(--ink3);
+}
+.phone[data-dir="b"] .mk[data-s="miss"]{box-shadow:inset 0 0 0 1px var(--ink3)}
+.phone[data-dir="b"] .mk[data-s="part"]{
+  box-shadow:inset 0 0 0 1px var(--accent);
+  background:linear-gradient(to top,var(--accent) 50%,transparent 50%);
+}
+.phone[data-dir="b"] .mk[data-s="met"]{background:var(--accent)}
+.phone[data-dir="b"] .mk[data-s="shield"]{
+  background:repeating-linear-gradient(45deg,var(--accent) 0 1.5px,transparent 1.5px 4px);
+  box-shadow:inset 0 0 0 1px var(--accent);
+}
+.phone[data-dir="b"] .mk[data-s="pause"]{background:var(--rule)}
+.phone[data-dir="b"] .head h1{text-transform:uppercase;letter-spacing:.04em;font-size:15px}
+.phone[data-dir="b"] .sec > h2{border-bottom:1px solid var(--ink);padding-bottom:4px}
+.phone[data-dir="b"] .g .g-name{font-size:13px;letter-spacing:.01em}
+.phone[data-dir="b"] .zone{border-left:0;border-right:0}
+
+/* ============================================================
+   DIRECTION C — RULED NOTEBOOK
+   Blue-black ink on ruled paper, red margin rule, Crimson Pro
+   with Caveat annotations. Marks are pen strokes, not boxes.
+   ============================================================ */
+.phone[data-dir="c"]{
+  --fDisp:"Crimson Pro",Georgia,serif; --fBody:"Crimson Pro",Georgia,serif;
+  --fNum:"Crimson Pro",Georgia,serif; --fLabel:"Caveat",ui-rounded,cursive;
+  --dispW:600; --h1:25px; --h1Track:0;
+  --h2:15px; --h2W:600; --h2Gap:2px; --labelCase:none; --labelTrack:.01em;
+  --secGap:18px; --rowPadY:6px; --rowMin:29px;
+  --gName:86px; --gNum:74px; --barH:9px; --barR:1px; --paceW:2px;
+  --markW:12px; --markH:14px; --markGap:2px; --cellGap:3px;
+  --badgeR:3px; --sheetR:2px; --goalR:2px; --noteStyle:italic;
+  --goalEdge:1px solid var(--rule); --zoneEdge:1px solid var(--bad);
+}
+.phone[data-dir="c"][data-mode="light"]{
+  --bg:#F7F4EA; --bg2:#FCFAF3; --ink:#22314A; --ink2:#4E5D75; --ink3:#8B93A2;
+  --rule:#C9D3DE; --ruleFaint:#DCE3EB; --accent:#22314A; --track:#E3E8EF;
+  --fill:#3A4E70; --good:#2F6B45; --bad:#B23A34; --zoneBg:#FBEDEA; --zoneRule:#EAD3CE;
+  --chartFill:rgba(34,49,74,.09); --goalBg:#FCFAF3;
+  --paperRule:rgba(34,49,74,.11); --paperMargin:rgba(178,58,52,.28);
+}
+.phone[data-dir="c"][data-mode="dark"]{
+  --bg:#141A24; --bg2:#1B2330; --ink:#DCE6F2; --ink2:#9FAEC2; --ink3:#6E7C90;
+  --rule:#2E3948; --ruleFaint:#232C39; --accent:#9DC0E8; --track:#232C39;
+  --fill:#7E9DC4; --good:#71B487; --bad:#E07A72; --zoneBg:#2A1E1D; --zoneRule:#3A2A28;
+  --chartFill:rgba(157,192,232,.13); --goalBg:#1B2330;
+  --paperRule:rgba(157,192,232,.09); --paperMargin:rgba(224,122,114,.26);
+}
+/* the ruled paper itself */
+.phone[data-dir="c"] .scroll{
+  background-image:
+    linear-gradient(to bottom,transparent 28px,var(--paperRule) 28px,var(--paperRule) 29px,transparent 29px),
+    linear-gradient(to right,transparent 43px,var(--paperMargin) 43px,var(--paperMargin) 44px,transparent 44px);
+  background-size:100% 29px,100% 100%;
+}
+.phone[data-dir="c"] .sec,
+.phone[data-dir="c"] .head,
+.phone[data-dir="c"] .share,
+.phone[data-dir="c"] .zone,
+.phone[data-dir="c"] .inbox{padding-left:54px}
+.phone[data-dir="c"] .head h1{font-style:italic;font-weight:600}
+.phone[data-dir="c"] .sec > h2{color:var(--bad);font-size:16px}
+.phone[data-dir="c"] .mk{display:flex;align-items:center;justify-content:center;font-family:var(--fLabel);font-size:14px;line-height:1;color:var(--ink)}
+.phone[data-dir="c"] .mk[data-s="none"]::after{content:"";color:var(--ink3)}
+.phone[data-dir="c"] .mk[data-s="miss"]::after{content:"·";color:var(--ink3);font-size:17px}
+.phone[data-dir="c"] .mk[data-s="part"]::after{content:"/";color:var(--ink2)}
+.phone[data-dir="c"] .mk[data-s="met"]::after{content:"✓";color:var(--ink);font-weight:600}
+.phone[data-dir="c"] .mk[data-s="shield"]::after{content:"○";color:var(--ink2)}
+.phone[data-dir="c"] .mk[data-s="pause"]::after{content:"–";color:var(--ink3)}
+.phone[data-dir="c"] .hm-grid .cell{background:transparent;font-size:17px}
+.phone[data-dir="c"] .hm-grid .cell[data-s="miss"]::after{font-size:20px}
+.phone[data-dir="c"] .g .g-bar{border:1px solid var(--rule);background:transparent}
+.phone[data-dir="c"] .g .g-bar i{
+  background:repeating-linear-gradient(60deg,var(--fill) 0 1.5px,transparent 1.5px 4.5px);
+}
+.phone[data-dir="c"] .g[data-state="breach"] .g-bar i{
+  background:repeating-linear-gradient(60deg,var(--bad) 0 2px,transparent 2px 4px);
+}
+.phone[data-dir="c"] .badge{font-family:var(--fLabel);font-size:12px}
+.phone[data-dir="c"] .tabbar span{font-size:13px}
+
+/* ============================================================
+   DIRECTION D — SODIUM INSTRUMENT
+   Near-black with a sodium-amber signal. Archivo + Plex Mono.
+   Marks are lit capsule segments, like a panel readout.
+   ============================================================ */
+.phone[data-dir="d"]{
+  --fDisp:"Archivo",system-ui,sans-serif; --fBody:"Archivo",system-ui,sans-serif;
+  --fNum:"IBM Plex Mono",ui-monospace,monospace; --fLabel:"Archivo",system-ui,sans-serif;
+  --dispW:700; --h1:23px; --h1Track:-.03em;
+  --h2:10px; --h2W:600; --h2Gap:7px; --labelCase:uppercase; --labelTrack:.14em;
+  --secGap:22px; --rowPadY:8px; --rowMin:33px;
+  --gName:104px; --gNum:66px; --barH:8px; --barR:99px; --paceW:2px;
+  --markW:7px; --markH:14px; --markGap:3px; --cellGap:5px;
+  --badgeR:99px; --sheetR:10px; --goalR:12px; --noteStyle:normal;
+  --goalEdge:1px solid var(--rule); --zoneEdge:1px solid var(--bad);
+}
+/* light is PRIMARY for this direction — chosen 2026-08-30. Every value
+   below passes AA body contrast on the #F7F7F8 ground; dark is derived. */
+.phone[data-dir="d"][data-mode="light"]{
+  --bg:#F7F7F8; --bg2:#FFFFFF; --ink:#15171A; --ink2:#5A616A; --ink3:#666D76;
+  --rule:#D2D7DD; --ruleFaint:#E9ECEF; --accent:#A85F00; --track:#DCE0E5;
+  --fill:#A85F00; --good:#12805A; --bad:#C41F2C; --zoneBg:#FDF1EF; --zoneRule:#F0D4D0;
+  --chartFill:rgba(168,95,0,.13); --goalBg:#FFFFFF;
+}
+.phone[data-dir="d"][data-mode="dark"]{
+  --bg:#0A0B0D; --bg2:#121417; --ink:#EDEFF2; --ink2:#9AA2AC; --ink3:#8A929C;
+  --rule:#23272C; --ruleFaint:#191C20; --accent:#F0A833; --track:#1B1E22;
+  --fill:#F0A833; --good:#4CC38A; --bad:#FF6B6B; --zoneBg:#1A1210; --zoneRule:#2E211C;
+  --chartFill:rgba(240,168,51,.14); --goalBg:#121417;
+}
+.phone[data-dir="d"] .mk{border-radius:99px}
+.phone[data-dir="d"] .mk[data-s="none"]{background:transparent}
+.phone[data-dir="d"] .mk[data-s="none"]::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:2px;
+  border-radius:99px;background:var(--rule);
+}
+.phone[data-dir="d"] .mk[data-s="miss"]{box-shadow:inset 0 0 0 1.25px var(--ink3)}
+.phone[data-dir="d"] .mk[data-s="part"]{
+  box-shadow:inset 0 0 0 1.25px var(--accent);
+  background:linear-gradient(to top,var(--accent) 50%,transparent 50%);
+}
+.phone[data-dir="d"] .mk[data-s="met"]{background:var(--accent)}
+.phone[data-dir="d"] .mk[data-s="shield"]{box-shadow:inset 0 0 0 1.25px var(--accent)}
+.phone[data-dir="d"] .mk[data-s="shield"]::after{
+  content:"";position:absolute;inset:0;margin:auto;width:3px;height:3px;
+  border-radius:50%;background:var(--accent);
+}
+.phone[data-dir="d"] .mk[data-s="pause"]{background:var(--rule)}
+.phone[data-dir="d"] .head h1{text-transform:none}
+.phone[data-dir="d"] .sec > h2{color:var(--ink3)}
+.phone[data-dir="d"] .goal{box-shadow:0 1px 0 var(--ruleFaint)}
+.phone[data-dir="d"] .hm-grid .cell{border-radius:8px}
+.phone[data-dir="d"] .hm-grid .cell[data-s="none"]::after{height:3px;width:60%;inset:auto 0 22% 20%}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="masthead">
+    <h1>Four directions for Life View</h1>
+    <p>Ticket 06, prototype. The section <em>order</em> is fixed by the map (12&nbsp;D9, 11&nbsp;D6) and is identical in all four — what varies is form, marks, type and encoding. Cycle with <code>←</code>&nbsp;<code>→</code>. Flip the phone's own light/dark to test the heatmap, which must hold six states in ~10px for a colour-blind reader in both.</p>
+  </header>
+
+  <div class="controls">
+    <span class="seg-label">Screen</span>
+    <div class="seg" id="screenSeg"></div>
+    <span class="seg-label">Phone theme</span>
+    <div class="seg" id="modeSeg"></div>
+  </div>
+
+  <div class="stage">
+    <div class="deviceCol">
+      <div class="device"><div class="phone" id="phone"></div></div>
+    </div>
+    <aside class="notes" id="notes"></aside>
+  </div>
+</div>
+
+<nav class="switcher" aria-label="Direction switcher">
+  <button id="prevBtn" aria-label="Previous direction">‹</button>
+  <div class="cur"><b id="curName"></b><span id="curKey"></span></div>
+  <button id="nextBtn" aria-label="Next direction">›</button>
+</nav>
+
+<script type="module">
+/* ------------------------------------------------------------------
+   PROTOTYPE DATA — fake, but shaped exactly like the real folds.
+   Amounts are scaled integers formatted at the edge (LVTM-0007).
+------------------------------------------------------------------ */
+const money = c => (c < 0 ? "−$" : "$") + (Math.abs(c)/100).toFixed(2);
+
+const CLEAN = {
+  title:"Today", sub:"Tuesday, 30 August",
+  alerts:[],
+  gauges:[
+    {name:"Calories",      f:.62, num:"480",        per:"day", state:"under"},
+    {name:"Discretionary", f:.71, num:money(6200),  per:"mo",  state:"under", pace:.77},
+    {name:"Protein",       f:.55, num:"62 g",       per:"day", state:"under", floor:true}
+  ],
+  habits:[
+    {name:"Weigh in daily", strip:["met","met","met","met","met","miss","met"], meta:"14d"},
+    {name:"Read 20 min",    strip:["met","met","met","met","met","met","met"],  meta:"31d"}
+  ],
+  due:[{name:"Send the vendor invoice", badge:"Financial"}],
+  loops:[],
+  inbox:{unsorted:0, unclassified:0}
+};
+
+const BAD = {
+  title:"Today", sub:"Monday, 16 March",
+  alerts:[
+    {mark:"⚠", txt:"2 Unclassified — held after the classifier failed", age:"3d"},
+    {mark:"⚠", txt:"Ship the Q3 roadmap deck", age:"12d", terminal:true},
+    {mark:"⚠", txt:"Finish the PM certification", age:"5d", terminal:true},
+    {mark:"⚠", txt:"Refinance the mortgage", age:"41d"},
+    {mark:"⚠", txt:"Launch the side-project landing page", age:"23d"},
+    {mark:"⚠", txt:"Read 12 books this year", age:"9d"},
+    {mark:"⚠", txt:"Deep-clean the garage", age:"3d"}
+  ],
+  gauges:[
+    {name:"Dining out",    f:1.14, num:money(-1400), per:"mo",  state:"breach"},
+    {name:"Alcohol",       f:1.40, num:"−2",         per:"wk",  state:"breach"},
+    {name:"Calories",      f:.91,  num:"180",        per:"day", state:"under"},
+    {name:"Screen time",   f:.86,  num:"42 m",       per:"day", state:"under"},
+    {name:"Discretionary", f:.71,  num:money(6200),  per:"mo",  state:"under", pace:.77},
+    {name:"Steps",         f:.69,  num:"3,100",      per:"day", state:"under", floor:true},
+    {name:"Coffee",        f:.66,  num:"1",          per:"day", state:"under"},
+    {name:"Protein",       f:.55,  num:"62 g",       per:"day", state:"under", floor:true}
+  ],
+  habits:[
+    {name:"Weigh in daily", strip:["met","miss","miss","met","met","met","miss"], meta:"3d"},
+    {name:"Gym 3×/week",    strip:["met","none","none","shield","none","miss","none"], meta:"at risk"},
+    {name:"Read 20 min",    strip:["miss","miss","met","miss","miss","miss","miss"], meta:"0d"}
+  ],
+  due:[
+    {name:"Submit the expense report", badge:"Work"},
+    {name:"Renew the car registration", badge:"Personal"},
+    {name:"Review Priya's design doc", badge:"Work"},
+    {name:"Call the dentist back", badge:"Personal"}
+  ],
+  loops:[
+    ["Fix the bike",231],["Cancel the old gym membership",198],["Sort the loft boxes",186],
+    ["Write up the Denmark trip",171],["Replace the bathroom bulb",164],["Back up the old laptop",158],
+    ["Find a new barber",149],["Reply to Tom about the wedding",141],["Shred the 2019 paperwork",133],
+    ["Learn the shortcut for split panes",126],["Update the emergency contacts",119],["Descale the kettle",112],
+    ["Ask HR about the L&D budget",104],["Pick a dentist closer to home",97],["Sell the old monitor",91],
+    ["Frame the Kyoto print",84],["Set up the standing desk mat",78],["Read the pension letter properly",71],
+    ["Try the recipe Amma sent",66],["Fix the wobbly chair leg",61],["Export the photos off the phone",55],
+    ["Register for the half marathon",49],["Buy a longer HDMI cable",44],["Return the wrong-size jacket",39],
+    ["Book the car service",35],["Update the CV with Q4",31],["Water-seal the balcony table",27],
+    ["Look into the noise-cancelling deal",24],["Archive the 2024 tax folder",20],["Find the passport renewal form",17],
+    ["Ask about the cycle-to-work scheme",14],["Clean the laptop fan",11],["Sort the cable drawer",9],
+    ["Reply to the alumni survey",7],["Check the tyre pressure",5],["Move the plant off the radiator",3],
+    ["Print the warranty for the oven",2]
+  ].map(([name,age])=>({name, age:age+"d"})),
+  inbox:{unsorted:60, unclassified:2}
+};
+
+/* deterministic heatmap — 12 weeks, Sunday-first, weeks running downward */
+function heat(seed, weeks){
+  let s = seed; const rnd = () => (s = (s*1664525 + 1013904223) % 4294967296) / 4294967296;
+  const out = [];
+  for(let w=0; w<weeks; w++){
+    for(let d=0; d<7; d++){
+      const weekend = d===0 || d===6;
+      const paused  = w===4 && d>1 && d<6;          // a deliberate holiday
+      const r = rnd();
+      let st;
+      if(paused)            st = "pause";
+      else if(weekend && r<.55) st = "none";
+      else if(r<.55)        st = "met";
+      else if(r<.74)        st = "part";
+      else if(r<.86)        st = "miss";
+      else if(r<.91)        st = "shield";
+      else                  st = "none";
+      out.push(st);
+    }
+  }
+  return out;
+}
+
+const LEGEND = [
+  ["none",  "Nothing was due"],
+  ["miss",  "Required, none met"],
+  ["part",  "Partly satisfied"],
+  ["met",   "All satisfied"],
+  ["shield","Shielded"],
+  ["pause", "Paused"]
+];
+
+/* measured Goal: 205 lbs → 180 lbs over 150 days; day 105, at 189.5 */
+const READINGS = [[0,205.0],[7,203.4],[14,202.8],[21,201.1],[28,199.6],[35,199.9],[42,198.2],
+  [49,196.5],[56,196.9],[63,195.0],[70,193.6],[77,193.8],[84,192.1],[91,190.4],[98,190.8],[105,189.5]];
+
+/* ------------------------------------------------------------------
+   RENDERING
+------------------------------------------------------------------ */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const strip = arr => `<span class="strip">${arr.map(s=>`<i class="mk" data-s="${s}"></i>`).join("")}</span>`;
+
+function gaugeRow(g){
+  const pace = g.pace!=null ? `<b style="--p:${g.pace}"></b>` : "";
+  return `<li class="g" data-state="${g.state}">
+    <span class="g-flag">${g.state==="breach"?"⚠":""}</span>
+    <span class="g-name">${esc(g.name)}</span>
+    <span class="g-bar" style="--f:${g.f}"><i></i>${pace}</span>
+    <span class="g-num">${esc(g.num)}</span>
+    <span class="g-per">${esc(g.per)}</span>
+  </li>`;
+}
+
+function todayScreen(d){
+  const zone = d.alerts.length ? `<div class="zone"><ul>${d.alerts.map(a=>`
+      <li><span class="mark">${a.mark}</span><span class="txt">${esc(a.txt)}</span>
+      ${a.terminal?`<span class="terminal">no road left</span>`:""}
+      <span class="age">${esc(a.age)}</span><span class="chev">›</span></li>`).join("")}</ul></div>` : "";
+
+  const loops = d.loops.length
+    ? `<ul class="rows">${d.loops.map(l=>`<li><span class="name">${esc(l.name)}</span><span class="age">${esc(l.age)}</span></li>`).join("")}</ul>`
+    : `<div class="win"><span class="tick">✓</span><span>Nothing has been sitting</span></div>`;
+
+  const inbox = d.inbox.unsorted===0 && d.inbox.unclassified===0
+    ? `<div class="inbox clear"><span>✓</span><span>Inbox clear</span><span class="chev">›</span></div>`
+    : `<div class="inbox"><span>Inbox · ${d.inbox.unsorted} unsorted</span><span class="chev">›</span></div>`;
+
+  return `
+  <div class="statusbar"><span>9:41</span><span>Life View</span></div>
+  <div class="scroll">
+    <div class="head"><h1>${esc(d.title)}</h1><p class="sub">${esc(d.sub)}</p></div>
+    ${zone}
+    <section class="sec">
+      <h2>What's left <span class="count">${d.gauges.length}</span></h2>
+      <ul class="rows">${d.gauges.map(gaugeRow).join("")}</ul>
+    </section>
+    <section class="sec">
+      <h2>Habits <span class="count">${d.habits.length}</span></h2>
+      <ul class="rows">${d.habits.map(h=>`<li><span class="name">${esc(h.name)}</span>${strip(h.strip)}<span class="meta">${esc(h.meta)}</span></li>`).join("")}</ul>
+    </section>
+    <section class="sec">
+      <h2>Due today <span class="count">${d.due.length}</span></h2>
+      <ul class="rows">${d.due.map(t=>`<li><span class="name">${esc(t.name)}</span><span class="badge">${esc(t.badge)}</span></li>`).join("")}</ul>
+    </section>
+    <section class="sec">
+      <h2>Open loops <span class="count">${d.loops.length||""}</span></h2>
+      ${loops}
+    </section>
+    ${inbox}
+  </div>
+  ${tabbar("Today")}`;
+}
+
+function heatScreen(){
+  const cells = heat(7, 12);
+  return `
+  <div class="statusbar"><span>9:41</span><span>Life View</span></div>
+  <div class="scroll">
+    <div class="head"><h1>Growth</h1><p class="sub">Your record · since 30 May</p></div>
+    <section class="sec">
+      <h2>The last 12 weeks</h2>
+      <div class="hmwrap"><div class="hm">
+        <div class="hm-cols"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+        <div class="hm-grid">${cells.map((s,i)=>`<i class="cell mk" data-s="${s}" tabindex="0" role="button" aria-label="day ${i+1}, ${s}"></i>`).join("")}</div>
+        </div><div class="legend">${LEGEND.map(([s,l])=>`<div><i class="mk" data-s="${s}"></i><span>${l}</span></div>`).join("")}</div>
+      </div>
+      <div class="daysheet">
+        <h3>Thursday, 21 August</h3>
+        <ul>
+          <li><i class="mk" data-s="met"></i><span class="name">Weigh in daily</span><span class="meta">met</span></li>
+          <li><i class="mk" data-s="met"></i><span class="name">Calories ≤ 2,100</span><span class="meta">1,940</span></li>
+          <li><i class="mk" data-s="miss"></i><span class="name">Read 20 min</span><span class="meta">missed</span></li>
+          <li><i class="mk" data-s="met"></i><span class="name">Submit the expense report</span><span class="meta">done</span></li>
+        </ul>
+        <p class="over">3 of 4 required. Dining out ran $14.00 over its month — recorded, never priced.</p>
+      </div>
+    </section>
+  </div>
+  ${tabbar("Growth")}`;
+}
+
+function areaScreen(){
+  const W=320, H=92, x0=0, span=150, vTop=207, vBot=178;
+  const px = d => x0 + (d/span)*W;
+  const py = v => ((vTop - v)/(vTop - vBot))*H;
+  const pts = READINGS.map(([d,v])=>`${px(d).toFixed(1)},${py(v).toFixed(1)}`).join(" ");
+  const area = `${px(0)},${H} ${pts} ${px(105).toFixed(1)},${H}`;
+  const paceLine = `${px(0)},${py(205).toFixed(1)} ${px(150)},${py(180).toFixed(1)}`;
+  const last = READINGS[READINGS.length-1];
+
+  const cells = heat(19, 8);
+
+  return `
+  <div class="statusbar"><span>9:41</span><span>Life View</span></div>
+  <div class="scroll">
+    <div class="share">
+      <div class="a">Fitness</div>
+      <div class="b">12% of your growth since Jul 30 — <em>Work</em> leads at 47%</div>
+    </div>
+    <section class="sec" style="margin-top:16px">
+      <h2>Goals <span class="count">1</span></h2>
+      <article class="goal">
+        <header><h3>Reach 180 lbs</h3><span class="pct">62%</span></header>
+        <div class="chart">
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Weight readings against pace">
+            <line class="axisline" x1="0" y1="${H}" x2="${W}" y2="${H}"></line>
+            <polygon class="actualFill" points="${area}"></polygon>
+            <polyline class="pace" points="${paceLine}"></polyline>
+            <polyline class="actual" points="${pts}"></polyline>
+            <circle class="endpt" cx="${px(last[0]).toFixed(1)}" cy="${py(last[1]).toFixed(1)}" r="3.5"></circle>
+          </svg>
+          <div class="fig"><span>205.0 · 1 Apr</span><span>needed 187.5 · now 189.5</span><span>180.0</span></div>
+        </div>
+        <div class="serving">
+          <h4>Serving it</h4>
+          <ul class="rows">
+            <li><span class="name">Weigh in daily</span>${strip(["met","met","met","met","met","miss","met"])}<span class="meta">14d</span></li>
+            <li><span class="name">Calories ≤ 2,100</span>${strip(["met","met","met","shield","met","met","met"])}<span class="meta">27/30</span></li>
+            <li><span class="name">Buy a squat rack</span><span class="badge">Financial</span></li>
+          </ul>
+        </div>
+      </article>
+    </section>
+    <section class="sec">
+      <h2>Streaks <span class="count">2</span></h2>
+      <ul class="rows">
+        <li><span class="name">Stretch 10 min</span>${strip(["met","met","miss","met","met","met","met"])}<span class="meta">6d</span></li>
+        <li><span class="name">Alcohol ≤ 3/wk</span>${strip(["met","met","met","miss","met","shield","met"])}<span class="meta">11/13 wk</span></li>
+      </ul>
+    </section>
+    <section class="sec">
+      <h2>Tasks <span class="count">2</span></h2>
+      <ul class="rows">
+        <li><span class="name">Book the physio follow-up</span><span class="age">due 3 Sep</span></li>
+        <li><span class="name">Replace the running shoes</span><span class="age">412 km</span></li>
+      </ul>
+    </section>
+    <section class="sec">
+      <h2>Consistency</h2>
+      <div class="hmwrap"><div class="hm">
+        <div class="hm-cols"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+        <div class="hm-grid">${cells.map((s,i)=>`<i class="cell mk" data-s="${s}" tabindex="0" role="button" aria-label="day ${i+1}, ${s}"></i>`).join("")}</div>
+      </div></div>
+    </section>
+  </div>
+  ${tabbar("Areas")}`;
+}
+
+function emptyScreen(){
+  return `
+  <div class="statusbar"><span>9:41</span><span>Life View</span></div>
+  <div class="scroll">
+    <div class="share">
+      <div class="a">Leisure</div>
+      <div class="b">Nothing tracked here yet</div>
+    </div>
+    <div class="emptypage">
+      <p>You haven't set anything up in Leisure. When you do, its goals, streaks and record appear here.</p>
+      <span class="cta">+ New in Leisure</span>
+    </div>
+  </div>
+  ${tabbar("Areas")}`;
+}
+
+const tabbar = cur => `<nav class="tabbar">${["Today","Growth","Areas"]
+  .map(t=>`<span${t===cur?' aria-current="page"':""}>${t}</span>`).join("")}</nav>`;
+
+/* ------------------------------------------------------------------
+   DIRECTIONS + SWITCHER
+------------------------------------------------------------------ */
+const DIRS = [
+  {key:"a", name:"Editorial ledger", defaultMode:"light", notes:`
+    <h3>The idea</h3>
+    <p>A private financial statement, not an app. Fraunces over Newsreader on cream, hairline rules where a card would be, one oxblood accent reserved for breaches and alerts.</p>
+    <h3>How it solves the heatmap</h3>
+    <p>Engraved circles read as <strong>moon phases</strong> — dot, ring, half, solid, ring-with-core, flat grey. Six states by <strong>shape</strong>, so a colour-blind reader and a black-and-white print both survive.</p>
+    <h3>Where it strains</h3>
+    <p>Serif at 13px in a dense gauge row is the weakest point. Check the eight-gauge bad day.</p>`},
+
+  {key:"b", name:"Swiss instrument", defaultMode:"light", notes:`
+    <h3>The idea</h3>
+    <p>A measuring device. IBM Plex Sans with monospaced tabular figures, hairlines, uppercase micro-labels, ink as the accent so the only colour on the page is the <strong>signal red</strong> of a breach.</p>
+    <h3>How it solves the heatmap</h3>
+    <p>Hard squares: centre dot, hairline outline, half-fill, solid, 45° hatch, flat grey. The hatch for <em>shielded</em> is the clearest of the four.</p>
+    <h3>Where it strains</h3>
+    <p>Coldest of the four. The coaching note and the motivation library have to live in this voice too.</p>`},
+
+  {key:"c", name:"Ruled notebook", defaultMode:"light", notes:`
+    <h3>The idea</h3>
+    <p>A record you keep by hand. Blue-black ink on ruled paper with a red margin rule; Crimson Pro for the record, Caveat for the headings and annotations. Gauges are <strong>hatched</strong>, not filled.</p>
+    <h3>How it solves the heatmap</h3>
+    <p>Pen strokes rather than boxes — blank, pencil dot, half-stroke, tick, circle, dash. The only direction whose marks are <strong>glyphs</strong>, which means they scale with text size.</p>
+    <h3>Where it strains</h3>
+    <p>Density. The ruled baseline fights variable row heights, and the 54px margin costs real width on a 390px screen. Judge it on the bad day.</p>`},
+
+  {key:"d", name:"Sodium instrument", defaultMode:"light", notes:`
+    <h3>The idea</h3>
+    <p>A panel readout at night. Near-black with a <strong>sodium-amber</strong> signal rather than the usual acid green, Archivo with monospaced figures, soft capsule geometry.</p>
+    <h3>How it solves the heatmap</h3>
+    <p>Lit capsule segments — baseline tick, outline, half-lit, full, outline-with-core, flat. Vertical cells make a visibly different grid from the other three.</p>
+    <h3>Chosen — 30 Aug 2026</h3>
+    <p><strong>This is the direction, in its light theme.</strong> Light is now primary and dark is derived from it, which is the reverse of how it was built — so the light palette was re-solved for AA body contrast: muted ink <code>#8B929B → #666D76</code> (2.94 → 4.89) and the sodium accent <code>#B96E00 → #A85F00</code> (3.71 → 4.56). Both failed as a derived secondary.</p>
+    <h3>What still needs watching</h3>
+    <p>It is the closest of the four to the category default, so the remaining screens have to earn their specificity. And the six states lean harder on <em>shape</em> here than anywhere else — in dark, unlit and nothing-due both risk reading as "off".</p>`}
+];
+
+const SCREENS = [
+  {key:"today",  label:"Today · clean",  render:()=>todayScreen(CLEAN)},
+  {key:"bad",    label:"Today · bad day", render:()=>todayScreen(BAD)},
+  {key:"heat",   label:"Heatmap",        render:heatScreen},
+  {key:"area",   label:"Area · Fitness", render:areaScreen},
+  {key:"empty",  label:"Area · day one", render:emptyScreen}
+];
+
+const q = new URLSearchParams(location.search);
+let dirIx  = Math.max(0, DIRS.findIndex(d => d.key === (q.get("dir") || "a")));
+let scrKey = SCREENS.some(s=>s.key===q.get("screen")) ? q.get("screen") : "today";
+let mode   = q.get("mode") === "dark" || q.get("mode") === "light" ? q.get("mode") : null;
+
+const phone = document.getElementById("phone");
+
+function syncURL(){
+  const p = new URLSearchParams({dir:DIRS[dirIx].key, screen:scrKey, mode:currentMode()});
+  history.replaceState(null, "", "?" + p);
+}
+const currentMode = () => mode ?? DIRS[dirIx].defaultMode;
+
+function seg(el, items, isOn, onPick){
+  el.innerHTML = items.map(i=>`<button type="button" data-k="${i.key}" aria-pressed="${isOn(i)}">${i.label}</button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => onPick(b.dataset.k));
+}
+
+function render(){
+  const d = DIRS[dirIx], s = SCREENS.find(x=>x.key===scrKey);
+  phone.dataset.dir = d.key;
+  phone.dataset.mode = currentMode();
+  phone.innerHTML = s.render();
+  document.getElementById("curName").textContent = d.name;
+  document.getElementById("curKey").textContent  = `${dirIx+1} of ${DIRS.length} · ${d.key.toUpperCase()}`;
+  document.getElementById("notes").innerHTML =
+    `<h2>${d.name}</h2>${d.notes}
+     <h3>Fixed for every direction</h3>
+     <p><span class="tag">no card grid</span><span class="tag">gauges are rows</span><span class="tag">nothing truncated</span><span class="tag">3 tab slots</span><span class="tag">Sunday-first</span></p>`;
+  seg(document.getElementById("screenSeg"), SCREENS, i=>i.key===scrKey, k=>{scrKey=k; render();});
+  seg(document.getElementById("modeSeg"),
+      [{key:"light",label:"Light"},{key:"dark",label:"Dark"}],
+      i=>i.key===currentMode(), k=>{mode=k; render();});
+  syncURL();
+}
+
+const cycle = n => { dirIx = (dirIx + n + DIRS.length) % DIRS.length; mode = null; render(); };
+document.getElementById("prevBtn").onclick = () => cycle(-1);
+document.getElementById("nextBtn").onclick = () => cycle(1);
+addEventListener("keydown", e => {
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.key === "ArrowLeft")  cycle(-1);
+  if (e.key === "ArrowRight") cycle(1);
+});
+
+render();
+</script>

@@ -43,7 +43,7 @@ What this ticket must settle:
   farmable by capturing trivial Tasks. Does that matter? Any daily cap?
 - **Where it surfaces.** Dashboard only, or also in the Telegram bot and
   notifications? (Coordinate with
-  [12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md) and
+  [12 — Dashboard & heatmap](../shipped/12-dashboard-and-heatmap.md) and
   [07 — Notifications & motivational-nudge evolution](./07-notifications-motivational-nudges.md);
   those tickets own the presentation, this one owns the economy.)
 - **Per-Area breakdowns — newly possible, not yet decided.**
@@ -524,7 +524,7 @@ view. ⚠️ **Ongoing cost**: one call per month, negligible against the
 existing ~$0.25–1/mo classification budget (04 D9), and it uses the same
 OpenRouter default and `OPENROUTER_FALLBACKS` list — no new dependency.
 
-⚠️ **Constraint handed to [12](../backlog/12-dashboard-and-heatmap.md)**: the coach's
+⚠️ **Constraint handed to [12](../shipped/12-dashboard-and-heatmap.md)**: the coach's
 figures are **generated, not folded**, so they can disagree with the folds.
 12 must render the note as **commentary sitting beside** the authoritative
 numbers, never as the figure itself — otherwise the app quotes two different
@@ -666,7 +666,7 @@ economy rewards** — a clean split, with nothing counted twice.
 
 ### Downstream effects on other tickets
 
-- **[06 — UI mockups](../backlog/06-ui-mockups.md)** — gains a surface it did not have
+- **[06 — UI mockups](./06-ui-mockups.md)** — gains a surface it did not have
   an inventory for: the **growth panel** (windowed total, window picker, Area
   breakdown), the **Lost / Forgone** pair, the coaching-note block, and the
   level marker. Mobile-first matters here — the window picker and a six-row
@@ -677,17 +677,17 @@ economy rewards** — a clean split, with nothing counted twice.
   period close**, which is the first push in the system whose body is
   LLM-written — squarely inside the territory TIQ-0003 reopened. D13 already
   fixes that shields and level-ups are *announced*; 07 owns everything else.
-- **[08 — Migration](../backlog/08-migration-phased-cutover-plan.md)** — the Ledger
+- **[08 — Migration](../shipped/08-migration-phased-cutover-plan.md)** — the Ledger
   starts **empty** at cutover; Task_IQ has no XP to migrate. That is not a
   gap, it is the design: the baseline this whole economy measures growth
   from is literally the day the new system starts. No backfill, and
   backfilling would be wrong — it would price history at today's rates,
   which D6 exists to prevent.
-- **[11 — The six Area views](../backlog/11-area-views-spec.md)** — per-Area XP is a
+- **[11 — The six Area views](./11-area-views-spec.md)** — per-Area XP is a
   natural widget, and it is **scope-bound like every other one** (05's
   rules), so the generic layout renders it unprompted. That sharpens 11's
   central question again rather than answering it.
-- **[12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md)** — owns the
+- **[12 — Dashboard & heatmap](../shipped/12-dashboard-and-heatmap.md)** — owns the
   growth panel and the recovery view, and inherits **D12's hard constraint**:
   the coach's numbers are generated, not folded, and must never be rendered
   as the authoritative figure.
@@ -700,3 +700,57 @@ economy rewards** — a clean split, with nothing counted twice.
 - **[13 — Measured Goals](./13-measured-goal-reading-log.md)** — shipped;
   both questions it deferred are answered in D10, and its D5 reasoning was
   independently reconfirmed rather than merely honoured.
+
+
+---
+
+## ⚠️ Settled since — [16 — Backdating restores the streak but not the XP](./16-backdating-cannot-restore-xp.md)
+
+**The `ledger` table is deleted. XP is a fold**
+([LVTM-0026](../../docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md)). The
+economy this ticket designed is unchanged in every respect that matters — the
+windowing, the four reads, the earn/forgone mirror, the pricing, the loss rule,
+the Level curve — but it is now computed rather than booked.
+
+**This ticket wrote the sentence that dissolved its own storage layer.** D6 said
+`xp_rates` *"exists solely to price the counterfactual, which is the one number
+that cannot have been baked in."* ⚠️ **That is now wrong in the useful
+direction**: as-of-the-date lookup prices *everything*, so the baked delta was
+defending against a threat `effective_from` had already killed. What it kept was
+its cost — a frozen number about a fact that can still move, which is 16's bug.
+
+Three specific corrections:
+
+- **D4's *"one Ledger, four folds"* → *no Ledger, four folds.*** Level, Growth,
+  Lost and Forgone are unchanged in definition and now share one code path with
+  Forgone, branching on `met`
+  ([LVTM-0013](../../docs/adr/0013-pre-commitment-earns-every-earn-has-a-forgone-twin.md)'s
+  mirror made literal).
+- ⚠️ **The *"award at close"* author hole dissolves.** This ticket said *"award
+  at close, or the ledger can record a loss for a period that a shield then
+  absorbs"*; 03 D8 says *"the nightly job mutates nothing"*; and
+  [14 D1](./14-checkin-stake-ranking.md) found the collision — an **unlogged Cap
+  day closes `met` and earns XP with no user write anywhere**, so that row had
+  nobody permitted to write it. Under a fold nothing is written at close and the
+  contradiction stops existing.
+- ⚠️ **D12's coaching note now regenerates on repair.** It stays the one stored
+  artifact — but it is no longer *"the second thing written down because it
+  cannot be re-derived"*, it is the **only** one. A Correction or Backfill
+  touching its period queues a regeneration async (so 04 D7's receipt still
+  lands immediately) and **appends** a new note for that period rather than
+  replacing the body.
+
+**D3's Level gains one exception**: it can fall on a **Correction**, because
+`Σ Δ>0` is now a fold. The peak is stored as `xp_high_water`
+([LVTM-0027](../../docs/adr/0027-high-water-marks-are-stored-folds-are-not.md)),
+held on a Backfill, re-folded on a Correction — LVTM-0025's `best_streak` rule
+applied unchanged. The XP is stored rather than the integer level, so D11's `A`
+stays tunable.
+
+⚠️ **D6/D7's versioned tables are now load-bearing for realized XP**, not just
+the counterfactual. Overwriting a row instead of appending one no longer merely
+mis-prices a forgone figure — it rewrites what you actually earned.
+
+**Schema delta**: `ledger` deleted; `goal.achieved_on` and `item.completed_on`
+added (13 D7's *"status is the one thing that mutates rather than appends"* left
+both earn sources undateable); `xp_high_water` added.

@@ -68,7 +68,7 @@ choice.
 - **Ticket 10 D3 is untouched.** Allowances are calendar-aligned, exactly
   as it said. This ADR only fills in the Habit half.
 - The **heatmap renders Sunday-first**
-  ([12](../../updates/backlog/12-dashboard-and-heatmap.md)) even though
+  ([12](../../updates/shipped/12-dashboard-and-heatmap.md)) even though
   N-per-week Habits do not bucket that way — the heatmap grid is a grid of
   *days*, and days are unambiguous. Do not try to shade whole weeks by
   outcome without deciding whose week you mean.

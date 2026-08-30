@@ -390,7 +390,7 @@ Rejected **deferring the chart to 06**. Tempting, because D1 no longer
 depends on it — the log accrues history from day one and the chart stays
 possible later at no cost. But 05 is shipped and owns the kit, and leaving
 it at "seven plus a maybe" makes both
-[06](../backlog/06-ui-mockups.md) and [11](../backlog/11-area-views-spec.md)
+[06](./06-ui-mockups.md) and [11](./11-area-views-spec.md)
 design against an unknown. Fixing it here is nearly free, since every rule
 that defines it is inherited.
 
@@ -488,7 +488,7 @@ log already answers: you log a Reading, from Telegram or the web.
 
 ### Downstream effects on other tickets
 
-- **[06 — UI mockups](../backlog/06-ui-mockups.md)** — the component
+- **[06 — UI mockups](./06-ui-mockups.md)** — the component
   inventory it mocks is now **eight** widgets, not seven. `MeasureChart` is
   the only one plotting a series, so it is the only one whose empty,
   single-point and dense states differ visually rather than just in copy.
@@ -505,13 +505,13 @@ log already answers: you log a Reading, from Telegram or the web.
   Ledger event. D5's reasoning is a warning it should weigh: rewarding a body
   outcome rewards physiology, while rewarding the *logging* rewards a
   behaviour — and 09 owns which.
-- **[11 — The six Area views](../backlog/11-area-views-spec.md)** — Fitness
+- **[11 — The six Area views](./11-area-views-spec.md)** — Fitness
   now has a candidate answer to 05's sharpened question, *"what does a
   hand-written page do that the generic layout does not?"* A weight chart
   with a Pace line is the most obviously Fitness-shaped thing in the kit. 11
   decides whether that is enough to justify a bespoke page, or whether
   `MeasureChart` in the generic layout already covers it.
-- **[12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md)** —
+- **[12 — Dashboard & heatmap](../shipped/12-dashboard-and-heatmap.md)** —
   one more widget competing for bottom-bar-adjacent space, and one more
   candidate for "how many gauges before the dashboard is wallpaper". `pinned`
   plus urgency ordering (05 D3) is the mechanism it spends.

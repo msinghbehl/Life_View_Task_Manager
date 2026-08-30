@@ -288,7 +288,7 @@ The receipt is not a read command, it is a **write receipt** — which is
 why it escapes the objection that sank the richer options. Every read
 command is a rendering surface duplicating a view that
 [05](../shipped/05-view-grammar-and-widget-kit.md),
-[11](../backlog/11-area-views-spec.md) and [12](../backlog/12-dashboard-and-heatmap.md) are
+[11](./11-area-views-spec.md) and [12](../shipped/12-dashboard-and-heatmap.md) are
 actively designing; build it here and the spec lives in two places and
 drifts. `/remaining` survives that objection because it is a **number,
 not a layout** — nothing in 05/11/12 can render it better in text, it is
@@ -448,7 +448,7 @@ running, untexted:
 - **Rollback is free** — resume texting the old chat. Not a redeploy,
   which is a bad thing to be doing when something is already wrong.
 - **The Sheet keeps filling** as a live reconciliation source while
-  [08](../backlog/08-migration-phased-cutover-plan.md)'s gates are verified.
+  [08](../shipped/08-migration-phased-cutover-plan.md)'s gates are verified.
 
 Rejected **splitting capture by concern** (Goals/Habits/Allowances to the
 new bot, Items to the old). Truly incremental, and it makes *you* the
@@ -510,14 +510,14 @@ consequence of a runtime-built prompt.
   Achieved/Extend/Missed, Habit check-off). 07 still owns *what* and
   *when*. D13 also means notifications must be addressed to the new bot's
   chat, not Task_IQ's.
-- **[08 — Migration](../backlog/08-migration-phased-cutover-plan.md)** — D13 fixes
+- **[08 — Migration](../shipped/08-migration-phased-cutover-plan.md)** — D13 fixes
   the topology (second token, new bot takes all capture, old bot left
   running as rollback). 08 owns the phase gates, the trust criteria and
   the reconciliation method against the Sheet.
-- **[06 — UI mockups](../backlog/06-ui-mockups.md)** — needs a **prefilled
+- **[06 — UI mockups](./06-ui-mockups.md)** — needs a **prefilled
   create-Habit / create-Goal form reachable by deep link** (D12), and a
   place for D8's unclassified count beside the `Unsorted` count.
-- **[12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md)** — gains a
+- **[12 — Dashboard & heatmap](../shipped/12-dashboard-and-heatmap.md)** — gains a
   second drainable queue to surface: **unclassified** rows (D8) alongside
   `Unsorted` (02 D7).
 - **[13 — Measured Goals](./13-measured-goal-reading-log.md)** — ✅ resolved.

@@ -74,7 +74,7 @@ A whole entity and a join arrive with 10, and this ticket is now unblocked:
 
 - [04 — Telegram bot evolution](./04-telegram-bot-evolution.md) —
   needed the process topology and the verdict on `store.py`.
-- [08 — Migration & phased cutover](../backlog/08-migration-phased-cutover-plan.md)
+- [08 — Migration & phased cutover](../shipped/08-migration-phased-cutover-plan.md)
   — needed the target schema, the ID mechanism, and the backup story.
 
 ## Comments
@@ -452,7 +452,7 @@ conventions with no use here, and a second runtime on the box.
   (D2), **OpenRouter** (D9), **no Calendar offer** on dated Tasks (D9), and
   the Entry amount/unit parsing rules of D4 — including that it must parse
   `2.5` and store `25`.
-- **[08 — Migration & phased cutover](../backlog/08-migration-phased-cutover-plan.md)**
+- **[08 — Migration & phased cutover](../shipped/08-migration-phased-cutover-plan.md)**
   — unblocked. Three concrete instructions: migrated Items keep their
   original Task_IQ ids, inserted explicitly, then **`sqlite_sequence` must
   be bumped past the highest migrated id** or the first new capture
@@ -460,9 +460,9 @@ conventions with no use here, and a second runtime on the box.
   (D9). And the cutover needs the D10 backup running *before* the first
   write, not after.
 - **[05](../shipped/05-view-grammar-and-widget-kit.md),
-  [06](../backlog/06-ui-mockups.md),
-  [11](../backlog/11-area-views-spec.md),
-  [12](../backlog/12-dashboard-and-heatmap.md)** — all bound by D11's
+  [06](./06-ui-mockups.md),
+  [11](./11-area-views-spec.md),
+  [12](../shipped/12-dashboard-and-heatmap.md)** — all bound by D11's
   **mobile-first** constraint and by URL-as-state. 12's heatmap renders
   **Sunday-first** (D5).
 - **[07 — Notifications](./07-notifications-motivational-nudges.md)**

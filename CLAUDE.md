@@ -13,16 +13,33 @@ The live decision map for this evolution is [updates/MAP.md](./updates/MAP.md)
 (built with the `/wayfinder` skill). Read it before picking up any ticket.
 
 ## Status
-Pre-implementation. Nine map tickets have resolved — domain model (01),
+Pre-implementation. Sixteen map tickets have resolved — domain model (01),
 categorization (02), limits & allowances (10), backend & data
 architecture (03), Telegram bot evolution (04), view grammar (05),
-measured Goals (13), progression (09) and notifications (07) — producing
-fifteen ADRs, a settled stack, a settled capture surface, a settled view
-grammar, a settled measure model, a settled XP economy and a settled
-notification surface. Still open: UI mockups (06), migration (08), area
-views (11), dashboard & heatmap (12). `CONTEXT.md` and `docs/adr/` fill
-in as those resolve; `PLAN.md` gets written once the UI and migration
-tickets land.
+measured Goals (13), progression (09), notifications (07), migration
+(08), area views (11), dashboard & heatmap (12), Check-in stake
+ranking (14), versioning the counterfactual (15), backdating
+vs. XP (16) and **UI mockups (06)** — producing twenty-eight ADRs, a
+settled stack, a settled capture surface, a settled view grammar, a
+settled measure model, a settled XP economy, a settled notification
+surface **including how its questions rank**, a settled cutover plan,
+**one Area layout instead of six**, **two cross-Area screens instead of a
+dashboard**, a history that **no longer rewrites itself when you retune a
+commitment**, **no Ledger at all** — the economy having become a fold like
+everything else derived — and, as of 06, **one visual language**.
+**Every known correctness bug in shipped work is now closed.**
+
+Still open: **five prototype tickets, all of them drawing** —
+[17 forms & corrections](./updates/backlog/17-forms-sheets-and-corrections.md),
+[18 curation surfaces](./updates/backlog/18-curation-surfaces.md),
+[19 Growth in full](./updates/backlog/19-growth-view-in-full.md),
+[20 Telegram message shapes](./updates/backlog/20-telegram-message-shapes.md)
+and [21 empty states & app shell](./updates/backlog/21-empty-states-and-app-shell.md),
+which is blocked on 17–19. They are the remaining blockers of the cutover
+date (08 D3 puts the switch behind a fully built v1). ⚠️ **No decision
+about the visual direction is open** — 06 settled it; these tickets draw
+*within* [LVTM-0028](./docs/adr/0028-the-visual-language-is-sodium-instrument-light-first.md),
+they do not revisit it. `PLAN.md` gets written once they land.
 
 ## Stack — settled by [03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md)
 - **Host**: one small always-on Linux VPS (~$4–5/mo). The Mac is dev-only.
@@ -63,13 +80,24 @@ tickets land.
   append-only logs on every read
   ([LVTM-0006](./docs/adr/0006-nothing-derived-is-stored.md),
   [LVTM-0011](./docs/adr/0011-measured-goals-fold-a-reading-log.md)).
-  `best_streak` is the only stored exception.
+  ⚠️ **The economy is a fold too** — there is **no `ledger` table**, so a
+  backdated Completion moves the streak, the heatmap *and* the XP together
+  ([LVTM-0026](./docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md)).
+  The only stored exceptions are **high-water marks** — `best_streak` per
+  Habit, `best_streak` per Allowance, and the global `xp_high_water` behind
+  the Level — and they are **not** `max(fold)`: a **Correction** may lower
+  one, a **Backfill** never does
+  ([LVTM-0027](./docs/adr/0027-high-water-marks-are-stored-folds-are-not.md),
+  [LVTM-0025](./docs/adr/0025-a-correction-differs-a-backfill-completes.md)).
+  Before storing any number, ask whether it is a **peak**; if not, it is a
+  fold.
 - **Never put a float in an amount.** Amounts are integer counts of the
   unit's smallest increment — $12.00 is `1200`, 2.5 lbs is `25`
   ([LVTM-0007](./docs/adr/0007-amounts-are-scaled-integers.md)).
 - **Never hard-delete.** Soft-delete via `deleted_at`; read through the
-  `_live` views. The Ledger is immutable even to voids
-  ([LVTM-0002](./docs/adr/0002-stable-ids-and-soft-delete.md)).
+  `_live` views ([LVTM-0002](./docs/adr/0002-stable-ids-and-soft-delete.md)).
+  ⚠️ There is no longer a Ledger to exempt: voiding an Entry re-folds the XP
+  it earned, exactly as it re-folds `Remaining`.
 - **`INTEGER PRIMARY KEY AUTOINCREMENT`, always.** Plain
   `INTEGER PRIMARY KEY` is `max(rowid)+1` and silently reuses ids — the
   exact Task_IQ bug.
@@ -88,6 +116,64 @@ tickets land.
   widget list, no widget order, no ids. Widgets resolve themselves from the
   scope. If something wants a column on `views`, it almost certainly belongs
   on the entity row instead; that is where `pinned` went.
+- **There are no bespoke Area pages.** `Fitness` and Area #7 render through
+  the same component
+  ([LVTM-0017](./docs/adr/0017-every-area-page-is-the-generic-layout.md),
+  ⚠️ superseding 02 D6). Improve the generic layout; never hand-write a
+  sixth one-off. An Area page is a **review surface** — the live "how much
+  am I still allowed" gauge belongs to the dashboard and the bot.
+- **There are two cross-Area screens, split by purpose, and no "dashboard"**
+  ([LVTM-0020](./docs/adr/0020-today-acts-growth-reviews.md)). **`Today`**
+  acts — gauges, habits, due, loops, inbox row, fixed at `window=today` with
+  no range control. **`Growth view`** reviews — XP + Area share, Lost/Forgone,
+  heatmap, Level, coaching archive. The bottom bar is **three** slots,
+  `Today · Growth · Areas`; `/inbox` deliberately has none. If you are placing
+  a number, ask whether it is *live* or *windowed* — that decides the screen.
+- **One visual language, and it is light-first**
+  ([LVTM-0028](./docs/adr/0028-the-visual-language-is-sodium-instrument-light-first.md)).
+  Sodium instrument: a near-neutral ground, a **single** sodium-amber signal
+  marking *your own activity*, Archivo for text and **IBM Plex Mono for every
+  figure** with tabular numerals — a number in the text face is a bug, because
+  gauges are rows and rows only scan if the digits align. `--bad` is reserved
+  for breaches and the alert zone, `--good` for the empty-and-complete wins.
+  ⚠️ **Solve each theme against its own ground; never invert one to get the
+  other** — that is what caught two tokens failing AA when light became
+  primary. ⚠️ **The six heatmap states are encoded by *shape*, never by hue
+  alone** (dot / outline / half / solid / enclosed-core / flat), which is
+  forced by colour-blind-legible-in-both-themes and is what makes the heatmap
+  survive a re-skin. Note 12 D15's *"six states in a ~10px square"* is **void**
+  — 7 columns on a 390px phone is a ~30px cell; the real constraint is that the
+  grid must be **width-capped**, not that the cell is tiny.
+- **`Today` truncates nothing, and its alert zone admits by rule**
+  ([LVTM-0021](./docs/adr/0021-the-alert-zone-admits-what-nothing-re-announces.md)).
+  No `+N more` on anything representing an outstanding obligation — so the
+  page has **no fixed height** and a card grid is unbuildable. Before adding
+  anything to the alert zone, test it: *a persistent, decaying condition that
+  nothing will re-announce.* A **Breach** fails it (its own receipt announced
+  it, and it does not decay); `Unsorted` fails it; at-risk streaks and
+  near-bound Caps fail it (Last Call re-announces both). Never add a tuned
+  count threshold — urgency is expressed by **escalation**, never by volume.
+- **A heatmap day is `satisfied ÷ required`, never a count of things done**
+  ([LVTM-0022](./docs/adr/0022-the-heatmap-is-the-economy-drawn.md)) — the XP
+  economy rendered a second way, so the two can never disagree. A dateless
+  Task completion earns **no mark**, exactly as it earns no XP. ⚠️ *Nothing
+  due* and *required-but-none-met* are **different marks**; conflating them
+  makes a rest day read as a failure.
+- **A different time horizon is a different `window`, never a different
+  widget** ([LVTM-0018](./docs/adr/0018-the-window-is-the-mode-switch.md)).
+  The same Allowance is a gauge at `window=today` and a streak at
+  `window=30d`. A **range** may be page-wide because it decides how far back
+  a widget looks; `type`/`status`/`due` may not, because they decide which
+  entities appear (05 D2).
+- **A Goal absorbs what serves it**
+  ([LVTM-0019](./docs/adr/0019-a-goal-absorbs-what-serves-it.md)) — its
+  chart, its linked Habits and Allowances, and contributing items from other
+  Areas all render inside its block and **nowhere else**. If you are adding a
+  section for something that is linked to a Goal, it belongs in the Goal.
+  ⚠️ *"Nowhere else"* is **per-surface**, not global (12 D7): a screen that
+  renders no Goal block has nothing to absorb into, so `Today` shows the gym
+  Habit and the calorie Cap normally. Read globally it empties that screen and
+  turns linking into a punishment.
 - **A measured Goal folds a `Reading` log; `sum` and `level` are folds, not
   kinds** ([LVTM-0011](./docs/adr/0011-measured-goals-fold-a-reading-log.md)).
   Progress is `(current − start_value) / (target_value − start_value)` for
@@ -115,7 +201,43 @@ tickets land.
 - **Never overwrite a row in `xp_rates` or `entity_weights`.** Append with a
   new `effective_from`, and always look up **as-of-the-date**, never
   as-of-now. A forgone figure computed at today's rates against last March's
-  misses is wrong in a way that looks entirely plausible.
+  misses is wrong in a way that looks entirely plausible — and ⚠️ since
+  LVTM-0026 these tables price **realized** XP too, so overwriting one no
+  longer mis-prices a counterfactual, it rewrites what you actually earned.
+  ⚠️ Note also that LVTM-0024's test governs the **denominator**: `required`
+  is configuration and gets versioned, `satisfied` is the log, so
+  `Goal.achieved_on` and `Item.completed_on` are event records and are *not*
+  versioned.
+- **A field is versioned iff `mark(day) = satisfied ÷ required` reads it**
+  ([LVTM-0024](./docs/adr/0024-anything-the-closed-period-fold-reads-is-versioned.md)).
+  That widens 09 D7's *prices the counterfactual*, and the widening is the
+  point: `Habit.state`, `Allowance.active` and `Task.due_date` don't price
+  anything, they decide whether a period was **due at all** — so a mutable
+  one *erases* history rather than re-pricing it. Adding a column to `habit`
+  or `allowance`? Apply the test; if the fold reads it, it belongs on a
+  version side-table. ⚠️ **If the fold reads it, it is not a column on the
+  entity.** The test excludes `area`, `name` and a Goal's `target_value`,
+  deliberately — re-filing an Area *should* re-file its history.
+- **A change lands at the next boundary, and a period never holds two
+  verdicts.** `effective_from` is the next boundary of the smallest unit the
+  field divides into — the next *day* for a quantity, the next *period* for a
+  count — never today, or tightening a Cap at 3pm fires a Breach for what you
+  consumed under the old bound. A multi-day period is judged against the
+  **day-weighted blend**. Never split the period: 10 made it the unit of
+  verdict, and splitting puts two marks in a cell LVTM-0022 defines as one.
+- **Blendable is versioned; non-blendable is refused.** `direction`,
+  `period` and a Habit's `schedule_kind` are **not editable** — archive and
+  create anew, because they change what a period *is* and a streak spanning
+  both is not a number. A refused edit is not a missing feature.
+- **Exactly two acts move a closed verdict** — a **Correction** (*the past
+  was different*) and a **Backfill** (*the past was incomplete*)
+  ([LVTM-0025](./docs/adr/0025-a-correction-differs-a-backfill-completes.md)).
+  ⚠️ **Never let a backfill lower anything.** 14 D1's Cap backfill can turn a
+  `met` period into a breach, so a penalty there means honest late logging
+  costs you — 09 D8's refused overshoot argument on a third gauge, and every
+  fold in the system runs on honest logs. Correcting is an in-place edit, so
+  the UI must keep the two acts visibly separate and **never infer** which was
+  meant from the size of the change.
 - **Structure punishes, the economy rewards.** A realized XP loss prices only
   the **destruction of accumulated state**, so overdue Goals, extensions and
   lapsed Tasks cost **no XP** — `slip_count` and the 3-extension cap already
@@ -123,6 +245,18 @@ tickets land.
   is recorded and displayed but never priced, because that would pay you to
   log it smaller
   ([LVTM-0014](./docs/adr/0014-structure-punishes-the-economy-rewards.md)).
+- **The new system starts empty, and there is no migration script.** No
+  Task_IQ row is ever imported — not history, not open commitments
+  ([LVTM-0016](./docs/adr/0016-the-new-system-starts-empty.md)). The Sheet
+  never recorded a completion date (`set_status` writes `Status` alone;
+  `Timestamp` is *capture* time), so no streak, heatmap or XP was
+  derivable from it at any price. ⚠️ Tickets 02, 03, 04, 07 and 09 all
+  carry prose about column mappings, `Other` re-classification and bumping
+  `sqlite_sequence`; that work was **deleted, not left unfinished**. Do
+  not write an importer. Ids start at 1 and `AUTOINCREMENT` is never
+  bypassed. Task_IQ stays running indefinitely as a hot standby (08
+  D6/D7) — ⚠️ so a misdirected text still lands in the old Sheet and is
+  answered with a receipt that looks like success.
 - **A push is a question; a fact is never pushed.** There are exactly three
   push kinds — `Check-in`, `Last Call`, `Reminder` — and adding a fourth
   needs an argument against a stated number, not a vibe
@@ -131,6 +265,20 @@ tickets land.
   that write's **receipt** for free and lands in the same second. Every win
   in this system already does. Facts otherwise go to a Check-in line or the
   dashboard, and the test is answerability, **never importance**.
+- **Rank a push's questions by what the answer *does*, never by how bad the
+  thing is** ([LVTM-0023](./docs/adr/0023-stake-is-a-tier-not-a-magnitude.md)).
+  **Stake** is a tier — **repair › prevent › exit** — and a magnitude
+  (LVTM-0014's loss) breaks ties only *inside* a tier. ⚠️ **Never rank on
+  forgone XP**: it misprices all three candidates — an Overdue Goal scores
+  zero, a Review has no economic event at all, and a Backfill's XP is already
+  spent. ⚠️ LVTM-0023's claim that the magnitude is *immune to versioning
+  because it sums booked Ledger rows* is **void** — there are no booked rows;
+  the answer is unchanged, the reason is gone.
+  If a candidate scores zero on your magnitude, it is in the wrong tier or
+  the magnitude is the wrong axis; **never add a re-float term**. A **Shield**
+  dropping stake to zero is LVTM-0014 read correctly, not a bug. And note
+  "can still act" is a **constant, not a tier** — a **Backfill** re-folds a
+  closed period, so the past is always still editable here.
 - **Never store `seen`, `sent`, or any other consumed-flag.** Rotation and
   dedupe are folds over append-only logs — `motivation_shown` for content,
   `notifications_sent` keyed `(kind, entity, period_start)` for pushes. That

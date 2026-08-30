@@ -112,6 +112,17 @@ most today, with the remainder deep-linked to `/inbox` (05 D10). Nine
 questions at 08:00 is a message nobody answers. The cap holds permanently,
 however many Habits, Goals and Reviews accumulate.
 
+⚠️ **This ADR named that ranking and never defined it.**
+[LVTM-0023](./0023-stake-is-a-tier-not-a-magnitude.md) discharges it — and
+the answer is *not* a magnitude at all, but a **tier**: repair › prevent ›
+exit. Two corrections to the prose above follow from it. The `/inbox` link
+was **broken as written** — 05 D6 built that screen for the two capture
+queues, so it could not show a single one of the three things linked to it;
+`/inbox` widens to *"awaiting your answer"* to make the link honest. And the
+**Last Call carries up to three questions too**, not the one this ADR's table
+implies — its candidates are all in the *prevent* tier, so the same function
+serves it with the tier term constant.
+
 A consequence worth stating, because it **amends
 [CONTEXT.md](../../CONTEXT.md)**: an **Overdue** Goal no longer gets a
 guaranteed *daily* nudge. It competes for a capped slot on stake, so it fades
@@ -163,7 +174,7 @@ Reminder is the exception only nominally — its time is one you set yourself.
 - The nightly job stays a **pure notifier** (LVTM-0006) — it folds state,
   compares against `notifications_sent`, and pushes. It still mutates nothing.
 - **Every fact the notifier declines to push becomes the dashboard's job**,
-  which hands [12 — Dashboard & heatmap](../../updates/backlog/12-dashboard-and-heatmap.md)
+  which hands [12 — Dashboard & heatmap](../../updates/shipped/12-dashboard-and-heatmap.md)
   a defined inventory rather than a blank page.
 - **Silencing Task_IQ's old Digest is a migration phase gate** — 04 D13 runs
   two bots on two tokens, and the new Check-in cannot be evaluated while a

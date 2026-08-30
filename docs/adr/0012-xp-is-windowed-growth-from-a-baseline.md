@@ -10,6 +10,18 @@ untouched.
 **There is no lifetime XP total anywhere in the UI. Every figure carries a
 `since` date. The Level is the sole exception, and it can never fall.**
 
+⚠️ **Amended 2026-08-30 by
+[LVTM-0027](./0027-high-water-marks-are-stored-folds-are-not.md): never falls
+*except on a Correction*.** Once
+[LVTM-0026](./0026-the-economy-is-a-fold-not-a-ledger.md) made XP a fold,
+`Σ Δ>0` became something a repair can lower — so the peak is **stored** as
+`xp_high_water` (the XP, not the integer level, so `A` stays tunable). It is
+**held on a Backfill** and **re-folds on a Correction**, which is
+[LVTM-0025](./0025-a-correction-differs-a-backfill-completes.md)'s rule for
+`best_streak` applied unchanged. This ADR's two stated threats — inactivity
+and losses — are still fully defended; a Correction is a third thing, a claim
+that the past was fictional.
+
 ```
 growth(a, b)  =  Σ xp_delta  WHERE ts BETWEEN a AND b      -- the headline
 lost(a, b)    =  Σ xp_delta  WHERE xp_delta < 0 AND ts BETWEEN a AND b

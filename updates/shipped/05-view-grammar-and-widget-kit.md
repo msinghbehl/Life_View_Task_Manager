@@ -16,8 +16,8 @@ the original "Web UI & views spec" because
 [02 — Categorization](../shipped/02-categorization-life-domain-taxonomy.md)
 D6 turned that into seven surfaces, which is more than one session can
 specify without going shallow. It **blocks** both halves:
-[11 — The six Area views](../backlog/11-area-views-spec.md) and
-[12 — Dashboard & calendar heatmap](../backlog/12-dashboard-and-heatmap.md).
+[11 — The six Area views](./11-area-views-spec.md) and
+[12 — Dashboard & calendar heatmap](../shipped/12-dashboard-and-heatmap.md).
 
 ### What 02 already fixed, and is not up for renegotiation
 
@@ -189,7 +189,7 @@ toggle affects every view that shows that entity, instead of being
 re-pinned per page.
 
 Rejected: pure urgency ordering, with no pin.
-[12](../backlog/12-dashboard-and-heatmap.md) had already flagged the
+[12](../shipped/12-dashboard-and-heatmap.md) had already flagged the
 failure — a page that reorders itself daily is hard to read, and muscle
 memory never forms. Also rejected: bespoke pages declaring order by unit or
 direction in code, which makes reordering Fitness a deploy.
@@ -204,7 +204,7 @@ is the ticket's own constraint met directly: *it can't be designed for six.*
 `pinned` recurs here, on the **Area row**, floating your daily Areas to the
 top of the hub — the same mechanism as D3, one level up.
 
-⚠️ **[12](../backlog/12-dashboard-and-heatmap.md) fills the slots.** 05 owns
+⚠️ **[12](../shipped/12-dashboard-and-heatmap.md) fills the slots.** 05 owns
 the mechanism and the rule (a slot is for something opened daily; everything
 else lives in the hub). 12 owns whether Daily and Dashboard are one screen
 or two, which is the question that decides the actual list.
@@ -386,7 +386,7 @@ through a `_live` view ([LVTM-0002](../../docs/adr/0002-stable-ids-and-soft-dele
 
 ### Downstream effects on other tickets
 
-- **[11 — The six Area views](../backlog/11-area-views-spec.md)** — unblocked,
+- **[11 — The six Area views](./11-area-views-spec.md)** — unblocked,
   and its central question is sharpened rather than answered. D1 makes a
   bespoke page a **component keyed by Area id**, and D3/D5 mean the generic
   layout already renders gauges, streaks, goals, tasks and contributing for
@@ -395,14 +395,14 @@ through a `_live` view ([LVTM-0002](../../docs/adr/0002-stable-ids-and-soft-dele
   has no answer, 11 should say so — the ticket already allows that it "may
   not deserve a bespoke page", and D5 makes that outcome cheap rather than
   embarrassing.
-- **[12 — Dashboard, Daily view & heatmap](../backlog/12-dashboard-and-heatmap.md)** —
+- **[12 — Dashboard, Daily view & heatmap](../shipped/12-dashboard-and-heatmap.md)** —
   unblocked, and inherits two things it must finish. It **fills D4's bottom-bar
   slots**, which is where "are Daily and Dashboard one screen or two"
   actually gets decided. And its "how many gauges before the dashboard is
   wallpaper" question now has a mechanism to spend: D3's `pinned` plus
   urgency ordering. Its `Unsorted`/`Unclassified` counts link to D6's
   `/inbox` — 12 owns their prominence, 05 owns where the tap lands.
-- **[06 — UI mockups](../backlog/06-ui-mockups.md)** — gains the component
+- **[06 — UI mockups](./06-ui-mockups.md)** — gains the component
   inventory it needs to mock: seven widgets (**eight** since
   [13](./13-measured-goal-reading-log.md) D6 added `MeasureChart`), four
   empty/failure states, the bottom bar + hub, the Inbox, and the grouped
@@ -422,3 +422,32 @@ through a `_live` view ([LVTM-0002](../../docs/adr/0002-stable-ids-and-soft-dele
   D10 means every nudge can deep-link to the exact question it is about,
   since any state is a URL. A breach alert links to that gauge's Area view
   with the relevant range already applied.
+
+
+---
+
+## ⚠️ Settled since — [16 — Backdating restores the streak but not the XP](./16-backdating-cannot-restore-xp.md)
+
+**D7's inherited safety is void.** It read:
+
+> *"One safety already holds without new work — Ledger entries stamp their Area
+> at award time and are immutable (02 D10), so a sweep rewrites present tagging
+> and can never rewrite history."*
+
+[LVTM-0026](../../docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md) deleted
+the Ledger and made Area inherited live, so **a sweep now re-attributes the
+historical XP of everything it moves** — `AreaShare` on six pages and `Growth`'s
+breakdown all shift at once.
+
+That is *correct* (a re-filing is a Correction, and Corrections re-fold), and
+the real safety turns out to be the one **this ticket built** rather than the
+one it inherited: the batch id that **undoes as a unit**, which is strictly
+better because it covers the present tagging too.
+
+**The preview absorbs the growth.** D7 built it grouped by *source* Area
+specifically to make the blast radius visible before committing, so it now shows
+**the historical XP moving with each group** alongside the item counts — the same
+fold `AreaShare` already runs, no new state.
+
+Everything else in this ticket is untouched: no widget was added, and D8's
+empty-state reasons are unchanged.

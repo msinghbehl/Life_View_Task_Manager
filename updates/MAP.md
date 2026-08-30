@@ -22,14 +22,20 @@ each view** as part of "done." Ready to hand off to implementation.
   [CONTEXT.md](../CONTEXT.md) for the vocabulary and
   [docs/adr/README.md](../docs/adr/README.md) for every inherited Task_IQ
   decision with its status (carried forward / superseded / reopened). Read
-  those, not `../Task_IQ`. The single exception is
-  [08 — Migration](./backlog/08-migration-phased-cutover-plan.md), which needs
-  the live Sheet's shape and the bot's code.
+  those, not `../Task_IQ`. The exception that used to exist —
+  [08 — Migration](./shipped/08-migration-phased-cutover-plan.md) needing the
+  live Sheet — is **discharged**: the Sheet was read once on 2026-08-29, and
+  what it showed (⚠️ no completion date on any row) produced
+  [LVTM-0016](../docs/adr/0016-the-new-system-starts-empty.md), which imports
+  nothing. **No session needs to read the Sheet again.**
 - **Port, don't import.** Where Task_IQ code is worth reusing (classifier
   prompts, Telegram plumbing, Google auth), copy it into this repo and own it
   here — never import across the repo boundary. Task_IQ keeps *running*
   during the phased cutover, so a code dependency would couple two live
-  systems and make either one unsafe to change.
+  systems and make either one unsafe to change. ⚠️ 08 D6/D7 makes that
+  runtime overlap **permanent** rather than temporary — the old bot is
+  supervised and kept indefinitely as a hot standby — so the rule holds
+  forever rather than expiring at cutover.
 - **Predecessor**: Task_IQ (sibling repo, `../Task_IQ`) — a working Telegram
   bot that captures tasks/ideas/notes into a Google Sheet. Provenance for
   much of the vocabulary and four ADRs; see the index above for where each
@@ -95,8 +101,11 @@ each view** as part of "done." Ready to hand off to implementation.
   code enum ([LVTM-0003](../docs/adr/0003-areas-are-extensible-seed-data.md))
   and the classifier prompt is built at runtime and may abstain. Every
   Ledger entry **stamps its Area** at award time, keeping per-area
-  progression open for 09. Migration maps seven old values by table and
-  re-classifies only `Other`.
+  progression open for 09. ⚠️ Its migration clause — *maps seven old values by table,
+  re-classifies only `Other`* — is **void**, struck by
+  [08](./shipped/08-migration-phased-cutover-plan.md) D1: nothing is
+  imported, so nothing is mapped. The `Category` → `Area` table survives
+  only as the reason `Area` was renamed (D11), which is unaffected.
 
 - [10 — Limits & allowances ("how much is left today")](./shipped/10-limits-and-allowances.md)
   — The entity is **`Allowance`**, a fifth entity, *not* a merged
@@ -325,30 +334,338 @@ each view** as part of "done." Ready to hand off to implementation.
   it reopened TIQ-0003 and the answer is **no** — the ADR gains one kind,
   keeps its prohibition on model-decided *timing*, and is **resolved**.
 
+- [08 — Migration & phased cutover plan](./shipped/08-migration-phased-cutover-plan.md)
+  — The ticket was written as a data-engineering problem: a column mapping, an
+  importer, an `AUTOINCREMENT` hazard, a per-row API cost, and every "settled
+  since" section had added another warning to it. **Reading the live Sheet
+  dissolved most of them before the grilling started.** 66 rows, **54 of them
+  dead**; the `Other` pile that owed ⚠️ *one LLM call per row* is **four** rows,
+  two deleted, and the live two are `test123` and a landlord's phone number;
+  `Learning` had **zero** rows, so two of the mapping table's eight lines mapped
+  nothing. Then the fact none of tickets 01–13 knew: ⚠️ **Task_IQ never recorded
+  a completion date** — `set_status` writes `Status` alone and `Timestamp` is
+  *capture* time — so a `Done` row says only *"this happened sometime."* **No
+  heatmap, no streak, no XP is backfillable at any price**, and every argument
+  for importing history died on it. The user's answer went further than the
+  evidence had to: *start fresh*, so the store begins **truly empty** — not even
+  the 5 live Open Tasks, which is easier to accept once you notice **two of the
+  5 Parked Ideas are this project**
+  ([LVTM-0016](../docs/adr/0016-the-new-system-starts-empty.md)). That deletes
+  work rather than answering it: the mapping table, the re-classification cost
+  and ⚠️ the `sqlite_sequence` bump — *"the single most likely way to silently
+  corrupt the migration"* — are **void**, the last of them a hazard
+  *manufactured by the solution*, since only an explicit-id insert could trip it.
+  The reframing that carried the rest: **an empty start makes big-bang cutover
+  the safe option**, because rollback is normally dangerous only when it strands
+  data in two systems, and Sheet data is already written off — so 04 D13's
+  *"rollback is a chat, not a deploy"* is **free**, and would have conflicted
+  outright had history been ported. The user chose the full v1 behind one switch,
+  ⚠️ which makes **06, 11, 12 and 14 blockers of the cutover date itself**, and
+  accepts that every ADR here reaches production unvalidated. Parity checking
+  died with the second copy of the data, so the gate is a **two-week dogfood**
+  instead — and because the new bot is texted for real throughout, ⚠️ **the
+  window is not a rehearsal but the start of the real history**, making the flip
+  no data event at all, merely the moment double-texting stops. Two honest gaps
+  are recorded rather than smoothed: the monthly Allowance close and the coaching
+  note **never occur inside fourteen days**, and the comparison arm **exists for
+  Items only**, since the old bot cannot represent a Goal, Habit, Allowance,
+  Entry or Reading. Two gate orderings this ticket owed were corrected — the old
+  Digest is silenced at dogfood **start** (07 says the Check-in cannot be
+  evaluated against a competing digest, and evaluation is the window's whole
+  purpose) and backups run from **day one**, since 03 D10's "before the first
+  write" now binds a fortnight earlier. Finally the map's own fog cleared:
+  Task_IQ is **kept, supervised, indefinitely** — it turned out to be running
+  unsupervised in a foreground shell, and ⚠️ silencing its Digest removes the
+  only heartbeat that would reveal its death, which would have left the dogfood
+  believing in a comparison arm and a fallback it did not have.
+
+- [11 — The six Area views](./shipped/11-area-views-spec.md)
+  — The ticket asked what each of six bespoke pages shows. **None of them is
+  bespoke.** 05 D5 had licensed that outcome as "cheap rather than
+  embarrassing"; what this session found is that it is *correct*, because
+  every candidate for hand-writing turned out to be an improvement the
+  **generic** layout should have had — so it reaches Area #7 too
+  ([LVTM-0017](../docs/adr/0017-every-area-page-is-the-generic-layout.md),
+  ⚠️ **superseding 02 D6**). The move that made it decidable came first and
+  from the user: an Area page is a **review surface**, not part of the daily
+  loop, because *"how much am I still allowed today"* already has two faster
+  answers — the dashboard, and the bot, where 04 D7 puts the gauge in every
+  receipt and `/remaining` survives Tailscale being off. ⚠️ That **re-scopes
+  10's "primary widget"** claim rather than withdrawing it: the gauge is
+  primary on the dashboard, and the same Allowance renders here as a
+  **streak**, which needed no new component because the window *is* the mode
+  switch — one entity, one kit entry, two readings, and a standing rule that
+  a time horizon never buys a widget
+  ([LVTM-0018](../docs/adr/0018-the-window-is-the-mode-switch.md)). The
+  second reframing did the rest: **a Goal absorbs what serves it**, so body
+  weight stops being three widgets from three entities and becomes one block
+  holding its chart, its weigh-in Habit and its calorie Cap
+  ([LVTM-0019](../docs/adr/0019-a-goal-absorbs-what-serves-it.md)) — which is
+  10 D11's *"they show as what serves it"* finally carried out, dissolves
+  13 D6's unplaced `MeasureChart` (it is inside the Goal, not in the order),
+  and ⚠️ **amends 02 D4** by deleting the separate contributing group, whose
+  members now nest under the Goal they serve wearing their home Area as a
+  badge. The one apparent exception argued hardest and lost: `Career` exists
+  *because it loses to Work*, and naming the thief looked like the missing
+  test — *a bespoke page earns itself when it needs data outside its own
+  scope* — until 09 D1 was checked and its share turned out to be a
+  percentage **of the whole economy**, so the widget was already reading
+  every Area and the rival is one more row from the same `GROUP BY`. It
+  became the kit's **ninth** widget, `AreaShare`, with the rival **computed**
+  rather than named so it survives 02 D5's renames and merges. The order is
+  enumerated at last — share as a two-line **header**, then Goals, Streaks,
+  Tasks — with the header form settling the multi-Area case for free (a share
+  of three Areas has no referent, so it omits under 05 D5). Actions are
+  **fully inline**, which conflicts with nothing once you notice 02 D8 said
+  re-tagging is *web only* and LVTM-0009 only widened it; Entry logging,
+  removed as a side effect of losing the gauge, returns on the streak's
+  **today cell** — the one square whose outcome is still undecided. And the
+  ticket's own premise was dead on arrival: it said design for Leisure being
+  near-empty, but ⚠️ **LVTM-0016 makes all six Areas empty on day one**, so
+  empty is 05 D8's reason plus one create affordance, and a share with a zero
+  denominator is **omitted, not rendered as 0%**. First ticket on this map to
+  add **no table and no column** — and this map's oldest fog patch, *whether a
+  user-built view can ever be promoted to a bespoke one*, is **dissolved**
+  rather than answered: with no bespoke pages, promotion is a non-question.
+
+- [12 — Dashboard, Daily view & calendar heatmap](./shipped/12-dashboard-and-heatmap.md)
+  — The ticket's own framing was the obstacle. It asked *"Daily vs Dashboard:
+  two screens or one?"* as a question about **time horizon**, and every other
+  open question hung off the answer. The seam runs the other way: **act vs
+  review**, and *"Dashboard"* was one word doing two jobs — so there are two
+  screens, `Today` and `Growth`, and no third thing
+  ([LVTM-0020](../docs/adr/0020-today-acts-growth-reviews.md)). That fills
+  05 D4's deferred slots at last — **three**, `Today · Growth · Areas`, with
+  ⚠️ **no `/inbox` slot**, since a permanent badge in the chrome is how
+  Task_IQ's `Other` became a junk drawer. The split came from 07 rather than
+  invention: chat already owns *what needs an answer*, and its Check-in
+  **pushes the morning** at 08:00 through Tailscale-proof chat, so Today's
+  unique job is not the 7am glance but **the screen you open before deciding
+  something** — which is why the live gauges take its fold and `Growth` sits
+  at the same altitude as 11's Area pages rather than above them. Both
+  headline questions were then answered by changing the *form* instead of
+  adjudicating the *contest*. **"How many gauges before it is wallpaper" is a
+  question about the size of a gauge, not the number** — as a card it is
+  wallpaper at four, as a dense row it is legible at eight — so `pinned` +
+  urgency (05 D3) goes back to **ordering rather than excluding**, uncapped.
+  And *"how does a breached Allowance rank against an overdue Goal"* is a
+  contest neither should enter: run LVTM-0015 backwards and **a breach is
+  caused by your own write**, so 04 D7 already told you in the same second and
+  it does not decay, while an overdue Goal is caused by **time passing**, the
+  one event class producing no write at all. That generated a rule where the
+  ticket expected a ranking — **the alert zone holds a persistent, decaying
+  condition that nothing will re-announce**
+  ([LVTM-0021](../docs/adr/0021-the-alert-zone-admits-what-nothing-re-announces.md))
+  — which admits exactly two things, excludes at-risk streaks and near-bound
+  Caps without argument (Last Call re-announces both), and needs **no tuned
+  threshold** for `Unsorted`, whose row therefore never nags. The user
+  overrode the recommended cap and took the zone **uncapped**, which turned
+  out to be the more consistent call: LVTM-0014's *structure punishes* is the
+  layout delivering the punishment, and 07 D9 stripped the Overdue Goal's push
+  **on the assumption this pin was strong**. It generalised into **`Today`
+  truncates nothing** — ⚠️ a page with no fixed height, which makes a card
+  grid unbuildable for [06](./shipped/06-ui-mockups.md). The heatmap got the
+  same treatment: the ticket asked "Habits only, or Tasks too?", presuming a
+  **count**, which is the trivial-Task farm LVTM-0013 killed, rebuilt in
+  pixels where the economy cannot reach it. **`satisfied ÷ required` makes it
+  the XP economy drawn** — one fold, two renderings, unable to disagree
+  ([LVTM-0022](../docs/adr/0022-the-heatmap-is-the-economy-drawn.md)) — with
+  its load-bearing state being that ⚠️ **a day with nothing due must never
+  look like a day you failed everything**. Three inherited questions
+  **dissolved**: there are **no Area tiles anywhere**, so six-plus Areas never
+  compete for a dashboard; a scope switcher is a second navigation system
+  under 05 D3/D10; and shield pools, best streaks and slip counts are facts
+  about **one entity**, so they belong on its row, not in a section here. A
+  fourth was refused with a reason — 10 D10's breached-vs-missed cell, since
+  LVTM-0014 forbids *pricing* overshoot and a darker permanent square is a
+  display that punishes accurate logging. ⚠️ Reading LVTM-0019 strictly turned
+  out to **empty this screen** (linked Habits and Caps would vanish, making
+  linking a punishment), so it is **amended to a per-surface composition
+  rule**. **No schema additions — the third ticket running.** But specifying
+  `required(day)` forced *what was required in the past*, and the answer is
+  ⚠️ *whatever the row says today* — 09 D7 versioned the **multiplier**
+  (`weight`, `xp_rates`) and left the **quantity** mutable, so tightening a
+  Cap silently re-judges every past period, with LVTM-0006 making it worse
+  because no stored verdict shields history. Filed as
+  [15 — Versioning the counterfactual](./shipped/15-versioning-the-counterfactual.md):
+  **a correctness bug in shipped 09 and 10**, found because the heatmap would
+  let you watch your record redraw.
+
+- [14 — What "stake" means when ranking the Check-in's three questions](./shipped/14-checkin-stake-ranking.md)
+  — **Stake is a tier, not a magnitude**
+  ([LVTM-0023](../docs/adr/0023-stake-is-a-tier-not-a-magnitude.md)): rank by
+  what the answer *does* — **repair › prevent › exit** — with magnitude
+  breaking ties only *inside* a tier. Forgone XP was the trap the ticket
+  predicted and then some: it misprices **all three** candidates, each for a
+  different reason. ⚠️ The ticket's *own* proposed tier
+  (`can-still-act-today` first) turned out **backwards** — 04 made backdating
+  free and unbounded, so a Habit backfill *retroactively re-folds the streak*
+  and is the one question that can undo a loss already taken. In a system that
+  stores nothing derived, "can still act" is a **constant, not a tier**.
+  Magnitude is **LVTM-0014's loss formula unchanged**, which is
+  weight-aware, adds no new number, and — alone among economy reads — sums
+  booked **Ledger** rows rather than `xp_rates`, so it is **immune to
+  [15](./shipped/15-versioning-the-counterfactual.md)**. ⚠️ It also means a
+  **Shield zeroes stake**: a 47-day streak with two shields ranks below a
+  four-day streak with none, which is the shield doing its job. Starvation is
+  bounded by the **dedupe key that already existed** —
+  `(kind, entity, period_start)` — so a backfill is asked once per period and
+  an Overdue Goal keys on its **`target_date`**, making an **extension the
+  thing that re-earns the question**; 07 D9's "fades on its own" stops being a
+  hope. The exit tier **reuses 12 D6 verbatim**, so the push and `Today` can
+  never name a different worst Goal, and the **Last Call needs no second
+  function** — its candidates are all tier 2, so only magnitude bites. Three
+  defects in shipped work fixed on the way: 07 D9's `+N more →` pointed at
+  **`/inbox`, which held only capture queues** (it widens to *"awaiting your
+  answer"*, the only home an un-repaired period has); an **unlogged Cap
+  closed `met` and silently paid XP** (now a backfill); and the Last Call's
+  singular "the at-risk question" becomes **≤ 3**. ⚠️ One defect found and
+  deliberately *not* fixed —
+  [16](./shipped/16-backdating-cannot-restore-xp.md), **since closed**, which
+  found that this ticket's magnitude had a second problem it could not have
+  seen: nothing was permitted to *write* the unlogged Cap's earn either.
+
+- [15 — Versioning the counterfactual](./shipped/15-versioning-the-counterfactual.md)
+  — A correctness ticket that expected to be mechanical and was not. The field
+  list was **wrong in both directions**, and the part the ticket called *"the
+  genuinely undecided part"* — what a mid-period change does — **dissolved**:
+  you split the **bound**, not the period, so a month edited on the 14th is
+  judged at `2400×(14/30) + 2100×(16/30)` and still yields **one verdict, one
+  streak outcome, one heatmap mark**. Splitting the period would have put two
+  verdicts in a cell [LVTM-0022](../docs/adr/0022-the-heatmap-is-the-economy-drawn.md)
+  defines as one mark per day, and pro-rated a daily Cap by the hour. The edit
+  day itself always falls on the **old** value, or tightening a Cap at 3pm
+  fires a Breach receipt for calories that were compliant when you ate them —
+  this ticket's own wrongness, one day wide. Following 07's lesson, the output
+  is a **test, not a column list**: a field is versioned **iff
+  `mark(day) = satisfied ÷ required` reads it**
+  ([LVTM-0024](../docs/adr/0024-anything-the-closed-period-fold-reads-is-versioned.md)),
+  which widens 09 D7's *prices the counterfactual* to *is read by the fold* and
+  so catches three fields the ticket never listed — ⚠️ and they are the severe
+  ones, because they do not re-price history, they **erase** it: `Habit.state`
+  (pause today and every past period becomes not-due, greying the heatmap
+  backwards), `Allowance.active`, and `Task.due_date` (move Monday's missed
+  Task to Friday and the miss heals — LVTM-0013's trivial-Task farm in
+  reverse). ⚠️ **So the bug reaches 01, not just 09 and 10.** The test also
+  *excludes* cleanly, with no judgement call: `area` stays mutable, so
+  re-filing re-files history, which is what filing means. D1's blend rule then
+  does a second job as the sorting criterion — **blendable → versioned,
+  non-blendable → refused** — so `direction`, `period` and `schedule_kind` are
+  archive-and-recreate, since a streak spanning Cap-then-Floor is not a number;
+  ⚠️ which incidentally *saves* the **Anchor**, because a Habit can now never
+  change schedule kind and CONTEXT's *"set once and never moved"* survives
+  untouched. `Pause` and `active` were never configuration at all and become a
+  dated **interval log** and an `archived_from` **date** — the column form
+  (`paused_from`/`paused_until`) would let a second holiday erase the first,
+  *the bug inside its own fix*. Versioning then created a mirror-image failure
+  nobody had predicted — a **typo becomes permanent** — so a version is
+  **edited in place**, which puts the whole weight on the UI: superseding is
+  the default and correcting is a separate, quieter action, and the app must
+  **never infer** which was meant. Finally the map's fog resolves as **two
+  decisions, not one**
+  ([LVTM-0025](../docs/adr/0025-a-correction-differs-a-backfill-completes.md)):
+  exactly **two acts** can move a closed verdict — a **correction** (*it was
+  different*) and a **backfill** (*it was incomplete*) — so ⚠️ `best_streak`
+  re-folds and may **fall** on the first but is **never** lowered by the
+  second, since 14 D1's Cap backfill would otherwise make *logging yesterday's
+  forgotten dinner* cost a 200-day record, which is 09 D8's refused
+  overshoot-pricing argument on a third gauge. That closed set is exactly what
+  [16](./shipped/16-backdating-cannot-restore-xp.md) said it lacked — a named
+  author for the repair write — so 16 narrows from open-ended to two priced
+  cases. ⚠️ **16 then found it needed neither**: the repair write does not
+  exist, because the Ledger does not. Four new tables, and ⚠️ **two columns deleted** from shipped
+  entities. LVTM-0022's caveat that its fold *"is not stable over
+  configuration changes"* is **discharged**.
+
+- [16 — Backdating restores the streak but not the XP](./shipped/16-backdating-cannot-restore-xp.md)
+  — The last correctness bug in shipped work, and it **dissolved rather than
+  resolved**. The ticket asked what a compensating Ledger row should cost, and
+  listed four options; the one it **struck** turned out to be the answer.
+  *"Fold XP instead of banking it"* was ruled out as reversing 01 D13 — but
+  01 D13's fear (*"you never wake up three levels lower because a rule
+  changed"*) had already been answered by different machinery: 09 D6 built
+  `xp_rates` and `entity_weights` as **as-of-the-date** lookups and
+  [LVTM-0024](../docs/adr/0024-anything-the-closed-period-fold-reads-is-versioned.md)
+  widened that to every field the fold reads. **Retuning already could not
+  re-price last March**, so the baked delta had stopped protecting anything
+  and kept only its cost: a frozen number about a fact that can still move.
+  That is the whole bug, and 09 D6 had written the sentence that dissolves it
+  — ⚠️ *"the table exists solely to price the counterfactual"* is now wrong in
+  the useful direction. So **there is no Ledger**; the table is **deleted** and
+  XP folds from the domain logs like the streak, the heatmap and `Remaining`
+  ([LVTM-0026](../docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md)) — which
+  makes [LVTM-0022](../docs/adr/0022-the-heatmap-is-the-economy-drawn.md)'s
+  *"one fold, two renderings, unable to disagree"* true **literally** rather
+  than by discipline. Three of the four open sub-questions then dissolved
+  unanswered (the repair rate is as-of-the-date by construction; milestones and
+  shields re-fold themselves; Best is `max(stored, fold)`), and the fourth — a
+  **staleness bound** — died on LVTM-0025's own test, since no argument against
+  a stated number exists. Two bugs it was not looking for fell out of the same
+  move: ⚠️ **the earn at period close had no author** (09 says *award at close*,
+  03 D8 says *the nightly job mutates nothing*, and 14 D1's unlogged Cap day
+  earns XP with **no user write anywhere**) — which stops existing rather than
+  being adjudicated — and ⚠️ **a stamped `area_id` cannot survive an Area
+  merge**, pointing at a deleted Area and leaving `Growth`'s breakdown unable
+  to sum to 100%, which **supersedes 02 D10** and takes 05 D7's sweep safety
+  with it (the batch-undo was always the real one; the preview now shows the XP
+  that moves). The hard call was the honest logger: a Cap backfill revokes a
+  fake win **and** books the break loss, ~−510 against a ~1,100 window. That
+  looks like 09 D8's refused honest-logging tax and is not — **09 D8 refused a
+  penalty scaled by a number you report**, and this one is scaled by nothing you
+  report, so a backfill costs *exactly what logging on the day would have cost*.
+  The soft option (revoke the gain, suppress the loss) was rejected because
+  suppressing requires knowing *how* a break was discovered — per-period
+  provenance, the very stored state being deleted. What protects the logger is
+  instead LVTM-0006's carve-out, restated as a class: **high-water marks are
+  stored, folds are not**
+  ([LVTM-0027](../docs/adr/0027-high-water-marks-are-stored-folds-are-not.md)),
+  covering `best_streak` twice and a new global `xp_high_water`, all three moved
+  by LVTM-0025's three branches verbatim — ⚠️ so **LVTM-0012's Level can now
+  fall, on a Correction only**. One divergence survives by design, in the one
+  place a fold cannot reach: the **coaching note**, stored because it is not
+  re-derivable. ⚠️ The session recommended leaving it (a dated document, not a
+  rendering of a number); the user **overrode** that and it **regenerates** —
+  async after the repair so 04 D7's receipt still lands instantly, and
+  **appended**, never replacing, so advice you read and acted on stays readable.
+  **Net schema: −1 table, +2 date columns, +1 scalar** — the first ticket on
+  this map to delete one.
+
+- [06 — UI mockups](./shipped/06-ui-mockups.md)
+  — The last blocker of the cutover date, resolved by **building all four
+  candidate directions as live prototypes** rather than describing them, each
+  rendering the *same markup* across Today (clean and bad), the heatmap and the
+  Area page — because 12 D9 and 11 D6 had already fixed the section order, so
+  only voice, marks, type and encoding were ever on the table. The winner is
+  **Sodium instrument in its light theme**: a near-neutral ground, a single
+  sodium-amber signal, Archivo with IBM Plex Mono for every figure
+  ([LVTM-0028](../docs/adr/0028-the-visual-language-is-sodium-instrument-light-first.md)).
+  Two of the ticket's own fears turned out to be already-answered, and finding
+  that out was most of the value. ⚠️ **The heatmap's "six states in ~10px"
+  constraint does not exist** — 12 D10 fixes the grid at 7 columns with weeks
+  running downward, which on a 390px phone is a ~30px cell, not 10px; the first
+  build rendered it full-bleed at **50px** and it ate the whole screen, so the
+  real constraint is the opposite one, that the grid must be **width-capped**.
+  12 D15's refusal of a breach mark survives on its first reason (a permanent
+  darker square functions as a punishment) but its pixel-budget reason is void.
+  And ⚠️ **all four directions encoded the six states by shape, not hue** —
+  forced, not stylistic, since colour-blind-legible-in-both-themes removes hue
+  as a carrier — so choosing a direction never put the heatmap at risk and a
+  later re-skin cannot either. The choice of *light* was not cosmetic either:
+  Sodium was built dark-first, and re-anchoring caught two tokens failing AA as
+  a derived secondary, leaving the rule that **each theme is solved against its
+  own ground, never inverted**. Drawing it also caught `Discretionary`
+  truncating to `Discretion…` in a gauge row, and confirmed the bad March reads
+  as a page you scroll rather than one that broke. ⚠️ The ticket settled the
+  **language** and proved it on four surfaces; the remaining twelve graduated
+  into 17–21, which all inherit it.
+
+
 ## Not yet specified
 
-- Whether a **user-built generic view can ever be promoted to a bespoke
-  one**. [02](./shipped/02-categorization-life-domain-taxonomy.md) D6 drew
-  a hard line between the six hand-designed pages and everything you
-  build. **Narrowed by [05](./shipped/05-view-grammar-and-widget-kit.md) D1**:
-  the *mechanism* is no longer mysterious — a bespoke page is a component
-  keyed to an Area's stable id, so "promoting" means writing one, and nothing
-  in the data model stands in the way. What remains open is only whether it is
-  ever *worth* it, which D5 made a genuinely live question by having the
-  generic layout already render gauges, streaks, goals and lists unprompted.
-  Graduates once [11 — The six Area views](./backlog/11-area-views-spec.md)
-  answers what a hand-written Fitness page does that the generic layout
-  pointed at Fitness does not. [13](./shipped/13-measured-goal-reading-log.md)
-  D6 made that question concrete rather than abstract: `MeasureChart` is the
-  most Fitness-shaped widget in the kit, and it is scope-bound like all the
-  rest — so the generic layout already renders it, and a bespoke page has to
-  earn itself on arrangement, not inventory.
 - Whether **Areas ever need nesting**. The list is flat and deliberately
   so, but user-extensibility (02 D5) means it can grow — and a flat list
   of fifteen navigates badly. Not worth deciding on speculation; revisit
   only if the list actually gets long in use.
-- Whether/how the Task_IQ repo itself is archived or kept after full
-  cutover — low priority, revisit once migration is underway.
 - **Offline viewing.** The Google Sheets app cached offline; a web app
   behind Tailscale does not. With no signal or Tailscale off, nothing is
   viewable — Telegram *capture* still queues, so nothing is lost, but this
@@ -362,9 +679,9 @@ each view** as part of "done." Ready to hand off to implementation.
   banked a second, smaller one: unreachable is now a **designed state that
   names Tailscale** rather than a generic error, so the failure at least
   points at its own one-toggle fix. Neither makes anything *viewable*. How
-  much more is worth reaching that way is still open; graduates once
-  [06 — UI mockups](./backlog/06-ui-mockups.md) shows how much of a view is
-  worth caching. [09](./shipped/09-progression-xp-levels.md) D13 widened the
+  much more is worth reaching that way is still open; graduates on
+  [21 — Empty states & the app shell](./backlog/21-empty-states-and-app-shell.md),
+  which owns the sizing. [09](./shipped/09-progression-xp-levels.md) D13 widened the
   gap slightly rather than closing it: the bot carries XP on *write receipts*
   and announces level-ups, but the growth panel and Area breakdown are
   web-only by design, so with Tailscale off you can still record and still be
@@ -376,9 +693,22 @@ each view** as part of "done." Ready to hand off to implementation.
   warnings and the whole monthly coaching note into a chat that works
   offline — so the things most worth seeing arrive without a view being
   reachable at all. What stays unreachable is **browsing**: history, charts,
-  the heatmap, and anything you did not think to ask for. Still graduates
-  once [06 — UI mockups](./backlog/06-ui-mockups.md) shows how much of a view
-  is worth caching.
+  the heatmap, and anything you did not think to ask for.
+  [11](./shipped/11-area-views-spec.md) D1 sharpened that without changing
+  it: the six Area pages are now explicitly a **review layer**, which is
+  precisely the browsing that goes dark — so the gap is no longer diffuse,
+  it is six named routes.
+  [12](./shipped/12-dashboard-and-heatmap.md) sharpened it once more in the
+  same direction: `Growth` is now a **named route that is entirely browsing**
+  — XP, the Area breakdown, the heatmap, the coaching archive — so the dark
+  region is `Growth` plus the six Area pages, while `Today` is the one screen
+  whose contents are *also* reachable through chat (04 D7's `/remaining`, 07's
+  Check-in). ⚠️ That is not a floor for `Today` either: its live gauges are
+  what chat can only answer one question at a time. Now graduates on
+  [21 — Empty states & the app shell](./backlog/21-empty-states-and-app-shell.md),
+  which owns the sizing: [06](./shipped/06-ui-mockups.md) settled the visual
+  language but drew only four surfaces, so *how much of a view is worth
+  caching* stays unanswerable until the rest are drawn.
 
 ## Out of scope
 

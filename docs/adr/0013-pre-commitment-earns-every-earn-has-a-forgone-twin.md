@@ -1,5 +1,13 @@
 # LVTM-0013 — Pre-commitment earns; every earn has a forgone twin
 
+> ⚠️ **Tightened 2026-08-30 by
+> [LVTM-0026](./0026-the-economy-is-a-fold-not-a-ledger.md).** With the `ledger`
+> table deleted, realized XP is priced by the *same* as-of-the-date lookup
+> that always priced the counterfactual. The mirror this ADR describes stops
+> being a design principle held by discipline and becomes **one code path with
+> a `met` / `not met` branch** — so an earn without a forgone twin is now hard
+> to write rather than merely forbidden.
+
 Decided 2026-08-29 in
 [09 — Progression system](../../updates/shipped/09-progression-xp-levels.md)
 (D5/D6/D7/D10/D14). Answers the ticket's *"anti-gaming"* question

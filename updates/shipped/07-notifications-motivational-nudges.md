@@ -77,7 +77,7 @@ Specifically:
   long-poll consumer per token. During overlap Task_IQ's scheduler is still
   live and still texting its own chat — so "did I get nudged twice?" is a
   real cutover question, and silencing the old bot's digest is a phase gate
-  for [08](../backlog/08-migration-phased-cutover-plan.md) to place.
+  for [08](../shipped/08-migration-phased-cutover-plan.md) to place.
 - **Two drainable queues now need surfacing, not one**: `Unsorted` (02 D7)
   and **Unclassified** (04 D8, raw text held after the classifier failed).
   Whether either earns a *push* — as opposed to a dashboard count — is this
@@ -527,23 +527,23 @@ non-empty. Never as a question, never as a push.
 - **[TIQ-0003](../../docs/adr/README.md) moves from *deliberately reopened*
   to *resolved*.** It gains one push kind and keeps its prohibition. Updated
   in this commit.
-- **[06 — UI mockups](../backlog/06-ui-mockups.md)** inherits three surfaces
+- **[06 — UI mockups](./06-ui-mockups.md)** inherits three surfaces
   to draw that it did not have: the Check-in and Last Call **message
   layouts** (Telegram, not web — but they are designed artifacts and the
   three-question cap is a layout constraint), and the **motivation library**
   management screen. The `+N more →` tail link lands on `/inbox`, which 06
   already owns.
-- **[12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md)** now
+- **[12 — Dashboard & heatmap](../shipped/12-dashboard-and-heatmap.md)** now
   knows what it must carry, because D1 pushed every *fact* onto it: Pace
   figures, XP, the coaching note archive, the two queue counts. Anything the
   notifier declines to push is 12's problem by construction.
-- **[08 — Migration](../backlog/08-migration-phased-cutover-plan.md)** gets a
+- **[08 — Migration](../shipped/08-migration-phased-cutover-plan.md)** gets a
   concrete phase gate it was owed: 04 D13 leaves **two bots on two tokens**
   and Task_IQ's own scheduler still texting its own chat. **Silencing the
   old Digest is the gate** — until it fires, "did I get nudged twice?" is a
   real daily experience, and the new Check-in cannot be evaluated while a
   second digest competes with it.
-- **[11 — Area views](../backlog/11-area-views-spec.md)** is untouched. The
+- **[11 — Area views](./11-area-views-spec.md)** is untouched. The
   optional Area tag on motivation items (D4) reads the Area list but adds
   nothing to a view.
 - **09, 13, 10, 04, 05 are all confirmed unchanged.** Every handoff those

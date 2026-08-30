@@ -79,17 +79,22 @@ log progress, set a date, or abandon. Two missed reviews flag the Goal
 
 **Overdue**:
 Where a Dated Goal sits once its target date has passed un-achieved. It
-stays Active, pins to the top of the dashboard, and its countdown runs
+stays Active, pins to **Today**'s **Alert zone** (uncapped, slips-exhausted
+first), and its countdown runs
 negative. Nothing auto-closes — it waits to be answered with Achieved,
 Extend, or Missed.
 
-It is also a **Check-in** question, but *not* a guaranteed daily one: it
-competes for one of three capped slots on **stake**, so an aging Overdue
-Goal fades from the push on its own, with no decay rule
-(**LVTM-0015**). That is deliberate and follows **LVTM-0014** — 09 gave
+It is also a **Check-in** question, but *not* a guaranteed daily one — and
+under **LVTM-0023** it is asked roughly **once**. It sits permanently in
+**Stake**'s *exit* tier, so it is outranked whenever any **Backfill** or
+**Review** exists, and its dedupe key is its **target date** — so it
+reappears only if you **Extend**, which makes an extension the thing that
+re-earns the question. An aging Overdue Goal therefore fades structurally,
+with no decay rule (**LVTM-0015**). That follows **LVTM-0014** — 09 gave
 overdue Goals no XP cost because the permanent **slip count**, the
-3-extension cap and the dashboard pin already punish them. Structure
-punishes; the notifier does not.
+3-extension cap and the **Alert zone** pin already punish them. Structure
+punishes; the notifier does not. ⚠️ Safe only because the Alert zone is
+**uncapped**: if that ever caps, this ordering must be revisited.
 
 **Extend**:
 Moving a Goal's target date. Always costs a written reason, increments the
@@ -145,6 +150,13 @@ entry
 A recurring commitment tracked by consecutive completions, with its own
 entity and its own completion log. Its **schedule** is either a set of
 weekdays (daily = all seven) or a target number of times per week.
+
+The schedule is a **Version**, not a column — it is read as-of-the-date, so
+changing 3×/week to daily never re-judges last March (**LVTM-0024**).
+⚠️ Switching *between* the two kinds is **refused**, not versioned: the two
+count different periods, so a streak spanning both is not a number. Archive
+and create a new Habit instead. The Habit row itself carries no `state`
+column — see **Pause**.
 _Avoid_: routine, recurring task, repeating todo
 
 **Period**:
@@ -169,7 +181,11 @@ and recorded so "midnight" cannot drift across DST.
 The weekday an N-per-week Habit's period grid is fixed to, set once at
 creation and **never moved** — a **Pause** marks periods `paused` but does
 not shift it. If the anchor moved, the period grid would slide underneath
-the streak and the fold would stop being reproducible.
+the streak and the fold would stop being reproducible. ⚠️ Safe only because
+**LVTM-0024 refuses** schedule-kind changes: a Habit can never acquire or
+change an anchor, so this rule needs no versioning of its own. Were the kind
+versionable, the anchor would have to move onto the version row and the grid
+*would* slide underneath a live streak.
 _Avoid_: start day, week offset
 
 **Period outcome**:
@@ -182,7 +198,10 @@ written once without the two entities being merged.
 
 **Completion**:
 A record that a Habit was done on a given date. At most one per Habit per
-date. This is *domain truth*, kept separately from what it was worth in XP.
+date. ⚠️ It is *domain truth* **and** the economy's only record of that
+night — **LVTM-0026** deleted the separate XP copy that used to sit beside it,
+because a frozen copy of a fact that can still move is exactly how the streak
+and the XP window came to disagree.
 
 **Streak**:
 The number of consecutive `met` **periods**. Always derived from the
@@ -194,7 +213,12 @@ there is no automatic forgiveness.
 
 **Best**:
 The highest streak a Habit or Allowance has ever reached. Kept forever, so
-losing a streak never erases having achieved it.
+losing a streak never erases having achieved it. **LVTM-0006**'s single
+stored exception, and deliberately *not* `max(fold)`: a **Correction**
+re-folds it and may lower it, while a **Backfill** never does
+(**LVTM-0025**). Lowering it on a backfill would mean logging yesterday's
+forgotten dinner costs a record you genuinely earned — 09 D8's refused
+overshoot-pricing argument on a third gauge.
 
 **Shield**:
 An earned cushion that absorbs one `failed` period. Earned at streak 10,
@@ -216,6 +240,18 @@ periods are never due, so they neither break nor extend a streak. Distinct
 from a Shield: a Pause means nothing was ever expected, a Shield forgives
 something that was.
 
+An **append-only interval** — a dated row with a start and an optional end,
+voidable like an **Entry**, never a column (**LVTM-0024**). A
+`paused_from`/`paused_until` column pair would let a second holiday erase the
+first, and a plain `state` flag re-reads *today's* pause against *all* past
+periods, greying the whole heatmap backwards. An open-ended row is paused
+indefinitely.
+
+⚠️ **A partially-paused period closes `met` if it was met, else `paused`.**
+A Pause means nothing was ever expected, so it must never cost a period you
+had already earned.
+_Avoid_: deactivate (that is **Archive**), stop, disable
+
 **Allowance**:
 A quantity tracked against a bound, per period — "how much am I still
 allowed today". Its own entity, quantity-valued, with its own **Entry** log,
@@ -223,6 +259,13 @@ a **unit**, and a **direction** (**Cap** or **Floor**). Deliberately *not* a
 Habit: a Habit is binary and known done the moment you log it, whereas an
 Allowance carries a magnitude and stays indeterminate until its period
 closes, because the next Entry can still blow it.
+
+Its bound is a **Version**, read as-of-the-date, so tightening a Cap never
+re-judges a closed period (**LVTM-0024**). ⚠️ Its **direction** and its
+**period** are **not editable at all** — Cap↔Floor and day↔month change what
+a period *is*, so there is no continuity to version; archive and create a new
+Allowance. It has no `active` flag: ending one sets **`archived_from`**, a
+date, so it stops being due from that day and stays due before it.
 _Avoid_: limit, budget, quota, cap (as the entity name), allowance (as the
 label you read daily — lead with the direction word instead)
 
@@ -275,8 +318,9 @@ _Avoid_: consumption, transaction, log line
 **Void**:
 Marking a row as no longer counting, without removing it. The row keeps its
 id and stays readable; every fold skips it. Applies to **Entries** and to
-soft-deleted Items, Goals, Habits and Allowances — but never to the
-**Ledger**, which is economy truth and immutable.
+soft-deleted Items, Goals, Habits and Allowances. ⚠️ There is nothing to
+exempt any more: **LVTM-0026** deleted the `ledger` table, so voiding an Entry
+re-folds the XP that Entry earned, exactly as it re-folds `Remaining`.
 _Avoid_: delete, remove, undo
 
 **Unit**:
@@ -335,7 +379,8 @@ Not an Area but a *state of not having decided* — where the classifier
 puts something it genuinely can't place (it is told it may abstain rather
 than guess). Machine-reachable only: the web UI never offers it, so
 anything created or edited by hand must choose a real Area. That, plus a
-count on the dashboard, is what keeps it a queue that drains instead of
+count on **Today**'s inbox row, is what keeps it a queue that drains
+instead of
 the junk drawer Task_IQ's `Other` became.
 _Avoid_: other, uncategorized, misc
 
@@ -347,12 +392,16 @@ widget order, no ids (**LVTM-0010**).
 
 Two kinds by what they ask, which turned out to be **one grammar with a
 different axis pinned**: an **area view** fixes `areas` and lets each widget
-choose its time; a **time view** (Daily, the dashboard) leaves `areas` open
-and lets each widget fix its own time. Two kinds by how they are built: six
-**bespoke** pages, which are hand-written components keyed to an Area's
-stable id, and the **generic** layout every other Area and every user-built
-view gets. Only user-built views are rows in a table; an area view is a route
-derived from its **Area**.
+choose its time; a **time view** (**Today**, **Growth view**) leaves `areas`
+open
+and lets each widget fix its own time. There is **one** layout, not two:
+every Area renders through the same component, so `Fitness` and Area #7 are
+the same page pointed at different scopes (**LVTM-0017**). Only user-built
+views are rows in a table; an area view is a route derived from its **Area**.
+
+An **area view** is a **review** surface — the live "how much am I still
+allowed today" gauge belongs to **Today** and the bot, which answer it
+faster.
 
 A view is always addressable as a URL carrying its whole question, so an
 unsaved ad-hoc question is a real thing you can bookmark. Saving one is
@@ -370,13 +419,59 @@ _Avoid_: filter, context, selection
 One self-resolving component on a view. It carries its own
 `{type, status, window, sort}` and asks its **scope** for everything
 matching — "every Allowance in this Area" — rather than being told which
-rows to show. Eight exist: `FilteredList`, `RemainingGauge`, `StreakPanel`
+rows to show. Nine exist: `FilteredList`, `RemainingGauge`, `StreakPanel`
 (one component for Habits *and* Allowances, since both streak over **period
-outcomes**), `GoalProgress`, `MeasureChart`, `Heatmap`, `ProgressionBadge`
-and `QueueCount`.
+outcomes**), `GoalProgress`, `MeasureChart`, `Heatmap`, `ProgressionBadge`,
+`QueueCount` and `AreaShare` (this Area's windowed XP share plus the
+computed top-earning rival; renders only where the scope is exactly one
+Area).
+A widget never multiplies for a time horizon: the same Allowance is a
+`RemainingGauge` at `window=today` and a `StreakPanel` at `window=30d`
+(**LVTM-0018**).
 Logging an **Entry** is a sheet raised from a gauge, not a widget of its own,
-because backdating and correction need a form.
+because backdating and correction need a form — and where there is no gauge,
+from the **today cell** of the streak, the one square whose outcome is still
+undecided.
 _Avoid_: card, tile, module, block
+
+**Today**:
+The home screen and one of two cross-Area surfaces — where you **act**
+(**LVTM-0020**). Fixed at `window=today`, so it has no range control; a range
+picker on it would make it **Growth view**. Order is fixed and never
+reorders: **gauges → habits → due today → open loops → inbox row**. Gauges
+take the fold because 07's **Check-in** already pushes the morning through
+chat, while a live gauge is the one thing chat cannot hold. It **truncates
+nothing** (**LVTM-0021**).
+_Avoid_: dashboard, home, daily view
+
+**Growth view**:
+The other cross-Area surface — where you **review** (**LVTM-0020**). Named
+for the **Growth** figure it leads with: a merged panel whose windowed XP
+total *is* the per-Area breakdown's header, then **Lost**/**Forgone**, the
+**Heatmap**, the **Level** marker, and the **Coaching note** archive. Sits at
+the same altitude as an Area page, which **LVTM-0017** also made a review
+surface.
+_Avoid_: dashboard, stats, profile
+
+**Alert zone**:
+A strip above **Today**'s fixed body, **absent on a good day**, holding
+anything that passes one rule: *a persistent, decaying condition that nothing
+will re-announce* (**LVTM-0021**). Two things qualify — **Unclassified** ≥ 1,
+and **Overdue** Goals, ordered slips-exhausted-first then longest-overdue.
+Uncapped. A **Breach** is excluded because its own **Receipt** already
+announced it and it does not decay; `Unsorted` is excluded because nothing
+about it decays.
+_Avoid_: banner, alerts, notifications (which are **Push**es)
+
+**Mark**:
+One day's cell on the **Heatmap**: `satisfied ÷ required`, where *required*
+is every scheduled **Period** closing that day plus any dated **Task** due
+(**LVTM-0022**). Six states — nothing due, required-and-none-met, partial,
+all satisfied, **shielded**, **paused**. ⚠️ *Nothing due* and *none met* are
+**different marks**; conflating them makes a rest day read as a failure. A
+dateless Task completion earns no mark, exactly as it earns no XP. A
+**Breach** gets no state of its own — the overshoot appears on tap.
+_Avoid_: square, contribution, dot, streak cell
 
 **Pinned**:
 A flag on an **Allowance**, **Habit**, **Goal** or **Area** row saying it
@@ -387,10 +482,18 @@ be stored per view. Unpinned things follow a computed urgency order
 _Avoid_: favourite, starred, featured, priority
 
 **Inbox**:
-The single screen where **Unclassified** and **Unsorted** are drained,
-Unclassified first. Deliberately **not a view**: it has no **scope**, which
-is what stops `Unsorted` from becoming selectable as an Area anywhere in the
-UI. Empty is its success state, and reads as such.
+The single screen for everything **awaiting your answer** — the
+**Unclassified** and **Unsorted** capture queues, drained Unclassified
+first, *and* the Check-in questions that lost the cap-of-three cut: an
+un-repaired **Backfill**, an **Overdue** Goal, a due **Review**
+(**LVTM-0023**). It is where the Check-in's `+N more →` lands, and the only
+home an un-repaired period has — **Today** is fixed at `window=today`
+(**LVTM-0018**), so last night's closed period cannot render there.
+
+Deliberately **not a view**: it has no **scope**, which is what stops
+`Unsorted` from becoming selectable as an Area anywhere in the UI — that
+holds unchanged under the widening, and `/inbox` still gets no bottom-bar
+slot. Empty is its success state, and reads as such.
 _Avoid_: triage queue, pending, review (as the screen name)
 
 **Sweep**:
@@ -398,13 +501,18 @@ The optional bulk re-tag offered when you add an **Area** — the one
 operation that overwrites correctly-classified data on a machine's
 suggestion. Previewed grouped by the Area things would move *from*, opted
 out per group, and applied under a single batch id so it undoes as a unit.
-It cannot touch the **Ledger**, whose Areas are stamped at award time and
-immutable, so it only ever rewrites present tagging, never history.
+⚠️ It **does** rewrite history: since **LVTM-0026** the Area is inherited
+live, so a sweep re-attributes the historical XP of everything it moves and
+`AreaShare` shifts on every affected page. The preview therefore shows the XP
+moving with each group alongside the item counts, and the batch id — not the
+old Ledger immutability — is the safety.
 _Avoid_: bulk edit, reclassify, migration
 
 **Progression**:
 The global XP economy — one economy for the whole system, never one per
-Area and never one per Goal. Backed by an append-only **Ledger** and
+Area and never one per Goal. **Folded from the domain logs** — Completions,
+Entries, and the two completion dates — at as-of-the-date rates
+([LVTM-0026](./docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md)), and
 layered *on top of* the structural rules (slip count, extension cap),
 never replacing them: **structure punishes, the economy rewards**
 ([LVTM-0014](./docs/adr/0014-structure-punishes-the-economy-rewards.md)).
@@ -418,15 +526,20 @@ The headline XP figure: `Σ xp_delta` between a chosen **baseline** and now.
 Always windowed and always shown with its `since` date — 30 days by
 default, with 6-month, 1-year and all-time as other picks on the same
 control. All-time is not a separate concept, only the window whose
-baseline is the first Ledger row. Broken down **per Area**, which is the
+baseline is the first row in the logs. Broken down **per Area**, which is the
 load-bearing read: "your `Career` Area earned 4% of your growth this
-month" is the fact the aggregate cannot state.
+month" is the fact the aggregate cannot state. ⚠️ Distinct from **Growth
+view**, the screen, which is named after this figure because it leads with
+it.
 _Avoid_: total, score, lifetime XP
 
 **Level**:
 The high-water mark of the economy — `Best`, for XP. Folded from
-**positive** deltas only, all time, so it is monotonic by construction and
-**can never fall**; there is no demotion and no decay. The only unwindowed
+**positive** deltas only, all time. It **can never fall** — no demotion, no
+decay — ⚠️ *except on a **Correction***, which claims the past was fictional:
+since **LVTM-0026** made XP a fold, the peak is stored as `xp_high_water`,
+held on a **Backfill** and re-folded on a Correction
+([LVTM-0027](./docs/adr/0027-high-water-marks-are-stored-folds-are-not.md)). The only unwindowed
 figure in the system, and deliberately coarse: it moves a handful of times
 a year so that each move is an event. The curve is quadratic over 100
 levels (`A·n²`), expressing **progressive overload** — doing the same
@@ -437,8 +550,9 @@ _Avoid_: rank, tier, prestige
 **Forgone**:
 What consistency would have been worth — the XP of periods that were
 **due and not met**, priced at the rate and weight in force *at that time*.
-A counterfactual, never a Ledger row, and definable only where a schedule
-said something was due. Distinct from a **loss**: a loss prices the
+A counterfactual, definable only where a schedule said something was due.
+⚠️ Since **LVTM-0026** it is priced by the *same* lookup as a realized earn,
+so the two are one code path branching on `met`. Distinct from a **loss**: a loss prices the
 destruction of accumulated state, forgone prices the absence of activity.
 A **Goal** or **Task** that fails registers here and nowhere else, because
 neither banks anything before completion — *you can only lose what you
@@ -455,25 +569,77 @@ weight would silently re-price what you forwent last March
 ([LVTM-0013](./docs/adr/0013-pre-commitment-earns-every-earn-has-a-forgone-twin.md)).
 _Avoid_: difficulty, multiplier, points value
 
+**Version**:
+One dated row of a commitment's configuration — a bound, a schedule, a due
+date — carrying an `effective_from` and **read as-of-the-date, never
+as-of-now**. The general form of what **Weight** and `xp_rates` already do,
+widened by **LVTM-0024** from *what prices the counterfactual* to
+**anything `mark(day) = satisfied ÷ required` reads**. The test excludes
+`area`, `name` and a **Measured Goal**'s `target_value`, none of which the
+fold reads.
+
+Lives on a typed side-table, never on the entity row. The invariant: *if the
+fold reads it, it is not a column on the entity* — the entity keeps identity
+and cosmetics.
+_Avoid_: revision, snapshot, history row, audit row
+
+**Supersede**:
+Appending a new **Version** — the ordinary edit, and the default. Lands at
+**`effective_from` = the next boundary of the smallest unit the field divides
+into**: the next *day* for a divisible quantity, the next *period* for an
+indivisible count. Never today, so tightening a Cap at 3pm cannot fire a
+**Breach** for what you consumed under the old bound.
+
+A multi-day period is then judged against the **day-weighted blend** of the
+versions spanning it — `2400×(14/30) + 2100×(16/30)` — so ⚠️ **a period never
+holds two configurations and never yields two verdicts.**
+_Avoid_: update, change, retune (that is the intent, not the operation)
+
+**Correction**:
+Editing a **Version** in place, asserting the value recorded was **never
+true**. The second and last act that can move a closed verdict
+(**LVTM-0025**), and the opposite claim to a **Backfill**: *different*, not
+*incomplete*. History re-folds and **Best** may fall.
+
+⚠️ Because it is indistinguishable from a **Supersede** at the point of use,
+the UI must keep them separate — superseding is the default, correcting is a
+quieter action on the version-history strip. The app must **never infer**
+which was meant; a threshold deciding that 2400→240 "looks like a typo" is a
+tuned number making an irreversible choice about your history.
+_Avoid_: fix, amend, edit (unqualified), void (that is for **Entries**)
+
+**Archive**:
+Ending a commitment from a date — `archived_from` — rather than flagging it
+inactive. It stops being due from that day and **stays due before it**. Also
+the escape hatch for every refused edit: changing a **Cap** to a **Floor**, a
+daily period to a monthly one, or a Habit's schedule kind is done by
+archiving and creating anew, because those change what a period *is*.
+_Avoid_: deactivate, disable, close, delete (that is soft-delete)
+
 **Coaching note**:
 A short LLM-written commentary on a closed period, generated once at close
-and **stored** — the second thing in this system written down precisely
-because it cannot be re-derived, the Ledger's baked-in deltas being the
-first. Its figures are *generated, not folded*, so it is rendered as
+and **stored** — since **LVTM-0026** deleted the `ledger` table, the *only*
+thing in this system written down because it cannot be re-derived. ⚠️ A
+**Correction** or **Backfill** touching its period therefore leaves it quoting
+numbers that have since moved, so the repair write queues a regeneration on the
+bot's async loop (the receipt still lands immediately) and the new note
+**appends** for the same period — latest by `created_at` is current, the note
+you actually read stays readable. That is a *supersede*, not a Correction: it
+was honest when written and the month underneath it moved. Its figures are *generated, not folded*, so it is rendered as
 commentary beside the authoritative numbers, never as the number itself.
 _Avoid_: summary, insight, recommendation
 
-**Ledger**:
-The append-only record of XP-worthy events, each carrying the delta as
-priced at the moment it was awarded **and the Area it came from, stamped
-at that same moment**. Read four ways, all folds and none stored:
-**Level** (`Σ Δ>0`, all time), **Growth** (`Σ Δ` in window), **Lost**
-(`Σ Δ<0` in window) and **Forgone** (the counterfactual). Retuning the
-economy therefore affects future events only and never retroactively
-moves your level. The Area is the one place an Area is copied rather than
-inherited — history can't be re-derived once the parent's Area is changed
-or merged. This is *economy truth*, deliberately separate from the Habit
-completion log's *domain truth*.
+**Ledger**: ⚠️ **retired 2026-08-30 — there is no Ledger.**
+[LVTM-0026](./docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md) deleted the
+table. XP is **folded from the domain logs on every read**, at rates and
+weights looked up as of each period's own date, and read the same four ways it
+always was — **Level** (`Σ Δ>0`, all time), **Growth** (`Σ Δ` in window),
+**Lost** (`Σ Δ<0` in window) and **Forgone** (the counterfactual). Retuning
+still never moves your history, because `effective_from` does that job rather
+than a baked delta. There is no separate *economy truth*: the completion log
+**is** the economy, which is why the streak and the XP window can no longer
+disagree about the same night.
+_Avoid_: ledger, XP log, transaction, booked row
 
 ### Capture surface
 
@@ -503,7 +669,8 @@ assert something untrue.
 The sibling of **Unsorted**, and the pair is worth reading together:
 *Unsorted* means we know what it is but not where it goes; *Unclassified*
 means we do not yet know what it is. Both are machine-reachable only, both
-are surfaced as a dashboard count, and both are queues that must **drain**.
+are surfaced on **Today**'s inbox row, and both are queues that must
+**drain**.
 The state exists because a dropped message used to cost a retyped thought
 and now costs a wrong gauge or a broken streak.
 _Avoid_: failed, error, pending, inbox
@@ -525,7 +692,7 @@ An unrequested interruption — the one genuinely scarce surface here, and the
 only one this project rations. There are exactly **three** kinds, and that
 number does not grow with the system: **Check-in**, **Last Call**,
 **Reminder** (**LVTM-0015**). Everything else reaches you by **Receipt**, a
-**Check-in line**, or the dashboard.
+**Check-in line**, **Today** or the **Growth view**.
 
 The test for the scarce tier is one question: *does this need an answer from
 me?* Deliberately **not** importance — a level-up is important and needs
@@ -534,20 +701,75 @@ decides what is worth interrupting for.
 _Avoid_: notification, alert, ping (for the whole set — these blur the four
 surfaces back together)
 
+**Stake**:
+What ranks a push's questions. **A tier, not a magnitude** (**LVTM-0023**):
+questions sort by what the answer *does* — **repair › prevent › exit** — and
+a magnitude only breaks ties *inside* a tier.
+
+```
+repair   a Backfill      the record is wrong right now
+prevent  a Review due    a state change arrives at a known boundary
+exit     an Overdue Goal nothing is getting worse
+```
+
+Never *how bad the thing is*, and ⚠️ **never forgone XP**, which misprices
+all three: an **Overdue** Goal scores zero (**LVTM-0014** gives it no cost),
+a **Review** has no economic event at all, and a **Backfill**'s XP is already
+spent.
+Inside a tier the magnitude is LVTM-0014's **loss** —
+`SHARE × Σ xp_delta` over the streak — so a **Shield** legitimately drops
+stake to zero. ⚠️ Its stated immunity to versioning is **void** — with no
+booked rows it reads `xp_rates` like every other economy figure
+(**LVTM-0026**). The answer is unchanged, since as-of-the-date lookup returns
+what the row held; the immunity is simply no longer a reason to prefer this
+formula.
+_Avoid_: priority, urgency, severity, score
+
+**Backfill**:
+Answering for a **Period** that has already closed — *"went to the gym
+yesterday"*. Needs no mechanism: because **LVTM-0006** stores nothing
+derived, a late **Completion** or **Entry** simply changes what the next fold
+returns, so the streak is genuinely restored — and since **LVTM-0026** the XP
+is restored with it, because both read the same log. The highest-**Stake**
+question there is, and the only one that can undo a loss already taken.
+⚠️ It runs in reverse too: a **Cap** backfill revokes a fake `met`, dropping
+the earn *and* booking the break loss. That is not a tax on late logging — it
+costs exactly what logging on the day would have cost. What a backfill never
+lowers is a **high-water mark** (**LVTM-0027**).
+
+Two shapes, opposite in sign and identical in rank: an unlogged **Habit**
+period **rescues a real loss**, while an unlogged **Cap** period —
+which closes `met`, since nothing consumed is trivially under bound —
+**revokes a fake win**. ⚠️ Backdating restores the streak but *not* the XP;
+that gap is [16](./updates/shipped/16-backdating-cannot-restore-xp.md).
+
+One of the **two** acts that can move a closed verdict, and the one that
+claims the past was **incomplete** rather than different (**LVTM-0025**) —
+which is why it re-folds the streak but never lowers **Best**.
+_Avoid_: catch-up, retro log, correction (that is a different act — see
+**Correction**)
+
 **Check-in**:
 The morning push, sent in a **window** of 08:00–11:00 and only when it has
-content. Carries at most **three** answerable questions — ranked by what
-stands to lose the most today — a `+N more →` link to `/inbox` for the rest,
-fact lines (a spent **Shield**, a broken streak, a **Pace** projection, the
-two queue counts), and a **Motivation** quote. On the 1st the quote is
-replaced by the monthly **coaching note**, in full.
+content. Carries at most **three** answerable questions — ranked by **Stake**
+— a `+N more →` link to `/inbox` for the rest, fact lines (a spent
+**Shield**, a broken streak, a **Pace** projection, the two queue counts),
+and a **Motivation** quote. On the 1st the quote is replaced by the monthly
+**coaching note**, in full.
+
+Exactly three things are questions: a **Backfill**, an **Overdue** Goal, and
+a due **Review**. Everything else is a fact line, a **Receipt**, or belongs
+to the **Last Call** — a question about the *present* is noise at 08:00.
 _Avoid_: digest, summary, daily — its predecessor was a *Digest*, which was
 informational; this is a form you fill in
 
 **Last Call**:
 The evening push, in a window of 21:00–23:00, sent **only** when something
 will close un-met tonight — an un-logged **Habit** period, an unreached
-**Floor**. Carries the at-risk question and a **Motivation** clip. It exists
+**Floor**. Carries at most **three** at-risk questions and a **Motivation**
+clip. It needs no ranking of its own: every candidate is in **Stake**'s
+*prevent* tier by construction, so the tier term is constant and only
+magnitude bites (**LVTM-0023**). It exists
 because a question about the *present* has exactly one useful hour: asked at
 08:00 it is noise, since the day has not happened yet.
 _Avoid_: evening digest, nightly reminder
@@ -623,8 +845,11 @@ means *absent from the fold*, which never needs resetting.
   and **Shields** are all derived from its Entries plus its bound; nothing
   is stored as a running total. Periods are **independent** — no rollover —
   so a backdated Entry can only ever change the period it lands in
-- Everything that earns or loses XP appends to the **Ledger**; nothing
-  mutates an XP total directly — and no XP total is stored to mutate
+- **Nothing is written when XP is earned.** Every XP figure is folded from
+  the domain logs on read, at as-of-the-date rates (**LVTM-0026**), so the
+  streak, the heatmap and the XP window are three renderings of one fold and
+  cannot disagree. The only stored economy numbers are **high-water marks**
+  (**LVTM-0027**)
 - Only **pre-committed** things earn: a **Habit** period met, an
   **Allowance** period closed `met`, a **dated** Goal achieved, a **dated**
   Task completed, and streak milestones. A dateless Task, a captured Idea
@@ -644,14 +869,15 @@ means *absent from the fold*, which never needs resetting.
   would not queue, it would make the gauge silently wrong. The bot asks
   rather than guessing, and never writes an Entry against nothing
 - Every **Item**, **Goal**, **Habit** and **Allowance** carries exactly one
-  **Area**, required. **Completions** and **Ledger** entries carry none of
-  their own — they inherit from their parent, except the Ledger's stamped
-  historical copy
+  **Area**, required. **Completions**, **Entries** and every XP figure carry
+  none of their own — they inherit from their parent, **live**, with no
+  historical copy anywhere (**LVTM-0026**, superseding 02 D10). Re-filing an
+  Area therefore re-files its XP history, which is what filing means
 - An **area view** shows what is tagged with that Area, *plus* what is
-  linked to a **Goal** tagged with that Area — shown separately as
-  *contributing*. This is how one thing reaches two Areas without a second
-  tag: the Area says what kind of work it is, the Goal link says what
-  outcome it serves
+  linked to a **Goal** tagged with that Area — rendered **inside that Goal's
+  block**, badged with its home Area (**LVTM-0019**). This is how one thing
+  reaches two Areas without a second tag: the Area says what kind of work it
+  is, the Goal link says what outcome it serves
 - An **Area** is a record (stable id, editable label, description,
   seeded), never a bare string. Its `description` is injected into the
   classifier prompt at runtime, which is what lets a newly added Area
@@ -665,8 +891,12 @@ means *absent from the fold*, which never needs resetting.
   (**LVTM-0010**)
 - Only **user-built views** are rows. An **area view** is a route derived
   from its **Area** row, so creating an Area yields a populated page with no
-  configuration; the six bespoke pages are components keyed to an Area's
-  stable id, with the generic layout as fallback
+  configuration — and it is the *same* page the six seeded Areas get, since
+  none of them earns a hand-written one (**LVTM-0017**)
+- A **Goal** absorbs what serves it: its chart, its linked **Habits** and
+  **Allowances**, and contributing items all render inside its block and
+  nowhere else, so the standalone streaks section holds only what serves no
+  Goal (**LVTM-0019**)
 - Retiring or merging an **Area** re-points every saved view referencing it,
   in the same transaction that re-tags the rows — so a saved view cannot be
   left pointing at something dead
@@ -797,13 +1027,45 @@ means *absent from the fold*, which never needs resetting.
   nudge*, at a point when the only push design on the table was TIQ-0003's
   two kinds. Resolved by **LVTM-0015**: it is a **Check-in** question
   competing for one of three stake-ranked slots, so it is often *not* daily,
-  and deliberately fades as it ages. The dashboard pin — which is what
-  actually guarantees visibility — is unchanged.
+  and deliberately fades as it ages. The pin — now **Today**'s **Alert
+  zone**, and what actually guarantees visibility — was strengthened to match
+  by **LVTM-0021**: uncapped, so an aging Overdue Goal that has left the push
+  entirely still occupies the home screen until it is resolved, extended or
+  abandoned.
+
+- **"Anything linked appears there and nowhere else" was written globally
+  and meant locally.** **LVTM-0019** made a **Goal** absorb its **Habit**s
+  and **Allowance**s to stop one subject rendering as three widgets on one
+  page. Read as a global visibility rule it emptied **Today**: the gym Habit
+  and the calorie **Cap** are both linked to a weight Goal, so the checklist
+  and the gauge would both vanish — making *linking* a punishment. Resolved
+  by scoping it in the ADR: it is a **per-surface composition rule**, so a
+  surface rendering no Goal block has nothing to absorb into.
 
 - **"Notification" was covering four different prices.** The word spanned a
   scheduled digest, an interrupt, a line inside a digest, and a figure you
   had to go and look at — which is how eighteen candidate pushes accumulated
   without anyone noticing the count. Resolved by naming the four surfaces
-  separately (**Push**, **Receipt**, Check-in line, dashboard) and rationing
-  only the scarce one. The test that settles new proposals: *does it need an
-  answer from me?* If not, it is not a **Push**, however important it is.
+  separately (**Push**, **Receipt**, Check-in line, **Today**/**Growth
+  view**) and rationing only the scarce one. The test that settles new
+  proposals: *does it need an answer from me?* If not, it is not a **Push**, however important it is.
+
+- **"Versioned" was scoped to *pricing*, and that hid three fields.** 09 D7
+  wrote the rule as *anything that **prices** the counterfactual is versioned*
+  and applied it to `weight` and `xp_rates` — correctly, but the wording
+  quietly excluded fields that do not price anything because they decide
+  whether a period was **due at all**. `Habit.state`, `Allowance.active` and
+  `Task.due_date` all sat outside it, and all three are worse than a
+  re-priced quantity: they **erase** history rather than re-judging it.
+  Resolved by widening the test to *anything
+  `mark(day) = satisfied ÷ required` reads* (**LVTM-0024**), which is phrased
+  against a shipped formula so it cannot drift from the thing it protects.
+
+- **"Editing a commitment" was one operation covering two opposite claims.**
+  Changing a bound may mean *from now on, 2100* or *it was never 2400, I
+  mistyped it* — the first must leave history untouched, the second must
+  re-fold it. Treating them as one operation makes whichever is chosen as the
+  default silently wrong half the time. Resolved as **Supersede** and
+  **Correction** (**LVTM-0025**), two named acts with opposite effects on
+  **Best**, kept visibly separate in the UI and never inferred from the size
+  of the change.

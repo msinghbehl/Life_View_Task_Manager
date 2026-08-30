@@ -118,9 +118,9 @@ resolved, so they are blocked on this:
   this.
 - [05 — View grammar & widget kit](../shipped/05-view-grammar-and-widget-kit.md)
   — the limit gauge belongs to the shared widget kit.
-- [11 — The six Area views](../backlog/11-area-views-spec.md) — the gauge
+- [11 — The six Area views](./11-area-views-spec.md) — the gauge
   is the primary widget on Fitness, Financial and Leisure.
-- [12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md) —
+- [12 — Dashboard & heatmap](../shipped/12-dashboard-and-heatmap.md) —
   "how much is left today" is a primary daily surface, not a detail.
 
 ## Comments
@@ -404,9 +404,9 @@ Allowance needed somewhere to live.
   under bound, at bound, breached (negative, keeps counting), and
   shielded. It must render Cap and Floor from one component and show Pace
   only on multi-day periods.
-- **[11 — The six Area views](../backlog/11-area-views-spec.md)** — unblocked. The
+- **[11 — The six Area views](./11-area-views-spec.md)** — unblocked. The
   gauge is the primary widget on Fitness, Financial and Leisure.
-- **[12 — Dashboard & heatmap](../backlog/12-dashboard-and-heatmap.md)** —
+- **[12 — Dashboard & heatmap](../shipped/12-dashboard-and-heatmap.md)** —
   unblocked. Needs a rule for how many gauges the dashboard shows before
   it becomes wallpaper, and how a breached Allowance ranks against an
   overdue Goal for attention.
