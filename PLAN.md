@@ -4,13 +4,32 @@ The wayfinder map is **reached** — all twenty-one tickets in
 [updates/MAP.md](./updates/MAP.md) are closed, the fog is clear, and the spec
 is build-ready.
 
-⚠️ What is still missing is **this file's actual job**: the phased
-implementation plan — the order the thing gets built in, and the trust
-threshold each phase must clear before the next begins. Until that is
-written, the sections below are only the skeleton it hangs on. The
-phase *content* is already decided and lives in
-[08 — Migration & phased cutover plan](./updates/shipped/08-migration-phased-cutover-plan.md);
-what it has never been is sequenced into a build order here.
+The build order is **ten phase specs**, each sized for one worker-agent
+session, wired in a linear chain with a validation gate between each. A phase
+does not start until the previous phase's gate passes.
+
+| # | Phase | Spec |
+|---|---|---|
+| 1 | Foundation — schema, units, periods, Areas, backups | [22](./updates/backlog/22-spec-foundation-schema-units-periods.md) |
+| 2 | Capture — Items, Promote, the drain queues | [23](./updates/backlog/23-spec-capture-items-promote-unsorted.md) |
+| 3 | ⚠️ Commitments & the period fold — *the correctness heart* | [24](./updates/backlog/24-spec-commitments-and-the-period-fold.md) |
+| 4 | Goals, Readings & the progress ladder | [25](./updates/backlog/25-spec-goals-and-measured-readings.md) |
+| 5 | The economy — XP as a fold, and the Mark | [26](./updates/backlog/26-spec-the-economy-xp-as-a-fold.md) |
+| 6 | The HTTP API & the view grammar | [27](./updates/backlog/27-spec-http-api-and-view-grammar.md) |
+| 7 | The web UI — shell, Today, Growth, Areas, forms | [28](./updates/backlog/28-spec-web-ui-shell-today-growth-areas.md) |
+| 8 | The Telegram bot — classifier, operations, receipts | [29](./updates/backlog/29-spec-telegram-bot-classifier-and-operations.md) |
+| 9 | The notifier — three pushes, Stake, Motivation | [30](./updates/backlog/30-spec-notifier-pushes-stake-motivation.md) |
+| 10 | Cutover — setup, the 14-day dogfood, the flip | [31](./updates/backlog/31-spec-cutover-dogfood-and-flip.md) |
+
+Phases 1–10 expand ticket 08's single `T− BUILD FULL v1` box; everything
+from `T−1` onward was already decided and is carried into phase 10.
+
+**Test seams**, fixed once and used throughout: the **HTTP API** is the primary
+seam (real temp SQLite, covering core, hand-written SQL and serialization);
+the **`core/` folds** are tested as pure functions, where the correctness
+density is highest and the combinations are unreachable over HTTP; the **bot**
+is tested at the operation-list boundary with the model mocked; the
+**frontend** is tested by widget behaviour plus Playwright visual regression.
 
 What **is** settled — as of [03 — Backend & data
 architecture](./updates/shipped/03-backend-data-architecture.md), 2026-08-18
