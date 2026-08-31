@@ -1,0 +1,132 @@
+"""The Operation types (04 D1; CONTEXT.md "Operation") -- the one shape
+`bot_ops.classifier`'s output and `bot_ops.execute`'s input both share.
+
+Five kinds, freely mixed in one list per message: `ItemOperation`,
+`EntryOperation`, `CompletionOperation`, `ReadingOperation`, and
+`ActionOperation` (an action on an existing row). Every field a caller
+needs to act without going back to raw text lives here -- dates and
+amounts are already normalised (ISO date strings, scaled integers via
+`core.units.Unit`), so `bot_ops.execute` never re-parses anything.
+
+Deliberately plain dataclasses of primitives (`str`/`int`/`bool`/`tuple`),
+never a `sqlite3.Row` or a live DB reference -- this is what lets a test
+construct a fixed operation list by hand (the "operations -> writes"
+seam) with no classifier and no model involved at all, and what will let
+`bot.py` round-trip an `ActionOperation` through a Telegram callback's
+in-memory pending-confirmation store.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+from bot_ops.ids import EntityRef
+
+
+class OperationKind(Enum):
+    """The tagged union's discriminant -- also usable by any future
+    caller (bot.py's pending-confirmation store, logging) that needs to
+    tell operations apart without `isinstance`."""
+
+    ITEM = "item"
+    ENTRY = "entry"
+    COMPLETION = "completion"
+    READING = "reading"
+    ACTION = "action"
+
+
+@dataclass(frozen=True)
+class ItemOperation:
+    """A new Item -- lands immediately (04 D10). `area_id=None` means
+    the classifier abstained (LVTM-0003); `bot_ops.execute` resolves that
+    to the live Unsorted Area's id, never writes `None` through."""
+
+    item_kind: str  # core.items.Kind value: "Task" | "Idea" | "Note"
+    body: str
+    area_id: int | None
+    due_date: str | None = None  # ISO date, or None
+    kind: OperationKind = field(default=OperationKind.ITEM, init=False)
+
+
+@dataclass(frozen=True)
+class EntryOperation:
+    """A new Entry -- lands immediately once `allowance_ids` is
+    non-empty; an empty tuple means the classifier could not confidently
+    resolve a target and `bot_ops.execute` must ask, never write
+    (CONTEXT.md "Entry": there is no Unsorted-style fallback here).
+    `candidate_names` carries what to ask about when `allowance_ids` is
+    empty."""
+
+    amount: int  # already scaled via core.units.Unit
+    unit: str  # core.units.Unit value
+    occurred_on: str  # ISO date
+    allowance_ids: tuple[int, ...] = ()
+    candidate_names: tuple[str, ...] = ()
+    note: str | None = None
+    kind: OperationKind = field(default=OperationKind.ENTRY, init=False)
+
+
+@dataclass(frozen=True)
+class CompletionOperation:
+    """A Habit checked off by name (04 D3). `habit_id=None` means the
+    live-name lookup found no confident match; `bot_ops.execute` must ask
+    rather than fall through to an Item (the fall-through 04 D3 names as
+    strictly worse: junk in the capture inbox, and a streak that breaks
+    at midnight for something actually done)."""
+
+    habit_id: int | None
+    habit_name: str  # the name as given/matched, for the question/receipt
+    completed_on: str  # ISO date
+    kind: OperationKind = field(default=OperationKind.COMPLETION, init=False)
+
+
+@dataclass(frozen=True)
+class ReadingOperation:
+    """A Reading against a Measured Goal (13 D8, née `GoalProgress`).
+    Carries `amount + unit + target Goal` only -- whether the log sums or
+    levels is the Goal's own property (LVTM-0011); this operation is
+    identical either way."""
+
+    goal_id: int
+    amount: int  # already scaled via core.units.Unit
+    occurred_on: str  # ISO date
+    note: str | None = None
+    kind: OperationKind = field(default=OperationKind.READING, init=False)
+
+
+class ActionVerb(Enum):
+    """The verbs an `ActionOperation` may carry -- all of them wait for
+    a confirming tap (04 D10). Deliberately excludes the "nudge-answer"
+    verbs (`achieved`/`extend` *on a Goal the bot itself nudged about*
+    per LVTM-0009's own clause) that only make sense once phase 9's
+    pushes exist to answer -- there is nothing to answer yet."""
+
+    DONE = "done"
+    VOID = "void"
+    PAUSE = "pause"
+    EXTEND = "extend"
+    PROMOTE = "promote"
+    DELETE = "delete"
+
+
+@dataclass(frozen=True)
+class ActionOperation:
+    """An action naming an existing row -- always waits for a
+    confirming tap (04 D10); `bot_ops.execute.execute_operations` never
+    writes one of these itself, only `confirm_operation` does.
+
+    `argument`/`reason` are verb-specific and left as plain optional
+    strings rather than one field per verb, since only `extend` (a new
+    ISO `target_date` plus a required `reason`, CONTEXT.md "Extend") and
+    `promote` (the target kind: "task" | "goal" | "habit") ever populate
+    them.
+    """
+
+    verb: ActionVerb
+    ref: EntityRef
+    argument: str | None = None
+    reason: str | None = None
+    kind: OperationKind = field(default=OperationKind.ACTION, init=False)
+
+
+Operation = ItemOperation | EntryOperation | CompletionOperation | ReadingOperation | ActionOperation

@@ -1,15 +1,20 @@
 [project]
 name = "life-view-task-manager"
 version = "0.1.0"
-description = "Personal single-user task/habit/goal hub — core package + HTTP API (phase 6: the HTTP API and the view grammar)."
+description = "Personal single-user task/habit/goal hub — core package, HTTP API and Telegram bot (phase 8: the bot's classifier and operations)."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
+    # bot.py's own long-poll loop (Telegram Bot API) and OpenRouter calls --
+    # a real runtime dependency of the bot entrypoint, not test-only, which
+    # is why it has moved up from `[project.optional-dependencies].dev`
+    # (phase 6 only ever needed it as `TestClient`'s own transport).
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "httpx>=0.27"]
+dev = ["pytest>=8.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -20,7 +25,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["core*", "api_routes*"]
+include = ["core*", "api_routes*", "bot_ops*"]
 
 [tool.ruff.lint.per-file-ignores]
 # FastAPI's dependency-injection idiom is `param: T = Depends(fn)` /

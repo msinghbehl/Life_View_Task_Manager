@@ -1,0 +1,267 @@
+"""The Telegram bot entrypoint (phase 8, ticket 29): real long-polling
+and message dispatch. Mirrors `api.py`'s role for `bot_ops/` --
+everything importable and testable with no network at all lives in
+`bot_ops/`; the two real network clients live in `telegram_client.py`;
+this file is deliberately thin plumbing wiring the two together.
+
+⚠️ **No authentication code exists anywhere in this file** (LVTM-0005) --
+a Telegram bot token is itself the only credential in play, and this
+process never opens a public port; long-polling only ever makes outbound
+requests to `api.telegram.org`.
+
+The bot writes through `core/` directly (via `bot_ops/`) and **never**
+calls `api.py` over HTTP -- every rule has exactly one implementation
+(this project's own `CLAUDE.md`).
+
+Run with `python bot.py`. Required environment variables are documented
+in `.env.example` at the repo root.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import time
+import uuid
+from datetime import date
+from typing import Any
+
+import httpx
+
+from bot_ops.classifier import ModelCaller
+from bot_ops.dispatch import handle_inbound_text
+from bot_ops.execute import confirm_operation, decline_operation
+from bot_ops.offset import get_last_offset, set_last_offset
+from bot_ops.operations import ActionOperation
+from bot_ops.unclassified_ops import retry_unclassified
+from core.allowance_log import remaining
+from core.db import connect, run_migrations
+from core.motivation import add_clip, add_quote
+from core.units import Unit
+from telegram_client import (
+    TelegramClient,
+    confirmation_keyboard,
+    make_model_caller,
+    message_link,
+)
+
+DB_PATH_ENV_VAR = "LVTM_DB_PATH"
+DEFAULT_DB_PATH = "lifeview.db"
+TELEGRAM_TOKEN_ENV_VAR = "TELEGRAM_BOT_TOKEN"
+
+# ⚠️ The bot's entire read-command surface. Deliberately does NOT include
+# any streak/Goal/XP view (04 D7/09 D13, LVTM-0009): every command here
+# is either a write, or `/remaining`, the one figure Tailscale being off
+# does not otherwise let you see. Adding a command means adding it here
+# first -- this list is what a "no streak/Goal/XP read command" audit
+# actually checks against.
+KNOWN_COMMANDS = frozenset({"/start", "/help", "/remaining", "/quote", "/retry"})
+
+# In-memory only (single-user, single-process, low volume) -- a pending
+# `ActionOperation` awaiting a ✅ Run / ❌ Cancel tap. Lost on restart,
+# which only means an unconfirmed action must be re-sent; nothing is
+# ever written from this dict, so losing it loses no data.
+_PENDING: dict[str, ActionOperation] = {}
+
+
+def _get_db_path() -> str:
+    return os.environ.get(DB_PATH_ENV_VAR, DEFAULT_DB_PATH)
+
+
+def _reply_execution_result(telegram: TelegramClient, chat_id: int, result: Any) -> None:
+    for receipt in result.receipts:
+        telegram.send_message(chat_id, receipt.text)
+    for question in result.questions:
+        telegram.send_message(chat_id, question.text)
+    for pending in result.pending:
+        key = uuid.uuid4().hex[:12]
+        _PENDING[key] = pending.operation
+        telegram.send_message(chat_id, pending.prompt_text, reply_markup=confirmation_keyboard(key))
+
+
+def _handle_remaining(conn: Any, telegram: TelegramClient, chat_id: int, today: date) -> None:
+    rows = conn.execute("SELECT id, name, unit FROM allowance_live ORDER BY id").fetchall()
+    if not rows:
+        telegram.send_message(chat_id, "No live Allowances yet.")
+        return
+    lines = [f"{row['name']}  {Unit(row['unit']).format(remaining(conn, row['id'], today))} left" for row in rows]
+    telegram.send_message(chat_id, "\n".join(lines))
+
+
+def _handle_quote(conn: Any, telegram: TelegramClient, chat_id: int, message: dict[str, Any], body: str) -> None:
+    """`/quote <text>` -- the disambiguation mechanism this phase chose
+    for capturing a curated quote (07 D4's own instruction: "a quote is
+    text, so it needs a prefix to disambiguate from capture"). A Telegram
+    slash command is that prefix: it is Telegram's own native, unambiguous
+    marker, so a bare text message is never mistaken for a quote and a
+    quote is never mistaken for an Item/Note."""
+    body = body.strip()
+    if not body:
+        telegram.send_message(chat_id, "Usage: /quote <the quote text>")
+        return
+    link = message_link(message["chat"]["id"], message["message_id"])
+    add_quote(conn, body, telegram_message_link=link)
+    telegram.send_message(chat_id, "✨ Saved to the Motivation library.")
+
+
+def _handle_media(conn: Any, telegram: TelegramClient, chat_id: int, message: dict[str, Any]) -> None:
+    """A video/voice/photo sent to the bot captures its `file_id` as a
+    clip (07 D4) -- needs no prefix, since nothing else here takes media."""
+    clip_type, file_id = None, None
+    if "video" in message:
+        clip_type, file_id = "video", message["video"]["file_id"]
+    elif "voice" in message:
+        clip_type, file_id = "voice", message["voice"]["file_id"]
+    elif "photo" in message:
+        clip_type, file_id = "photo", message["photo"][-1]["file_id"]  # largest size
+    if clip_type is None or file_id is None:
+        return
+
+    link = message_link(message["chat"]["id"], message["message_id"])
+    caption = message.get("caption")
+    add_clip(conn, clip_type, file_id, caption=caption, telegram_message_link=link)
+    telegram.send_message(chat_id, "✨ Saved to the Motivation library.")
+
+
+def _handle_retry(
+    conn: Any, telegram: TelegramClient, chat_id: int, text: str, today: date, model: ModelCaller
+) -> None:
+    parts = text.split(maxsplit=1)
+    if len(parts) != 2 or not parts[1].strip().isdigit():
+        telegram.send_message(chat_id, "Usage: /retry <unclassified id>")
+        return
+    unclassified_id = int(parts[1].strip())
+    try:
+        outcome = retry_unclassified(conn, unclassified_id, today, model)
+    except ValueError as exc:
+        telegram.send_message(chat_id, f"⚠️ {exc}")
+        return
+    if outcome.still_unclassified:
+        telegram.send_message(chat_id, f"❓ Still couldn't classify #{unclassified_id}. It stays held.")
+        return
+    assert outcome.result is not None
+    _reply_execution_result(telegram, chat_id, outcome.result)
+
+
+def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any], model: ModelCaller) -> None:
+    chat_id = message["chat"]["id"]
+    today = date.today()  # noqa: DTZ011 -- this file is the one legitimate wall-clock call site for the bot
+
+    if any(k in message for k in ("video", "voice", "photo")):
+        _handle_media(conn, telegram, chat_id, message)
+        return
+
+    text = message.get("text", "")
+    stripped = text.strip()
+    if text.startswith("/quote"):
+        _handle_quote(conn, telegram, chat_id, message, text[len("/quote"):])
+        return
+    if stripped == "/remaining":
+        _handle_remaining(conn, telegram, chat_id, today)
+        return
+    if stripped in ("/start", "/help"):
+        telegram.send_message(
+            chat_id,
+            "Send me anything -- I will capture it. /remaining shows every gauge; "
+            "/retry <id> retries a held Unclassified message.",
+        )
+        return
+    if stripped.startswith("/retry"):
+        _handle_retry(conn, telegram, chat_id, stripped, today, model)
+        return
+
+    outcome = handle_inbound_text(conn, text, today, model)
+    if outcome.unclassified_id is not None:
+        telegram.send_message(
+            chat_id,
+            f"❓ I couldn't make sense of that (held as #{outcome.unclassified_id}). "
+            f"It is never dropped -- reply /retry {outcome.unclassified_id} to try again.",
+        )
+        return
+    assert outcome.result is not None
+    _reply_execution_result(telegram, chat_id, outcome.result)
+
+
+def _handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[str, Any], today: date) -> None:
+    data = callback.get("data", "")
+    chat_id = callback["message"]["chat"]["id"]
+    action, _, key = data.partition(":")
+    operation = _PENDING.pop(key, None)
+    if operation is None:
+        telegram.answer_callback_query(callback["id"], "This confirmation has expired.")
+        return
+
+    if action == "confirm":
+        try:
+            receipt = confirm_operation(conn, operation, today)
+            telegram.send_message(chat_id, receipt.text)
+        except ValueError as exc:
+            telegram.send_message(chat_id, f"⚠️ {exc}")
+        telegram.answer_callback_query(callback["id"], "Done.")
+    else:
+        telegram.send_message(chat_id, decline_operation(operation))
+        telegram.answer_callback_query(callback["id"], "Cancelled.")
+
+
+def _dispatch_update(conn: Any, telegram: TelegramClient, update: dict[str, Any], model: ModelCaller) -> None:
+    """One update, handled -- isolated in its own function so
+    `run_forever`'s loop can wrap it in a `try/except` per update (review
+    fix: an unhandled exception here used to crash the *entire* poller,
+    not just skip one update)."""
+    if "message" in update:
+        _handle_message(conn, telegram, update["message"], model)
+    elif "callback_query" in update:
+        _handle_callback_query(conn, telegram, update["callback_query"], date.today())  # noqa: DTZ011
+
+
+def run_forever() -> None:  # pragma: no cover -- real network loop, see module docstring
+    token = os.environ.get(TELEGRAM_TOKEN_ENV_VAR)
+    if not token:
+        raise RuntimeError(f"required environment variable {TELEGRAM_TOKEN_ENV_VAR} is not set")
+
+    conn = connect(_get_db_path())
+    run_migrations(conn)
+
+    with httpx.Client() as http_client:
+        telegram = TelegramClient(token, http_client)
+        model = make_model_caller(http_client)
+        # ⚠️ Review fix: previously a plain local variable defaulting to
+        # `None` on every process start. `getUpdates(offset)` is the only
+        # thing that tells Telegram's servers "stop redelivering
+        # everything up to here" -- if the process crashes (or is
+        # restarted by systemd/a VPS reboot) between finishing an update
+        # and making that next call, every update since the last
+        # successful one is redelivered from scratch. New-row operations
+        # write unconditionally with no confirmation step, so a
+        # redelivered "gym done, $12 on lunch" silently doubled a
+        # Completion and an Entry. Persisting to `bot_offset`
+        # (migration 0013) after every update this process finishes
+        # handling closes that window.
+        offset = get_last_offset(conn)
+
+        while True:
+            try:
+                updates = telegram.get_updates(offset)
+            except httpx.HTTPError:
+                time.sleep(5)
+                continue
+
+            for update in updates:
+                try:
+                    _dispatch_update(conn, telegram, update, model)
+                except Exception as exc:  # noqa: BLE001 -- isolate one bad update, never crash the poller
+                    print(f"bot.py: error handling update {update['update_id']}: {exc}", file=sys.stderr)
+                # Offset advances (and is persisted) regardless of
+                # whether handling succeeded or raised -- a permanently
+                # malformed update must not be redelivered forever, and
+                # the goal here is "never redeliver something already
+                # processed," not "retry a broken update indefinitely."
+                offset = update["update_id"] + 1
+                set_last_offset(conn, offset)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    try:
+        run_forever()
+    except RuntimeError as exc:
+        print(f"bot.py: {exc}", file=sys.stderr)
+        sys.exit(1)
