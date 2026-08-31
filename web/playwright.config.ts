@@ -1,0 +1,47 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Visual-regression screenshots run on Chromium only (standard practice
+ * -- font/anti-aliasing differences across engines make pixel-diffing
+ * across browsers noisy rather than meaningful). Functional,
+ * accessibility and keyboard-navigation specs run on all three engines
+ * per the workspace testing rule's "minimum: Chrome, Firefox, Safari".
+ */
+export default defineConfig({
+  testDir: './tests/e2e',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: 'http://localhost:5173',
+    trace: 'retain-on-failure',
+  },
+  // Two servers: the dev server (used by every spec) and a production
+  // preview build (used only by `offline.spec.ts`'s service-worker
+  // test) -- `sw.ts` is registered only outside dev (`devOptions.enabled:
+  // false` in vite.config.ts), so the real offline-cache behaviour can
+  // only be exercised against a built-and-previewed app.
+  webServer: [
+    {
+      command: 'npm run dev -- --port 5173 --strictPort',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
+      command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+      url: 'http://localhost:4173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+  ],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /\.visual\.spec\.ts$/ },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /\.visual\.spec\.ts$/ },
+  ],
+  expect: {
+    toHaveScreenshot: { maxDiffPixelRatio: 0.02 },
+  },
+});

@@ -1,0 +1,51 @@
+import { Route, Routes } from 'react-router-dom';
+import { ShellLayout } from './components/shell/ShellLayout';
+import { TodayPage } from './components/today/TodayPage';
+import { GrowthPage } from './components/growth/GrowthPage';
+import { AreasHub } from './components/areas/AreasHub';
+import { AreaPage } from './components/area/AreaPage';
+import { InboxPage } from './components/inbox/InboxPage';
+import { CreateEntityForm } from './components/forms/CreateEntityForm';
+import { SweepPreview } from './components/curation/SweepPreview';
+import { MotivationLibrary } from './components/curation/MotivationLibrary';
+import { OfflineAreaGate, OfflineGrowthGate } from './components/shell/OfflineGate';
+
+/**
+ * The full route table (ticket 28). Three surfaces share `ShellLayout`
+ * and its three-slot bottom bar (`Today · Growth · Areas`, LVTM-0020);
+ * `/inbox`, `/create`, and the curation surfaces are deliberately
+ * outside it -- `/inbox` has no nav slot by design, and `/create` arrives
+ * cold from a chat link with no navigation chrome to share.
+ */
+function App() {
+  return (
+    <Routes>
+      <Route element={<ShellLayout />}>
+        <Route path="/" element={<TodayPage />} />
+        <Route
+          path="/growth"
+          element={
+            <OfflineGrowthGate>
+              <GrowthPage />
+            </OfflineGrowthGate>
+          }
+        />
+        <Route path="/areas" element={<AreasHub />} />
+        <Route
+          path="/areas/:id"
+          element={
+            <OfflineAreaGate>
+              <AreaPage />
+            </OfflineAreaGate>
+          }
+        />
+      </Route>
+      <Route path="/inbox" element={<InboxPage />} />
+      <Route path="/create" element={<CreateEntityForm />} />
+      <Route path="/curate/sweep" element={<SweepPreview />} />
+      <Route path="/curate/motivation" element={<MotivationLibrary />} />
+    </Routes>
+  );
+}
+
+export default App;

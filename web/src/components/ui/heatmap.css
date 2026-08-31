@@ -1,0 +1,55 @@
+.heatmap {
+  max-width: var(--heatmap-max-width);
+}
+
+.heatmap__cols {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--heatmap-cell-gap);
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink3);
+  text-align: center;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+}
+
+.heatmap__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--heatmap-cell-gap);
+}
+
+/* The `role="listitem"` wrapper Heatmap.tsx renders per cell -- kept out
+ * of the grid's own box layout (`display: contents`) so it doesn't add
+ * an extra row/column, while remaining in the accessibility tree. */
+.heatmap__cell {
+  display: contents;
+}
+
+.heatmap__legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  color: var(--ink2);
+  max-width: none;
+}
+
+.heatmap__legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.heatmap__daysheet {
+  margin-top: 14px;
+  padding: 12px 13px;
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+}

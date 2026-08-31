@@ -1,0 +1,116 @@
+.estate {
+  margin: 12px 16px;
+  border-radius: var(--radius-lg);
+  padding: 22px 18px;
+  text-align: center;
+}
+
+.estate--plain {
+  background: transparent;
+  padding: 24px 8px;
+}
+
+.estate--good {
+  background: var(--good-bg);
+  border: 1px solid var(--good-rule);
+}
+
+.estate--zone {
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+}
+
+/* `empty-and-broken` only -- a genuine `--bad`-tinted zone, distinct from
+ * `unreachable`'s neutral `.estate--zone` above. Mirrors `.estate--good`'s
+ * shape exactly (a tinted bg/rule pair plus a filled glyph badge). */
+.estate--bad {
+  background: var(--bad-bg);
+  border: 1px solid var(--bad-rule);
+}
+
+.estate--bad .estate__glyph {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--on-bad);
+}
+
+.estate__glyph {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 600;
+  border: 1.5px solid currentColor;
+  color: var(--ink3);
+}
+
+.estate--plain .estate__glyph {
+  border-color: var(--rule);
+  color: var(--ink3);
+}
+
+.estate--good .estate__glyph {
+  background: var(--good);
+  border-color: var(--good);
+  color: var(--on-good);
+}
+
+.estate--zone .estate__glyph {
+  color: var(--ink2);
+  border-color: var(--rule);
+}
+
+.estate__title {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 5px;
+}
+
+.estate__body {
+  font-size: 12.5px;
+  color: var(--ink3);
+  line-height: 1.5;
+  max-width: 32ch;
+  margin-inline: auto;
+}
+
+.estate__action {
+  margin-top: 12px;
+  appearance: none;
+  border: 1px solid var(--rule);
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+}
+
+.estate__action:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* A win reads as a full-weight page, not a placeholder — used when a
+ * drained queue (Inbox) or a completed queue is the whole page body. */
+.estate--win-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 64px 20px;
+  gap: 4px;
+}
+
+.estate--win-page .estate__glyph {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}

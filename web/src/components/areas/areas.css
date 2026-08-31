@@ -1,0 +1,12 @@
+.area-row__pin {
+  flex: none;
+  background: none;
+  border: none;
+  color: var(--ink3);
+  font-size: 15px;
+  padding: 2px 4px;
+}
+
+.area-row__pin[aria-pressed='true'] {
+  color: var(--accent);
+}

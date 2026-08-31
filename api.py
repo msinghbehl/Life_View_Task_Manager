@@ -1,13 +1,18 @@
-"""The FastAPI entrypoint (ticket 27; phase 6 of 10).
+"""The FastAPI entrypoint (ticket 27; phase 6 of 10, static mount added
+phase 7).
 
 ⚠️ **No authentication code exists anywhere in this file or anything it
 imports** (LVTM-0005) -- zero public ports means there is no login route,
 no session, no token, no auth middleware, and no stub for one. Reachable
 only over Tailscale; see `docs/adr/0005-single-vps-sqlite-tailscale.md`.
 
-This process serves the JSON API; serving the built static frontend from
-the same process is phase 7's job (the ticket names it, but there is no
-frontend build yet for this process to serve).
+This process serves the JSON API and, once `web/dist` has been built
+(`npm run build` in `web/`), the built static frontend from that same
+process on the same origin -- see `_serve_frontend_or_reraise` below. The
+mount is guarded on `web/dist` existing so this module still imports
+cleanly (and this file's own pytest suite still passes) before any
+frontend build has ever run, e.g. in a fresh checkout or CI job that
+never runs `npm`.
 
 The bot (`bot.py`, phase 8) never calls this API over HTTP -- it writes
 through the same `core/` package directly, per this project's own
@@ -15,12 +20,18 @@ through the same `core/` package directly, per this project's own
 """
 from __future__ import annotations
 
+import mimetypes
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.exception_handlers import (
+    http_exception_handler as _default_http_exception_handler,
+)
+from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api_routes.deps import run_startup_migrations
 from api_routes.pinning import router as pinning_router
@@ -29,6 +40,14 @@ from api_routes.widgets.economy import router as economy_widgets_router
 from api_routes.widgets.gauges import router as gauges_widgets_router
 from api_routes.widgets.goals import router as goals_widgets_router
 from api_routes.widgets.lists import router as lists_widgets_router
+
+_WEB_DIST = Path(__file__).resolve().parent / "web" / "dist"
+_INDEX_HTML = _WEB_DIST / "index.html"
+# `.webmanifest` isn't in Python's stdlib `mimetypes` database on every
+# platform; registering it explicitly avoids serving the manifest as
+# `application/octet-stream`, which some browsers refuse for Add to Home
+# Screen (ticket 28's PWA requirement).
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 @asynccontextmanager
@@ -82,3 +101,80 @@ app.include_router(lists_widgets_router)
 app.include_router(gauges_widgets_router)
 app.include_router(goals_widgets_router)
 app.include_router(economy_widgets_router)
+
+
+if _WEB_DIST.is_dir():
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _serve_frontend_or_reraise(
+        request: Request, exc: StarletteHTTPException
+    ) -> Response:
+        """Serves the built frontend for any request none of the routers
+        above claimed, instead of a `Mount("/", StaticFiles(...))`.
+
+        ⚠️ A wildcard `Mount` at `"/"` was tried first and reverted: it is
+        matched in router *registration order*, so it would sit ahead of
+        any route added to `app.router.routes` after this module is
+        imported -- exactly what `tests/test_api_lock_contention.py` does,
+        appending a throwaway `@app.get(...)` test route at runtime and
+        removing it afterward. A `Mount("/")` registered at import time
+        would silently swallow that route (and any future one) before
+        Starlette's router ever reached it. An **exception handler** only
+        ever runs after routing has already failed to match anything
+        real, so it can never shadow a route, dynamic or otherwise --
+        the same pattern this file already uses for
+        `sqlite3.OperationalError` above.
+
+        Only fires when NO route matched at all -- checked via
+        `request.scope["route"] is None`, which Starlette only ever
+        leaves set once a route's `.matches()` actually succeeded.
+        ⚠️ This is deliberately NOT just "status code 404": `views.py`'s
+        own `GET /views/{id}` raises a genuine `HTTPException(404)` for a
+        deleted view from *inside a matched route*, and that must stay a
+        plain JSON 404 -- `request.scope["route"]` is already set to that
+        route by the time its handler's exception reaches here, so this
+        check tells the two 404s apart without inspecting `exc.detail`
+        text. Only ever serves a file for a `GET`/`HEAD` on an unmatched
+        path.
+
+        Two cases, told apart by content negotiation, not path shape:
+        1. The path matches a real file under `web/dist`
+           (`/manifest.webmanifest`, `/sw.js`, `/assets/*.js`), confined
+           with `is_relative_to` against path traversal -- served
+           unconditionally, since a browser's own asset requests for CSS/
+           JS/images never carry `Accept: text/html`.
+        2. The path doesn't match a file, but the request's `Accept`
+           header actually wants HTML -- real browser navigation (typing
+           a URL, a hard refresh, a deep link) always sends
+           `Accept: text/html, ...`. This is what lets React Router's own
+           client-side paths (`/growth`, `/areas/3`, a deep-linked
+           `/create?from=...`) resolve on a hard refresh.
+
+        ⚠️ **Review-fix**: an earlier version served `index.html` for
+        *any* unmatched GET/HEAD regardless of what the request actually
+        wanted, which meant a genuinely-missing API route (e.g. one of
+        the `NOT_YET_ON_SERVER` gaps `apiClient.ts` documents --
+        `GET /areas`, `/goals/overdue`, `/coaching-notes`, ...) silently
+        returned a 200 `text/html` response instead of a 404, undetected
+        by every hook because each one's own broad `catch` block happened
+        to treat that as "empty" rather than a real error. `/areas` is a
+        genuine namespace collision -- it is BOTH a React Router page and
+        a documented future `GET /areas` API route -- so path shape alone
+        can never disambiguate it; `apiClient.ts`'s `request()` now sends
+        an explicit `Accept: application/json` on every API call, which
+        this handler checks for here.
+        """
+        route_matched = request.scope.get("route") is not None
+        if (
+            exc.status_code == 404
+            and not route_matched
+            and request.method in ("GET", "HEAD")
+        ):
+            candidate = (_WEB_DIST / request.url.path.lstrip("/")).resolve()
+            if candidate.is_file() and candidate.is_relative_to(_WEB_DIST):
+                return FileResponse(candidate)
+            wants_html = "text/html" in request.headers.get("accept", "")
+            if wants_html and _INDEX_HTML.is_file():
+                return FileResponse(_INDEX_HTML)
+
+        return await _default_http_exception_handler(request, exc)

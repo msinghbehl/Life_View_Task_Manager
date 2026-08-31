@@ -1,0 +1,47 @@
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(21, 23, 26, 0.42);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg2);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  animation: sheet-up var(--duration-normal) var(--ease-out-expo);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+
+.sheet__grabber {
+  width: 36px;
+  height: 4px;
+  background: var(--rule);
+  border-radius: var(--radius-pill);
+  margin: 9px auto 4px;
+  flex: none;
+}

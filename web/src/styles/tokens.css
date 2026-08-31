@@ -1,0 +1,169 @@
+/*
+ * Design tokens — "Sodium instrument", light-first (LVTM-0028).
+ *
+ * Ported verbatim from prototypes/06-ui-directions.html direction "d"
+ * (the winner) and prototypes/17/18/19/21 which all fix the identical
+ * token set. Light is PRIMARY; dark is solved again against its own
+ * ground, never derived by inversion (LVTM-0028's own rule) — both
+ * palettes below are copied from the prototypes, which already did that
+ * work, not algorithmically inverted here.
+ *
+ * Two faces only: Archivo for everything textual, IBM Plex Mono for
+ * every figure (amounts, ages, counts, percentages, `since` dates) with
+ * tabular numerals — see .num utility in global.css.
+ */
+
+:root,
+[data-theme='light'] {
+  --bg: #f7f7f8;
+  --bg2: #ffffff;
+  --ink: #15171a;
+  --ink2: #5a616a;
+  /* ⚠️ Darkened ~10% from the prototype's original `#666d76`: that value
+   * measures 4.89:1 against `--bg` by flat colour math -- technically AA
+   * (4.5:1), but with so little headroom that real anti-aliased text
+   * (this token is used everywhere as secondary/muted body text)
+   * measured a genuine axe-core failure at 3.97:1 on a real page. Same
+   * fix shape as `--accent-strong`/`--good-strong` below: same hue,
+   * darkened for a safe margin, not a redesign. */
+  --ink3: #5b626a;
+  --rule: #d2d7dd;
+  --rule-faint: #e9ecef;
+  --accent: #a85f00;
+  --track: #dce0e5;
+  --fill: #a85f00;
+  --good: #12805a;
+  --good-bg: #eaf6f0;
+  --good-rule: #cde9dd;
+  --bad: #c41f2c;
+  /* ⚠️ Phase-7 review fix: `empty-and-broken` needs its own `--bad`-tinted
+   * zone, distinct from `unreachable`'s neutral `--bg2`/`--rule` zone --
+   * the settled decision (updates/shipped/21-empty-states-and-app-shell.md
+   * D1: "broken borrows `--bad`, unreachable stays neutral") was reversed
+   * during implementation by misreading the prototype's default UI state
+   * as its recorded winner. Mirrors `--good`/`--good-bg`/`--good-rule`'s
+   * exact pattern, not `--zone-bg`/`--zone-rule` below (an unrelated,
+   * pre-existing warm/amber token pair already used for Today's Alert
+   * zone and the forms' permanent-field warning banner). */
+  --bad-bg: #fceceb;
+  --bad-rule: #f2c9c6;
+  --zone-bg: #fdf1ef;
+  --zone-rule: #f0d4d0;
+  --chart-fill: rgba(168, 95, 0, 0.13);
+  --shadow: rgba(21, 23, 26, 0.16);
+  /* ⚠️ Text-on-fill pair, solved separately from `--accent`/`--good`
+   * themselves (LVTM-0028 only checked those against the *ground*, not
+   * against text stacked on top of them as a filled button/chip) --
+   * caught by axe-core's `color-contrast` rule against a real filled
+   * control (`WindowPicker`'s selected chip). */
+  --on-accent: #ffffff;
+  --on-good: #ffffff;
+  --on-bad: #ffffff;
+  /* ⚠️ `--accent`/`--good` on white text measure 4.88:1 / 4.93:1 by flat
+   * colour math -- technically AA (4.5:1), but with so little headroom
+   * that real anti-aliased text rendering measured under axe-core
+   * dropped to 4.11:1 (a genuine failure, not a tool quirk: thin
+   * sub-pixel blending at glyph edges eats exactly this kind of margin).
+   * `-strong` is the same hue, deliberately darkened ~15% for any
+   * surface that stacks text on the fill (a button, a selected chip);
+   * `--accent`/`--good` themselves stay untouched everywhere they're
+   * used decoratively (heatmap fills, gauge bars, chart fills) where no
+   * text ever sits on top and this doesn't apply. */
+  --accent-strong: #8e5000;
+  --good-strong: #0f6c4c;
+}
+
+[data-theme='dark'] {
+  --bg: #0a0b0d;
+  --bg2: #121417;
+  --ink: #edeff2;
+  --ink2: #9aa2ac;
+  --ink3: #8a929c;
+  --rule: #23272c;
+  --rule-faint: #191c20;
+  --accent: #f0a833;
+  --track: #1b1e22;
+  --fill: #f0a833;
+  --good: #4cc38a;
+  --good-bg: #142420;
+  --good-rule: #1f3931;
+  --bad: #ff6b6b;
+  --bad-bg: #2a1516;
+  --bad-rule: #4a2224;
+  --zone-bg: #1a1210;
+  --zone-rule: #2e211c;
+  --chart-fill: rgba(240, 168, 51, 0.14);
+  --shadow: rgba(0, 0, 0, 0.5);
+  /* ⚠️ Dark theme's accent/good/bad are deliberately brighter (for
+   * legibility against a near-black ground), which makes them too LIGHT
+   * to host white text at AA (2.03:1 / 2.22:1 for accent/good, both real
+   * axe-core failures found in this phase; `--bad` follows the identical
+   * shape). Dark ink on top of them clears AA easily (8.85:1 / 8.11:1 /
+   * 6.26:1) -- the same "solved against its own ground" principle
+   * LVTM-0028 states, applied one layer deeper. */
+  --on-accent: #15171a;
+  --on-good: #15171a;
+  --on-bad: #15171a;
+  /* Dark ink on the bright dark-theme accent/good already clears AA
+   * with a wide 8+:1 margin, so no darkened `-strong` variant is needed
+   * here -- both equal the base tokens. */
+  --accent-strong: #f0a833;
+  --good-strong: #4cc38a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0a0b0d;
+    --bg2: #121417;
+    --ink: #edeff2;
+    --ink2: #9aa2ac;
+    --ink3: #8a929c;
+    --rule: #23272c;
+    --rule-faint: #191c20;
+    --accent: #f0a833;
+    --track: #1b1e22;
+    --fill: #f0a833;
+    --good: #4cc38a;
+    --good-bg: #142420;
+    --good-rule: #1f3931;
+    --bad: #ff6b6b;
+    --bad-bg: #2a1516;
+    --bad-rule: #4a2224;
+    --zone-bg: #1a1210;
+    --zone-rule: #2e211c;
+    --chart-fill: rgba(240, 168, 51, 0.14);
+    --shadow: rgba(0, 0, 0, 0.5);
+    --on-accent: #15171a;
+    --on-good: #15171a;
+    --on-bad: #15171a;
+    --accent-strong: #f0a833;
+    --good-strong: #4cc38a;
+  }
+}
+
+:root {
+  /* Type */
+  --font-body: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Heatmap / mark geometry (LVTM-0022: 7 cols, width-capped ~236px) */
+  --heatmap-max-width: 236px;
+  --heatmap-cell-gap: 5px;
+
+  /* Row rhythm — 12 D8: gauges are rows, never cards */
+  --row-min-height: 33px;
+  --row-pad-y: 8px;
+  --sec-gap: 22px;
+
+  /* Radii — soft capsule geometry throughout */
+  --radius-pill: 99px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}

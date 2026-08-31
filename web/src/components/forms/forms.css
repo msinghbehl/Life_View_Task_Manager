@@ -1,0 +1,193 @@
+/* Shared field rhythm for every form surface in this directory —
+ * LogEntrySheet, CreateEntityForm, SupersedeSheet, CorrectSheet. One
+ * shared stylesheet so a "form" always reads as the same kind of thing
+ * (Sodium instrument, LVTM-0028), never a bespoke look per screen.
+ *
+ * ⚠️ The base `.field` / `.field label` / `.field input` rules live in
+ * `ui/layout.css` (imported once per page) — this file only adds the
+ * form-specific extensions layout.css doesn't cover, so the two never
+ * define the same selector twice. */
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: var(--accent);
+}
+
+.field--amount input {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.field__hint {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+
+.field__error {
+  font-size: 11.5px;
+  color: var(--bad);
+}
+
+.field-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.field-choice-list label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule-faint);
+  cursor: pointer;
+}
+
+.field-choice-list label:last-child {
+  border-bottom: 0;
+}
+
+.field-choice-list input {
+  width: auto;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.form-actions .btn {
+  flex: 1;
+}
+
+.form-notice {
+  font-size: 12.5px;
+  color: var(--bad);
+  background: var(--zone-bg);
+  border: 1px solid var(--zone-rule);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.form-title {
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0 18px 4px;
+}
+
+.form-sub {
+  font-size: 12.5px;
+  color: var(--ink3);
+  padding: 0 18px 14px;
+}
+
+.form-body {
+  padding: 0 18px 18px;
+  overflow-y: auto;
+}
+
+/* The permanent-after-creation warning banner on CreateEntityForm --
+ * amber, not `--bad`: this is a caution, not a failure (LVTM-0028
+ * reserves `--bad` for breaches and real technical failures). */
+.perm-warning {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--ink2);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.perm-warning strong {
+  color: var(--ink);
+}
+
+/* Supersede vs Correct -- deliberately unequal visual weight
+ * (LVTM-0025 / Button.tsx's own docstring): supersede is the ordinary,
+ * primary-weight default; correct is reached only from the version strip
+ * and rendered quieter every time it appears. */
+.version-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.version-strip__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--rule-faint);
+  font-size: 13px;
+}
+
+.version-strip__row:last-child {
+  border-bottom: 0;
+}
+
+.version-strip__row[data-current='true'] {
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.version-strip__date {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink3);
+  flex: none;
+  width: 9ch;
+}
+
+.version-strip__value {
+  flex: 1;
+  min-width: 0;
+}
+
+.version-strip__correct {
+  flex: none;
+  background: none;
+  border: none;
+  color: var(--ink3);
+  font-size: 11.5px;
+  text-decoration: underline;
+  padding: 2px 4px;
+}
+
+.version-strip__correct:hover {
+  color: var(--accent);
+}
+
+.effective-date-banner {
+  font-size: 12.5px;
+  color: var(--ink2);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.effective-date-banner strong {
+  color: var(--ink);
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}

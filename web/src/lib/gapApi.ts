@@ -1,0 +1,227 @@
+/**
+ * Every call in this file targets a route that does **not** exist in
+ * phase 6's shipped API (`api_routes/`). Ticket 28 (this phase) asks the
+ * UI to be built for these surfaces regardless — creating entities,
+ * logging Entries, superseding/correcting Versions, backfilling,
+ * sweeping and curating Motivation, and reading the coaching-note
+ * archive — so the routes below are a documented, sensibly-named
+ * contract for a future backend phase to implement, not a guess baked
+ * into `core`/`api_routes` (which this phase is not permitted to touch).
+ *
+ * Naming follows the REST style already used by `api_routes/views.py`
+ * and `api_routes/pinning.py` (plural nouns, `PATCH` for partial writes,
+ * a nested `/versions` sub-resource for supersede/correct mirroring the
+ * "version-history strip" vocabulary in CONTEXT.md).
+ *
+ * See this phase's final report for the full list and why each one is a
+ * gap rather than an oversight.
+ */
+import { api } from './apiClient';
+import type { AreaRow } from './types';
+
+/** GET /areas does not exist either — every one of the nine widgets
+ * returns a bare `area_id` with no name. This hook's fallback (below) is
+ * a last-resort, clearly-flagged stopgap, not a claim that Areas are a
+ * fixed enum (LVTM-0003 says the opposite). */
+export const areasApi = {
+  list: () => api.get<AreaRow[]>('/areas'),
+};
+
+/** The seed Areas CONTEXT.md documents as shipping by default. Used only
+ * when GET /areas 404s, so the UI has *a* name to show instead of a bare
+ * id — never asserted as authoritative, and never written back anywhere. */
+export const FALLBACK_SEED_AREAS: AreaRow[] = [
+  { id: 1, name: 'Fitness', pinned: false },
+  { id: 2, name: 'Financial', pinned: false },
+  { id: 3, name: 'Work', pinned: false },
+  { id: 4, name: 'Career', pinned: false },
+  { id: 5, name: 'Personal', pinned: false },
+  { id: 6, name: 'Leisure', pinned: false },
+];
+
+export type EntityKindForCreate = 'habit' | 'goal' | 'task' | 'allowance';
+
+export interface CreateEntityPayload {
+  from_item_id?: number;
+  kind: EntityKindForCreate;
+  name: string;
+  area_id: number;
+  notes?: string;
+  /** Permanent-after-creation fields (CONTEXT.md "Version"/"Archive") —
+   * this form is the only place they are ever set. */
+  direction?: 'cap' | 'floor';
+  schedule_kind?: 'weekday_set' | 'n_per_week';
+  weekdays?: number[];
+  n_per_week?: number;
+  period?: 'day' | 'week' | 'month';
+  amount?: string;
+  unit?: string;
+}
+
+export const entityApi = {
+  create: (payload: CreateEntityPayload) => api.post<{ id: number }>('/entities', payload),
+};
+
+export interface LogEntryPayload {
+  allowance_ids: number[];
+  amount: string;
+  occurred_on: string;
+  note?: string;
+}
+
+export const entryApi = {
+  log: (payload: LogEntryPayload) => api.post<{ id: number }>('/entries', payload),
+};
+
+export interface SupersedePayload {
+  field: 'bound' | 'schedule';
+  value: string;
+}
+
+export interface CorrectPayload {
+  version_id: number;
+  value: string;
+}
+
+export const versionApi = {
+  supersede: (entityKind: 'habit' | 'allowance', entityId: number, payload: SupersedePayload) =>
+    api.post<{ effective_from: string }>(
+      `/${entityKind}s/${entityId}/versions`,
+      payload,
+    ),
+  correct: (entityKind: 'habit' | 'allowance', entityId: number, payload: CorrectPayload) =>
+    api.patch<{ ok: true }>(`/${entityKind}s/${entityId}/versions/${payload.version_id}`, payload),
+  history: (entityKind: 'habit' | 'allowance', entityId: number) =>
+    api.get<{ id: number; effective_from: string; value: string; current: boolean }[]>(
+      `/${entityKind}s/${entityId}/versions`,
+    ),
+};
+
+export interface BackfillPayload {
+  occurred_on: string;
+  note?: string;
+}
+
+export const backfillApi = {
+  habitCompletion: (habitId: number, payload: BackfillPayload) =>
+    api.post<{ id: number }>(`/habits/${habitId}/completions`, payload),
+};
+
+export interface SweepGroup {
+  from_area_id: number;
+  from_area_name: string;
+  to_area_id: number;
+  to_area_name: string;
+  count: number;
+  xp: number;
+  items: { id: number; name: string; xp: number }[];
+}
+
+export interface SweepPreviewResponse {
+  batch_id: string;
+  total_items: number;
+  total_xp: number;
+  groups: SweepGroup[];
+}
+
+export const sweepApi = {
+  preview: (toAreaId: number) =>
+    api.post<SweepPreviewResponse>('/sweep/preview', { to_area_id: toAreaId }),
+  apply: (batchId: string, excludedGroupAreaIds: number[]) =>
+    api.post<{ moved: number; xp: number }>('/sweep/apply', {
+      batch_id: batchId,
+      excluded_from_area_ids: excludedGroupAreaIds,
+    }),
+  undo: (batchId: string) => api.post<{ ok: true }>('/sweep/undo', { batch_id: batchId }),
+};
+
+export interface MotivationItem {
+  id: number;
+  kind: 'quote' | 'clip';
+  clip_type?: 'video' | 'voice' | 'photo';
+  text?: string;
+  caption?: string;
+  tags: string[];
+  shown_count: number;
+  last_shown_on: string | null;
+  telegram_message_link?: string;
+  retired: boolean;
+}
+
+export const motivationApi = {
+  list: () => api.get<MotivationItem[]>('/motivation'),
+  retire: (id: number) => api.patch<{ ok: true }>(`/motivation/${id}`, { retired: true }),
+  edit: (id: number, patch: Partial<Pick<MotivationItem, 'text' | 'caption' | 'tags'>>) =>
+    api.patch<{ ok: true }>(`/motivation/${id}`, patch),
+};
+
+/** `Unclassified` (CONTEXT.md's own term — raw captured text held after
+ * classification failed twice) has **no `core`/`api_routes` module at
+ * all** yet, unlike `Unsorted` (`core.items.count_unsorted_items`, wired
+ * to `QueueCount`). The Alert zone (LVTM-0021) and `/inbox` both need it
+ * regardless, so it is modelled here against a documented, not-yet-real
+ * route rather than left out. */
+export interface UnclassifiedRow {
+  id: number;
+  raw_text: string;
+  captured_at: string;
+}
+
+export const unclassifiedApi = {
+  list: () => api.get<UnclassifiedRow[]>('/unclassified'),
+  retry: (id: number) => api.post<{ ok: true }>(`/unclassified/${id}/retry`),
+};
+
+/**
+ * `GoalStatus` in `core/goals.py` is only `active | achieved | missed` —
+ * there is no `overdue` value, and slip-count/days-overdue (needed for
+ * the Alert zone's "slips-exhausted-first, then longest-overdue" order,
+ * LVTM-0021) are not fields any of the nine widgets return. Modelled
+ * here as its own documented gap rather than mis-deriving "overdue" from
+ * `GoalProgress`'s `status` field, which cannot represent it.
+ */
+export interface OverdueGoalRow {
+  goal_id: number;
+  name: string;
+  area_id: number;
+  days_overdue: number;
+  slips_exhausted: boolean;
+}
+
+export const overdueGoalsApi = {
+  list: () => api.get<OverdueGoalRow[]>('/goals/overdue'),
+};
+
+export interface CoachingNote {
+  id: number;
+  period_key: string;
+  body: string;
+  created_at: string;
+  current: boolean;
+}
+
+export const coachingApi = {
+  archive: () => api.get<CoachingNote[]>('/coaching-notes'),
+};
+
+/**
+ * Growth's "Lost / Forgone side by side" row (ticket 28 story 13) needs
+ * two windowed totals neither of the nine phase-6 widgets returns —
+ * `RemainingGauge`/`StreakPanel`/`GoalProgress` describe current state,
+ * not a windowed economic summary, and none of the nine separates a
+ * **Lost** figure (LVTM-0014's realized loss from destroyed accumulated
+ * state) from a **Forgone** one (LVTM-0013's pre-commitment counterfactual).
+ * Modelled here as a read-side gap alongside the others already in this
+ * file, distinct from the write-mutation gaps `apiClient.ts` documents.
+ */
+export interface LostForgoneSummary {
+  since: string;
+  until: string;
+  lost_xp: number;
+  forgone_xp: number;
+}
+
+export const economyApi = {
+  lostForgone: (since: string, until: string) =>
+    api.get<LostForgoneSummary>(`/economy/lost-forgone?since=${since}&until=${until}`),
+};

@@ -1,0 +1,218 @@
+import type { Page } from '@playwright/test';
+
+/**
+ * Playwright's own `page.route` interception stands in for the real API
+ * (phase 6's nine widgets, plus this phase's documented `NOT_YET_ON_SERVER`
+ * gap routes) -- chosen over `msw` for these full-page E2E specs because
+ * route interception works at the browser network layer regardless of
+ * Vite's dev-server proxy, with no service-worker-in-the-page wiring of
+ * its own to keep in sync with `src/sw.ts`. `msw` stays installed and
+ * available for a future component-level test seam.
+ */
+
+const empty = (message: string) => ({
+  items: [],
+  empty: { reason: 'empty-and-correct' as const, message },
+});
+
+export const AREAS = [
+  { id: 1, name: 'Fitness', pinned: true },
+  { id: 2, name: 'Financial', pinned: false },
+  { id: 3, name: 'Work', pinned: false },
+];
+
+export interface MockScenario {
+  gauges?: unknown;
+  habitsToday?: unknown;
+  habits30d?: unknown;
+  allowances30d?: unknown;
+  dueToday?: unknown;
+  openLoops?: unknown;
+  unsorted?: unknown;
+  queueCount?: unknown;
+  unclassified?: unknown[];
+  overdueGoals?: unknown[];
+  goalProgress?: unknown;
+  measureChart?: unknown;
+  heatmap?: unknown;
+  areaShare?: unknown;
+  progressionBadge?: unknown;
+  lostForgone?: unknown;
+  coachingNotes?: unknown[];
+  areas?: unknown[];
+}
+
+const DEFAULT_GAUGE_ITEM = {
+  allowance_id: 1,
+  name: 'Discretionary',
+  area_id: 2,
+  direction: 'cap',
+  period: 'week',
+  unit: 'USD',
+  remaining: 4200,
+  pace: { numerator: 3, denominator: 7 },
+  breached: false,
+  pinned: false,
+};
+
+const DEFAULT_HEATMAP_DAYS = Array.from({ length: 28 }, (_, i) => ({
+  date: `2026-08-${String((i % 28) + 1).padStart(2, '0')}`,
+  state: (['none', 'miss', 'part', 'met', 'shield', 'pause'] as const)[i % 6],
+}));
+
+/** Installs a full set of route mocks for one page-load scenario. Call
+ * before `page.goto`. Every field defaults to a populated, "good day"
+ * shape; pass `{}` overrides per test for empty/alert-zone/day-one
+ * variants. */
+export async function mockApi(page: Page, scenario: MockScenario = {}) {
+  await page.route('**/health', (route) => route.fulfill({ json: { status: 'ok' } }));
+
+  // ⚠️ `**/areas` also matches the browser's own top-level navigation to
+  // the app's `/areas` route (AreasHub) -- Playwright's `page.route`
+  // intercepts document navigations too, not just `fetch`/XHR, so an
+  // unguarded glob here would hijack `page.goto('/areas')` itself and
+  // render the mocked JSON as the whole document instead of the SPA.
+  // Only fulfill the real `GET /areas` data call.
+  await page.route('**/areas', (route) => {
+    const type = route.request().resourceType();
+    if (type !== 'fetch' && type !== 'xhr') return route.continue();
+    return route.fulfill({ json: scenario.areas ?? AREAS });
+  });
+
+  await page.route('**/widgets/remaining-gauge*', (route) =>
+    route.fulfill({
+      json: scenario.gauges ?? { items: [DEFAULT_GAUGE_ITEM], empty: null },
+    }),
+  );
+
+  await page.route('**/widgets/streak-panel*entity_kind=habit*window=today*', (route) =>
+    route.fulfill({
+      json: scenario.habitsToday ?? {
+        items: [
+          { entity_kind: 'habit', entity_id: 1, name: 'Gym', area_id: 1, pinned: false, breached: false, current_streak: 12, shields_held: 1 },
+        ],
+        empty: null,
+      },
+    }),
+  );
+
+  await page.route('**/widgets/streak-panel*entity_kind=habit*window=30d*', (route) =>
+    route.fulfill({
+      json: scenario.habits30d ?? {
+        items: [
+          {
+            entity_kind: 'habit',
+            entity_id: 1,
+            name: 'Gym',
+            area_id: 1,
+            pinned: false,
+            breached: false,
+            current_streak: 12,
+            shields_held: 1,
+            period_outcomes: ['met', 'met', 'shielded', 'met', 'failed', 'met'],
+          },
+        ],
+        empty: null,
+      },
+    }),
+  );
+
+  await page.route('**/widgets/streak-panel*entity_kind=allowance*', (route) =>
+    route.fulfill({ json: scenario.allowances30d ?? empty('No Allowances tracked yet.') }),
+  );
+
+  await page.route('**/widgets/filtered-list*window=today*', (route) =>
+    route.fulfill({
+      json: scenario.dueToday ?? {
+        items: [{ id: 1, kind: 'task', body: 'Submit expense report', area_id: 3, status: 'open', due_date: '2026-08-31', created_at: '2026-08-01' }],
+        empty: null,
+      },
+    }),
+  );
+
+  await page.route('**/widgets/filtered-list*window=dateless*', (route) =>
+    route.fulfill({ json: scenario.openLoops ?? empty('No open loops.') }),
+  );
+
+  await page.route('**/widgets/filtered-list*status=unsorted*', (route) =>
+    route.fulfill({ json: scenario.unsorted ?? empty('Nothing unsorted.') }),
+  );
+
+  await page.route('**/widgets/queue-count*', (route) =>
+    route.fulfill({ json: scenario.queueCount ?? { count: 0, empty: { reason: 'empty-and-complete', message: 'Nothing unsorted.' } } }),
+  );
+
+  await page.route('**/unclassified*', (route) => route.fulfill({ json: scenario.unclassified ?? [] }));
+  await page.route('**/goals/overdue*', (route) => route.fulfill({ json: scenario.overdueGoals ?? [] }));
+
+  await page.route('**/widgets/goal-progress*', (route) =>
+    route.fulfill({ json: scenario.goalProgress ?? empty('No Goals in this Area yet.') }),
+  );
+  await page.route('**/widgets/measure-chart*', (route) =>
+    route.fulfill({ json: scenario.measureChart ?? empty('Nothing measured here yet.') }),
+  );
+  await page.route('**/widgets/heatmap*', (route) =>
+    route.fulfill({ json: scenario.heatmap ?? { items: DEFAULT_HEATMAP_DAYS, empty: null } }),
+  );
+  await page.route('**/widgets/area-share*', (route) =>
+    route.fulfill({
+      json: scenario.areaShare ?? { applicable: true, area_id: 1, share: { numerator: 340, denominator: 1200 }, top_rival_area_id: 2, top_rival_share: { numerator: 500, denominator: 1200 } },
+    }),
+  );
+  await page.route('**/widgets/progression-badge*', (route) =>
+    route.fulfill({ json: scenario.progressionBadge ?? { level: 7, xp_high_water: 4210 } }),
+  );
+  await page.route('**/economy/lost-forgone*', (route) =>
+    route.fulfill({ json: scenario.lostForgone ?? { since: '2026-08-01', until: '2026-08-31', lost_xp: 15, forgone_xp: 60 } }),
+  );
+  await page.route('**/coaching-notes*', (route) => route.fulfill({ json: scenario.coachingNotes ?? [] }));
+
+  // Every write route this phase documents as NOT_YET_ON_SERVER --
+  // fulfilled here so the UI's own "couldn't save" path is never
+  // exercised by accident in an unrelated test.
+  await page.route('**/entities', (route) => route.fulfill({ json: { id: 999 } }));
+  await page.route('**/entries', (route) => route.fulfill({ json: { id: 999 } }));
+  await page.route('**/*/versions', (route) =>
+    route.fulfill({ json: route.request().method() === 'GET' ? [] : { effective_from: '2026-09-01' } }),
+  );
+  await page.route('**/sweep/preview', (route) =>
+    route.fulfill({
+      json: {
+        batch_id: 'batch-1',
+        total_items: 6,
+        total_xp: 42,
+        groups: [
+          { from_area_id: 3, from_area_name: 'Work', to_area_id: 1, to_area_name: 'Fitness', count: 4, xp: 30, items: [{ id: 1, name: 'Morning run', xp: 8 }] },
+          { from_area_id: 2, from_area_name: 'Financial', to_area_id: 1, to_area_name: 'Fitness', count: 2, xp: 12, items: [{ id: 2, name: 'Gym membership', xp: 12 }] },
+        ],
+      },
+    }),
+  );
+  await page.route('**/sweep/apply', (route) => route.fulfill({ json: { moved: 6, xp: 42 } }));
+  // ⚠️ Same navigation-hijack hazard as `**/areas` above: the app's own
+  // `/curate/motivation` route ends in "/motivation" too.
+  await page.route('**/motivation', (route) => {
+    const type = route.request().resourceType();
+    if (type !== 'fetch' && type !== 'xhr') return route.continue();
+    return route.fulfill({
+      json: [
+        { id: 1, kind: 'quote', text: 'Discipline is choosing what you want most.', tags: ['grit'], shown_count: 4, last_shown_on: '2026-08-20', retired: false },
+        { id: 2, kind: 'clip', clip_type: 'video', tags: ['pep-talk'], shown_count: 1, last_shown_on: null, retired: false, telegram_message_link: 'https://t.me/c/1/1' },
+      ],
+    });
+  });
+}
+
+export async function setTheme(page: Page, theme: 'light' | 'dark') {
+  await page.evaluate((t) => {
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('lvtm-theme', t);
+  }, theme);
+}
+
+export const BREAKPOINTS = [
+  { name: '320', width: 320, height: 720 },
+  { name: '768', width: 768, height: 1024 },
+  { name: '1024', width: 1024, height: 800 },
+  { name: '1440', width: 1440, height: 900 },
+];
