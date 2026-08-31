@@ -4,6 +4,13 @@ marks the ADRs explicitly carve out (LVTM-0027).
 
 This is the ticket's own named highest-risk mistake, made a real,
 schema-inspecting test rather than a promise in a docstring.
+
+Extended in ticket 25 (phase 4) with Goal's own named-highest-risk
+mistake: a `current_value` column was the last stored derived number in
+the whole schema (LVTM-0011), and the fix is only real if nothing this
+phase adds regresses it -- plus `slip_count` (a trivial `COUNT(*)` fold
+over `goal_extension`) and `stalled`/`is_overdue` (both derived reads),
+which would be the same bug wearing three different names.
 """
 from __future__ import annotations
 
@@ -22,6 +29,13 @@ _FORBIDDEN_SUBSTRINGS = [
     "remaining",
     "running_total",
     "xp_total",
+    # Ticket 25 (phase 4) additions -- Goal's own derived figures.
+    "current_value",
+    "slip_count",
+    "is_stalled",
+    "stalled",
+    "is_overdue",
+    "days_overdue",
 ]
 
 # The only column anywhere in the schema allowed to be named
@@ -67,3 +81,37 @@ def test_habit_and_allowance_each_have_exactly_one_best_streak_column(
     for table in _ALLOWED_BEST_STREAK_TABLES:
         columns = [row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()]
         assert columns.count("best_streak") == 1
+
+
+def test_goal_table_has_no_current_value_column(conn: sqlite3.Connection):
+    """LVTM-0011's whole point, pinned directly: `current_value` was the
+    last stored derived number in the schema, and the fix is
+    `core.goal_readings.current_value` folding `goal_reading` on every
+    read instead of a column on `goal`."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(goal)").fetchall()}
+    assert "current_value" not in columns
+    assert "start_value" in columns  # setup, not derived (LVTM-0011)
+    assert "target_value" in columns  # setup, not derived (LVTM-0011)
+
+
+def test_goal_extension_table_has_no_slip_count_column(conn: sqlite3.Connection):
+    """`slip_count` is a `COUNT(*)` fold over `goal_extension`
+    (`core.goal_extensions.slip_count`), never a column anywhere --
+    including on `goal_extension` itself, which would be a counter
+    counting its own row count."""
+    goal_columns = {row["name"] for row in conn.execute("PRAGMA table_info(goal)").fetchall()}
+    extension_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(goal_extension)").fetchall()
+    }
+    assert "slip_count" not in goal_columns
+    assert "slip_count" not in extension_columns
+
+
+def test_goal_table_has_no_stalled_or_overdue_column(conn: sqlite3.Connection):
+    """`Stalled` (`core.goal_reviews.is_stalled`) and `Overdue`
+    (`core.goal_extensions.is_overdue`) are both derived reads, folded
+    fresh from `target_date`/`goal_review` on every call -- never a
+    cached flag on `goal`."""
+    columns = {row["name"].lower() for row in conn.execute("PRAGMA table_info(goal)").fetchall()}
+    for forbidden in ("stalled", "is_stalled", "overdue", "is_overdue"):
+        assert forbidden not in columns
