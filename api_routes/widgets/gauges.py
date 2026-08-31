@@ -1,0 +1,218 @@
+"""`RemainingGauge` and `StreakPanel` (ticket 27).
+
+Both ask their scope for *every* live, currently-due Allowance (and, for
+`StreakPanel`, every live Habit too) rather than being told a specific id
+up front -- "every Allowance in this Area", per the ticket's own words --
+which is what makes the Area #7 test meaningful: a brand-new Area with no
+Allowances/Habits yet returns a real, empty-but-correct list, never a 404
+for "which one did you mean."
+
+⚠️ **`StreakPanel` is one endpoint for both Habits and Allowances**
+(`entity_kind` query param) -- both fold over `core.period_outcomes`-shaped
+sequences, so one response shape serves either, matching ticket 27's
+explicit instruction not to build two near-identical widgets.
+
+⚠️ **A widget never multiplies for a time horizon** (LVTM-0018): the
+identical Allowance is reachable as a `RemainingGauge` (always "as of
+today" -- a live gauge has no other window that means anything) and,
+separately, as a `StreakPanel` at `window=today` (a compact current-state
+snapshot: current streak, shields, best streak) or `window=30d` (the last
+up to 30 *folded periods*, not a literal 30-calendar-day slice -- an
+Allowance's periods may be daily, weekly or monthly, so "30 periods" is
+the one definition that means the same thing regardless of period length;
+this is a deliberate, documented simplification, not a literal calendar
+window). Both windows read the identical fold; nothing here is a second
+widget type.
+
+Goal absorption (LVTM-0019, per-surface via `api.goal_absorption`):
+an Allowance/Habit linked to a Goal tagged with one of this scope's Areas
+is excluded from these standalone lists and rendered instead inside that
+Goal's `GoalProgress` block -- but only when `scope.all_areas` is
+`False` (an area-scoped surface). An all-Areas request (`Today`) renders
+no Goal block anywhere, so nothing is ever excluded there.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+from fractions import Fraction
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from api_routes.deps import get_conn, get_today
+from api_routes.empty_state import (
+    EmptyReason,
+    broken_view_state,
+    empty_state,
+    list_envelope,
+)
+from api_routes.goal_absorption import absorbed_entity_ids
+from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
+from core.allowance_log import best_streak as allowance_best_streak
+from core.allowance_log import check_breach
+from core.allowance_log import current_streak as allowance_current_streak
+from core.allowance_log import pace as allowance_pace
+from core.allowance_log import period_outcomes_for as allowance_period_outcomes_for
+from core.allowance_log import remaining as allowance_remaining
+from core.allowance_log import shields_held as allowance_shields_held
+from core.habit_log import best_streak as habit_best_streak
+from core.habit_log import current_streak as habit_current_streak
+from core.habit_log import period_outcomes_for as habit_period_outcomes_for
+from core.habit_log import shields_held as habit_shields_held
+from core.period_outcomes import fold_period_outcomes
+from core.views import Scope
+
+router = APIRouter(prefix="/widgets", tags=["widgets"])
+
+_VALID_WINDOWS = {"today", "30d"}
+
+
+def _fraction_to_json(value: Fraction | None) -> dict[str, int] | None:
+    if value is None:
+        return None
+    return {"numerator": value.numerator, "denominator": value.denominator}
+
+
+def _live_rows_in_scope(conn: sqlite3.Connection, table: str, scope: Scope) -> list[sqlite3.Row]:
+    if scope.all_areas:
+        return conn.execute(f"SELECT * FROM {table} WHERE deleted_at IS NULL").fetchall()
+    placeholders = ",".join("?" for _ in scope.area_ids)
+    return conn.execute(
+        f"SELECT * FROM {table} WHERE deleted_at IS NULL AND area_id IN ({placeholders})",
+        tuple(scope.area_ids),
+    ).fetchall()
+
+
+def _resolve_or_broken(
+    conn: sqlite3.Connection, params: ScopeParams
+) -> tuple[Scope | None, dict[str, Any] | None]:
+    try:
+        return resolve_scope(conn, params), None
+    except BrokenViewError as exc:
+        return None, list_envelope([], broken_view_state(str(exc)))
+    except ScopeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/remaining-gauge")
+def remaining_gauge(
+    area_id: list[int] | None = Query(default=None),
+    all_areas: bool = Query(default=False),
+    view_id: int | None = Query(default=None),
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> dict[str, object]:
+    scope, broken = _resolve_or_broken(conn, ScopeParams(area_id, all_areas, view_id))
+    if broken is not None:
+        return broken
+    assert scope is not None
+
+    absorbed = absorbed_entity_ids(conn, scope)
+    rows = [
+        r
+        for r in _live_rows_in_scope(conn, "allowance", scope)
+        if r["id"] not in absorbed.allowance_ids
+        and (r["archived_from"] is None or r["archived_from"] > today.isoformat())
+    ]
+
+    items = []
+    for row in rows:
+        breached = check_breach(conn, row["id"], today)
+        remaining_amount = allowance_remaining(conn, row["id"], today)
+        items.append(
+            {
+                "allowance_id": row["id"],
+                "name": row["name"],
+                "area_id": row["area_id"],
+                "direction": row["direction"],
+                "period": row["period"],
+                "unit": row["unit"],
+                "remaining": remaining_amount,
+                "pace": _fraction_to_json(allowance_pace(conn, row["id"], today)),
+                "breached": breached,
+                "pinned": bool(row["pinned"]),
+            }
+        )
+
+    items.sort(key=lambda entry: (not entry["pinned"], not entry["breached"], entry["remaining"]))
+
+    if items:
+        return list_envelope(items, None)
+    # Allowances are configuration, not a queue -- a fresh Area with none
+    # yet is neutral, never framed as a "win".
+    return list_envelope(
+        [], empty_state(EmptyReason.EMPTY_AND_CORRECT, "No Allowances in this scope yet.")
+    )
+
+
+@router.get("/streak-panel")
+def streak_panel(
+    entity_kind: str = Query(...),
+    window: str = Query(default="today"),
+    area_id: list[int] | None = Query(default=None),
+    all_areas: bool = Query(default=False),
+    view_id: int | None = Query(default=None),
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> dict[str, object]:
+    if entity_kind not in {"habit", "allowance"}:
+        raise HTTPException(status_code=400, detail=f"unknown entity_kind {entity_kind!r}")
+    if window not in _VALID_WINDOWS:
+        raise HTTPException(status_code=400, detail=f"unknown window {window!r}")
+
+    scope, broken = _resolve_or_broken(conn, ScopeParams(area_id, all_areas, view_id))
+    if broken is not None:
+        return broken
+    assert scope is not None
+
+    absorbed = absorbed_entity_ids(conn, scope)
+    if entity_kind == "habit":
+        excluded = absorbed.habit_ids
+        rows = [r for r in _live_rows_in_scope(conn, "habit", scope) if r["id"] not in excluded]
+    else:
+        excluded = absorbed.allowance_ids
+        rows = [r for r in _live_rows_in_scope(conn, "allowance", scope) if r["id"] not in excluded]
+
+    items = []
+    for row in rows:
+        entity_id = row["id"]
+        breached = False if entity_kind == "habit" else check_breach(conn, entity_id, today)
+        entry: dict[str, object] = {
+            "entity_kind": entity_kind,
+            "entity_id": entity_id,
+            "name": row["name"],
+            "area_id": row["area_id"],
+            "pinned": bool(row["pinned"]),
+            "breached": breached,
+        }
+        if window == "today":
+            if entity_kind == "habit":
+                entry["current_streak"] = habit_current_streak(conn, entity_id, today)
+                entry["shields_held"] = habit_shields_held(conn, entity_id, today)
+                entry["best_streak"] = habit_best_streak(conn, entity_id, today)
+            else:
+                entry["current_streak"] = allowance_current_streak(conn, entity_id, today)
+                entry["shields_held"] = allowance_shields_held(conn, entity_id, today)
+                entry["best_streak"] = allowance_best_streak(conn, entity_id, today)
+        else:  # "30d" -- last up to 30 folded periods, see module docstring
+            raw = (
+                habit_period_outcomes_for(conn, entity_id, today)
+                if entity_kind == "habit"
+                else allowance_period_outcomes_for(conn, entity_id, today)
+            )
+            fold = fold_period_outcomes(raw)
+            entry["period_outcomes"] = [o.value for o in fold.outcomes[-30:]]
+        items.append(entry)
+
+    items.sort(key=lambda e: (not e["pinned"], not e["breached"], e["entity_id"]))
+
+    if items:
+        return list_envelope(items, None)
+    return list_envelope(
+        [],
+        empty_state(
+            EmptyReason.EMPTY_AND_CORRECT,
+            f"No {entity_kind.capitalize()}s in this scope yet.",
+        ),
+    )

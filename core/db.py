@@ -22,11 +22,22 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
     column name. Safe to call for a brand-new file, and safe to call
     repeatedly — every pragma here is set per-connection, not just once
     per database file.
+
+    ⚠️ Phase 6 addition, additive only: `busy_timeout` set explicitly
+    rather than left at sqlite3's implicit ~5s default. `bot.py` is a
+    single-threaded long-poll loop with one writer, so this never
+    mattered before; the HTTP API (phase 6) makes genuine concurrent
+    writers routine (two tabs, a page firing several requests at once),
+    and a bare `sqlite3.OperationalError: database is locked` surfacing
+    past 5s of contention with no handling is a real, reproduced failure
+    mode there. 10s gives real HTTP requests headroom without hanging
+    indefinitely.
     """
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 10000")
     return conn
 
 
