@@ -1,0 +1,232 @@
+"""Allowance entity row and bound Version (ticket 24; CONTEXT.md
+"Allowance"). The Entry log lives in `core.entries`, and Pauses and the
+read-side folds (`Remaining`, `Pace`, `Breach`, streak/shield) live in
+`core.allowance_log` -- both split out purely to keep each file under
+this project's ~300-line convention. Import `create_entry`/`void_entry`
+from `core.entries` directly.
+
+Nothing here stores `Remaining`, `Pace`, a streak or a shield count
+(LVTM-0006). The single stored exception, `allowance.best_streak`
+(LVTM-0027), is moved from `core.allowance_log`, not from this module --
+`correct_bound` below delegates to it because a bound Correction re-folds
+history exactly the way an Entry write does.
+
+⚠️ No wall-clock calls anywhere in this module -- every function that
+needs "today" takes it as an explicit `today` parameter.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+from enum import Enum
+
+from core.areas import validate_area_id
+from core.units import Unit
+from core.versions import next_day_boundary
+
+
+class Direction(Enum):
+    """Fixed at creation, never editable (LVTM-0024) -- Cap<->Floor
+    changes what a period *is*."""
+
+    CAP = "cap"
+    FLOOR = "floor"
+
+
+class AllowancePeriod(Enum):
+    """Fixed at creation, never editable, for the same reason as
+    Direction."""
+
+    DAY = "day"
+    WEEK = "week"
+    MONTH = "month"
+
+
+ARCHIVE_HINT = "archive this Allowance and create a new one instead"
+
+
+# ---------------------------------------------------------------------------
+# Allowance row
+# ---------------------------------------------------------------------------
+
+
+def get_allowance(conn: sqlite3.Connection, allowance_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM allowance WHERE id = ?", (allowance_id,)).fetchone()
+
+
+def get_allowance_or_raise(conn: sqlite3.Connection, allowance_id: int) -> sqlite3.Row:
+    row = get_allowance(conn, allowance_id)
+    if row is None:
+        raise ValueError(f"Allowance id={allowance_id} does not exist")
+    return row
+
+
+def get_live_allowance_or_raise(conn: sqlite3.Connection, allowance_id: int) -> sqlite3.Row:
+    """Like `get_allowance_or_raise`, but additionally rejects a
+    soft-deleted Allowance -- for **write** paths only (`create_entry`,
+    `supersede_bound`, `core.allowance_log.add_pause`). Read paths must
+    keep returning a soft-deleted row (LVTM-0002), so this check is
+    deliberately not folded into `get_allowance_or_raise` itself, which
+    read paths also call."""
+    row = get_allowance_or_raise(conn, allowance_id)
+    if row["deleted_at"] is not None:
+        raise ValueError(f"allowance {allowance_id} is soft-deleted -- cannot write against it")
+    return row
+
+
+def create_allowance(
+    conn: sqlite3.Connection,
+    area_id: int,
+    name: str,
+    direction: Direction,
+    period: AllowancePeriod,
+    unit: Unit,
+    bound_amount: int,
+    start_date: date,
+) -> int:
+    """Create an Allowance and its first bound Version, effective from
+    `start_date` itself -- an establishment, not a Supersede."""
+    name = name.strip()
+    if not name:
+        raise ValueError("Allowance name must not be empty")
+    if isinstance(bound_amount, bool) or not isinstance(bound_amount, int):
+        raise TypeError(f"bound_amount must be int, got {type(bound_amount).__name__}")
+    validate_area_id(conn, area_id)
+
+    cursor = conn.execute(
+        "INSERT INTO allowance (area_id, name, direction, period, unit, best_streak) "
+        "VALUES (?, ?, ?, ?, ?, 0)",
+        (area_id, name, direction.value, period.value, unit.value),
+    )
+    allowance_id = cursor.lastrowid
+    if allowance_id is None:
+        raise RuntimeError("INSERT into allowance did not produce a row id")
+
+    conn.execute(
+        "INSERT INTO allowance_bound_version (allowance_id, amount, effective_from) "
+        "VALUES (?, ?, ?)",
+        (allowance_id, bound_amount, start_date.isoformat()),
+    )
+    conn.commit()
+    return allowance_id
+
+
+def archive_allowance(conn: sqlite3.Connection, allowance_id: int, archived_from: date) -> None:
+    """Set `archived_from` (CONTEXT.md "Archive") -- stops being due
+    from that date, stays due before it. Also the escape hatch every
+    refused edit below points to."""
+    get_allowance_or_raise(conn, allowance_id)
+    conn.execute(
+        "UPDATE allowance SET archived_from = ? WHERE id = ?",
+        (archived_from.isoformat(), allowance_id),
+    )
+    conn.commit()
+
+
+def delete_allowance(conn: sqlite3.Connection, allowance_id: int) -> None:
+    """Soft-delete (LVTM-0002) -- distinct from `archive_allowance`:
+    archiving is a domain event with a date; deleting removes the row
+    from view entirely, mirroring `core.items.delete_item`."""
+    row = get_allowance_or_raise(conn, allowance_id)
+    if row["deleted_at"] is not None:
+        raise ValueError(f"allowance {allowance_id} is already deleted")
+    conn.execute(
+        "UPDATE allowance SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+        (allowance_id,),
+    )
+    conn.commit()
+
+
+def change_direction(conn: sqlite3.Connection, allowance_id: int, new_direction: Direction) -> None:
+    """Always refused (LVTM-0024) -- direction is fixed at creation.
+    Exists as an explicit, discoverable function (rather than simply
+    having no such function at all) so the refusal is a clear,
+    documented error rather than an `AttributeError` a caller has to
+    puzzle out."""
+    get_allowance_or_raise(conn, allowance_id)
+    raise ValueError(
+        f"Allowance direction cannot be changed (Cap <-> Floor) -- {ARCHIVE_HINT}"
+    )
+
+
+def change_period(conn: sqlite3.Connection, allowance_id: int, new_period: AllowancePeriod) -> None:
+    """Always refused (LVTM-0024) -- period is fixed at creation. See
+    `change_direction`'s docstring for why this exists as a function
+    rather than an absence."""
+    get_allowance_or_raise(conn, allowance_id)
+    raise ValueError(
+        f"Allowance period cannot be changed (day <-> week <-> month) -- {ARCHIVE_HINT}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Bound Version: Supersede and Correction
+# ---------------------------------------------------------------------------
+
+
+def bound_versions_for(conn: sqlite3.Connection, allowance_id: int) -> list[sqlite3.Row]:
+    """Every bound Version for this Allowance, oldest first. Public
+    because `core.allowance_log`'s `period_outcomes_for` and `remaining`
+    both read it."""
+    rows = conn.execute(
+        "SELECT * FROM allowance_bound_version WHERE allowance_id = ? "
+        "ORDER BY effective_from, id",
+        (allowance_id,),
+    ).fetchall()
+    if not rows:
+        raise ValueError(f"allowance {allowance_id} has no bound version")
+    return rows
+
+
+def supersede_bound(conn: sqlite3.Connection, allowance_id: int, new_amount: int, today: date) -> None:
+    """Append a new bound Version -- the ordinary edit (LVTM-0025).
+    Lands at the next *day* boundary, never today: tightening a Cap at
+    3pm must not fire a Breach for what was already consumed under the
+    old bound (LVTM-0024)."""
+    get_live_allowance_or_raise(conn, allowance_id)
+    if isinstance(new_amount, bool) or not isinstance(new_amount, int):
+        raise TypeError(f"new_amount must be int, got {type(new_amount).__name__}")
+    effective_from = next_day_boundary(today)
+    conn.execute(
+        "INSERT INTO allowance_bound_version (allowance_id, amount, effective_from) "
+        "VALUES (?, ?, ?)",
+        (allowance_id, new_amount, effective_from.isoformat()),
+    )
+    conn.commit()
+
+
+def correct_bound(
+    conn: sqlite3.Connection, allowance_id: int, version_id: int, new_amount: int, today: date
+) -> None:
+    """Edit a bound Version **in place** -- the Allowance's Correction
+    (LVTM-0025): asserting the recorded bound was never true. History
+    re-folds and `best_streak` may FALL."""
+    # Imported here, not at module scope, to avoid a cross-module import
+    # cycle: core.allowance_log imports this module for bound lookups.
+    from core.allowance_log import _apply_correction_best_streak
+
+    if isinstance(new_amount, bool) or not isinstance(new_amount, int):
+        raise TypeError(f"new_amount must be int, got {type(new_amount).__name__}")
+    version = conn.execute(
+        "SELECT id FROM allowance_bound_version WHERE id = ? AND allowance_id = ?",
+        (version_id, allowance_id),
+    ).fetchone()
+    if version is None:
+        raise ValueError(f"bound version id={version_id} not found for allowance {allowance_id}")
+
+    conn.execute(
+        "UPDATE allowance_bound_version SET amount = ? WHERE id = ?",
+        (new_amount, version_id),
+    )
+    conn.commit()
+    _apply_correction_best_streak(conn, allowance_id, today)
+
+
+# ---------------------------------------------------------------------------
+# Entry -- append-only, voidable, many-to-many with Allowances. The
+# functions themselves live in `core.entries`, not here: this module
+# cannot re-export them without creating a real circular import
+# (`core.entries` needs `get_live_allowance_or_raise` from *this*
+# module), so callers must import `create_entry`/`void_entry` from
+# `core.entries` directly.
+# ---------------------------------------------------------------------------

@@ -1,0 +1,312 @@
+"""Allowance Pauses and the read-side folds: `Remaining`, `Pace`,
+`Breach`, streak/shields (ticket 24).
+
+Split out of `core.allowances` purely to keep each file under this
+project's ~300-line convention. Nothing here stores `Remaining`, `Pace`,
+a streak or a shield count (LVTM-0006); every read folds over the Entry
+log, the bound Versions and the pause intervals fresh. The single stored
+exception, `allowance.best_streak` (LVTM-0027), is moved only by
+`_advance_best_streak` (ordinary progress and Backfill: `max(stored,
+fold)`, held-never-lowered) and `_apply_correction_best_streak` (a pure
+re-fold, may fall -- called from `core.allowances.correct_bound`,
+LVTM-0025).
+
+⚠️ No wall-clock calls anywhere in this module -- every function that
+needs "today" takes it as an explicit `today`/`as_of_date` parameter.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date, timedelta
+from fractions import Fraction
+
+from core.allowances import (
+    AllowancePeriod,
+    Direction,
+    bound_versions_for,
+    get_allowance_or_raise,
+    get_live_allowance_or_raise,
+)
+from core.period_outcomes import RawOutcome, fold_period_outcomes
+from core.periods import (
+    Period,
+    calendar_day_period,
+    calendar_month_period,
+    calendar_week_period,
+)
+from core.versions import any_pause_covers, blended_value_for_period
+
+# ---------------------------------------------------------------------------
+# Pauses
+# ---------------------------------------------------------------------------
+
+
+def add_pause(
+    conn: sqlite3.Connection,
+    allowance_id: int,
+    paused_from: date,
+    paused_until: date | None,
+    today: date,
+) -> int:
+    """Append a Pause interval -- never a column, so a second holiday
+    never erases the first. `paused_until is None` pauses indefinitely."""
+    get_live_allowance_or_raise(conn, allowance_id)
+    if paused_until is not None and paused_until < paused_from:
+        raise ValueError("paused_until must not precede paused_from")
+
+    cursor = conn.execute(
+        "INSERT INTO allowance_pause (allowance_id, paused_from, paused_until) "
+        "VALUES (?, ?, ?)",
+        (allowance_id, paused_from.isoformat(), paused_until.isoformat() if paused_until else None),
+    )
+    pause_id = cursor.lastrowid
+    if pause_id is None:
+        raise RuntimeError("INSERT into allowance_pause did not produce a row id")
+    conn.commit()
+
+    _advance_best_streak(conn, allowance_id, today)
+    return pause_id
+
+
+def void_pause(conn: sqlite3.Connection, allowance_id: int, pause_id: int, today: date) -> None:
+    """Void a Pause interval -- never hard-deleted.
+
+    Routed through the Correction path, not `_advance_best_streak`: see
+    `core.habit_log.void_completion`'s docstring for the general
+    argument. Voiding a Pause asserts the interval should never have
+    covered these periods at all, which can turn a previously `paused`
+    period into `failed` and must be allowed to lower `best_streak`."""
+    row = conn.execute(
+        "SELECT * FROM allowance_pause WHERE id = ? AND allowance_id = ?",
+        (pause_id, allowance_id),
+    ).fetchone()
+    if row is None:
+        raise ValueError(f"pause id={pause_id} not found for allowance {allowance_id}")
+    if row["voided_at"] is not None:
+        raise ValueError(f"pause id={pause_id} is already voided")
+
+    conn.execute(
+        "UPDATE allowance_pause SET voided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+        "WHERE id = ?",
+        (pause_id,),
+    )
+    conn.commit()
+    _apply_correction_best_streak(conn, allowance_id, today)
+
+
+def _live_pauses(conn: sqlite3.Connection, allowance_id: int) -> list[tuple[date, date | None]]:
+    rows = conn.execute(
+        "SELECT paused_from, paused_until FROM allowance_pause "
+        "WHERE allowance_id = ? AND voided_at IS NULL",
+        (allowance_id,),
+    ).fetchall()
+    return [
+        (
+            date.fromisoformat(r["paused_from"]),
+            date.fromisoformat(r["paused_until"]) if r["paused_until"] else None,
+        )
+        for r in rows
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Period helpers
+# ---------------------------------------------------------------------------
+
+
+def _period_for(allowance: sqlite3.Row, d: date) -> Period:
+    kind = AllowancePeriod(allowance["period"])
+    if kind is AllowancePeriod.DAY:
+        return calendar_day_period(d)
+    if kind is AllowancePeriod.WEEK:
+        return calendar_week_period(d)
+    return calendar_month_period(d)
+
+
+def _consumed_in_period(conn: sqlite3.Connection, allowance_id: int, period: Period) -> int:
+    row = conn.execute(
+        "SELECT COALESCE(SUM(e.amount), 0) AS total FROM entry e "
+        "JOIN entry_allowance ea ON ea.entry_id = e.id "
+        "WHERE ea.allowance_id = ? AND e.voided_at IS NULL "
+        "AND e.occurred_on >= ? AND e.occurred_on <= ?",
+        (allowance_id, period.start.isoformat(), period.end.isoformat()),
+    ).fetchone()
+    return int(row["total"])
+
+
+def _bound_as_of(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
+    from core.versions import resolve_as_of
+
+    versions = bound_versions_for(conn, allowance_id)
+    return int(resolve_as_of(versions, as_of_date)["amount"])
+
+
+# ---------------------------------------------------------------------------
+# Remaining, Pace, Breach -- the live gauges
+# ---------------------------------------------------------------------------
+
+
+def remaining(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
+    """`bound - consumed` for the current, still-open period containing
+    `as_of_date`, using the bound *in force right now* (not blended --
+    the blend only ever judges a *closed* period's verdict). Reads
+    correctly for both directions: negative-and-still-counting once a
+    Cap is breached, and "still needed" for a Floor."""
+    allowance = get_allowance_or_raise(conn, allowance_id)
+    period = _period_for(allowance, as_of_date)
+    bound = _bound_as_of(conn, allowance_id, as_of_date)
+    consumed = _consumed_in_period(conn, allowance_id, period)
+    return bound - consumed
+
+
+def pace(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> Fraction | None:
+    """`Remaining / days left in the period` -- absent for a `day`
+    Allowance, where elapsed hours are noise (CONTEXT.md "Pace").
+    Returned as an exact `Fraction`, never a `float`; purely
+    informational and never read by `check_breach` or
+    `period_outcomes_for`."""
+    allowance = get_allowance_or_raise(conn, allowance_id)
+    if AllowancePeriod(allowance["period"]) is AllowancePeriod.DAY:
+        return None
+    period = _period_for(allowance, as_of_date)
+    days_left = (period.end - as_of_date).days + 1
+    return Fraction(remaining(conn, allowance_id, as_of_date), days_left)
+
+
+def check_breach(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> bool:
+    """Whether the current, still-open period has crossed a Cap. A
+    Floor never breaches mid-period -- it can only settle at close,
+    since you can always still contribute more (CONTEXT.md "Floor")."""
+    allowance = get_allowance_or_raise(conn, allowance_id)
+    if Direction(allowance["direction"]) is not Direction.CAP:
+        return False
+    return remaining(conn, allowance_id, as_of_date) < 0
+
+
+# ---------------------------------------------------------------------------
+# Read-side folds
+# ---------------------------------------------------------------------------
+
+
+def period_outcomes_for(
+    conn: sqlite3.Connection, allowance_id: int, as_of_date: date
+) -> list[RawOutcome]:
+    """Every **closed** period's raw outcome, oldest first, up to (but
+    never including) `as_of_date`'s own still-open period.
+
+    A period spanning a bound change is judged against the day-weighted
+    blend (`core.versions.blended_value_for_period`), so it yields
+    exactly one verdict (LVTM-0024). A period starting on or after
+    `archived_from` is not due at all and is skipped entirely, mirroring
+    a Habit's non-scheduled day.
+
+    ⚠️ **Deliberate, flagged interpretation for a weekly/monthly
+    Allowance created mid-period.** Allowances stay calendar-aligned
+    (LVTM-0008), so the *period itself* is genuinely the full calendar
+    week/month containing `creation_date` -- unlike a Habit's anchored
+    week, there is no reconciliation reason to shrink it. But the bound
+    and consumed amount judged against it are restricted to the window
+    `[max(period.start, creation_date), period.end]`: no bound Version
+    is in force before `creation_date` and no Entry could reference the
+    Allowance before it existed, so asking `resolve_as_of` about an
+    earlier date would raise. This judges the partial first period
+    against the *full* bound over its *shortened* span, never a smaller
+    prorated bound -- the spec is silent on proration, and inventing one
+    would be guessing. A period created exactly on a boundary trims to
+    nothing and behaves exactly as before."""
+    allowance = get_allowance_or_raise(conn, allowance_id)
+    direction = Direction(allowance["direction"])
+    bound_versions = bound_versions_for(conn, allowance_id)
+    version_pairs = [
+        (date.fromisoformat(v["effective_from"]), int(v["amount"])) for v in bound_versions
+    ]
+    creation_date = min(effective_from for effective_from, _ in version_pairs)
+    archived_from = (
+        date.fromisoformat(allowance["archived_from"]) if allowance["archived_from"] else None
+    )
+    pauses = _live_pauses(conn, allowance_id)
+
+    outcomes: list[RawOutcome] = []
+    period = _period_for(allowance, creation_date)
+    while period.end < as_of_date:
+        if archived_from is not None and period.start >= archived_from:
+            break
+
+        # Trims only the first period, when the Allowance was created
+        # mid-period -- every later period already starts at or after
+        # `creation_date` by construction, so this is a no-op for them.
+        window_start = max(period.start, creation_date)
+        window = period if window_start == period.start else Period(start=window_start, end=period.end)
+
+        bound = blended_value_for_period(version_pairs, window)
+        consumed = _consumed_in_period(conn, allowance_id, window)
+        met = consumed <= bound if direction is Direction.CAP else consumed >= bound
+
+        if met:
+            outcomes.append(RawOutcome.MET)
+        elif any_pause_covers(period, pauses):
+            outcomes.append(RawOutcome.PAUSED)
+        else:
+            outcomes.append(RawOutcome.FAILED)
+
+        period = _period_for(allowance, period.end + timedelta(days=1))
+
+    return outcomes
+
+
+def current_streak(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
+    raw = period_outcomes_for(conn, allowance_id, as_of_date)
+    return fold_period_outcomes(raw).current_streak
+
+
+def shields_held(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
+    raw = period_outcomes_for(conn, allowance_id, as_of_date)
+    return fold_period_outcomes(raw).shields_held
+
+
+def best_streak(conn: sqlite3.Connection, allowance_id: int, today: date) -> int:
+    """The Allowance's *live* high-water mark (LVTM-0006's/LVTM-0027's
+    stored exception) -- self-healing against the fold, never trusting
+    the stored column alone.
+
+    Answers exactly one question: "the best streak ever reached,
+    evaluated live, right now." `today` MUST be the caller's actual
+    current date, matching the convention `log_completion`/
+    `create_entry`/`supersede_bound` already use -- never an arbitrary
+    past query horizon. `max(stored, folded-as-of(today))` self-heals
+    two cache gaps (a Cap earning `met` purely by absence of Entries;
+    a same-day write that can't see its own period close yet) -- but
+    only for the *live* case: a genuinely past `today` would wrongly
+    return today's stored peak even though far fewer periods had
+    closed by then, so no "as of a past date" mode is supported here.
+
+    For a real historical best-streak-as-of-a-past-date (nothing here
+    needs one), call `period_outcomes_for` at that date and fold it
+    yourself with `core.period_outcomes.fold_period_outcomes` -- that
+    reads only the log as it stood then, with no live cache."""
+    allowance = get_allowance_or_raise(conn, allowance_id)
+    return max(int(allowance["best_streak"]), _folded_best(conn, allowance_id, today))
+
+
+def _folded_best(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
+    raw = period_outcomes_for(conn, allowance_id, as_of_date)
+    return fold_period_outcomes(raw).best_streak
+
+
+def _advance_best_streak(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> None:
+    """`max(stored, fold)` -- ordinary forward progress and a Backfill
+    both use this path: `best_streak` may rise, never falls."""
+    allowance = get_allowance_or_raise(conn, allowance_id)
+    fresh = _folded_best(conn, allowance_id, as_of_date)
+    new_best = max(int(allowance["best_streak"]), fresh)
+    if new_best != allowance["best_streak"]:
+        conn.execute("UPDATE allowance SET best_streak = ? WHERE id = ?", (new_best, allowance_id))
+        conn.commit()
+
+
+def _apply_correction_best_streak(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> None:
+    """The pure re-fold `core.allowances.correct_bound` uses --
+    `best_streak` is overwritten outright and may FALL."""
+    fresh = _folded_best(conn, allowance_id, as_of_date)
+    conn.execute("UPDATE allowance SET best_streak = ? WHERE id = ?", (fresh, allowance_id))
+    conn.commit()
