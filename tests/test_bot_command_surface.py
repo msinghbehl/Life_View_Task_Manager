@@ -35,6 +35,28 @@ class TestImportsCleanly:
         assert callable(bot.run_forever)
 
 
+class TestNotifierSenderHonoursSilent:
+    def test_silent_true_maps_to_disable_notification_on_the_real_client(self):
+        """Regression test for the phase 9 review fix: `_NotifierSender`
+        used to accept and discard `silent` entirely (`del silent`), so
+        `notifier_ops`' "only the first bubble buzzes" design was correct
+        in its own data but never reached the real Telegram API. This
+        drives `_NotifierSender.send` directly against a fake
+        `TelegramClient`-shaped object and asserts the flag is forwarded."""
+        calls = []
+
+        class _FakeTelegramClient:
+            def send_message(self, chat_id, text, reply_markup=None, *, disable_notification=False):
+                calls.append({"chat_id": chat_id, "text": text, "disable_notification": disable_notification})
+
+        sender = bot._NotifierSender(_FakeTelegramClient(), chat_id=42)
+        sender.send("silent trailer", keyboard=None, silent=True)
+        sender.send("loud context bubble", keyboard=None, silent=False)
+
+        assert calls[0] == {"chat_id": 42, "text": "silent trailer", "disable_notification": True}
+        assert calls[1] == {"chat_id": 42, "text": "loud context bubble", "disable_notification": False}
+
+
 class TestDispatchUpdatePropagatesExceptions:
     def test_an_unhandled_message_shape_raises_rather_than_swallowing(self):
         """`run_forever`'s per-update `try/except` (the review fix for the

@@ -22,7 +22,7 @@ import os
 import sys
 import time
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 import httpx
@@ -37,12 +37,29 @@ from core.allowance_log import remaining
 from core.db import connect, run_migrations
 from core.motivation import add_clip, add_quote
 from core.units import Unit
+from notifier_ops.messages import Keyboard, as_transport_payload
+from notifier_ops.nightly import run_nightly_checks
 from telegram_client import (
     TelegramClient,
     confirmation_keyboard,
     make_model_caller,
     message_link,
 )
+
+# ⚠️ Phase 9 addition, additive only: the notifier (`notifier_ops/`) needs
+# a destination chat to push into, and this single-user bot has no
+# config-time way to know it -- Telegram only reveals a chat id once the
+# user has messaged the bot at least once. In-memory only, exactly like
+# `_PENDING` below: lost on restart, which only means the very first
+# scheduled push after a restart waits for the next inbound message
+# before it has anywhere to go, never a data-loss concern since nothing
+# derived is stored (LVTM-0006).
+_LAST_CHAT_ID: int | None = None
+
+# How often `run_forever`'s loop re-checks the notifier's own windows
+# (`notifier_ops.schedule`) -- "roughly once a minute" (ticket 30),
+# not tied to Telegram's own long-poll cadence.
+_NOTIFIER_CHECK_INTERVAL_SECONDS = 60
 
 DB_PATH_ENV_VAR = "LVTM_DB_PATH"
 DEFAULT_DB_PATH = "lifeview.db"
@@ -142,8 +159,55 @@ def _handle_retry(
     _reply_execution_result(telegram, chat_id, outcome.result)
 
 
+class _NotifierSender:
+    """Adapts `notifier_ops.nightly.Sender` to the real `TelegramClient`
+    (phase 9 addition). `silent` maps directly onto
+    `TelegramClient.send_message`'s `disable_notification` parameter (a
+    review-fix addition to that method) -- so "only the first bubble
+    buzzes" (`CheckinPush`/`LastCallPush`'s own `disable_notification`
+    fields, already correct at the data layer) now actually reaches the
+    real Telegram API too, not just this module's own tests."""
+
+    def __init__(self, telegram: TelegramClient, chat_id: int):
+        self._telegram = telegram
+        self._chat_id = chat_id
+
+    def send(self, text: str, *, keyboard: Keyboard | None, silent: bool) -> None:
+        if not text:
+            return
+        reply_markup = as_transport_payload(keyboard) if keyboard is not None else None
+        self._telegram.send_message(
+            self._chat_id, text, reply_markup=reply_markup, disable_notification=silent
+        )
+
+
+def _maybe_run_notifier(
+    conn: Any, telegram: TelegramClient, model: ModelCaller, last_check: float
+) -> float:
+    """Phase 9 addition: a thin, throttled tick inside the existing poll
+    loop -- no second process, no background thread (CLAUDE.md: "keep
+    dependencies minimal"). Runs at most every
+    `_NOTIFIER_CHECK_INTERVAL_SECONDS`; every actual scheduling decision
+    (which window, which dedupe) lives in `notifier_ops.schedule`/
+    `notifier_ops.nightly`, fully unit-tested there with a fixed clock --
+    this function only supplies the real one."""
+    now_monotonic = time.monotonic()
+    if now_monotonic - last_check < _NOTIFIER_CHECK_INTERVAL_SECONDS:
+        return last_check
+    if _LAST_CHAT_ID is not None:
+        try:
+            run_nightly_checks(
+                conn, datetime.now(), _NotifierSender(telegram, _LAST_CHAT_ID), model  # noqa: DTZ005
+            )
+        except Exception as exc:  # noqa: BLE001 -- one bad tick must never crash the poller
+            print(f"bot.py: error running nightly notifier checks: {exc}", file=sys.stderr)
+    return now_monotonic
+
+
 def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any], model: ModelCaller) -> None:
+    global _LAST_CHAT_ID
     chat_id = message["chat"]["id"]
+    _LAST_CHAT_ID = chat_id
     today = date.today()  # noqa: DTZ011 -- this file is the one legitimate wall-clock call site for the bot
 
     if any(k in message for k in ("video", "voice", "photo")):
@@ -182,8 +246,10 @@ def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any]
 
 
 def _handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[str, Any], today: date) -> None:
+    global _LAST_CHAT_ID
     data = callback.get("data", "")
     chat_id = callback["message"]["chat"]["id"]
+    _LAST_CHAT_ID = chat_id
     action, _, key = data.partition(":")
     operation = _PENDING.pop(key, None)
     if operation is None:
@@ -237,6 +303,12 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
         # (migration 0013) after every update this process finishes
         # handling closes that window.
         offset = get_last_offset(conn)
+        # ⚠️ Phase 9 addition: the notifier's own throttled tick -- see
+        # `_maybe_run_notifier`'s docstring. `getUpdates`'s own long-poll
+        # `timeout` already makes this loop iterate roughly every 30s even
+        # with no inbound traffic, so no extra sleep/thread is needed to
+        # give the notifier a regular heartbeat.
+        last_notifier_check = 0.0
 
         while True:
             try:
@@ -257,6 +329,8 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
                 # processed," not "retry a broken update indefinitely."
                 offset = update["update_id"] + 1
                 set_last_offset(conn, offset)
+
+            last_notifier_check = _maybe_run_notifier(conn, telegram, model, last_notifier_check)
 
 
 if __name__ == "__main__":  # pragma: no cover

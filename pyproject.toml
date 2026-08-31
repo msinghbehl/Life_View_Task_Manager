@@ -25,7 +25,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["core*", "api_routes*", "bot_ops*"]
+include = ["core*", "api_routes*", "bot_ops*", "notifier_ops*"]
 
 [tool.ruff.lint.per-file-ignores]
 # FastAPI's dependency-injection idiom is `param: T = Depends(fn)` /
@@ -38,3 +38,14 @@ include = ["core*", "api_routes*", "bot_ops*"]
 # covered by the rule.
 "api.py" = ["B008"]
 "api_routes/**/*.py" = ["B008"]
+
+# `notifier_ops.reminder`'s own docstring explains the choice: a
+# Reminder's due-datetime is deliberately naive throughout
+# `notifier_ops` (single-VPS, single-timezone deployment -- LVTM-0005 --
+# so no DST/cross-timezone comparison ever arises), matching every `now`
+# these tests construct to exercise it. Scoped to the test files that
+# actually build one of these naive datetimes; every other test file
+# stays covered by the rule.
+"tests/test_notifier_schedule.py" = ["DTZ001"]
+"tests/test_notifier_reminder.py" = ["DTZ001"]
+"tests/test_notifier_nightly.py" = ["DTZ001"]

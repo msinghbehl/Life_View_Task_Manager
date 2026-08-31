@@ -87,10 +87,27 @@ class TelegramClient:
         result: list[dict[str, Any]] = response.json()["result"]
         return result
 
-    def send_message(self, chat_id: int, text: str, reply_markup: dict[str, Any] | None = None) -> None:
+    def send_message(
+        self,
+        chat_id: int,
+        text: str,
+        reply_markup: dict[str, Any] | None = None,
+        *,
+        disable_notification: bool = False,
+    ) -> None:
+        """⚠️ Phase 9 addition, additive-only (`disable_notification`
+        defaults to `False`, so every phase-8 call site keeps its exact
+        prior behaviour unchanged): the Check-in/Last Call paired-bubble
+        design needs "only the first bubble buzzes" to actually reach
+        Telegram, not just be correct in `notifier_ops`' own data
+        (`CheckinPush`/`LastCallPush`'s `silent` flags) -- this is the
+        Bot API's own native parameter for exactly that, so no new
+        mechanism is needed, only threading the flag through."""
         payload: dict[str, Any] = {"chat_id": chat_id, "text": text}
         if reply_markup is not None:
             payload["reply_markup"] = reply_markup
+        if disable_notification:
+            payload["disable_notification"] = True
         self._client.post(f"{self._base}/sendMessage", json=payload, timeout=15.0)
 
     def answer_callback_query(self, callback_query_id: str, text: str) -> None:

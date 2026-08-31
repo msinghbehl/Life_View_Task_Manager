@@ -92,6 +92,40 @@ class TestTelegramClient:
 
         assert seen["body"]["reply_markup"] == {"inline_keyboard": []}
 
+    def test_send_message_defaults_to_notifying(self):
+        """Phase 8's own existing call sites (receipts, confirmations)
+        never pass `disable_notification` -- confirms the phase 9 review
+        fix adding that parameter left their behaviour unchanged."""
+        seen = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["body"] = json.loads(request.content)
+            return httpx.Response(200, json={"ok": True})
+
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            telegram = TelegramClient("fake-token-not-real", client)
+            telegram.send_message(123, "hi")
+
+        assert "disable_notification" not in seen["body"]
+
+    def test_send_message_sets_disable_notification_when_requested(self):
+        """Regression test for the phase 9 review fix: `notifier_ops`'
+        paired-bubble design ("only the first bubble buzzes") is only
+        real if this flag actually reaches the Bot API's own
+        `disable_notification` field, not just `notifier_ops`'s own
+        internal `silent` bookkeeping."""
+        seen = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["body"] = json.loads(request.content)
+            return httpx.Response(200, json={"ok": True})
+
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            telegram = TelegramClient("fake-token-not-real", client)
+            telegram.send_message(123, "hi", disable_notification=True)
+
+        assert seen["body"]["disable_notification"] is True
+
 
 class TestMessageLink:
     def test_builds_an_in_app_deep_link(self):
