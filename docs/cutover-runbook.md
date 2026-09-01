@@ -15,6 +15,12 @@ and [updates/shipped/08-migration-phased-cutover-plan.md](../updates/shipped/08-
 This runbook is the checklist form of those; if anything here seems to
 contradict them, the tickets are authoritative.
 
+⚠️ **Starting from scratch (no VPS yet, no tokens yet)?** Work through
+[docs/provisioning-guide.md](provisioning-guide.md) first — it's the
+step-by-step "how do I actually get a VPS / Tailscale / a bot token / an
+OpenRouter key, and where do they go" guide. Come back here once every
+T−1 box below is something you've actually done, not just read about.
+
 ## Before you start: read this once
 
 - **There is no importer.** Task_IQ's Sheet was read once (2026-08-29),
@@ -153,9 +159,12 @@ Once 14 days have elapsed with nothing that invalidated the evidence:
 
 ## What this runbook does not cover
 
-- Provisioning the VPS itself, DNS, or Tailscale setup — assumed already
-  done per [LVTM-0005](adr/0005-single-vps-sqlite-tailscale.md)
-  (phases 1–9 already assume this exists).
+- **Provisioning the VPS itself, Tailscale setup, getting a Telegram bot
+  token, or getting an OpenRouter key** — see
+  [docs/provisioning-guide.md](provisioning-guide.md) for that,
+  step by step, including exactly where each credential goes
+  (`.env`, systemd unit files). This runbook assumes all of that is
+  already done, per [LVTM-0005](adr/0005-single-vps-sqlite-tailscale.md).
 - Any Task_IQ code changes beyond deleting the three scheduler lines
   above — Task_IQ's own capture logic stays untouched and running.
 - Re-reading the Task_IQ Sheet. It was read once, on 2026-08-29; the
