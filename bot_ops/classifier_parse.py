@@ -21,12 +21,16 @@ from bot_ops.ids import parse_ref
 from bot_ops.operations import (
     ActionOperation,
     ActionVerb,
+    CommitmentKind,
     CompletionOperation,
+    CreateOperation,
     EntryOperation,
     ItemOperation,
     Operation,
     ReadingOperation,
 )
+from core.allowances import AllowancePeriod, Direction
+from core.habits import ScheduleKind
 from core.items import Kind as ItemKind
 from core.units import Unit
 
@@ -68,6 +72,8 @@ def _parse_one(
         return _parse_reading(op, goal_units)
     if op_type == "action":
         return _parse_action(op)
+    if op_type == "create":
+        return _parse_create(op, area_ids)
     raise ValueError(f"unknown operation type {op_type!r}")
 
 
@@ -137,3 +143,103 @@ def _parse_action(op: dict) -> ActionOperation:
     argument = op.get("argument")
     reason = op.get("reason")
     return ActionOperation(verb=verb, ref=ref, argument=argument, reason=reason)
+
+
+# ---------------------------------------------------------------------------
+# create -- LVTM-0029
+# ---------------------------------------------------------------------------
+
+# A Habit schedules by weekday-set or N-per-WEEK; there is no N-per-day
+# (`core.habits.ScheduleKind`). A model asked for "3 times a day" that
+# cannot express it has one tempting wrong move available -- multiply up
+# to 21/week -- and the result is a *permanent*, unfixable schedule
+# (LVTM-0024: archive-and-recreate is the only edit). Refusing above 7
+# costs a legitimate twice-a-day habit an Unclassified round-trip;
+# accepting silently costs an irreversible wrong one. LVTM-0029 rule 5.
+_MAX_N_PER_WEEK = 7
+
+
+def _parse_create(op: dict, area_ids: set[int]) -> CreateOperation:
+    commitment_kind = CommitmentKind(op["commitment_kind"])  # off-enum -> ValueError
+
+    name = str(op["name"]).strip()
+    if not name:
+        raise ValueError("a commitment's name must not be empty")
+
+    # ⚠️ Required, never defaulted to Unsorted -- LVTM-0029 rule 4.
+    area_id = op.get("area_id")
+    if area_id is None:
+        raise ValueError(
+            f"a {commitment_kind.value} needs an Area -- there is no Unsorted "
+            "fallback for a commitment, only for a capture"
+        )
+    area_id = int(area_id)
+    if area_id not in area_ids:
+        raise ValueError(f"area_id {area_id} is not a live, offerable Area")
+
+    if commitment_kind is CommitmentKind.HABIT:
+        return _parse_create_habit(op, name, area_id)
+    if commitment_kind is CommitmentKind.ALLOWANCE:
+        return _parse_create_allowance(op, name, area_id)
+    return CreateOperation(commitment_kind=commitment_kind, name=name, area_id=area_id)
+
+
+def _parse_create_habit(op: dict, name: str, area_id: int) -> CreateOperation:
+    schedule_kind = ScheduleKind(op["schedule_kind"])  # off-enum -> ValueError
+
+    weekdays: tuple[int, ...] = ()
+    n_per_week: int | None = None
+
+    if schedule_kind is ScheduleKind.WEEKDAY_SET:
+        raw = op.get("weekdays")
+        if not isinstance(raw, list) or not raw:
+            raise ValueError("a weekday_set Habit needs a non-empty `weekdays` list")
+        weekdays = tuple(sorted({int(d) for d in raw}))
+        if any(d < 0 or d > 6 for d in weekdays):
+            raise ValueError("weekdays must be ints 0-6 (Mon=0..Sun=6)")
+    else:
+        raw_n = op.get("n_per_week")
+        if raw_n is None:
+            raise ValueError("an n_per_week Habit needs `n_per_week`")
+        n_per_week = int(raw_n)
+        if n_per_week < 1:
+            raise ValueError("n_per_week must be at least 1")
+        if n_per_week > _MAX_N_PER_WEEK:
+            raise ValueError(
+                f"n_per_week {n_per_week} exceeds {_MAX_N_PER_WEEK} -- a per-DAY "
+                "cadence is an Allowance with direction=floor, period=day, "
+                "unit=COUNT, not a Habit (a Habit has no N-per-day schedule)"
+            )
+
+    return CreateOperation(
+        commitment_kind=CommitmentKind.HABIT,
+        name=name,
+        area_id=area_id,
+        schedule_kind=schedule_kind.value,
+        weekdays=weekdays,
+        n_per_week=n_per_week,
+    )
+
+
+def _parse_create_allowance(op: dict, name: str, area_id: int) -> CreateOperation:
+    direction = Direction(op["direction"])  # off-enum -> ValueError
+    period = AllowancePeriod(op["period"])  # off-enum -> ValueError
+    unit = Unit(op["unit"])  # off-enum -> ValueError
+
+    raw_amount = op.get("amount")
+    if raw_amount is None:
+        raise ValueError("an Allowance needs a bound `amount`")
+    # Scaled through the Allowance's own Unit, never float() -- LVTM-0007.
+    amount = unit.parse(str(raw_amount))
+    if amount < 0:
+        raise ValueError("an Allowance bound must not be negative")
+
+    return CreateOperation(
+        commitment_kind=CommitmentKind.ALLOWANCE,
+        name=name,
+        area_id=area_id,
+        direction=direction.value,
+        period=period.value,
+        amount=amount,
+        unit=unit.value,
+    )

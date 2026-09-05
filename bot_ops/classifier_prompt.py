@@ -107,6 +107,37 @@ Each element has a "type" field, one of "item", "entry", "completion",
   "reason": str or null}}
   Use this only when the message explicitly references an EXISTING id.
 
+- create: a NEW Habit, Allowance or Goal. Only when the message clearly
+  asks to start tracking something new ("add a ... habit", "track my ...",
+  "set a $200/month budget for ..."). Nothing is written from this
+  operation until the human taps a confirmation, so prefer emitting it
+  over capturing a vague Idea when the intent is clearly to set something
+  up -- but an `area_id` is REQUIRED (never null: there is no Unsorted
+  fallback for a commitment).
+  {{"type": "create", "commitment_kind": "habit"|"allowance"|"goal",
+    "name": str, "area_id": int,
+    -- habit only, exactly one of these two schedules:
+    "schedule_kind": "weekday_set"|"n_per_week",
+    "weekdays": [0-6] (Mon=0..Sun=6, for weekday_set),
+    "n_per_week": int 1-7 (for n_per_week),
+    -- allowance only, all four together:
+    "direction": "cap"|"floor", "period": "day"|"week"|"month",
+    "amount": decimal string, "unit": one of {[u.value for u in Unit]}}}
+
+  ⚠️ A Habit has NO per-day schedule -- it is weekday-set or N-per-WEEK
+  only. A per-DAY cadence is an ALLOWANCE, not a Habit:
+    "eat fruit 3 times a day"  -> allowance, floor, day, amount "3",
+                                  unit COUNT   (NOT a habit)
+    "gym 3 times a week"       -> habit, n_per_week 3
+    "gym on Mon/Wed/Fri"       -> habit, weekday_set [0,2,4]
+    "keep takeout under $50/wk"-> allowance, cap, week, "50.00", USD
+  Never convert a per-day rate into n_per_week by multiplying -- emit the
+  allowance instead. A "floor" means build UP to the bound (at least N);
+  a "cap" means stay UNDER it.
+
+  A Goal created here is open-ended and unmeasured -- emit only
+  commitment_kind, name and area_id for it.
+
 Live Areas (never offer "Unsorted" -- abstain with null instead):
 {area_lines}
 

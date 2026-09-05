@@ -658,9 +658,12 @@ _Avoid_: ledger, XP log, transaction, booked row
 One write the classifier proposes from a single message. A message yields a
 *list* of them, freely mixed — "gym done, $12 on lunch, call the dentist
 friday" is a **Completion**, an **Entry** and an **Item** at once. The five
-kinds are `Item`, `Entry`, `Completion`, `Reading` and an action on an
-existing row. Operations creating new rows land immediately; operations
-naming an existing id wait for a confirming tap (**LVTM-0009**).
+kinds are `Item`, `Entry`, `Completion`, `Reading`, an action on an
+existing row, and — since **LVTM-0029** — a `create` bringing a new
+commitment into being. Capture-shaped operations land immediately;
+operations naming an existing id wait for a confirming tap, and a
+`create` **always** does, on a prompt that names every permanent field
+(**LVTM-0009** as amended by **LVTM-0029**).
 _Avoid_: command, intent, action (for the whole set — `action` means
 specifically the id-naming kind)
 

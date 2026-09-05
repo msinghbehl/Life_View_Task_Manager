@@ -33,6 +33,7 @@ class OperationKind(Enum):
     COMPLETION = "completion"
     READING = "reading"
     ACTION = "action"
+    CREATE = "create"
 
 
 @dataclass(frozen=True)
@@ -129,4 +130,58 @@ class ActionOperation:
     kind: OperationKind = field(default=OperationKind.ACTION, init=False)
 
 
-Operation = ItemOperation | EntryOperation | CompletionOperation | ReadingOperation | ActionOperation
+class CommitmentKind(Enum):
+    """What a `CreateOperation` may bring into existence (LVTM-0029).
+    Deliberately excludes `Item` -- a capture already lands immediately
+    and needs no gate -- and excludes `Area`, which stays web-only."""
+
+    HABIT = "habit"
+    ALLOWANCE = "allowance"
+    GOAL = "goal"
+
+
+@dataclass(frozen=True)
+class CreateOperation:
+    """A new commitment -- ⚠️ **always** waits for a confirming tap, and
+    is the only operation kind for which that is true regardless of verb
+    or content (LVTM-0029). `bot_ops.execute.execute_operations` never
+    writes one; only `confirm_operation` does.
+
+    Every field arrives already normalised and enum-checked by
+    `bot_ops.classifier_parse` -- `amount` is scaled via `core.units.Unit`,
+    `weekdays` is Mon=0..Sun=6 matching `core.habits`, and `area_id` has
+    been checked against the live offerable set. ⚠️ `area_id` is a plain
+    `int`, never `None`: an unplaced *capture* falls back to `Unsorted`,
+    an unplaced *commitment* is refused (LVTM-0029 rule 4).
+
+    The kind-specific fields are optional here rather than split into
+    three dataclasses because `bot.py`'s pending-confirmation store round
+    -trips one type, and `classifier_parse` already refuses any
+    combination that does not match `commitment_kind`."""
+
+    commitment_kind: CommitmentKind
+    name: str
+    area_id: int
+
+    # Habit only -- exactly one of `weekdays` / `n_per_week` is populated.
+    schedule_kind: str | None = None  # core.habits.ScheduleKind value
+    weekdays: tuple[int, ...] = ()
+    n_per_week: int | None = None
+
+    # Allowance only -- all four are populated together or not at all.
+    direction: str | None = None  # core.allowances.Direction value
+    period: str | None = None  # core.allowances.AllowancePeriod value
+    amount: int | None = None  # already scaled via core.units.Unit
+    unit: str | None = None  # core.units.Unit value
+
+    kind: OperationKind = field(default=OperationKind.CREATE, init=False)
+
+
+Operation = (
+    ItemOperation
+    | EntryOperation
+    | CompletionOperation
+    | ReadingOperation
+    | ActionOperation
+    | CreateOperation
+)

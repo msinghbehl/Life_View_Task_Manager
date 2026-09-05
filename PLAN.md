@@ -23,6 +23,14 @@ back in ticket 04, never actually ported until now.
 Nothing here is blocking; each is either a deliberate open decision or a
 small, scoped follow-up.
 
+- ✅ **Done 2026-09-05: the bot can create commitments**
+  ([LVTM-0029](./docs/adr/0029-the-bot-may-create-a-commitment-behind-a-confirmation-gate.md),
+  amending LVTM-0009). *"Add a 3x-a-week gym habit under fitness"* now
+  proposes it with every permanent field spelled out, and creates it on a
+  ✅ tap. This also removed the reason to fix the old promote deep-link,
+  which pointed at a form via a bare relative path the bot could not
+  build a real URL for.
+
 - **Wire the Inbox's Retry button to Telegram.** `POST /unclassified/{id}/retry`
   501s today because re-classification needs an OpenRouter call, and only
   `bot.py` makes those ([LVTM-0009](./docs/adr/0009-bot-records-events-web-configures.md)).
@@ -77,7 +85,7 @@ the **`core/` folds** are tested as pure functions, where the correctness
 density is highest and the combinations are unreachable over HTTP; the **bot**
 is tested at the operation-list boundary with the model mocked; the
 **frontend** is tested by widget behaviour plus Playwright visual regression.
-2,644 Python tests and 177 Playwright tests (chromium) currently pass.
+2,656 Python tests and 177 Playwright tests (chromium) currently pass.
 
 What **is** settled — as of [03 — Backend & data
 architecture](./updates/shipped/03-backend-data-architecture.md), 2026-08-18

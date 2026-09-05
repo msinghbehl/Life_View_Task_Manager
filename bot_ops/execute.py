@@ -22,8 +22,10 @@ from datetime import date
 from fractions import Fraction
 
 from bot_ops.execute_actions import build_pending_confirmation, confirm_action
+from bot_ops.execute_creates import build_create_confirmation, confirm_create
 from bot_ops.operations import (
     ActionOperation,
+    CreateOperation,
     CompletionOperation,
     EntryOperation,
     ItemOperation,
@@ -64,6 +66,10 @@ def execute_operations(
             _dispatch(result, _execute_completion(conn, op, today))
         elif isinstance(op, ReadingOperation):
             result.receipts.append(_execute_reading(conn, op, today))
+        elif isinstance(op, CreateOperation):
+            # ⚠️ Never executed inline -- a creation is always proposed and
+            # never written on the model's say-so (LVTM-0029 rule 1).
+            result.pending.append(build_create_confirmation(conn, op))
         elif isinstance(op, ActionOperation):
             result.pending.append(build_pending_confirmation(conn, op))
         else:  # pragma: no cover - defensive, the Union above is exhaustive
@@ -80,14 +86,20 @@ def _dispatch(result: ExecutionResult, outcome: Receipt | Question) -> None:
         result.receipts.append(outcome)
 
 
-def confirm_operation(conn: sqlite3.Connection, operation: ActionOperation, today: date) -> Receipt:
+def confirm_operation(
+    conn: sqlite3.Connection, operation: ActionOperation | CreateOperation, today: date
+) -> Receipt:
     """Perform the write a `PendingConfirmation` was waiting on. Delegates
-    every verb to `bot_ops.execute_actions.confirm_action` -- this
-    function only wraps it with the same level-up check
-    `execute_operations` runs, so a confirmed action's own receipt can
-    carry a level-up line too."""
+    a verb to `bot_ops.execute_actions.confirm_action` and a creation to
+    `bot_ops.execute_creates.confirm_create` (LVTM-0029) -- this function
+    only wraps them with the same level-up check `execute_operations`
+    runs, so a confirmed operation's own receipt can carry a level-up
+    line too."""
     level_before = level(conn, today)
-    receipt = confirm_action(conn, operation, today)
+    if isinstance(operation, CreateOperation):
+        receipt = confirm_create(conn, operation, today)
+    else:
+        receipt = confirm_action(conn, operation, today)
     level_after = level(conn, today)
     if level_after > level_before:
         receipt = Receipt(
@@ -98,10 +110,16 @@ def confirm_operation(conn: sqlite3.Connection, operation: ActionOperation, toda
     return receipt
 
 
-def decline_operation(operation: ActionOperation) -> str:
+def decline_operation(operation: ActionOperation | CreateOperation) -> str:
     """Writes nothing at all -- the declined half of 04 D10's split.
     Takes the operation only so a caller has something to log; there is
-    no DB access here to decline."""
+    no DB access here to decline.
+
+    ⚠️ A declined creation must leave nothing behind, which is free here
+    only because `execute_operations` never wrote it in the first place
+    (LVTM-0029 rule 1) -- there is no half-created row to clean up."""
+    if isinstance(operation, CreateOperation):
+        return f'Cancelled: create {operation.commitment_kind.value} "{operation.name}".'
     return f"Cancelled: {operation.verb.value} {operation.ref.table.value} #{operation.ref.id}."
 
 

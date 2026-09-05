@@ -226,7 +226,17 @@ needs a decision or its own scope):
 - **The bot records events; the web UI configures**
   ([LVTM-0009](./docs/adr/0009-bot-records-events-web-configures.md)). If
   you are designing a multi-turn chat flow to set a value, it belongs in a
-  form instead.
+  form instead. ⚠️ **Amended by
+  [LVTM-0029](./docs/adr/0029-the-bot-may-create-a-commitment-behind-a-confirmation-gate.md)**:
+  the bot MAY create a Habit/Allowance/Goal, but never on the model's
+  say-so — it is always proposed and only written on a ✅ tap, on a prompt
+  that names every permanent field in full. The ✅ *is*
+  `CreateEntityForm`'s "I understand these are permanent" checkbox; a
+  prompt reading "Create Habit 'Gym'?" would be a rubber stamp and lands
+  0009's objection correctly. Editing anything, and Areas/sweeps/draining
+  `Unsorted`, all stay web-only. The test that admitted creation: *can
+  the whole config be stated in one sentence, and its irreversible parts
+  read back in one screen?* A field-by-field chat interrogation fails it.
 - **A view stores a scope and nothing else**
   ([LVTM-0010](./docs/adr/0010-views-are-scopes-not-stored-layouts.md)) — no
   widget list, no widget order, no ids. Widgets resolve themselves from the

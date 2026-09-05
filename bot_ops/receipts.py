@@ -17,7 +17,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from bot_ops.operations import ActionOperation, CompletionOperation, EntryOperation
+from bot_ops.operations import (
+    ActionOperation,
+    CompletionOperation,
+    CreateOperation,
+    EntryOperation,
+)
 
 
 @dataclass(frozen=True)
@@ -44,12 +49,17 @@ class Question:
 
 @dataclass(frozen=True)
 class PendingConfirmation:
-    """An `ActionOperation` awaiting a ✅ Run tap (04 D10). `prompt_text`
-    is what `bot.py` renders alongside the inline keyboard; the operation
-    itself is what `confirm_operation`/`decline_operation` are called
-    with once the user taps."""
+    """An operation awaiting a ✅ Run tap (04 D10). `prompt_text` is what
+    `bot.py` renders alongside the inline keyboard; the operation itself
+    is what `confirm_operation`/`decline_operation` are called with once
+    the user taps.
 
-    operation: ActionOperation
+    Carries a `CreateOperation` as well as an `ActionOperation` since
+    LVTM-0029 -- a creation is gated by the identical mechanism, and the
+    ✅ tap is what stands in for `CreateEntityForm`'s "I understand these
+    are permanent" checkbox."""
+
+    operation: ActionOperation | CreateOperation
     prompt_text: str
 
 
