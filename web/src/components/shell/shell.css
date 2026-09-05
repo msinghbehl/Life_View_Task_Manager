@@ -23,6 +23,33 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  /* Anchors `.theme-toggle` (position: absolute below) to this frame
+   * instead of the raw viewport -- matters once the frame narrows and
+   * centers on desktop; a no-op on mobile, where this box already
+   * spans the full viewport. */
+  position: relative;
+}
+
+/* Desktop: the same mobile-optimized shell, framed as a centered app
+ * column instead of stretched full-bleed across a wide window. Below
+ * this width (phones, small tablets) nothing here changes at all --
+ * the iPhone stays the primary, unmodified surface (CLAUDE.md). See
+ * `layout.css`'s `.standalone-page` for the equivalent treatment on
+ * routes that render outside this shell (`/create`, `/inbox`, curation). */
+@media (min-width: 640px) {
+  .app-shell {
+    width: 100%;
+    max-width: 480px;
+    margin: 24px auto;
+    min-height: calc(100dvh - 48px);
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-xl);
+    box-shadow:
+      0 10px 15px -3px var(--shadow),
+      0 4px 6px -2px var(--shadow);
+    overflow: hidden;
+  }
 }
 
 .statusbar {
@@ -34,7 +61,7 @@
 }
 
 .theme-toggle {
-  position: fixed;
+  position: absolute;
   top: 8px;
   right: 8px;
   z-index: 50;

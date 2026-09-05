@@ -42,10 +42,22 @@ export interface RemainingGaugeItem {
   period: string;
   unit: string;
   remaining: number;
+  /** The bound in force right now, same unit as `remaining` — the real
+   * denominator for a fill bar (`remaining / bound`), added alongside
+   * `remaining` specifically so the UI never has to guess one from
+   * `pace` (which is `null` for every `day` Allowance). */
+  bound: number;
   pace: Fraction | null;
   breached: boolean;
   pinned: boolean;
 }
+
+/** How full a `GaugeRow`'s bar should read — `remaining / bound`, so a
+ * fresh, untouched Allowance (`remaining === bound`) renders completely
+ * full rather than the fixed half-full guess this used to fall back to
+ * when `pace` was `null` (every `day` Allowance, always). */
+export const remainingFillFraction = (item: Pick<RemainingGaugeItem, 'remaining' | 'bound'>): number =>
+  item.bound > 0 ? item.remaining / item.bound : 0;
 
 /* ---------------------------------------------------------------- */
 /* StreakPanel — one endpoint, two entity kinds                       */
@@ -174,10 +186,9 @@ export interface SavedView {
 export type PinnableKind = 'habit' | 'allowance' | 'goal' | 'area';
 
 /* ---------------------------------------------------------------- */
-/* Areas (seed data — no dedicated widget; read via a small, documented
-   convenience endpoint this phase assumes exists at GET /areas, mirroring
-   the read-only style of the other nine. See lib/api.ts's module docstring
-   for the flagged gap if it does not.) */
+/* Areas — a small, dedicated read endpoint (GET /areas,
+   api_routes/areas.py) rather than a ninth widget, mirroring the
+   read-only style of the other nine. */
 /* ---------------------------------------------------------------- */
 
 export interface AreaRow {

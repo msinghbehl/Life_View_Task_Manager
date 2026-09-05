@@ -51,6 +51,7 @@ from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowance_log import best_streak as allowance_best_streak
 from core.allowance_log import check_breach
+from core.allowance_log import current_bound as allowance_current_bound
 from core.allowance_log import current_streak as allowance_current_streak
 from core.allowance_log import pace as allowance_pace
 from core.allowance_log import period_outcomes_for as allowance_period_outcomes_for
@@ -129,6 +130,12 @@ def remaining_gauge(
                 "period": row["period"],
                 "unit": row["unit"],
                 "remaining": remaining_amount,
+                # The bound *in force right now* -- added alongside
+                # `remaining` so a caller can compute a real fill
+                # fraction (`remaining / bound`) instead of overloading
+                # `pace` for it, which is `None` for every `day` Allowance
+                # (`core.allowance_log.pace`'s own docstring).
+                "bound": allowance_current_bound(conn, row["id"], today),
                 "pace": _fraction_to_json(allowance_pace(conn, row["id"], today)),
                 "breached": breached,
                 "pinned": bool(row["pinned"]),

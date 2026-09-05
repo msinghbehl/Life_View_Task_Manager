@@ -11,6 +11,13 @@ fold)`, held-never-lowered) and `_apply_correction_best_streak` (a pure
 re-fold, may fall -- called from `core.allowances.correct_bound`,
 LVTM-0025).
 
+⚠️ **Coaching-note regeneration (ticket 30), no xp_high_water hook.**
+`add_pause`/`void_pause` call `core.repair_hooks.on_pause_change`, which
+queues a regeneration but deliberately never touches xp_high_water:
+`core.economy_allowance_units.fold_allowance_economy` `continue`s on a
+PAUSED period before it ever builds an earned `PricedEvent`, so pausing
+(or un-pausing) can never move `_all_time_positive_xp`.
+
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit `today`/`as_of_date` parameter.
 """
@@ -34,6 +41,7 @@ from core.periods import (
     calendar_month_period,
     calendar_week_period,
 )
+from core.repair_hooks import on_pause_change
 from core.versions import any_pause_covers, blended_value_for_period
 
 # ---------------------------------------------------------------------------
@@ -65,6 +73,9 @@ def add_pause(
     conn.commit()
 
     _advance_best_streak(conn, allowance_id, today)
+    on_pause_change(
+        conn, today, paused_from, (paused_until + timedelta(days=1)) if paused_until else today
+    )
     return pause_id
 
 
@@ -92,6 +103,12 @@ def void_pause(conn: sqlite3.Connection, allowance_id: int, pause_id: int, today
     )
     conn.commit()
     _apply_correction_best_streak(conn, allowance_id, today)
+
+    paused_from = date.fromisoformat(row["paused_from"])
+    paused_until = date.fromisoformat(row["paused_until"]) if row["paused_until"] else None
+    on_pause_change(
+        conn, today, paused_from, (paused_until + timedelta(days=1)) if paused_until else today
+    )
 
 
 def _live_pauses(conn: sqlite3.Connection, allowance_id: int) -> list[tuple[date, date | None]]:
@@ -134,7 +151,11 @@ def _consumed_in_period(conn: sqlite3.Connection, allowance_id: int, period: Per
     return int(row["total"])
 
 
-def _bound_as_of(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
+def current_bound(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
+    """The bound *in force right now* (not blended -- the blend only
+    ever judges a *closed* period's verdict). Public so callers building
+    a fill-fraction display (`remaining / bound`) have a real
+    denominator instead of guessing one -- see `api_routes.widgets.gauges`."""
     from core.versions import resolve_as_of
 
     versions = bound_versions_for(conn, allowance_id)
@@ -154,7 +175,7 @@ def remaining(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> 
     Cap is breached, and "still needed" for a Floor."""
     allowance = get_allowance_or_raise(conn, allowance_id)
     period = _period_for(allowance, as_of_date)
-    bound = _bound_as_of(conn, allowance_id, as_of_date)
+    bound = current_bound(conn, allowance_id, as_of_date)
     consumed = _consumed_in_period(conn, allowance_id, period)
     return bound - consumed
 

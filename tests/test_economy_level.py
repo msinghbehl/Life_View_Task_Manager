@@ -119,25 +119,101 @@ class TestNoPerAreaLevel:
 
 
 class TestLevelSelfHealsWithNoWriteTimeHook:
-    def test_level_reflects_real_history_even_though_nothing_ever_called_advance(
+    def test_level_reflects_real_history_even_when_the_stored_column_is_stale(
         self, conn: sqlite3.Connection
     ):
-        """The gap this test pins: with no orchestration layer wiring
-        `advance_xp_high_water` into any domain write path yet (see
-        module docstring), `xp_high_water`'s stored column never moves
-        on its own. `level()` must still report the true, currently-
-        achievable level by folding fresh -- not silently read 0
-        forever, which was the pre-fix behavior for every install."""
+        """`log_completion` now wires `advance_xp_high_water` itself
+        (ticket 26/30's gap: `core.economy_level`'s hooks previously had
+        no domain write-path caller at all -- see `core.repair_hooks` for
+        where that wiring now lives). This test no longer pins "nothing
+        ever calls advance" -- it pins the narrower, still-real guarantee
+        `level()`'s own docstring promises: a write path that bypasses
+        every `core` function entirely (a raw INSERT, exactly what a
+        future migration or an as-yet-unwired write path could do) must
+        still read a correct, self-healed Level, because `level()` folds
+        fresh and takes `max(stored, fresh)` rather than trusting the
+        stored column alone."""
         start = date(2026, 8, 3)  # a Monday
         habit_id = _weekday_habit(conn, start, frozenset({0, 1, 2}))  # Mon/Tue/Wed
-        for offset in range(3):
-            log_completion(conn, habit_id, start + timedelta(days=offset), start + timedelta(days=3))
         today = start + timedelta(days=3)
 
-        # Deliberately never call advance_xp_high_water/
-        # apply_correction_xp_high_water -- the stored column stays 0.
+        # A raw INSERT, bypassing `log_completion` (and therefore every
+        # write-time hook it now calls) entirely -- simulates a write
+        # path this module cannot see, not the three ordinary Completions
+        # `log_completion` itself would have wired correctly.
+        for offset in range(3):
+            conn.execute(
+                "INSERT INTO habit_completion (habit_id, completed_on) VALUES (?, ?)",
+                (habit_id, (start + timedelta(days=offset)).isoformat()),
+            )
+        conn.commit()
+
         assert xp_high_water(conn) == 0
 
         expected_xp = 3 * 5 * 2  # 3 completions x base 5 x standard weight 2 = 30 >= A
         assert level(conn, today) == level_curve_floor(expected_xp)
         assert level(conn, today) > 0
+
+
+class TestLogCompletionWiresAdvance:
+    def test_log_completion_advances_xp_high_water_automatically(
+        self, conn: sqlite3.Connection
+    ):
+        """The actual gap ticket 26/30 closes: `log_completion` itself
+        (not some future orchestration layer) now calls
+        `advance_xp_high_water` -- see `core.repair_hooks.on_backfill`.
+        No caller here does anything beyond the ordinary write."""
+        start = date(2026, 8, 3)
+        habit_id = _weekday_habit(conn, start, frozenset({0}))
+        today = start + timedelta(days=1)
+
+        assert xp_high_water(conn) == 0
+        log_completion(conn, habit_id, start, today)
+        assert xp_high_water(conn) == 5 * 2
+
+    def test_void_completion_applies_correction_automatically_and_may_lower(
+        self, conn: sqlite3.Connection
+    ):
+        """The Correction-side twin: `void_completion` calls
+        `apply_correction_xp_high_water` itself (`core.repair_hooks
+        .on_correction`), and the stored peak falls back to 0."""
+        start = date(2026, 8, 3)
+        habit_id = _weekday_habit(conn, start, frozenset({0}))
+        today = start + timedelta(days=1)
+
+        log_completion(conn, habit_id, start, today)
+        assert xp_high_water(conn) == 5 * 2
+
+        void_completion(conn, habit_id, start, today)
+        assert xp_high_water(conn) == 0
+        assert level(conn, today) == 0
+
+    def test_a_genuine_backfill_into_an_already_closed_period_never_lowers(
+        self, conn: sqlite3.Connection
+    ):
+        """A Backfill -- completing an already-closed period late -- must
+        only ever raise or hold `xp_high_water`, never lower it, even
+        when the fresh fold at the moment of the backfilled write would
+        (transiently) look lower than the existing peak. Two Habits: one
+        earns a peak first, then a *different*, older Habit period is
+        backfilled -- the backfill's own write-time `today` cannot see
+        the first Habit's later Completions in this reconstruction, but
+        `advance_xp_high_water` never regresses the stored column
+        regardless of what a single write's own fold recomputes."""
+        early_start = date(2026, 8, 3)
+        late_start = date(2026, 8, 10)
+        big_habit_id = _weekday_habit(conn, early_start, frozenset({0, 1, 2, 3, 4}))
+        small_habit_id = _weekday_habit(conn, late_start, frozenset({0}))
+
+        # Bank a high peak on the first Habit, "today" advanced well past it.
+        for offset in range(5):
+            log_completion(
+                conn, big_habit_id, early_start + timedelta(days=offset), date(2026, 8, 20)
+            )
+        peak_after_big_habit = xp_high_water(conn)
+        assert peak_after_big_habit > 0
+
+        # A late Backfill on the small Habit's already-closed first period.
+        log_completion(conn, small_habit_id, late_start, date(2026, 8, 20))
+
+        assert xp_high_water(conn) >= peak_after_big_habit

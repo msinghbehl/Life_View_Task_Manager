@@ -23,6 +23,14 @@ overshoot is a separate, on-tap detail this phase does not render
 (phase 7's job); the Mark only ever asks "was this Period's *verdict*
 met", never "by how much did it miss".
 
+⚠️ **LVTM-0024 fix**: `_dated_tasks_due_on` used to read `item.due_date`
+(the live, current-value column) directly -- a plain mutable field a
+later re-date or clear could rewrite, flipping an already-CLOSED day's
+Mark from `NONE_MET` back to `NOTHING_DUE`. It now resolves each
+Task's due date **as of `d`** via `core.task_due_dates
+.resolve_due_date_as_of`, which reads the due-date Version in force on
+`d` rather than whatever the Task is configured to today.
+
 ⚠️ No wall-clock calls anywhere in this module -- `mark_for_day` takes
 the day to evaluate as an explicit parameter.
 """
@@ -37,6 +45,7 @@ from core.economy_allowance_units import _allowance_period_grid
 from core.economy_habit_units import _habit_period_grid
 from core.habit_log import period_outcomes_for as habit_period_outcomes_for
 from core.period_outcomes import FoldedOutcome, fold_period_outcomes
+from core.task_due_dates import all_item_ids_with_any_due_date_version, resolve_due_date_as_of
 
 
 class MarkState(Enum):
@@ -99,11 +108,22 @@ def _dated_tasks_due_on(conn: sqlite3.Connection, d: date) -> list[bool]:
     `d` -- `True` iff it was completed (LVTM-0022 asks only "was the
     Task done", never "was it done on time"; a heatmap cell has no
     concept of a Task's own miss-by-deadline nuance, that belongs to
-    `core.economy_goal_task_units`'s Forgone fold instead)."""
-    rows = conn.execute(
-        "SELECT status FROM item WHERE kind = 'Task' AND due_date = ?", (d.isoformat(),)
-    ).fetchall()
-    return [r["status"] == "Done" for r in rows]
+    `core.economy_goal_task_units`'s Forgone fold instead).
+
+    Walks every Item that has ever had a due date recorded (LVTM-0024;
+    see this module's docstring) rather than querying the live
+    `item.due_date` column, and resolves each one's due date *as of `d`*
+    -- an Item re-dated or cleared after `d` must not change what `d`
+    itself already showed as due."""
+    due_on_d: list[bool] = []
+    for item_id in all_item_ids_with_any_due_date_version(conn):
+        row = conn.execute("SELECT kind, status FROM item WHERE id = ?", (item_id,)).fetchone()
+        if row is None or row["kind"] != "Task":
+            continue
+        if resolve_due_date_as_of(conn, item_id, d) != d:
+            continue
+        due_on_d.append(row["status"] == "Done")
+    return due_on_d
 
 
 def mark_for_day(conn: sqlite3.Connection, d: date) -> MarkState:

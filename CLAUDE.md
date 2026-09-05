@@ -13,8 +13,13 @@ The live decision map for this evolution is [updates/MAP.md](./updates/MAP.md)
 (built with the `/wayfinder` skill). Read it before picking up any ticket.
 
 ## Status
-Pre-implementation, but the map is **reached**. All twenty-one map tickets
-have resolved — domain model (01),
+**Built, dogfooding, and past its first stabilization pass.** All twenty-one
+map tickets resolved first (below), then all ten build phases shipped
+(`updates/shipped/22`–`31`), then a from-scratch audit against every shipped
+phase found and closed real defects — see "Post-launch stabilization" below
+for what that pass found and fixed. The wayfinder map itself:
+
+All twenty-one map tickets have resolved — domain model (01),
 categorization (02), limits & allowances (10), backend & data
 architecture (03), Telegram bot evolution (04), view grammar (05),
 measured Goals (13), progression (09), notifications (07), migration
@@ -59,8 +64,86 @@ chat. **Every known correctness bug in shipped work is closed, and the map
 has no open tickets and no unresolved fog.**
 
 **The destination is reached**: a complete, build-ready v1 spec, including
-UI mockups for every view. `PLAN.md` is the next artifact to write, not
-another wayfinder ticket.
+UI mockups for every view — that spec is what phases 1–10 built. See
+`PLAN.md` for where things stand now and what's still open.
+
+### Post-launch stabilization (2026-09-05)
+
+Once all ten phases had shipped and the app was actually running (host: a
+Mac standing in for the VPS, per
+[docs/provisioning-guide-mac.md](./docs/provisioning-guide-mac.md)), a
+from-scratch audit re-checked every phase against its own spec rather than
+trusting prior "done" reports, followed by an adversarial review of every
+fix the audit produced. Two real, user-reproduced bugs were the trigger:
+a fully-created Habit/Allowance/Goal silently failing to persist, and a
+voice note answered "✨ Saved to the Motivation library" instead of being
+captured. Both are fixed; the pass also found and closed several bugs
+nothing had yet reported:
+
+- **A Task's `due_date` was a plain mutable column read by closed-period
+  folds** — re-dating an overdue Task silently erased its Forgone XP and
+  flipped its past heatmap Mark. Fixed with a version side-table
+  (`core/task_due_dates.py`, migration `0017`), mirroring
+  `habit_schedule_version`/`allowance_bound_version`.
+- **`core.versions.resolve_as_of` broke ties toward the OLDER version** —
+  two edits landing on the same boundary (routine: two Supersedes in one
+  afternoon) kept the superseded value forever. This was shared code
+  behind every version table (`xp_rate`, `entity_weight` included), so
+  the blast radius was wider than the ticket that surfaced it.
+- **A negative Entry amount could inflate `Remaining` past its own
+  bound** — a $50 Cap with $20 spent, plus a `-$30` Entry, read as $60
+  remaining. Guarded in `core/entries.py`, not the HTTP layer, since the
+  bot's classifier writes Entries through the same function.
+- **`POST /entities` could leak an orphaned entity** on a rejected
+  Promote — each `core` create commits before the link is attempted, so
+  a failing promote (already-Promoted source, wrong kind, ...) left a
+  fully-created row behind. Fixed by validating the source before
+  creating anything (`core.promote.validate_promotable_source`).
+- **A hand-rolled Sheet focus trap could freeze Tab entirely** —
+  disabled controls were included in the focusable list; `preventDefault`
+  then blocked the browser's own recovery. Fixed in `web/src/components/ui/Sheet.tsx`.
+- **Nine web-UI surfaces called routes that were never implemented**
+  (`web/src/lib/gapApi.ts`'s own `NOT_YET_ON_SERVER` list) — Entries,
+  Supersede/Correct/history, Habit backfill, Motivation curation, Inbox
+  retry, the coaching archive, `lost`/`forgone`, overdue Goals, and Sweep
+  (which had no backend at all). All now exist; see `api_routes/`.
+- **`xp_high_water` correction routing and coaching-note regeneration**
+  were each wired at only a few of their real call sites — a Correction
+  that should lower the Level mostly didn't, and repairing a closed
+  month never re-generated its coaching note. Both now route through
+  shared hooks (`core/repair_hooks.py`) at every write path that can
+  move history.
+- **Sweep's own design was tightened against its stated risk.** Its
+  candidate matching (a plain label substring — deliberately not a third
+  LLM call site) is genuinely noisy, so selection is opt-**in** per item,
+  never per group. Its `xp` figures are windowed (`SWEEP_WINDOW_DAYS =
+  30`, carrying a `since` date), never a lifetime total — an earlier
+  draft argued a one-shot preview was outside
+  [LVTM-0012](./docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)'s
+  reach; that ADR pre-emptively refuses exactly that argument.
+- **Voice capture was ported, as ticket 04 always specified but no phase
+  actually did.** `bot_ops/transcribe.py` feeds a voice note into the
+  identical capture path typed text uses; `bot.py` no longer routes it
+  into the Motivation-clip branch.
+
+**Known gaps this pass deliberately left open** (not oversights — each
+needs a decision or its own scope):
+- `GET/PATCH /motivation`'s `tags` field has no backing column at all;
+  the route returns `tags: []` honestly and 501s a tags write rather
+  than faking one.
+- `POST /unclassified/{id}/retry` 501s by design — re-classification is
+  an OpenRouter call, and only `bot.py` makes those today
+  ([LVTM-0009](./docs/adr/0009-bot-records-events-web-configures.md)).
+  The Inbox's Retry button needs to bridge to Telegram instead, the way
+  18 already does for an un-previewable clip.
+- The notifier's Check-in dedupe records a candidate as sent *before*
+  its Telegram bubble confirms — a partial send can lose a question
+  forever rather than risk sending it twice. Documented, not fixed;
+  which failure mode is worse is a product call.
+- `bot.py` (402 lines), `core/items.py` (372), `core/allowance_log.py`
+  (333), `core/habit_log.py` (325) and `core/sweep.py` (301) are over the
+  300-line convention. Flagged, not split — the correctness-critical
+  code in them is not obviously improved by a forced split right now.
 
 ## Stack — settled by [03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md)
 - **Host**: one small always-on Linux VPS (~$4–5/mo). The Mac is dev-only.
@@ -121,13 +204,25 @@ another wayfinder ticket.
   it earned, exactly as it re-folds `Remaining`.
 - **`INTEGER PRIMARY KEY AUTOINCREMENT`, always.** Plain
   `INTEGER PRIMARY KEY` is `max(rowid)+1` and silently reuses ids — the
-  exact Task_IQ bug.
+  exact Task_IQ bug. ⚠️ **Exception: singleton config tables.** `economy_state`
+  (0007) and `bot_offset` (0013) use `INTEGER PRIMARY KEY CHECK (id = 1)` because
+  they hold exactly one row with id pinned by the CHECK constraint, so the reuse
+  hazard structurally cannot occur; this exception covers only singleton config
+  tables and is not a general loophole.
 - Period boundaries use `America/Los_Angeles`, fixed and recorded
   ([LVTM-0008](./docs/adr/0008-period-alignment-follows-reconciliation.md)).
 - **Never write an Entry against zero Allowances.** An unplaced Item falls
   back to `Unsorted`; an unplaced Entry has no such fallback, because
   `Remaining` is a fold over Entries — it would not queue, it would make
   the gauge silently wrong. Ask instead of guessing (04 D2).
+- **An Entry amount is never negative.** `Remaining`/Breach/streaks/XP are
+  all folds over the Entry log, so one stray minus sign manufactures
+  budget out of nothing — a $50 Cap with $20 spent read `$60 remaining`
+  after a single `-$30` Entry, above the bound it was capping. To undo an
+  Entry, void it; to say it was always wrong, correct it — a negative
+  Entry is neither of LVTM-0025's two acts, it's "log the opposite."
+  Guarded in `core.entries.create_entry` itself, not the HTTP layer,
+  since the bot's classifier writes Entries through the same function.
 - **The bot records events; the web UI configures**
   ([LVTM-0009](./docs/adr/0009-bot-records-events-web-configures.md)). If
   you are designing a multi-turn chat flow to set a value, it belongs in a
@@ -229,6 +324,14 @@ another wayfinder ticket.
   is configuration and gets versioned, `satisfied` is the log, so
   `Goal.achieved_on` and `Item.completed_on` are event records and are *not*
   versioned.
+  ⚠️ **`core.versions.resolve_as_of` breaks a same-`effective_from` tie
+  toward the row supplied LAST**, not the first. Two edits landing on one
+  boundary (two Supersedes in an afternoon, a Task re-dated twice the day
+  it's captured) are not a hypothetical — every version table shares this
+  one helper, `xp_rate`/`entity_weight` included, so a wrong tiebreak
+  there silently keeps a superseded price forever. Every caller's own
+  `ORDER BY effective_from, id` is what makes "last supplied" mean
+  "most recently written."
 - **A field is versioned iff `mark(day) = satisfied ÷ required` reads it**
   ([LVTM-0024](./docs/adr/0024-anything-the-closed-period-fold-reads-is-versioned.md)).
   That widens 09 D7's *prices the counterfactual*, and the widening is the

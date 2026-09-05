@@ -499,13 +499,24 @@ _Avoid_: triage queue, pending, review (as the screen name)
 **Sweep**:
 The optional bulk re-tag offered when you add an **Area** — the one
 operation that overwrites correctly-classified data on a machine's
-suggestion. Previewed grouped by the Area things would move *from*, opted
-out per group, and applied under a single batch id so it undoes as a unit.
+suggestion. Previewed grouped by the Area things would move *from*,
+applied under a single batch id so it undoes as a unit.
+⚠️ **Selected per item, not per group.** Candidate matching is a plain
+label substring against the destination Area (deliberately not a third
+LLM call site), which is genuinely noisy — sweeping into "Work" proposes
+"Finish homework" and "Workout at the gym" alongside real matches. A
+group-level opt-out made that noise a one-tap bulk mis-file; selection
+starts empty and is opted **in**, one item at a time (a group header can
+still tick every item under it at once, but that's a convenience for a
+group you've actually read, never the default).
 ⚠️ It **does** rewrite history: since **LVTM-0026** the Area is inherited
 live, so a sweep re-attributes the historical XP of everything it moves and
-`AreaShare` shifts on every affected page. The preview therefore shows the XP
-moving with each group alongside the item counts, and the batch id — not the
-old Ledger immutability — is the safety.
+`AreaShare` shifts on every affected page. ⚠️ The preview's XP figures are
+**windowed** (30 days, carrying a `since` date), never a lifetime total —
+[LVTM-0012](./docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)
+forbids an unbounded total even in a one-shot preview, so the figure
+understates a years-old item's true re-attribution rather than breaking
+that rule. The batch id — not the old Ledger immutability — is the safety.
 _Avoid_: bulk edit, reclassify, migration
 
 **Progression**:

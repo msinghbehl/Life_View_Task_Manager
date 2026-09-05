@@ -33,6 +33,14 @@ engineer" note is explicit that LVTM-0024's versioning test governs the
 *denominator* (`required`), not the numerator (`satisfied`) -- "a Task
 completes once", so a plain event-record column is correct here, the
 same argument that keeps `goal.achieved_at` a plain column too.
+
+⚠️ **`item.due_date` itself IS a Version side-table field -- see
+`core/task_due_dates.py`.** Unlike the two columns above, `due_date`
+decides whether a period was due at all (LVTM-0024), so `create_item`/
+`set_due_date` delegate the actual write to that module rather than
+touching `item.due_date` themselves. The column stays on this table as
+a live "current value" mirror kept in sync by that module, so every
+read here and elsewhere keeps working unchanged.
 """
 from __future__ import annotations
 
@@ -41,6 +49,7 @@ from datetime import date
 from enum import Enum
 
 from core.areas import get_area, validate_area_id
+from core.repair_hooks import on_backfill
 
 # No import-time registration needed here: `retire_area`/`merge_areas`
 # discover `item` as an area-bearing table directly from the schema
@@ -68,11 +77,15 @@ class Status(Enum):
     DELETED = "Deleted"
 
 
-def _normalize_due_date(due_date: date | str | None) -> str | None:
+def normalize_due_date(due_date: date | str | None) -> str | None:
     """Turn a `date`, an ISO date string, or `None` into the ISO string
     (or `None`) the `item.due_date` column stores. Raises `ValueError`
     for a string that isn't a real ISO date, and `TypeError` for
-    anything else — never silently coerces garbage."""
+    anything else — never silently coerces garbage.
+
+    Public (not a leading-underscore helper): both `create_item` and
+    `set_due_date` call it before handing the normalized string on to
+    `core.task_due_dates`, which stores and versions ISO strings only."""
     if due_date is None:
         return None
     if isinstance(due_date, date):
@@ -130,13 +143,18 @@ def create_item(
     tests), else today's real date (`strftime('now')`, matching
     `created_at`'s own convention). Left `NULL` when no `due_date` is
     given, since there is then nothing to have "set".
+
+    ⚠️ **LVTM-0024 addition**: when `due_date` is given, this also
+    inserts that Task's *first* due-date Version (see
+    `core.task_due_dates.establish_due_date_at_creation`), so the due
+    date survives a later `set_due_date` re-date or clear unchanged.
     """
     body = body.strip()
     if not body:
         raise ValueError("Item body must not be empty")
 
     _validate_area_reference(conn, area_id, allow_unsorted=allow_unsorted)
-    due_date_str = _normalize_due_date(due_date)
+    due_date_str = normalize_due_date(due_date)
 
     if due_date_str is None:
         cursor = conn.execute(
@@ -156,10 +174,21 @@ def create_item(
             "VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%d', 'now'))",
             (kind.value, body, area_id, Status.OPEN.value, due_date_str),
         )
-    conn.commit()
     if cursor.lastrowid is None:
         raise RuntimeError("INSERT into item did not produce a row id")
-    return cursor.lastrowid
+    item_id = cursor.lastrowid
+
+    if due_date_str is not None:
+        from core.task_due_dates import establish_due_date_at_creation
+
+        establish_due_date_at_creation(
+            conn,
+            item_id,
+            due_date_str,
+            due_date_set_at.isoformat() if due_date_set_at is not None else None,
+        )
+    conn.commit()
+    return item_id
 
 
 def create_item_from_classifier(
@@ -194,10 +223,12 @@ def set_due_date(
     conn: sqlite3.Connection,
     item_id: int,
     due_date: date | str | None,
+    today: date,
     *,
     due_date_set_at: date | None = None,
 ) -> None:
-    """Set or clear an Open Item's `due_date` and nothing else.
+    """Set or clear an Open Item's `due_date` — the Task's Supersede
+    (LVTM-0025), and the ordinary edit.
 
     Not one of the named lifecycle functions in ticket 23, but needed so
     "a Task's due_date moves it out of/into the Open Loop with no other
@@ -209,40 +240,27 @@ def set_due_date(
     closed, and rewriting its due_date afterwards would be an unannounced
     edit to a record that is supposed to be settled.
 
-    ⚠️ Phase 5 addition, additive only: setting `due_date` to a real
-    value stamps `item.due_date_set_at` (explicit `due_date_set_at`, or
-    today's real date) alongside it — a fresh "setting" event each call,
-    matching `core.habits.supersede_schedule`'s "append/replace the
-    dated fact, never leave a stale one lying around" convention.
-    Clearing `due_date` back to `None` clears `due_date_set_at` with it:
-    there is no longer a due date to have been "set".
-    """
-    row = get_item_or_raise(conn, item_id)
-    status = Status(row["status"])
-    if status is not Status.OPEN:
-        raise ValueError(
-            f"item {item_id} is {status.value}, not Open — its due_date can no "
-            "longer be changed"
-        )
-    normalized = _normalize_due_date(due_date)
+    ⚠️ **LVTM-0024 addition**: this now delegates to `core.task_due_dates
+    .establish_or_supersede_due_date`, which appends a due-date Version
+    instead of overwriting `item.due_date` in place — a plain `UPDATE`
+    here let an ordinary, fully-legal re-date silently erase an
+    already-CLOSED day's Forgone XP and heatmap Mark. `today` is
+    therefore now required (this module bans wall-clock calls for a real
+    business date); there is no production caller yet, so this is a
+    clean signature change, not a breaking one. `item.due_date`/
+    `due_date_set_at` are still updated immediately, so every existing
+    read of them (`list_open_loop` included) keeps working unchanged.
 
-    if normalized is None:
-        conn.execute(
-            "UPDATE item SET due_date = NULL, due_date_set_at = NULL WHERE id = ?",
-            (item_id,),
-        )
-    elif due_date_set_at is not None:
-        conn.execute(
-            "UPDATE item SET due_date = ?, due_date_set_at = ? WHERE id = ?",
-            (normalized, due_date_set_at.isoformat(), item_id),
-        )
-    else:
-        conn.execute(
-            "UPDATE item SET due_date = ?, due_date_set_at = strftime('%Y-%m-%d', 'now') "
-            "WHERE id = ?",
-            (normalized, item_id),
-        )
-    conn.commit()
+    A separate act, `core.task_due_dates.correct_due_date`, exists for
+    "the past was different" (LVTM-0025's Correction) — never inferred
+    from the size of this call's change, always a distinct function.
+    """
+    from core.task_due_dates import establish_or_supersede_due_date
+
+    normalized = normalize_due_date(due_date)
+    establish_or_supersede_due_date(
+        conn, item_id, normalized, today, due_date_set_at=due_date_set_at
+    )
 
 
 def complete_task(
@@ -256,7 +274,18 @@ def complete_task(
     and any future backdated-completion caller), else today's real date
     (`strftime('now')`). LVTM-0026 named this column's absence a "gap":
     a Task flips a field and no shipped ticket ever said when.
-    """
+
+    ⚠️ Ticket 26/30 wiring: also calls `core.repair_hooks.on_backfill`
+    (`advance_xp_high_water` -- may only rise -- plus a coaching-note
+    regeneration queued for whichever month `completed_on` falls in).
+    There is no distinct "the real current date" parameter here (unlike
+    `core.habit_log.log_completion`'s `completed_on`/`today` pair) --
+    `completed_on` itself (real or resolved from the wall clock above) is
+    used for both purposes, which is safe: `advance_xp_high_water` only
+    ever takes `max(stored, fresh)`, so folding as of a date no later
+    than the true "today" can only under-advance, never wrongly lower,
+    the stored peak -- `core.economy_level.level`'s own self-healing read
+    catches up regardless the next time anything asks."""
     row = get_item_or_raise(conn, item_id)
     kind = Kind(row["kind"])
     status = Status(row["status"])
@@ -273,13 +302,21 @@ def complete_task(
             "UPDATE item SET status = ?, completed_on = ? WHERE id = ?",
             (Status.DONE.value, completed_on.isoformat(), item_id),
         )
+        resolved_completed_on = completed_on
     else:
         conn.execute(
             "UPDATE item SET status = ?, completed_on = strftime('%Y-%m-%d', 'now') "
             "WHERE id = ?",
             (Status.DONE.value, item_id),
         )
+        resolved_completed_on = date.fromisoformat(
+            conn.execute(
+                "SELECT completed_on FROM item WHERE id = ?", (item_id,)
+            ).fetchone()["completed_on"]
+        )
     conn.commit()
+
+    on_backfill(conn, resolved_completed_on, resolved_completed_on)
 
 
 def delete_item(conn: sqlite3.Connection, item_id: int) -> None:

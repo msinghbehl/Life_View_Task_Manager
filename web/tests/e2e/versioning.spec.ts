@@ -77,3 +77,49 @@ test('a tiny edit and a huge edit both reach Supersede identically -- magnitude 
   await expect(page.getByTestId('supersede-effective-date')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Supersede', exact: true }).last()).toHaveClass(/btn--primary/);
 });
+
+test('Supersede sheet is seeded with bound, not remaining, so the configured cap is editable without silent overwrite', async ({ page }) => {
+  // Regression: earlier today, currentValue seeded with g.remaining (4200)
+  // instead of g.bound (10000), so the Supersede input prefilled with the
+  // live fold rather than the configuration, and a user who tapped through
+  // without noticing would silently overwrite their $100 cap with $42.
+  await mockApi(page);
+  await mockVersionHistory(page);
+  await page.goto('/areas/1');
+  await page.getByRole('button', { name: 'History' }).first().click();
+  await page.getByRole('button', { name: 'Supersede' }).click();
+  const input = page.locator('#supersede-value');
+  // The input should prefill with the bound (10000), not the remaining (4200).
+  // Shown as money; the scaled integer is a wire detail, not a UI one.
+  await expect(input).toHaveValue('100.00');
+});
+
+test('Supersede shows a human amount and sends back the scaled integer', async ({ page }) => {
+  // Regression: amounts cross the wire as scaled integers (LVTM-0007 --
+  // $100.00 is 10000). The sheet used to display that raw 10000 and send
+  // whatever was typed unscaled, so someone entering "150" meaning $150
+  // silently set their cap to $1.50.
+  await mockApi(page);
+  let sent: Record<string, unknown> | null = null;
+  await page.route('**/allowances/*/versions', async (route) => {
+    // GET on this same path is the history list -- only claim the POST,
+    // or the strip receives an object where it expects an array.
+    if (route.request().method() !== 'POST') return route.fallback();
+    sent = route.request().postDataJSON();
+    await route.fulfill({ json: { effective_from: '2026-01-01' } });
+  });
+
+  await page.goto('/areas/2');
+  await page.getByRole('button', { name: /history/i }).first().click();
+  await page.getByRole('button', { name: /^supersede$/i }).click();
+
+  const input = page.locator('#supersede-value');
+  // Displayed as money, not as the stored integer.
+  await expect(input).toHaveValue('100.00');
+
+  await input.fill('150');
+  await page.getByRole('button', { name: /^supersede$/i }).last().click();
+  await expect.poll(() => sent).not.toBeNull();
+  // $150.00 leaves as 15000, never as a bare 150.
+  expect(sent!.value).toBe('15000');
+});

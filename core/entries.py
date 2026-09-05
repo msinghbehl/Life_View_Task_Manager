@@ -17,6 +17,17 @@ an Entry re-folds `best_streak` through the Correction path
 voiding asserts the Entry should never have counted at all, which is a
 Correction-shaped claim (LVTM-0025), not a Backfill.
 
+⚠️ **xp_high_water and coaching-note regeneration (tickets 26/27/30).**
+`create_entry`/`void_entry` call `core.repair_hooks.on_backfill`/
+`on_correction` -- ADVANCE (may only rise) vs. CORRECTION (may fall) --
+mirroring the `best_streak` routing exactly. Unlike `core.habit_log`/
+`core.habits`/`core.allowance_log`/`core.allowances`, this module has no
+`core.economy_level` import-cycle constraint at all (`core.economy_level`'s
+own chain never reaches `core.entries` -- Entry rows are read by
+`core.allowance_log` directly via SQL, not through this module's
+functions), so `core.repair_hooks` is imported at ordinary module scope
+below with no need for a deferred import.
+
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit `today` parameter.
 """
@@ -27,6 +38,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from core.allowances import get_live_allowance_or_raise
+from core.repair_hooks import on_backfill, on_correction
 from core.units import Unit
 
 
@@ -67,6 +79,31 @@ def create_entry(
     permanent."""
     if isinstance(amount, bool) or not isinstance(amount, int):
         raise TypeError(f"amount must be int, got {type(amount).__name__}")
+    if amount < 0:
+        # ⚠️ A negative Entry manufactures budget out of nothing. Proven:
+        # a $50.00 weekly Cap with $20.00 spent reads `remaining = 3000`;
+        # adding a `-30.00` Entry leaves `remaining = 6000` -- ABOVE the
+        # Allowance's own bound. Because `Remaining`, Breach, the streak
+        # and the whole XP economy are folds over this log (LVTM-0006),
+        # one stray minus sign silently defeats every Cap in the system
+        # and re-prices history with it.
+        #
+        # Guarded here in `core`, not in the HTTP route, because the
+        # Telegram classifier writes Entries through this same function
+        # and a spoken "minus thirty" must not get in either.
+        #
+        # ⚠️ Deliberately NOT the same thing as `Unit.parse` accepting a
+        # negative (it does, and is tested to): a *reading* can legitimately
+        # fall (`core.goal_readings`), and a bound can be corrected
+        # downward. Only an Entry -- a record of consumption or
+        # contribution that already happened -- cannot be negative. To undo
+        # one, void it (`void_entry`); to say it was always wrong, correct
+        # it. Those are the two acts LVTM-0025 provides, and neither is
+        # "log the opposite".
+        raise ValueError(
+            f"an Entry amount must not be negative (got {amount}) -- void or "
+            "correct the original Entry instead of logging its opposite"
+        )
     if not allowance_ids:
         raise ValueError(
             "an Entry must name at least one Allowance -- there is no "
@@ -104,6 +141,8 @@ def create_entry(
 
     for allowance_id in deduped_allowance_ids:
         _advance_best_streak(conn, allowance_id, today)
+
+    on_backfill(conn, today, occurred_on)
     return entry_id
 
 
@@ -122,7 +161,7 @@ def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> None:
     Entry, so it stays held-never-lowered; a void does the opposite
     kind of edit and needs the opposite rule."""
     row = conn.execute(
-        "SELECT id FROM entry WHERE id = ? AND voided_at IS NULL", (entry_id,)
+        "SELECT id, occurred_on FROM entry WHERE id = ? AND voided_at IS NULL", (entry_id,)
     ).fetchone()
     if row is None:
         raise ValueError(f"no live entry id={entry_id}")
@@ -144,3 +183,13 @@ def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> None:
 
     for allowance_id in linked_allowance_ids:
         _apply_correction_best_streak(conn, allowance_id, today)
+
+    # The same Correction routing this function's docstring already
+    # argues for `best_streak`, applied to the other stored high-water
+    # mark: voiding an Entry can flip a MET period to FAILED, removing an
+    # earned event that was propping up `xp_high_water`, so the Level
+    # must be allowed to fall with it (LVTM-0025/LVTM-0027). Priced at
+    # the Entry's own `occurred_on`, never `today` -- the repaired month
+    # is the one the Entry belonged to, which is what the coaching-note
+    # regeneration needs to re-read.
+    on_correction(conn, today, date.fromisoformat(row["occurred_on"]))

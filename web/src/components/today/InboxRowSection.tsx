@@ -36,9 +36,8 @@ export function InboxRowSection() {
   return (
     <Link to="/inbox" className="inbox-row" data-testid="inbox-row">
       <span>
-        {total} in{' '}
-        <span className="num">Inbox</span> — {unclassifiedCount} unclassified,{' '}
-        {unsortedCount} unsorted
+        <span className="num">{total}</span> in Inbox — <span className="num">{unclassifiedCount}</span> unclassified,{' '}
+        <span className="num">{unsortedCount}</span> unsorted
       </span>
       <span className="inbox-row__chev" aria-hidden="true">
         ›

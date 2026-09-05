@@ -138,7 +138,7 @@ class TestSetDueDate:
     def test_sets_a_due_date_on_an_open_task(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
         item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id)
-        set_due_date(conn, item_id, "2026-12-25")
+        set_due_date(conn, item_id, "2026-12-25", date(2026, 8, 1))
         assert get_item(conn, item_id)["due_date"] == "2026-12-25"
 
     def test_rejects_setting_a_due_date_on_a_deleted_item(
@@ -148,7 +148,7 @@ class TestSetDueDate:
         item_id = create_item(conn, Kind.TASK, "will be deleted", fitness_id)
         delete_item(conn, item_id)
         with pytest.raises(ValueError):
-            set_due_date(conn, item_id, "2026-12-25")
+            set_due_date(conn, item_id, "2026-12-25", date(2026, 8, 1))
         # The rejected write left the row exactly as delete_item left it.
         assert get_item(conn, item_id)["due_date"] is None
 
@@ -159,14 +159,14 @@ class TestSetDueDate:
         idea_id = create_item(conn, Kind.IDEA, "will be promoted", fitness_id)
         promote(conn, idea_id, PromotedToKind.GOAL, 1)
         with pytest.raises(ValueError):
-            set_due_date(conn, idea_id, "2026-12-25")
+            set_due_date(conn, idea_id, "2026-12-25", date(2026, 8, 1))
 
     def test_rejects_setting_a_due_date_on_a_done_task(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
         item_id = create_item(conn, Kind.TASK, "already done", fitness_id)
         complete_task(conn, item_id)
         with pytest.raises(ValueError):
-            set_due_date(conn, item_id, "2026-12-25")
+            set_due_date(conn, item_id, "2026-12-25", date(2026, 8, 1))
 
 
 class TestCompleteTask:
@@ -492,7 +492,7 @@ class TestOpenLoop:
 
         assert task_id in [row["id"] for row in list_open_loop(conn)]
 
-        set_due_date(conn, task_id, date(2026, 10, 1))
+        set_due_date(conn, task_id, date(2026, 10, 1), date(2026, 8, 1))
         assert task_id not in [row["id"] for row in list_open_loop(conn)]
 
     def test_clearing_due_date_moves_a_task_back_into_the_open_loop(
@@ -504,7 +504,7 @@ class TestOpenLoop:
         )
         assert task_id not in [row["id"] for row in list_open_loop(conn)]
 
-        set_due_date(conn, task_id, None)
+        set_due_date(conn, task_id, None, date(2026, 8, 1))
         assert task_id in [row["id"] for row in list_open_loop(conn)]
 
     def test_setting_due_date_touches_no_other_column(self, conn: sqlite3.Connection):
@@ -512,7 +512,7 @@ class TestOpenLoop:
         task_id = create_item(conn, Kind.TASK, "unchanged elsewhere", fitness_id)
         before = get_item(conn, task_id)
 
-        set_due_date(conn, task_id, date(2026, 10, 1))
+        set_due_date(conn, task_id, date(2026, 10, 1), date(2026, 8, 1))
 
         after = get_item(conn, task_id)
         assert after["body"] == before["body"]

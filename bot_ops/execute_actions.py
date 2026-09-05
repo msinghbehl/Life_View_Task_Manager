@@ -24,7 +24,6 @@ from bot_ops.receipts import PendingConfirmation, Receipt
 from core.allowance_log import add_pause as add_allowance_pause
 from core.allowance_log import remaining
 from core.allowances import get_allowance_or_raise
-from core.economy_level import advance_xp_high_water, apply_correction_xp_high_water
 from core.entries import void_entry
 from core.goal_extensions import extend_goal
 from core.goals import get_goal_or_raise
@@ -91,8 +90,11 @@ def confirm_action(conn: sqlite3.Connection, op: ActionOperation, today: date) -
 
 
 def _confirm_done_item(conn: sqlite3.Connection, op: ActionOperation, today: date) -> Receipt:
+    # `complete_task` itself calls `core.repair_hooks.on_backfill`
+    # (`advance_xp_high_water` + a coaching-note regeneration queue) --
+    # see that function's own docstring (ticket 26/30 wiring). No
+    # separate call needed here.
     complete_task(conn, op.ref.id, completed_on=today)
-    advance_xp_high_water(conn, today)
     item = get_item_or_raise(conn, op.ref.id)
     return Receipt(f'✅ Done: #{op.ref.id} "{item["body"]}"', "item", op.ref.id)
 
@@ -100,8 +102,9 @@ def _confirm_done_item(conn: sqlite3.Connection, op: ActionOperation, today: dat
 def _confirm_done_habit(conn: sqlite3.Connection, op: ActionOperation, today: date) -> Receipt:
     from core.habit_log import current_streak, log_completion
 
+    # `log_completion` itself calls `core.repair_hooks.on_backfill` --
+    # see this module's note in `_confirm_done_item` above.
     completion_id = log_completion(conn, op.ref.id, today, today)
-    advance_xp_high_water(conn, today)
     habit = get_habit_or_raise(conn, op.ref.id)
     streak = current_streak(conn, op.ref.id, today)
     return Receipt(f"✅ {habit['name']} done — streak {streak}", "habit_completion", completion_id)
@@ -114,8 +117,9 @@ def _confirm_void_entry(conn: sqlite3.Connection, op: ActionOperation, today: da
             "SELECT allowance_id FROM entry_allowance WHERE entry_id = ?", (op.ref.id,)
         ).fetchall()
     ]
+    # `void_entry` itself calls `core.repair_hooks.on_correction` -- see
+    # the note in `_confirm_done_item` above.
     void_entry(conn, op.ref.id, today)
-    apply_correction_xp_high_water(conn, today)
 
     lines = []
     for allowance_id in linked_allowance_ids:

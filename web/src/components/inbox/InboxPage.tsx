@@ -47,7 +47,7 @@ export function InboxPage() {
   const drained = unclassifiedCount === 0 && unsortedCount === 0;
 
   return (
-    <main className="page" data-testid="inbox-page">
+    <main className="page standalone-page" data-testid="inbox-page">
       <header className="header">
         <button type="button" className="header__back" onClick={() => navigate(-1)} aria-label="Back">
           ‹

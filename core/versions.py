@@ -67,11 +67,30 @@ def resolve_as_of(
     since it only ever reads one column off each row (`rows` may be
     `sqlite3.Row` objects or plain dicts). Raises `ValueError` if no row
     applies, which means the entity did not exist yet at `as_of`.
+
+    ⚠️ **`rows` must arrive in ascending precedence order**, which every
+    caller gets from its own `ORDER BY effective_from, id`. Two versions
+    can genuinely share an `effective_from` — a plain `max()` returns the
+    *first* maximal row, so on that tie the OLDEST edit won and the newest
+    became permanently invisible to every fold. Two Supersedes on one day
+    land on the identical `next_day_boundary(today)`, so this was reachable
+    from ordinary use: retuning a Cap twice in an afternoon, snoozing a
+    Task twice, or appending two `xp_rate` rows the same day would keep the
+    superseded value and silently price against it forever. The tiebreak
+    below is therefore load-bearing, not defensive: among rows sharing the
+    latest applicable `effective_from`, the LAST one supplied wins.
     """
     candidates = [r for r in rows if _as_date(r[effective_from_key]) <= as_of]
     if not candidates:
         raise ValueError(f"no version in force as of {as_of}")
-    return max(candidates, key=lambda r: _as_date(r[effective_from_key]))
+    # Sorting on (date, position) rather than date alone makes the
+    # tiebreak explicit, instead of resting on `max`'s own first-wins
+    # behaviour — which is what silently produced last-write-LOSES here.
+    _, winner = max(
+        enumerate(candidates),
+        key=lambda pair: (_as_date(pair[1][effective_from_key]), pair[0]),
+    )
+    return winner
 
 
 def next_day_boundary(today: date) -> date:

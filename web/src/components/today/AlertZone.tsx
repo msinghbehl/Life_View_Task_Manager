@@ -31,7 +31,8 @@ export function AlertZone() {
               ⚠
             </span>
             <Link to="/inbox" className="zone__txt">
-              {unclassifiedCount} Unclassified — held after the classifier failed
+              <span className="num">{unclassifiedCount}</span> Unclassified — held after the
+              classifier failed
             </Link>
             <span className="zone__chev" aria-hidden="true">
               ›

@@ -38,7 +38,7 @@ export function MotivationLibrary() {
   const items = (data ?? []).filter((m) => !m.retired);
 
   return (
-    <main className="page" data-testid="motivation-library">
+    <main className="page standalone-page" data-testid="motivation-library">
       <header className="header">
         <button type="button" className="header__back" onClick={() => navigate('/areas')} aria-label="Back">
           ‹

@@ -5,6 +5,28 @@
   min-height: 0;
 }
 
+/* Desktop framing for a page that renders at the document root, outside
+ * `ShellLayout`'s `.app-shell` (the create form, Inbox, curation
+ * surfaces) -- mirrors `.app-shell`'s own desktop treatment
+ * (`shell.css`) so every route reads as the same centered app column on
+ * a wide window rather than full-bleed stretched text. Below this width
+ * (phones, small tablets) nothing changes -- see `shell.css`'s own note. */
+@media (min-width: 640px) {
+  .standalone-page {
+    width: 100%;
+    max-width: 480px;
+    margin: 24px auto;
+    min-height: calc(100dvh - 48px);
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-xl);
+    box-shadow:
+      0 10px 15px -3px var(--shadow),
+      0 4px 6px -2px var(--shadow);
+    overflow: hidden;
+  }
+}
+
 .page__scroll {
   flex: 1;
   overflow-y: auto;

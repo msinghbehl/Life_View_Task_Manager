@@ -9,9 +9,11 @@ interface GaugeRowProps {
   period: string;
   breached: boolean;
   pace: Fraction | null;
-  /** A rough fraction-filled estimate for the bar — the API returns
-   * `remaining` only, so the fill fraction here is a display estimate,
-   * never a second source of truth for the number itself. */
+  /** `remaining / bound`, clamped to [0, 1] by this component — the
+   * caller computes it (see `useWidgets.ts`'s `RemainingGauge` mapping)
+   * since `bound` lives on the API response, not here; this prop is
+   * display-only and never a second source of truth for `remaining`
+   * itself. */
   fillFraction: number;
   onLog?: () => void;
 }

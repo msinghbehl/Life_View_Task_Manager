@@ -23,6 +23,7 @@ from datetime import date
 from enum import Enum
 
 from core.areas import validate_area_id
+from core.repair_hooks import on_backfill, on_forgone_change
 from core.units import Unit
 
 
@@ -201,7 +202,14 @@ def goal_status(conn: sqlite3.Connection, goal_id: int) -> GoalStatus:
 def mark_achieved(conn: sqlite3.Connection, goal_id: int, today: date) -> None:
     """Explicit-only (LVTM-0011's "reaching the target is a prompt, not
     a state change") -- never called automatically by any fold in this
-    package."""
+    package.
+
+    Ticket 26/30 wiring: `core.economy_goal_task_units.fold_goal_economy`
+    prices exactly one earned event here, dated at `achieved_at` (i.e.
+    `today`), so this calls `core.repair_hooks.on_backfill` -- an
+    ADVANCE, never a Correction: a Goal can only ever be marked Achieved
+    once (the guard above), so there is no existing earned event this
+    call could retract, only a new one it can add."""
     goal = get_live_goal_or_raise(conn, goal_id)
     if goal["achieved_at"] is not None:
         raise ValueError(f"goal {goal_id} is already marked Achieved")
@@ -209,11 +217,20 @@ def mark_achieved(conn: sqlite3.Connection, goal_id: int, today: date) -> None:
         raise ValueError(f"goal {goal_id} is already marked Missed")
     conn.execute("UPDATE goal SET achieved_at = ? WHERE id = ?", (today.isoformat(), goal_id))
     conn.commit()
+    on_backfill(conn, today, today)
 
 
 def mark_missed(conn: sqlite3.Connection, goal_id: int, today: date) -> None:
     """Explicit-only, exactly like `mark_achieved` -- an Overdue Goal
-    never auto-closes (CONTEXT.md "Overdue")."""
+    never auto-closes (CONTEXT.md "Overdue").
+
+    Ticket 26/30 wiring: `fold_goal_economy` prices this Goal's one
+    possible Forgone unit at `target_date`, not `missed_at` (see that
+    module's own docstring on why -- pricing at the acknowledgment date
+    would look up the wrong as-of rate). `core.repair_hooks
+    .on_forgone_change` therefore queues a coaching-note regeneration for
+    `target_date`'s month and deliberately calls no xp_high_water hook:
+    a Forgone unit never contributes to `_all_time_positive_xp`."""
     goal = get_live_goal_or_raise(conn, goal_id)
     if goal["missed_at"] is not None:
         raise ValueError(f"goal {goal_id} is already marked Missed")
@@ -221,3 +238,9 @@ def mark_missed(conn: sqlite3.Connection, goal_id: int, today: date) -> None:
         raise ValueError(f"goal {goal_id} is already marked Achieved")
     conn.execute("UPDATE goal SET missed_at = ? WHERE id = ?", (today.isoformat(), goal_id))
     conn.commit()
+    # `fold_goal_economy` returns empty outright for an Open-ended Goal
+    # (no `target_date` to price a Forgone unit at, and no schedule to
+    # ever have been overdue against) -- guard rather than crash on the
+    # `None`, mirroring that same GoalKind gate.
+    if goal["target_date"] is not None:
+        on_forgone_change(conn, date.fromisoformat(goal["target_date"]))

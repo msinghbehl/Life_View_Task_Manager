@@ -56,3 +56,48 @@ test('LogEntry sheet rejects a garbage amount before submitting', async ({ page 
   await page.getByRole('button', { name: /save entry/i }).click();
   await expect(page.locator('.field__error')).toBeVisible();
 });
+
+test('Tab cycles inside an open sheet and is never frozen by a disabled control', async ({ page }) => {
+  // Regression: the sheet's focus-cycling handler calls preventDefault() to
+  // take over from the browser, so including a *disabled* control in its
+  // focusable list froze Tab entirely -- `.focus()` no-ops on a disabled
+  // element while the native move stays blocked. Opened from an Area's
+  // today cell the sheet has no pre-selected Allowance, so its submit
+  // button starts disabled -- the default state of that path, not an edge
+  // case.
+  const today = new Date().toISOString().slice(0, 10);
+  await mockApi(page, {
+    heatmap: { items: [{ date: today, state: 'none' }], empty: null },
+  });
+  await page.goto('/areas/1');
+  await page.getByRole('button', { name: new RegExp(`^${today},`) }).click();
+
+  const save = page.getByRole('button', { name: /save entry/i });
+  await expect(save).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  const describe = () =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return el ? `${el.tagName}#${el.id || ''}.${el.className || ''}` : 'none';
+    });
+
+  // A frozen Tab shows up as two consecutive presses landing on the same
+  // element -- checking only for "several distinct elements overall" would
+  // miss it, since the freeze happens at the disabled control at the END
+  // of the list, after focus has already moved through the ones before it.
+  const trail: string[] = [await describe()];
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    trail.push(await describe());
+  }
+  const frozenAt = trail.findIndex((el, i) => i > 0 && el === trail[i - 1]);
+  expect(frozenAt, `Tab froze on ${trail[frozenAt]} (trail: ${trail.join(' -> ')})`).toBe(-1);
+
+  // Focus must also never escape the open sheet onto the page behind it.
+  const escaped = await page.evaluate(() => {
+    const sheet = document.querySelector('.sheet');
+    return sheet ? !sheet.contains(document.activeElement) : true;
+  });
+  expect(escaped).toBe(false);
+});

@@ -27,6 +27,39 @@ test('a fully empty Area still renders every section with a designed empty state
   await expect(page.locator('[data-empty-kind]').first()).toBeVisible();
 });
 
+test('the create affordance stays visible once a section is populated, not just when empty', async ({ page }) => {
+  // Regression: `+ Add a Habit`/`+ Add an Allowance`/`+ Add a Goal` used
+  // to render only inside each section's empty-state branch, so it
+  // vanished the moment the first entity existed -- there was then no
+  // in-app way to add a second one.
+  await mockApi(page, {
+    // `gauges`/`habits30d` default to populated already; `goalProgress`
+    // defaults to empty, so it's overridden here to exercise the exact
+    // populated-Goals-section branch the bug lived in.
+    goalProgress: {
+      items: [
+        {
+          goal_id: 1,
+          name: 'Lose 10lbs',
+          area_id: 1,
+          kind: 'open_ended',
+          status: 'active',
+          pinned: false,
+          rung: 'PLAIN',
+          fraction: null,
+          linked: { habits: [], allowances: [], tasks: [] },
+        },
+      ],
+      empty: null,
+    },
+  });
+  await page.goto('/areas/1');
+  await expect(page.getByTestId('area-page')).toBeVisible();
+  await expect(page.getByRole('link', { name: '+ Add an Allowance' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '+ Add a Habit' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '+ Add a Goal' })).toBeVisible();
+});
+
 test('the same component renders two different Areas (LVTM-0017: no bespoke pages)', async ({ page }) => {
   await mockApi(page);
   await page.goto('/areas/1');

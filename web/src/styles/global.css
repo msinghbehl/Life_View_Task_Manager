@@ -22,6 +22,17 @@ body {
   min-height: 100dvh;
 }
 
+/* Desktop only: a muted backdrop so the centered app column
+ * (`.app-shell` in shell.css, `.standalone-page` in layout.css) reads as
+ * a framed card instead of blending into a same-colored, empty-looking
+ * expanse. Phones and small tablets (below this width) see none of
+ * this -- `body`'s background stays exactly `--bg` there, unchanged. */
+@media (min-width: 640px) {
+  body {
+    background: var(--rule-faint);
+  }
+}
+
 #root {
   min-height: 100dvh;
   display: flex;

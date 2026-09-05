@@ -7,9 +7,9 @@
  * to a local `uvicorn` during `npm run dev`.
  *
  * ⚠️ Read this before adding a call: phase 6 (ticket 27) shipped a
- * **read-mostly** API. The only write routes that exist are
- * `POST/DELETE /views` and `PATCH /pinning/{kind}/{id}`. Ticket 28 (this
- * phase) asks for UI that creates entities, logs Entries, supersedes/
+ * **read-mostly** API. The write routes that exist are
+ * `POST /entities`, `POST/DELETE /views` and `PATCH /pinning/{kind}/{id}`.
+ * Ticket 28 (this phase) asks for UI that logs Entries, supersedes/
  * corrects Versions, backfills, sweeps and curates Motivation — none of
  * which has a server route yet. Those calls below are marked
  * `NOT_YET_ON_SERVER` and will 404 against the real API; the UI they back

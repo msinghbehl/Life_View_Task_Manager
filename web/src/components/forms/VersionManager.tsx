@@ -12,6 +12,10 @@ interface VersionManagerProps {
   field: SupersedePayload['field'];
   currentValue: string;
   granularity: 'day' | 'week' | 'month';
+  /** Present for an amount-valued field (an Allowance bound), absent for
+   * a non-amount one (a Habit schedule). Decides whether the edit sheets
+   * show a human decimal or the raw stored value -- see `SupersedeSheet`. */
+  unit?: string;
 }
 
 /**
@@ -21,7 +25,7 @@ interface VersionManagerProps {
  * Neither path is ever chosen for the caller based on the size of the
  * edit — both are always visible, all the time, and the human picks.
  */
-export function VersionManager({ entityKind, entityId, field, currentValue, granularity }: VersionManagerProps) {
+export function VersionManager({ entityKind, entityId, field, currentValue, granularity, unit }: VersionManagerProps) {
   const [open, setOpen] = useState(false);
   const [supersedeOpen, setSupersedeOpen] = useState(false);
   const [correctingVersionId, setCorrectingVersionId] = useState<number | null>(null);
@@ -74,6 +78,7 @@ export function VersionManager({ entityKind, entityId, field, currentValue, gran
           field={field}
           currentValue={currentValue}
           granularity={granularity}
+          unit={unit}
           onClose={() => setSupersedeOpen(false)}
         />
       )}
@@ -83,6 +88,7 @@ export function VersionManager({ entityKind, entityId, field, currentValue, gran
           entityId={entityId}
           versionId={correctingVersionId}
           currentValue={currentValue}
+          unit={unit}
           onClose={() => setCorrectingVersionId(null)}
         />
       )}

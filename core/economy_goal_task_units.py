@@ -36,6 +36,21 @@ at `due_date` -- mutually exclusive with earning, because a Task is
 either `Done` (the earn path) or still `Open` past its due date (the
 Forgone path), never both at once for the same lifecycle.
 
+⚠️ **LVTM-0024 fix**: the Open-and-overdue check below no longer reads
+`item.due_date` (the live, current-value column) -- it walks every
+due-date Version ever recorded for the Task (`core.task_due_dates`)
+instead. An ordinary Supersede appends a new version rather than
+overwriting the old one, so re-dating (or clearing) an already-overdue
+Open Task must not make its already-CLOSED Forgone day disappear. The
+walk finds the *first* version whose own due_date had already passed by
+the time it stopped being in force (its own `effective_from` to the next
+version's, or to `today` for the still-current version) -- that is the
+one and only Forgone unit a Task can ever produce (0 or 1, never more),
+and once locked in this way it stays locked through any number of later
+Supersedes. Only an explicit `core.task_due_dates.correct_due_date` call
+(LVTM-0025's Correction) can change it, by editing the historical version
+in place rather than appending a new one.
+
 ⚠️ No wall-clock calls anywhere in this module -- `fold_task_economy`
 takes `today` as an explicit parameter.
 """
@@ -49,6 +64,7 @@ from core.economy_events import PricedEvent
 from core.economy_price import price
 from core.goals import GoalKind, get_goal_or_raise
 from core.items import Kind, Status, get_item_or_raise
+from core.task_due_dates import due_date_versions_for
 from core.xp_rates import EconomyEntityKind
 
 _GOAL = EconomyEntityKind.GOAL
@@ -99,30 +115,71 @@ def fold_goal_economy(conn: sqlite3.Connection, goal_id: int) -> GoalEconomyFold
     return GoalEconomyFold(earned=(), forgone=())  # Active, possibly overdue: costs zero
 
 
+def _locked_in_forgone_due_date(
+    conn: sqlite3.Connection, item_id: int, today: date
+) -> date | None:
+    """The due date this still-Open Task first became overdue under, or
+    `None` if it never has -- walking every due-date Version ever
+    recorded (`core.task_due_dates`), oldest first, rather than reading
+    `item.due_date` (LVTM-0024; see this module's docstring).
+
+    Version `i` was in force from its own `effective_from` up to the
+    next version's (or up to `today`, for the still-current version).
+    If its own `due_date` had already passed by the *end* of that window,
+    the Task was overdue under it -- and since a Task produces at most
+    one Forgone unit ever, the first version to satisfy this locks in
+    the answer; later Supersedes (which only ever start a new window
+    *after* this one closed) cannot undo it. A version recording a
+    dateless state (`due_date IS NULL`) can never itself be the cause and
+    is skipped."""
+    versions = due_date_versions_for(conn, item_id)
+    for i, version in enumerate(versions):
+        raw_due_date = version["due_date"]
+        if raw_due_date is None:
+            continue
+        due_date = date.fromisoformat(raw_due_date)
+        window_end = (
+            date.fromisoformat(versions[i + 1]["effective_from"])
+            if i + 1 < len(versions)
+            else today
+        )
+        if due_date < window_end:
+            return due_date
+    return None
+
+
 def fold_task_economy(conn: sqlite3.Connection, item_id: int, today: date) -> TaskEconomyFold:
     """0 or 1 earned event, 0 or 1 Forgone event, never both -- see this
     module's docstring. A dateless Task, or one not yet due, always
     folds to empty."""
     item = get_item_or_raise(conn, item_id)
-    if Kind(item["kind"]) is not Kind.TASK or item["due_date"] is None:
+    if Kind(item["kind"]) is not Kind.TASK:
         return TaskEconomyFold(earned=(), forgone=())
 
-    due_date = date.fromisoformat(item["due_date"])
-
-    if Status(item["status"]) is Status.DONE and item["completed_on"] is not None:
+    if (
+        Status(item["status"]) is Status.DONE
+        and item["due_date"] is not None
+        and item["completed_on"] is not None
+    ):
         completed_on = date.fromisoformat(item["completed_on"])
         due_date_set_at = (
             date.fromisoformat(item["due_date_set_at"]) if item["due_date_set_at"] else None
         )
         # LVTM-0013 D5: earns only if the due date was set on a
-        # *strictly earlier* calendar day than the completion.
+        # *strictly earlier* calendar day than the completion. Reads the
+        # plain `due_date_set_at` column, never versioned (LVTM-0026:
+        # this is a numerator-side event fact, and a Done Task's
+        # due_date can never change again anyway -- `set_due_date`
+        # requires `Open`).
         if due_date_set_at is not None and due_date_set_at < completed_on:
             amount = price(conn, _TASK, item_id, completed_on, True)
             return TaskEconomyFold(earned=(PricedEvent(_TASK, item_id, completed_on, amount),), forgone=())
         return TaskEconomyFold(earned=(), forgone=())
 
-    if Status(item["status"]) is Status.OPEN and due_date < today:
-        amount = price(conn, _TASK, item_id, due_date, False)
-        return TaskEconomyFold(earned=(), forgone=(PricedEvent(_TASK, item_id, due_date, amount),))
+    if Status(item["status"]) is Status.OPEN:
+        locked_in = _locked_in_forgone_due_date(conn, item_id, today)
+        if locked_in is not None:
+            amount = price(conn, _TASK, item_id, locked_in, False)
+            return TaskEconomyFold(earned=(), forgone=(PricedEvent(_TASK, item_id, locked_in, amount),))
 
     return TaskEconomyFold(earned=(), forgone=())

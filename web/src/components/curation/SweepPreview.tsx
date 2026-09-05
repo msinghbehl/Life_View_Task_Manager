@@ -8,6 +8,7 @@ import { sweepApi } from '../../lib/gapApi';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ApiError } from '../../lib/apiClient';
+import { formatShort } from '../../lib/dates';
 
 /**
  * The Sweep preview (story 30-32) — the one operation that overwrites
@@ -28,7 +29,14 @@ export function SweepPreview() {
   const navigate = useNavigate();
   const { data: areas } = useAreas();
   const [toAreaId, setToAreaId] = useState<number | ''>('');
-  const [excluded, setExcluded] = useState<Set<number>>(new Set());
+  // ⚠️ Opt-IN, per item. Candidate matching is a substring of the
+  // destination Area's label, which is noisy enough that sweeping into
+  // "Work" proposes "Finish homework", "Workout at the gym" and "Pay off
+  // my network bill". Accepting a whole group in one tap turned that
+  // noise into silent bulk mis-filing of correctly-classified data, so
+  // nothing moves until it is individually ticked and the list starts
+  // empty.
+  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [appliedBatch, setAppliedBatch] = useState<string | null>(null);
 
@@ -42,7 +50,7 @@ export function SweepPreview() {
   const apply = useMutation({
     mutationFn: () => {
       if (!preview.data) throw new Error('No preview to apply.');
-      return sweepApi.apply(preview.data.batch_id, Array.from(excluded));
+      return sweepApi.apply(preview.data.batch_id, Array.from(selected));
     },
     onSuccess: () => setAppliedBatch(preview.data?.batch_id ?? null),
   });
@@ -60,20 +68,33 @@ export function SweepPreview() {
       return next;
     });
 
-  const toggleExclude = (areaId: number) =>
-    setExcluded((prev) => {
+  const toggleItem = (itemId: number) =>
+    setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(areaId)) next.delete(areaId);
-      else next.add(areaId);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
       return next;
     });
 
-  const includedGroups = (preview.data?.groups ?? []).filter((g) => !excluded.has(g.from_area_id));
-  const includedTotal = includedGroups.reduce((sum, g) => sum + g.count, 0);
-  const includedXp = includedGroups.reduce((sum, g) => sum + g.xp, 0);
+  /** Ticks or unticks a whole group at once -- a convenience for a group
+   * the human has actually read, never the default state. */
+  const toggleGroup = (group: { items: { id: number }[] }, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const item of group.items) {
+        if (on) next.add(item.id);
+        else next.delete(item.id);
+      }
+      return next;
+    });
+
+  const allItems = (preview.data?.groups ?? []).flatMap((g) => g.items);
+  const selectedItems = allItems.filter((i) => selected.has(i.id));
+  const includedTotal = selectedItems.length;
+  const includedXp = selectedItems.reduce((sum, i) => sum + i.xp, 0);
 
   return (
-    <main className="page" data-testid="sweep-preview">
+    <main className="page standalone-page" data-testid="sweep-preview">
       <header className="header">
         <button type="button" className="header__back" onClick={() => navigate('/areas')} aria-label="Back">
           ‹
@@ -136,27 +157,48 @@ export function SweepPreview() {
                     <strong className="num">{includedXp}</strong> XP moving
                   </span>
                 </div>
+                {/* ⚠️ LVTM-0012 permits an XP figure only alongside the
+                    date it grew from — every number on this screen is
+                    windowed, never a lifetime total. */}
+                <p className="section-hint" data-testid="sweep-since">
+                  XP shown is growth since{' '}
+                  <span className="num">{formatShort(preview.data.since)}</span>.
+                </p>
                 <ul className="sweep-groups">
                   {preview.data.groups.map((g) => (
-                    <li key={g.from_area_id} className="sweep-group" data-excluded={excluded.has(g.from_area_id)}>
+                    <li key={g.from_area_id} className="sweep-group">
                       <div className="sweep-group__head">
                         <label className="sweep-group__toggle">
                           <input
                             type="checkbox"
-                            checked={!excluded.has(g.from_area_id)}
-                            onChange={() => toggleExclude(g.from_area_id)}
+                            checked={g.items.every((i) => selected.has(i.id))}
+                            onChange={(e) => toggleGroup(g, e.target.checked)}
+                            aria-label={`Select every item moving from ${g.from_area_name}`}
                           />
                           {g.from_area_name} → {g.to_area_name}
                         </label>
                         <button type="button" className="sweep-group__expand" onClick={() => toggleExpand(g.from_area_id)}>
-                          {g.count} items · {g.xp} XP {expanded.has(g.from_area_id) ? '▾' : '▸'}
+                          <span className="num">{g.count}</span> items ·{' '}
+                          <span className="num">{g.xp}</span> XP{' '}
+                          {expanded.has(g.from_area_id) ? '▾' : '▸'}
                         </button>
                       </div>
                       {expanded.has(g.from_area_id) && (
                         <ul className="sweep-group__items">
                           {g.items.map((item) => (
                             <li key={item.id}>
-                              <span className="row-name">{item.name}</span>
+                              {/* Per item, because the matcher is a plain
+                                  label substring and will propose things
+                                  that do not belong -- see gapApi's own
+                                  note on `selectedItemIds`. */}
+                              <label className="sweep-item__toggle">
+                                <input
+                                  type="checkbox"
+                                  checked={selected.has(item.id)}
+                                  onChange={() => toggleItem(item.id)}
+                                />
+                                <span className="row-name">{item.name}</span>
+                              </label>
                               <span className="row-age num">{item.xp} XP</span>
                             </li>
                           ))}
@@ -171,7 +213,7 @@ export function SweepPreview() {
                   </p>
                 )}
                 <div className="form-actions">
-                  <Button variant="primary" onClick={() => apply.mutate()} disabled={apply.isPending || includedGroups.length === 0}>
+                  <Button variant="primary" onClick={() => apply.mutate()} disabled={apply.isPending || selectedItems.length === 0}>
                     {apply.isPending ? 'Applying…' : `Apply sweep (${includedTotal} items)`}
                   </Button>
                 </div>

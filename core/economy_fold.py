@@ -65,10 +65,24 @@ def _all_dated_goal_ids(conn: sqlite3.Connection) -> list[int]:
 
 
 def _all_dated_task_ids(conn: sqlite3.Connection) -> list[int]:
+    """Every Task id that has *ever* had a due date recorded
+    (`core.task_due_dates`), not merely one whose live `item.due_date`
+    is currently non-NULL (LVTM-0024): a due date cleared after the Task
+    went overdue must not drop out of this walk and silently lose its
+    already-locked-in Forgone unit -- the same closed-period-erasure bug
+    a plain `WHERE due_date IS NOT NULL` reproduces via clearing rather
+    than re-dating."""
+    from core.task_due_dates import all_item_ids_with_any_due_date_version
+
+    ever_dated_ids = all_item_ids_with_any_due_date_version(conn)
+    if not ever_dated_ids:
+        return []
+    placeholders = ",".join("?" * len(ever_dated_ids))
     return [
         r["id"]
         for r in conn.execute(
-            "SELECT id FROM item WHERE kind = 'Task' AND due_date IS NOT NULL ORDER BY id"
+            f"SELECT id FROM item WHERE kind = 'Task' AND id IN ({placeholders}) ORDER BY id",
+            ever_dated_ids,
         ).fetchall()
     ]
 

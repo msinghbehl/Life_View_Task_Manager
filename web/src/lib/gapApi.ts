@@ -1,35 +1,36 @@
 /**
- * Every call in this file targets a route that does **not** exist in
- * phase 6's shipped API (`api_routes/`). Ticket 28 (this phase) asks the
- * UI to be built for these surfaces regardless — creating entities,
- * logging Entries, superseding/correcting Versions, backfilling,
- * sweeping and curating Motivation, and reading the coaching-note
- * archive — so the routes below are a documented, sensibly-named
- * contract for a future backend phase to implement, not a guess baked
- * into `core`/`api_routes` (which this phase is not permitted to touch).
+ * Most calls in this file target a route that does **not** exist in
+ * phase 6's shipped API (`api_routes/`). Ticket 28 (this phase) asked the
+ * UI to be built for these surfaces regardless — logging Entries,
+ * superseding/correcting Versions, backfilling, sweeping and curating
+ * Motivation, and reading the coaching-note archive — so most of the
+ * routes below remain a documented, sensibly-named contract for a
+ * future backend phase to implement, not a guess baked into
+ * `core`/`api_routes`.
+ *
+ * `GET /areas` and `POST /entities` (`areasApi`, `entityApi` below) are
+ * the two exceptions — both now exist, in `api_routes/areas.py` and
+ * `api_routes/entities.py`.
  *
  * Naming follows the REST style already used by `api_routes/views.py`
  * and `api_routes/pinning.py` (plural nouns, `PATCH` for partial writes,
  * a nested `/versions` sub-resource for supersede/correct mirroring the
  * "version-history strip" vocabulary in CONTEXT.md).
  *
- * See this phase's final report for the full list and why each one is a
- * gap rather than an oversight.
+ * See this phase's final report for the full list and why each remaining
+ * one is a gap rather than an oversight.
  */
 import { api } from './apiClient';
 import type { AreaRow } from './types';
 
-/** GET /areas does not exist either — every one of the nine widgets
- * returns a bare `area_id` with no name. This hook's fallback (below) is
- * a last-resort, clearly-flagged stopgap, not a claim that Areas are a
- * fixed enum (LVTM-0003 says the opposite). */
 export const areasApi = {
   list: () => api.get<AreaRow[]>('/areas'),
 };
 
 /** The seed Areas CONTEXT.md documents as shipping by default. Used only
- * when GET /areas 404s, so the UI has *a* name to show instead of a bare
- * id — never asserted as authoritative, and never written back anywhere. */
+ * if GET /areas ever 404s (e.g. an older API build), so the UI has *a*
+ * name to show instead of a bare id — never asserted as authoritative,
+ * and never written back anywhere. */
 export const FALLBACK_SEED_AREAS: AreaRow[] = [
   { id: 1, name: 'Fitness', pinned: false },
   { id: 2, name: 'Financial', pinned: false },
@@ -119,6 +120,9 @@ export interface SweepGroup {
 
 export interface SweepPreviewResponse {
   batch_id: string;
+  /** Every `xp` below is growth since this date, never a lifetime total
+   * (LVTM-0012) — the UI must render it beside the figures. */
+  since: string;
   total_items: number;
   total_xp: number;
   groups: SweepGroup[];
@@ -127,10 +131,14 @@ export interface SweepPreviewResponse {
 export const sweepApi = {
   preview: (toAreaId: number) =>
     api.post<SweepPreviewResponse>('/sweep/preview', { to_area_id: toAreaId }),
-  apply: (batchId: string, excludedGroupAreaIds: number[]) =>
+  /** ⚠️ Opt-IN, per item: `selectedItemIds` are the rows the human
+   * actually ticked. Anything absent stays where it is. Replaced a
+   * per-group exclusion list — substring matching is noisy enough that a
+   * one-tap group accept silently mis-filed correctly-classified data. */
+  apply: (batchId: string, selectedItemIds: number[]) =>
     api.post<{ moved: number; xp: number }>('/sweep/apply', {
       batch_id: batchId,
-      excluded_from_area_ids: excludedGroupAreaIds,
+      selected_item_ids: selectedItemIds,
     }),
   undo: (batchId: string) => api.post<{ ok: true }>('/sweep/undo', { batch_id: batchId }),
 };

@@ -1,28 +1,75 @@
 # PLAN
 
-The wayfinder map is **reached** — all twenty-one tickets in
-[updates/MAP.md](./updates/MAP.md) are closed, the fog is clear, and the spec
-is build-ready.
+## Where things stand (2026-09-05)
 
-The build order is **ten phase specs**, each sized for one worker-agent
-session, wired in a linear chain with a validation gate between each. A phase
-does not start until the previous phase's gate passes.
+All twenty-one wayfinder tickets closed the spec; all ten phase specs below
+then shipped it (`updates/shipped/22`–`31`). The app is running — a Mac
+standing in for the VPS ([docs/provisioning-guide-mac.md](./docs/provisioning-guide-mac.md)),
+reachable only over Tailscale, bot and API under `launchd`.
+
+Once it was actually running, a from-scratch audit re-checked every shipped
+phase against its own spec, followed by an adversarial review of every fix
+the audit produced. See `CLAUDE.md`'s "Post-launch stabilization" section
+for the full list of what that found and closed — the short version: a
+versioning bug that let re-dating a Task erase its own past, a shared
+tie-break bug behind every version table, a negative-Entry-amount hole that
+could manufacture budget, an orphaned-entity leak on a rejected Promote, a
+frozen-keyboard focus trap, nine web-UI surfaces calling routes that were
+never built (now all built, Sweep included), and voice capture — specified
+back in ticket 04, never actually ported until now.
+
+## Next
+
+Nothing here is blocking; each is either a deliberate open decision or a
+small, scoped follow-up.
+
+- **Wire the Inbox's Retry button to Telegram.** `POST /unclassified/{id}/retry`
+  501s today because re-classification needs an OpenRouter call, and only
+  `bot.py` makes those ([LVTM-0009](./docs/adr/0009-bot-records-events-web-configures.md)).
+  The fix is a bridge-back-to-Telegram affordance, mirroring what ticket 18
+  already does for an un-previewable Motivation clip — not a second
+  classifier call site in the API process.
+- **Give Motivation curation a real `tags` column and a `core.motivation`
+  write primitive.** `GET /motivation` returns `tags: []` honestly today;
+  there's no schema to back a real value yet, and the text/caption `PATCH`
+  currently writes via inline SQL in the route rather than through `core/`.
+- **Decide the notifier's partial-send tradeoff.** Check-in dedupe currently
+  records a candidate as sent *before* its Telegram bubble confirms, so a
+  failed send can lose a once-ever question (e.g. a Backfill prompt)
+  rather than risk sending it twice. Both failure modes have a real cost;
+  picking one is a product call, not an engineering one.
+- **Reassess Sweep's candidate matching once it's actually been used.**
+  Label-substring matching is deliberately loose (see `core/sweep.py`'s own
+  docstring) — per-item opt-in selection is what makes that safe today, but
+  if it proves too noisy in practice a sharper matcher is worth revisiting.
+- **Split the five files still over the 300-line convention** — `bot.py`,
+  `core/items.py`, `core/allowance_log.py`, `core/habit_log.py`,
+  `core/sweep.py` — next time any of them is touched for an unrelated
+  reason, rather than as a standalone refactor.
+
+## Build order (historical — all ten phases shipped)
+
+Each phase was sized for one worker-agent session, wired in a linear chain
+with a validation gate between each; a phase didn't start until the
+previous phase's gate passed. Kept here as a map of what shipped where.
 
 | # | Phase | Spec |
 |---|---|---|
-| 1 | Foundation — schema, units, periods, Areas, backups | [22](./updates/backlog/22-spec-foundation-schema-units-periods.md) |
-| 2 | Capture — Items, Promote, the drain queues | [23](./updates/backlog/23-spec-capture-items-promote-unsorted.md) |
-| 3 | ⚠️ Commitments & the period fold — *the correctness heart* | [24](./updates/backlog/24-spec-commitments-and-the-period-fold.md) |
-| 4 | Goals, Readings & the progress ladder | [25](./updates/backlog/25-spec-goals-and-measured-readings.md) |
-| 5 | The economy — XP as a fold, and the Mark | [26](./updates/backlog/26-spec-the-economy-xp-as-a-fold.md) |
-| 6 | The HTTP API & the view grammar | [27](./updates/backlog/27-spec-http-api-and-view-grammar.md) |
-| 7 | The web UI — shell, Today, Growth, Areas, forms | [28](./updates/backlog/28-spec-web-ui-shell-today-growth-areas.md) |
-| 8 | The Telegram bot — classifier, operations, receipts | [29](./updates/backlog/29-spec-telegram-bot-classifier-and-operations.md) |
-| 9 | The notifier — three pushes, Stake, Motivation | [30](./updates/backlog/30-spec-notifier-pushes-stake-motivation.md) |
-| 10 | Cutover — setup, the 14-day dogfood, the flip | [31](./updates/backlog/31-spec-cutover-dogfood-and-flip.md) |
+| 1 | Foundation — schema, units, periods, Areas, backups | [22](./updates/shipped/22-spec-foundation-schema-units-periods.md) |
+| 2 | Capture — Items, Promote, the drain queues | [23](./updates/shipped/23-spec-capture-items-promote-unsorted.md) |
+| 3 | ⚠️ Commitments & the period fold — *the correctness heart* | [24](./updates/shipped/24-spec-commitments-and-the-period-fold.md) |
+| 4 | Goals, Readings & the progress ladder | [25](./updates/shipped/25-spec-goals-and-measured-readings.md) |
+| 5 | The economy — XP as a fold, and the Mark | [26](./updates/shipped/26-spec-the-economy-xp-as-a-fold.md) |
+| 6 | The HTTP API & the view grammar | [27](./updates/shipped/27-spec-http-api-and-view-grammar.md) |
+| 7 | The web UI — shell, Today, Growth, Areas, forms | [28](./updates/shipped/28-spec-web-ui-shell-today-growth-areas.md) |
+| 8 | The Telegram bot — classifier, operations, receipts | [29](./updates/shipped/29-spec-telegram-bot-classifier-and-operations.md) |
+| 9 | The notifier — three pushes, Stake, Motivation | [30](./updates/shipped/30-spec-notifier-pushes-stake-motivation.md) |
+| 10 | Cutover — setup, the 14-day dogfood, the flip | [31](./updates/shipped/31-spec-cutover-dogfood-and-flip.md) |
 
-Phases 1–10 expand ticket 08's single `T− BUILD FULL v1` box; everything
-from `T−1` onward was already decided and is carried into phase 10.
+Phases 1–10 expanded ticket 08's single `T− BUILD FULL v1` box; everything
+from `T−1` onward was already decided and carried into phase 10 — see
+[docs/provisioning-guide-mac.md](./docs/provisioning-guide-mac.md) for the
+Mac-as-VPS version of that runbook actually used.
 
 **Test seams**, fixed once and used throughout: the **HTTP API** is the primary
 seam (real temp SQLite, covering core, hand-written SQL and serialization);
@@ -30,11 +77,12 @@ the **`core/` folds** are tested as pure functions, where the correctness
 density is highest and the combinations are unreachable over HTTP; the **bot**
 is tested at the operation-list boundary with the model mocked; the
 **frontend** is tested by widget behaviour plus Playwright visual regression.
+2,644 Python tests and 177 Playwright tests (chromium) currently pass.
 
 What **is** settled — as of [03 — Backend & data
 architecture](./updates/shipped/03-backend-data-architecture.md), 2026-08-18
-— is the shape of the thing to be built. Recording it here so the plan has a
-skeleton to hang phases on.
+— is the shape of the thing that got built. Recording it here so the plan
+has a skeleton to hang phases on.
 
 ## Target architecture
 
@@ -52,15 +100,30 @@ iPhone / Mac ──[Tailscale / WireGuard]── VPS (~$4-5/mo, always on)
 zero public ports · no auth code · no Google dependency
 ```
 
-`core/` layout:
+`core/` layout as it actually shipped — no `ledger.py`: LVTM-0026 removed
+the Ledger entirely, and the economy folds `entries`/`habit_log` directly:
 
 ```
 core/
-  db.py           connection, WAL, migration runner
-  units.py        Unit enum: scale, parse, format
-  periods.py      period boundaries — anchored weeks, calendar week/month, Pacific
-  outcomes.py     [met|failed|shielded|paused] -> streak, best, shields
-  areas.py  items.py  goals.py  habits.py  allowances.py  ledger.py
+  db.py, units.py, periods.py, versions.py    foundation: connection/
+                                               migrations, the Unit enum,
+                                               period boundaries, resolve_as_of
+  areas.py, items.py, promote.py              Areas, capture, Promote
+  habits.py, habit_log.py                     Habit config + completions/pauses
+  allowances.py, allowance_log.py             Allowance config + entries/pauses
+  entries.py, task_due_dates.py               the Entry log, Task due-date versions
+  goals.py, goal_readings.py, goal_progress.py,
+  goal_extensions.py, goal_reviews.py,
+  goal_overdue.py                             Goals, Readings, the ladder, overdue fold
+  economy_*.py, xp_rates.py, heatmap.py       the XP fold (one module per
+                                               entity kind) and its Mark
+  repair_hooks.py, coaching_regen_queue.py    shared Correction/Backfill ->
+                                               xp_high_water + regen-queue hooks
+  motivation.py, unclassified.py,
+  coaching_note.py                            Motivation library, held
+                                               captures, the coaching archive
+  sweep.py, sweep_apply.py                    the bulk re-tag preview/apply/undo
+  pinning.py, views.py, backup.py             pin state, saved scopes, VACUUM INTO
 ```
 
 ## The five rules everything else follows from

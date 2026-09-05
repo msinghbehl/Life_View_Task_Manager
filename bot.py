@@ -18,6 +18,7 @@ in `.env.example` at the repo root.
 """
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import time
@@ -32,6 +33,7 @@ from bot_ops.dispatch import handle_inbound_text
 from bot_ops.execute import confirm_operation, decline_operation
 from bot_ops.offset import get_last_offset, set_last_offset
 from bot_ops.operations import ActionOperation
+from bot_ops.transcribe import TranscriptionError, transcribe
 from bot_ops.unclassified_ops import retry_unclassified
 from core.allowance_log import remaining
 from core.db import connect, run_migrations
@@ -45,6 +47,8 @@ from telegram_client import (
     make_model_caller,
     message_link,
 )
+
+_logger = logging.getLogger(__name__)
 
 # ⚠️ Phase 9 addition, additive only: the notifier (`notifier_ops/`) needs
 # a destination chat to push into, and this single-user bot has no
@@ -199,9 +203,33 @@ def _maybe_run_notifier(
             run_nightly_checks(
                 conn, datetime.now(), _NotifierSender(telegram, _LAST_CHAT_ID), model  # noqa: DTZ005
             )
-        except Exception as exc:  # noqa: BLE001 -- one bad tick must never crash the poller
-            print(f"bot.py: error running nightly notifier checks: {exc}", file=sys.stderr)
+        except Exception:  # noqa: BLE001 -- one bad tick must never crash the poller
+            _logger.exception("error running nightly notifier checks")
     return now_monotonic
+
+
+def _transcribe_voice(
+    telegram: TelegramClient, chat_id: int, message: dict[str, Any]
+) -> str | None:
+    """Voice note in, the words spoken out -- or `None` when the audio
+    could not be turned into text, having already told the user so.
+
+    ⚠️ Never falls back to saving the note as a Motivation clip. That
+    fallback is what the original bug looked like from the outside: the
+    capture silently became something else and the receipt confidently
+    reported success. A failure here has to read as a failure, so the
+    person knows to say it again."""
+    try:
+        audio = telegram.download_file(message["voice"]["file_id"])
+        return transcribe(audio)
+    except (TranscriptionError, httpx.HTTPError):
+        _logger.exception("voice transcription failed")
+        telegram.send_message(
+            chat_id,
+            "🎤 I couldn't make out that voice note -- nothing was recorded. "
+            "Try again, or send it as text.",
+        )
+        return None
 
 
 def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any], model: ModelCaller) -> None:
@@ -210,11 +238,24 @@ def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any]
     _LAST_CHAT_ID = chat_id
     today = date.today()  # noqa: DTZ011 -- this file is the one legitimate wall-clock call site for the bot
 
-    if any(k in message for k in ("video", "voice", "photo")):
+    # ⚠️ Voice is CAPTURE, not media. Ticket 04 settled this -- "voice
+    # needs no new design ... `transcribe.py` feeds the same capture path,
+    # so spoken amounts reach the same extractor as typed ones" -- but the
+    # transcription step was never ported, so voice fell into the
+    # media-to-clip branch below and every spoken Completion was filed as a
+    # motivational clip, answered with a receipt saying exactly that. Photo
+    # and video stay on the clip path: they are how 07 D4 seeds the
+    # library, and there is nothing in them to extract.
+    if "voice" in message:
+        text = _transcribe_voice(telegram, chat_id, message)
+        if text is None:
+            return
+    elif any(k in message for k in ("video", "photo")):
         _handle_media(conn, telegram, chat_id, message)
         return
+    else:
+        text = message.get("text", "")
 
-    text = message.get("text", "")
     stripped = text.strip()
     if text.startswith("/quote"):
         _handle_quote(conn, telegram, chat_id, message, text[len("/quote"):])
@@ -290,6 +331,12 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
     with httpx.Client() as http_client:
         telegram = TelegramClient(token, http_client)
         model = make_model_caller(http_client)
+        # ⚠️ Separate caller, not the same one reused: `notifier_ops.coaching`
+        # asks for free prose, never JSON, so it must not carry the
+        # classifier's `response_format: json_object` -- OpenAI-family
+        # fallback models 400 outright on that combination (see
+        # `telegram_client.call_openrouter`'s own docstring).
+        prose_model = make_model_caller(http_client, json_mode=False)
         # ⚠️ Review fix: previously a plain local variable defaulting to
         # `None` on every process start. `getUpdates(offset)` is the only
         # thing that tells Telegram's servers "stop redelivering
@@ -320,8 +367,8 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
             for update in updates:
                 try:
                     _dispatch_update(conn, telegram, update, model)
-                except Exception as exc:  # noqa: BLE001 -- isolate one bad update, never crash the poller
-                    print(f"bot.py: error handling update {update['update_id']}: {exc}", file=sys.stderr)
+                except Exception:  # noqa: BLE001 -- isolate one bad update, never crash the poller
+                    _logger.exception("error handling update %s", update["update_id"])
                 # Offset advances (and is persisted) regardless of
                 # whether handling succeeded or raised -- a permanently
                 # malformed update must not be redelivered forever, and
@@ -330,12 +377,26 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
                 offset = update["update_id"] + 1
                 set_last_offset(conn, offset)
 
-            last_notifier_check = _maybe_run_notifier(conn, telegram, model, last_notifier_check)
+            last_notifier_check = _maybe_run_notifier(conn, telegram, prose_model, last_notifier_check)
 
 
 if __name__ == "__main__":  # pragma: no cover
+    # Configured here, not at import time: `basicConfig` mutates the
+    # *root* logger, so doing it at module scope silently forced every
+    # importer (both bot test modules, any future script) to ERROR-only
+    # global logging as an import side effect. Only the entrypoint gets
+    # to decide a process-wide logging policy.
+    #
+    # stderr specifically, because launchd captures this process's stderr
+    # into `logs/bot.error.log` -- the file that is actually read when the
+    # bot misbehaves. Routing these anywhere else loses them.
+    logging.basicConfig(
+        level=logging.ERROR,
+        format="bot.py: %(message)s",
+        stream=sys.stderr,
+    )
     try:
         run_forever()
     except RuntimeError as exc:
-        print(f"bot.py: {exc}", file=sys.stderr)
+        _logger.error(str(exc))
         sys.exit(1)

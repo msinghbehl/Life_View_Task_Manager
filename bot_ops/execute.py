@@ -34,7 +34,7 @@ from bot_ops.receipts import ExecutionResult, Question, Receipt
 from core.allowance_log import remaining
 from core.allowances import get_allowance_or_raise
 from core.areas import get_area, get_unsorted_area
-from core.economy_level import advance_xp_high_water, level
+from core.economy_level import level
 from core.entries import create_entry
 from core.goal_readings import current_value, progress
 from core.goals import get_goal_or_raise
@@ -139,11 +139,13 @@ def _execute_entry(conn: sqlite3.Connection, op: EntryOperation, today: date) ->
         )
         return Question(text, op)
 
+    # `create_entry` itself calls `core.repair_hooks.on_backfill`
+    # (`advance_xp_high_water` + a coaching-note regeneration queue,
+    # ticket 26/30 wiring) -- no separate call needed here.
     entry_id = create_entry(
         conn, op.amount, Unit(op.unit), date.fromisoformat(op.occurred_on),
         op.allowance_ids, today, note=op.note,
     )
-    advance_xp_high_water(conn, today)
 
     names = []
     lines = []
@@ -164,8 +166,9 @@ def _execute_completion(conn: sqlite3.Connection, op: CompletionOperation, today
         return Question(text, op)
 
     completed_on = date.fromisoformat(op.completed_on)
+    # `log_completion` itself calls `core.repair_hooks.on_backfill` -- no
+    # separate call needed here (see `_execute_entry`'s identical note).
     completion_id = log_completion(conn, op.habit_id, completed_on, today)
-    advance_xp_high_water(conn, today)
 
     habit = get_habit_or_raise(conn, op.habit_id)
     streak = current_streak(conn, op.habit_id, today)

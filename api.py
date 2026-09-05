@@ -33,8 +33,19 @@ from fastapi.exception_handlers import (
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from api_routes.areas import router as areas_router
+from api_routes.backfill import router as backfill_router
+from api_routes.coaching import router as coaching_router
 from api_routes.deps import run_startup_migrations
+from api_routes.economy import router as economy_router
+from api_routes.entities import router as entities_router
+from api_routes.entries import router as entries_router
+from api_routes.goals_overdue import router as goals_overdue_router
+from api_routes.inbox import router as inbox_router
+from api_routes.motivation import router as motivation_router
 from api_routes.pinning import router as pinning_router
+from api_routes.sweep import router as sweep_router
+from api_routes.versions import router as versions_router
 from api_routes.views import router as views_router
 from api_routes.widgets.economy import router as economy_widgets_router
 from api_routes.widgets.gauges import router as gauges_widgets_router
@@ -97,6 +108,17 @@ def health() -> dict[str, str]:
 
 app.include_router(views_router)
 app.include_router(pinning_router)
+app.include_router(areas_router)
+app.include_router(entities_router)
+app.include_router(entries_router)
+app.include_router(versions_router)
+app.include_router(backfill_router)
+app.include_router(motivation_router)
+app.include_router(inbox_router)
+app.include_router(coaching_router)
+app.include_router(economy_router)
+app.include_router(goals_overdue_router)
+app.include_router(sweep_router)
 app.include_router(lists_widgets_router)
 app.include_router(gauges_widgets_router)
 app.include_router(goals_widgets_router)

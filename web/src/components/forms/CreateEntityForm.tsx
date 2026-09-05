@@ -1,14 +1,17 @@
 import './forms.css';
 import '../ui/layout.css';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useAreas } from '../../hooks/useAreas';
 import { entityApi, type CreateEntityPayload, type EntityKindForCreate } from '../../lib/gapApi';
 import { Button } from '../ui/Button';
 import { ApiError } from '../../lib/apiClient';
 
-const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Index == value sent to the server, which stores weekdays in
+// `date.weekday()` numbering (Mon=0..Sun=6, `core/habits.py`) -- this
+// order must match that, not calendar display convention.
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
  * The deep-linked create form (`?from=<item id>&kind=habit`, ticket 28's
@@ -38,9 +41,15 @@ const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
  * so it skips the banner and checkbox entirely — friction is scoped to
  * the entities that actually have something irreversible to set.
  *
- * ⚠️ NOT_YET_ON_SERVER: `POST /entities` (see lib/gapApi.ts::entityApi).
+ * This route is also reached warm, in-app (an Area page's "+ Add"
+ * affordance links here with `area_id` so the picker doesn't have to be
+ * re-chosen) — so the post-save screen offers "Add another" and "Go to
+ * Area" rather than assuming Telegram is the only place to return to;
+ * the close-this-tab hint only shows when `from_item_id` marks a genuine
+ * cold arrival from a chat link.
  */
 export function CreateEntityForm() {
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const fromItemId = params.get('from');
   const initialKind = (params.get('kind') as EntityKindForCreate | null) ?? 'habit';
@@ -96,19 +105,53 @@ export function CreateEntityForm() {
     (!hasPermanentFields || acknowledged) &&
     !mutation.isPending;
 
+  // Clears the one-off fields (name, amount, schedule specifics) but
+  // keeps Kind/Area as they were -- the common case coming out of a
+  // save is "one more like that one", not starting over from scratch.
+  const addAnother = () => {
+    setName('');
+    setAmount('');
+    setWeekdays([]);
+    setNPerWeek(3);
+    setAcknowledged(false);
+    mutation.reset();
+    setSaved(false);
+  };
+
+  const areaName = areas?.find((a) => a.id === areaId)?.name;
+
   if (saved) {
     return (
-      <main className="page create-form-page">
+      <main className="page standalone-page create-form-page">
         <div className="form-body" style={{ paddingTop: 40, textAlign: 'center' }}>
           <h1 className="form-title">Saved</h1>
-          <p className="form-sub">You can close this tab and go back to Telegram.</p>
+          <p className="form-sub">
+            {name || 'Your ' + kind} {areaName ? `added to ${areaName}` : 'saved'}.
+          </p>
+          <div className="form-actions" style={{ justifyContent: 'center', marginTop: 24 }}>
+            <Button type="button" variant="secondary" onClick={addAnother}>
+              Add another {kind}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => navigate(areaId !== '' ? `/areas/${areaId}` : '/areas')}
+            >
+              {areaName ? `Go to ${areaName}` : 'Go to Areas'}
+            </Button>
+          </div>
+          {fromItemId && (
+            <p className="form-sub" style={{ marginTop: 20 }}>
+              Or close this tab to go back to Telegram.
+            </p>
+          )}
         </div>
       </main>
     );
   }
 
   return (
-    <main className="page create-form-page" data-testid="create-entity-form">
+    <main className="page standalone-page create-form-page" data-testid="create-entity-form">
       <h1 className="form-title">New {kind}</h1>
       <p className="form-sub">
         {fromItemId ? `Promoted from a captured message (#${fromItemId})` : 'Created directly'}

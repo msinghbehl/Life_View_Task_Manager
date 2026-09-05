@@ -130,7 +130,20 @@ def handle_snooze(conn: sqlite3.Connection, item_id: int, now: datetime) -> None
     """`[Snooze]` -- pushes the Task's own `due_date`/`due_time` forward
     by `SNOOZE_MINUTES`, so the next `build_reminders` scan computes a
     fresh `fire_at` with no separate stored "snoozed" flag (see this
-    module's own docstring)."""
+    module's own docstring).
+
+    ⚠️ **LVTM-0024**: `due_date` goes through `core.task_due_dates
+    .establish_or_supersede_due_date`, never a raw `UPDATE`, even though
+    a snooze almost always keeps the same calendar day -- the rare
+    midnight-crossing snooze (fired at 23:5x) genuinely does change
+    `due_date`, and this is a Task's due date the same way a hand-edit
+    is: a plain overwrite would erase an already-CLOSED day's Forgone/
+    Mark exactly like the bug LVTM-0024 fixes. `due_time` is unaffected
+    by that fix -- it gates nothing LVTM-0024's `mark(day)` test reads --
+    and stays a plain column, written directly and folded into the same
+    commit `establish_or_supersede_due_date` issues."""
+    from core.task_due_dates import establish_or_supersede_due_date
+
     row = conn.execute("SELECT * FROM item WHERE id = ?", (item_id,)).fetchone()
     if row is None:
         raise ValueError(f"Item id={item_id} does not exist")
@@ -138,7 +151,7 @@ def handle_snooze(conn: sqlite3.Connection, item_id: int, now: datetime) -> None
     base = max(now, current_due) if current_due is not None else now
     new_due = base + timedelta(minutes=SNOOZE_MINUTES)
     conn.execute(
-        "UPDATE item SET due_date = ?, due_time = ? WHERE id = ?",
-        (new_due.date().isoformat(), new_due.strftime("%H:%M"), item_id),
+        "UPDATE item SET due_time = ? WHERE id = ?",
+        (new_due.strftime("%H:%M"), item_id),
     )
-    conn.commit()
+    establish_or_supersede_due_date(conn, item_id, new_due.date().isoformat(), now.date())

@@ -17,7 +17,7 @@ import {
   useStreakPanel,
 } from '../../hooks/useWidgets';
 import { useAreaName } from '../../hooks/useAreas';
-import { fractionToNumber } from '../../lib/types';
+import { remainingFillFraction } from '../../lib/types';
 import { formatAmount } from '../../lib/units';
 import { todayIso, windowSince } from '../../lib/dates';
 
@@ -112,30 +112,34 @@ export function AreaPage() {
               )}
             </>
           ) : (
-            <ul className="rows" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {gauges?.items.map((g) => (
-                <li key={g.allowance_id} style={{ display: 'block', border: 'none', padding: 0 }}>
-                  <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                    <GaugeRow
-                      name={g.name}
-                      remaining={g.remaining}
+            <>
+              <ul className="rows" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {gauges?.items.map((g) => (
+                  <li key={g.allowance_id} style={{ display: 'block', border: 'none', padding: 0 }}>
+                    <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                      <GaugeRow
+                        name={g.name}
+                        remaining={g.remaining}
+                        unit={g.unit}
+                        period={g.period}
+                        breached={g.breached}
+                        pace={g.pace}
+                        fillFraction={remainingFillFraction(g)}
+                      />
+                    </ul>
+                    <VersionManager
+                      entityKind="allowance"
+                      entityId={g.allowance_id}
+                      field="bound"
+                      currentValue={String(g.bound)}
                       unit={g.unit}
-                      period={g.period}
-                      breached={g.breached}
-                      pace={g.pace}
-                      fillFraction={fractionToNumber(g.pace) ?? 0.5}
+                      granularity={g.period === 'day' ? 'day' : g.period === 'month' ? 'month' : 'week'}
                     />
-                  </ul>
-                  <VersionManager
-                    entityKind="allowance"
-                    entityId={g.allowance_id}
-                    field="bound"
-                    currentValue={String(g.remaining)}
-                    granularity={g.period === 'day' ? 'day' : g.period === 'month' ? 'month' : 'week'}
-                  />
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+              <CreateAffordance kind="allowance" areaId={areaId} label="Add an Allowance" />
+            </>
           )}
         </section>
 
@@ -156,15 +160,18 @@ export function AreaPage() {
               )}
             </>
           ) : (
-            <ul className="rows">
-              {habitStreaks?.items.map((h) => (
-                <li key={h.entity_id}>
-                  <span className="row-name">{h.name}</span>
-                  {h.period_outcomes && <StreakStrip outcomes={h.period_outcomes} />}
-                  <span className="row-age num">{h.current_streak ?? 0}d</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="rows">
+                {habitStreaks?.items.map((h) => (
+                  <li key={h.entity_id}>
+                    <span className="row-name">{h.name}</span>
+                    {h.period_outcomes && <StreakStrip outcomes={h.period_outcomes} />}
+                    <span className="row-age num">{h.current_streak ?? 0}d</span>
+                  </li>
+                ))}
+              </ul>
+              <CreateAffordance kind="habit" areaId={areaId} label="Add a Habit" />
+            </>
           )}
         </section>
 
@@ -208,14 +215,17 @@ export function AreaPage() {
               )}
             </>
           ) : (
-            <ul className="rows">
-              {goals?.items.map((g) => (
-                <li key={g.goal_id}>
-                  <span className="row-name">{g.name}</span>
-                  <span className="row-badge">{g.rung}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="rows">
+                {goals?.items.map((g) => (
+                  <li key={g.goal_id}>
+                    <span className="row-name">{g.name}</span>
+                    <span className="row-badge">{g.rung}</span>
+                  </li>
+                ))}
+              </ul>
+              <CreateAffordance kind="goal" areaId={areaId} label="Add a Goal" />
+            </>
           )}
         </section>
 

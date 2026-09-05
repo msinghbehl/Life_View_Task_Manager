@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { GaugeRow } from '../ui/GaugeRow';
 import { EmptyStateFromServer } from '../ui/EmptyState';
 import { useRemainingGauge } from '../../hooks/useWidgets';
-import { fractionToNumber } from '../../lib/types';
+import { remainingFillFraction } from '../../lib/types';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
 
 /**
@@ -10,11 +10,10 @@ import { LogEntrySheet } from '../forms/LogEntrySheet';
  * the one thing chat cannot hold (LVTM-0020). Fixed `window=today`
  * across `Today`, so this section never takes a range control.
  *
- * ⚠️ `RemainingGaugeItem` carries `remaining` but not the configured
- * bound amount, so there is no real consumed/bound ratio to size the
- * fill bar from. `pace` (the ideal-consumption fraction) is used as a
- * presentational stand-in, documented as an approximation rather than
- * the true fill — flagged in this phase's report as a widget-shape gap.
+ * Each gauge's fill is computed from the real `remaining / bound` ratio
+ * via `remainingFillFraction()`, using the configured bound amount now
+ * included in `RemainingGaugeItem` (added alongside `remaining` in phase 7
+ * D14 to replace the earlier `pace`-based approximation).
  */
 export function GaugesSection() {
   const { data, isLoading } = useRemainingGauge({ all_areas: true });
@@ -47,7 +46,7 @@ export function GaugesSection() {
               period={g.period}
               breached={g.breached}
               pace={g.pace}
-              fillFraction={fractionToNumber(g.pace) ?? 0.5}
+              fillFraction={remainingFillFraction(g)}
               onLog={() => setLogTarget({ id: g.allowance_id, name: g.name, unit: g.unit })}
             />
           ))}

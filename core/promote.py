@@ -37,6 +37,40 @@ _LEGAL_PROMOTIONS: frozenset[tuple[Kind, PromotedToKind]] = frozenset(
 )
 
 
+def validate_promotable_source(
+    conn: sqlite3.Connection, item_id: int, target_kind: PromotedToKind
+) -> None:
+    """Every check `promote` makes about the SOURCE Item, split out so a
+    caller can ask "would this promotion be legal?" *before* creating the
+    target entity.
+
+    ⚠️ Exists because of a real leak: `POST /entities` creates the
+    Habit/Goal/Task first and links second (this module's own contract --
+    "the caller is responsible for creating the target entity first"), and
+    each `core` create commits internally. So a source that fails
+    validation here — already Promoted, soft-deleted, or an illegal
+    kind transition — used to leave a fully-committed, permanently
+    orphaned entity behind on a request that returned 400. Factored out
+    rather than re-implemented in the route so the two can never drift:
+    `promote` below calls this same function.
+    """
+    row = get_item_or_raise(conn, item_id)
+    source_kind = Kind(row["kind"])
+    source_status = Status(row["status"])
+
+    if source_status in (Status.PROMOTED, Status.DELETED):
+        raise ValueError(
+            f"item {item_id} is already {source_status.value} and cannot be "
+            "promoted again"
+        )
+
+    if (source_kind, target_kind) not in _LEGAL_PROMOTIONS:
+        raise ValueError(
+            f"{source_kind.value} -> {target_kind.value} is not a legal "
+            "Promote transition"
+        )
+
+
 def promote(
     conn: sqlite3.Connection,
     item_id: int,
@@ -65,21 +99,7 @@ def promote(
     must be a real, `Open` Task, not already claimed by another Promote
     link.
     """
-    row = get_item_or_raise(conn, item_id)
-    source_kind = Kind(row["kind"])
-    source_status = Status(row["status"])
-
-    if source_status in (Status.PROMOTED, Status.DELETED):
-        raise ValueError(
-            f"item {item_id} is already {source_status.value} and cannot be "
-            "promoted again"
-        )
-
-    if (source_kind, target_kind) not in _LEGAL_PROMOTIONS:
-        raise ValueError(
-            f"{source_kind.value} -> {target_kind.value} is not a legal "
-            "Promote transition"
-        )
+    validate_promotable_source(conn, item_id, target_kind)
 
     if target_kind is PromotedToKind.TASK:
         if target_id == item_id:

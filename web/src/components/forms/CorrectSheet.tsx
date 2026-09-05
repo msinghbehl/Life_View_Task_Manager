@@ -5,12 +5,20 @@ import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { versionApi } from '../../lib/gapApi';
 import { ApiError } from '../../lib/apiClient';
+import { formatAmountForInput, parseAmount } from '../../lib/units';
 
 interface CorrectSheetProps {
   entityKind: 'habit' | 'allowance';
   entityId: number;
   versionId: number;
   currentValue: string;
+  /** Set for an amount-valued field (an Allowance bound), absent for a
+   * non-amount one (a Habit schedule). ⚠️ Amounts cross the wire as
+   * scaled integers (LVTM-0007: $100.00 is `10000`), so without this the
+   * input showed a raw `10000` where a human reads a price, and sent
+   * whatever was typed unscaled -- someone entering `150` meaning $150
+   * would have set the bound to $1.50. */
+  unit?: string;
   onClose: () => void;
 }
 
@@ -26,12 +34,20 @@ interface CorrectSheetProps {
  *
  * ⚠️ NOT_YET_ON_SERVER: `PATCH /{kind}s/{id}/versions/{versionId}`.
  */
-export function CorrectSheet({ entityKind, entityId, versionId, currentValue, onClose }: CorrectSheetProps) {
+export function CorrectSheet({ entityKind, entityId, versionId, currentValue, unit, onClose }: CorrectSheetProps) {
   const queryClient = useQueryClient();
-  const [value, setValue] = useState(currentValue);
+  const [value, setValue] = useState(
+    unit ? formatAmountForInput(Number(currentValue), unit) : currentValue,
+  );
 
   const mutation = useMutation({
-    mutationFn: () => versionApi.correct(entityKind, entityId, { version_id: versionId, value }),
+    // ⚠️ Scaled back to the stored integer before it leaves -- see the
+    // `unit` prop's own note.
+    mutationFn: () =>
+      versionApi.correct(entityKind, entityId, {
+        version_id: versionId,
+        value: unit ? String(parseAmount(value, unit)) : value,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`${entityKind}-versions`, entityId] });
       onClose();

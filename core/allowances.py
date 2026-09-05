@@ -21,6 +21,7 @@ from datetime import date
 from enum import Enum
 
 from core.areas import validate_area_id
+from core.repair_hooks import on_correction_range
 from core.units import Unit
 from core.versions import next_day_boundary
 
@@ -200,17 +201,21 @@ def correct_bound(
 ) -> None:
     """Edit a bound Version **in place** -- the Allowance's Correction
     (LVTM-0025): asserting the recorded bound was never true. History
-    re-folds and `best_streak` may FALL."""
+    re-folds and `best_streak` may FALL.
+
+    Also re-prices XP and queues a coaching-note regeneration
+    (`core.repair_hooks.on_correction_range`) for every CLOSED month the
+    corrected Version's own coverage window touches -- `[version
+    .effective_from, next version's effective_from, or `today`)` -- never
+    the Allowance's whole history."""
     # Imported here, not at module scope, to avoid a cross-module import
     # cycle: core.allowance_log imports this module for bound lookups.
     from core.allowance_log import _apply_correction_best_streak
 
     if isinstance(new_amount, bool) or not isinstance(new_amount, int):
         raise TypeError(f"new_amount must be int, got {type(new_amount).__name__}")
-    version = conn.execute(
-        "SELECT id FROM allowance_bound_version WHERE id = ? AND allowance_id = ?",
-        (version_id, allowance_id),
-    ).fetchone()
+    versions = bound_versions_for(conn, allowance_id)
+    version = next((v for v in versions if v["id"] == version_id), None)
     if version is None:
         raise ValueError(f"bound version id={version_id} not found for allowance {allowance_id}")
 
@@ -220,6 +225,15 @@ def correct_bound(
     )
     conn.commit()
     _apply_correction_best_streak(conn, allowance_id, today)
+
+    version_index = next(i for i, v in enumerate(versions) if v["id"] == version_id)
+    window_start = date.fromisoformat(version["effective_from"])
+    window_end = (
+        date.fromisoformat(versions[version_index + 1]["effective_from"])
+        if version_index + 1 < len(versions)
+        else today
+    )
+    on_correction_range(conn, today, window_start, window_end)
 
 
 # ---------------------------------------------------------------------------

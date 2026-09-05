@@ -41,6 +41,24 @@ export function formatAmount(amount: number, unit: string): string {
   return `${sign}${prefix}${body}${suffix}`;
 }
 
+/** The same amount shaped for an editable input: a bare decimal, with no
+ * `$`, no thousands separators and no ` cal`/` lb` suffix.
+ *
+ * ⚠️ Distinct from `formatAmount` on purpose. `formatAmount` is for
+ * *reading* a figure in a row; putting its output in a text input asks
+ * someone to edit `$1,234.56 cal` and hope the parser copes. This is the
+ * *writing* shape, and it round-trips exactly through `parseAmount`. */
+export function formatAmountForInput(amount: number, unit: string): string {
+  const places = DECIMAL_PLACES[unit] ?? 0;
+  const scale = 10 ** places;
+  const sign = amount < 0 ? '-' : '';
+  const whole = Math.floor(Math.abs(amount) / scale);
+  const frac = Math.abs(amount) % scale;
+  return places === 0
+    ? `${sign}${whole}`
+    : `${sign}${whole}.${String(frac).padStart(places, '0')}`;
+}
+
 export function parseAmount(text: string, unit: string): number {
   const places = DECIMAL_PLACES[unit] ?? 0;
   const scale = 10 ** places;

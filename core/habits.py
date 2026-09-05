@@ -9,7 +9,11 @@ The single stored exception, `habit.best_streak` (LVTM-0027), is moved
 from `core.habit_log`, not from this module -- `correct_schedule` below
 delegates to it via `core.habit_log._apply_correction_best_streak`
 because a schedule Correction re-folds history exactly the way a
-Completion or Pause write does.
+Completion or Pause write does. The same function also re-prices XP and
+queues a coaching-note regeneration via `core.repair_hooks
+.on_correction_range` (tickets 26/30) -- safe to import at this module's
+top scope since `core.repair_hooks` only defers `core.economy_level`
+internally (see its own docstring).
 
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit `today: date` parameter.
@@ -23,6 +27,7 @@ from enum import Enum
 
 from core.areas import validate_area_id
 from core.periods import anchored_week_period
+from core.repair_hooks import on_correction_range
 from core.versions import next_day_boundary, next_period_boundary
 
 
@@ -239,15 +244,20 @@ def correct_schedule(
     merely retuning it going forward. History re-folds and
     `best_streak` may FALL. Refuses a schedule-kind switch exactly as
     `supersede_schedule` does -- a Correction can fix a miscounted
-    target, never turn a weekday-set Habit into an n_per_week one."""
+    target, never turn a weekday-set Habit into an n_per_week one.
+
+    Also re-prices XP (`core.repair_hooks.on_correction_range`) and
+    queues a coaching-note regeneration for every CLOSED month the
+    corrected Version's own coverage window touches -- `[version
+    .effective_from, next version's effective_from, or `today`)` -- never
+    the Habit's whole history, since only that one Version's window
+    actually re-folds."""
     # Imported here, not at module scope, to avoid a cross-module import
     # cycle: core.habit_log imports this module for schedule lookups.
     from core.habit_log import _apply_correction_best_streak
 
-    version = conn.execute(
-        "SELECT * FROM habit_schedule_version WHERE id = ? AND habit_id = ?",
-        (version_id, habit_id),
-    ).fetchone()
+    versions = schedule_versions_for(conn, habit_id)
+    version = next((v for v in versions if v["id"] == version_id), None)
     if version is None:
         raise ValueError(f"schedule version id={version_id} not found for habit {habit_id}")
     kind = ScheduleKind(version["schedule_kind"])
@@ -276,3 +286,12 @@ def correct_schedule(
         )
     conn.commit()
     _apply_correction_best_streak(conn, habit_id, today)
+
+    version_index = next(i for i, v in enumerate(versions) if v["id"] == version_id)
+    window_start = date.fromisoformat(version["effective_from"])
+    window_end = (
+        date.fromisoformat(versions[version_index + 1]["effective_from"])
+        if version_index + 1 < len(versions)
+        else today
+    )
+    on_correction_range(conn, today, window_start, window_end)

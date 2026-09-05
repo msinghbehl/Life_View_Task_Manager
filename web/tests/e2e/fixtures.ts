@@ -50,6 +50,10 @@ const DEFAULT_GAUGE_ITEM = {
   period: 'week',
   unit: 'USD',
   remaining: 4200,
+  // Matches `pace`'s own 3/7 roughly, so the bar's fill (now computed
+  // for real as `remaining / bound`, api_routes/widgets/gauges.py) looks
+  // the same as it did when this mock stood in for the pre-fix guess.
+  bound: 10000,
   pace: { numerator: 3, denominator: 7 },
   breached: false,
   pinned: false,
@@ -179,11 +183,25 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
     route.fulfill({
       json: {
         batch_id: 'batch-1',
+        // ⚠️ Windowed, never a lifetime total (LVTM-0012) -- the UI must
+        // render `since` beside every figure below.
+        since: '2026-08-06',
         total_items: 6,
         total_xp: 42,
+        // Item counts match `count`, so per-item selection totals add up:
+        // selection is opt-IN per row, so a group's checkbox ticks exactly
+        // the rows listed under it.
         groups: [
-          { from_area_id: 3, from_area_name: 'Work', to_area_id: 1, to_area_name: 'Fitness', count: 4, xp: 30, items: [{ id: 1, name: 'Morning run', xp: 8 }] },
-          { from_area_id: 2, from_area_name: 'Financial', to_area_id: 1, to_area_name: 'Fitness', count: 2, xp: 12, items: [{ id: 2, name: 'Gym membership', xp: 12 }] },
+          { from_area_id: 3, from_area_name: 'Work', to_area_id: 1, to_area_name: 'Fitness', count: 4, xp: 30, items: [
+            { id: 1, name: 'Morning run', xp: 8 },
+            { id: 2, name: 'Finish homework for class', xp: 7 },
+            { id: 3, name: 'Workout at the gym', xp: 9 },
+            { id: 4, name: 'Pay off my network bill', xp: 6 },
+          ] },
+          { from_area_id: 2, from_area_name: 'Financial', to_area_id: 1, to_area_name: 'Fitness', count: 2, xp: 12, items: [
+            { id: 5, name: 'Gym membership', xp: 12 },
+            { id: 6, name: 'Protein powder', xp: 0 },
+          ] },
         ],
       },
     }),

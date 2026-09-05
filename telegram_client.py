@@ -26,18 +26,24 @@ from bot_ops.classifier import ModelCaller
 OPENROUTER_API_KEY_ENV_VAR = "OPENROUTER_API_KEY"
 OPENROUTER_MODEL_ENV_VAR = "OPENROUTER_MODEL"
 OPENROUTER_FALLBACKS_ENV_VAR = "OPENROUTER_FALLBACKS"
-DEFAULT_OPENROUTER_MODEL = "anthropic/claude-3.5-haiku"  # mid-tier, per 04 D9
+DEFAULT_OPENROUTER_MODEL = "anthropic/claude-haiku-4.5"  # mid-tier, per 04 D9
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 TELEGRAM_API_BASE = "https://api.telegram.org/bot{token}"
 
 
-def call_openrouter(prompt: str, *, client: httpx.Client) -> str:
-    """One classifier attempt's model call -- tries the configured model,
-    then each entry of `OPENROUTER_FALLBACKS` in order, so a single
-    provider outage reroutes before `bot_ops.classifier`'s own two-attempt
-    retry ever has to fire (04 D9). Raises the last error if every model
-    in the list fails."""
+def call_openrouter(prompt: str, *, client: httpx.Client, json_mode: bool = True) -> str:
+    """One model call -- tries the configured model, then each entry of
+    `OPENROUTER_FALLBACKS` in order, so a single provider outage reroutes
+    before `bot_ops.classifier`'s own two-attempt retry ever has to fire
+    (04 D9). Raises the last error if every model in the list fails.
+
+    `json_mode` gates `response_format: json_object`, which OpenAI-family
+    models reject outright (400) unless the prompt itself contains the
+    word "json" -- true for `bot_ops.classifier_prompt`'s JSON-shaped
+    prompt, false for `notifier_ops.coaching`'s free-prose one. Callers
+    that want plain prose back must pass `json_mode=False`, not rely on
+    every provider silently ignoring an unmet response_format."""
     api_key = os.environ.get(OPENROUTER_API_KEY_ENV_VAR)
     if not api_key:
         raise RuntimeError(f"required environment variable {OPENROUTER_API_KEY_ENV_VAR} is not set")
@@ -47,14 +53,16 @@ def call_openrouter(prompt: str, *, client: httpx.Client) -> str:
     last_error: Exception | None = None
     for model in [primary, *fallbacks]:
         try:
+            payload: dict[str, Any] = {
+                "model": model,
+                "messages": [{"role": "user", "content": prompt}],
+            }
+            if json_mode:
+                payload["response_format"] = {"type": "json_object"}
             response = client.post(
                 OPENROUTER_URL,
                 headers={"Authorization": f"Bearer {api_key}"},
-                json={
-                    "model": model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "response_format": {"type": "json_object"},
-                },
+                json=payload,
                 timeout=30.0,
             )
             response.raise_for_status()
@@ -66,8 +74,8 @@ def call_openrouter(prompt: str, *, client: httpx.Client) -> str:
     raise last_error
 
 
-def make_model_caller(client: httpx.Client) -> ModelCaller:
-    return lambda prompt: call_openrouter(prompt, client=client)
+def make_model_caller(client: httpx.Client, *, json_mode: bool = True) -> ModelCaller:
+    return lambda prompt: call_openrouter(prompt, client=client, json_mode=json_mode)
 
 
 class TelegramClient:
@@ -116,6 +124,29 @@ class TelegramClient:
             json={"callback_query_id": callback_query_id, "text": text},
             timeout=15.0,
         )
+
+    def download_file(self, file_id: str) -> bytes:
+        """Fetch a Telegram-hosted file's bytes -- two calls, because the
+        Bot API never hands back content directly: `getFile` resolves a
+        `file_id` to a short-lived `file_path`, which is then fetched from
+        a *different* host prefix (`/file/bot<token>/`, not `/bot<token>/`).
+
+        Voice capture (04's "voice needs no new design") is the only
+        caller: a spoken message has to become bytes before
+        `bot_ops.transcribe` can turn it into the same text the typed
+        capture path already handles. Telegram caps Bot API downloads at
+        20MB, far above any voice note, so no streaming is needed."""
+        response = self._client.get(
+            f"{self._base}/getFile", params={"file_id": file_id}, timeout=15.0
+        )
+        response.raise_for_status()
+        file_path = response.json()["result"]["file_path"]
+        # `self._base` is ".../bot<token>"; the download host inserts
+        # `/file` before it, so rebuild rather than string-append.
+        download_url = self._base.replace("https://api.telegram.org/", "https://api.telegram.org/file/", 1)
+        file_response = self._client.get(f"{download_url}/{file_path}", timeout=60.0)
+        file_response.raise_for_status()
+        return file_response.content
 
 
 def message_link(chat_id: int, message_id: int) -> str:

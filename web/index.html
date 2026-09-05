@@ -5,6 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#15171A" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // Applies a previously-chosen theme (`useTheme.ts`'s `lvtm-theme`
+      // key) before first paint, on every route -- not just ones that
+      // mount `ShellLayout` (the only place the toggle itself lives).
+      // Without this, a cold load straight into `/create` or `/inbox`
+      // (no ShellLayout in that route's tree, per ticket 28) ignored an
+      // explicit Light/Dark choice made earlier in the shell and fell
+      // back to the OS/browser's `prefers-color-scheme` instead.
+      (function () {
+        try {
+          var theme = localStorage.getItem('lvtm-theme');
+          if (theme === 'light' || theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', theme);
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta
       name="description"
       content="Life View — a personal hub for tasks, goals and habits."

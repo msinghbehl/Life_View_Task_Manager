@@ -32,7 +32,7 @@ export function HabitsSection() {
               <span className="row-name">{h.name}</span>
               {(h.shields_held ?? 0) > 0 && (
                 <span className="row-badge" title="Shields held">
-                  🛡 {h.shields_held}
+                  🛡 <span className="num">{h.shields_held}</span>
                 </span>
               )}
               <span className="row-age num">{h.current_streak ?? 0}d</span>

@@ -10,6 +10,20 @@ and Backfill: `max(stored, fold)`, held-never-lowered) and
 `_apply_correction_best_streak` (a pure re-fold, may fall -- called from
 `core.habits.correct_schedule`, LVTM-0025).
 
+⚠️ **`xp_high_water` and coaching-note-regeneration wiring (tickets
+26/27/30), via `core.repair_hooks`.** `log_completion`/`void_completion`
+call `core.repair_hooks.on_backfill`/`on_correction` respectively --
+`advance_xp_high_water` (may only rise) vs. `apply_correction_xp_high_water`
+(may fall), each paired with queuing that date's month for a coaching-note
+regeneration. `add_pause`/`void_pause` call `on_pause_change` instead,
+which queues a regeneration but skips the xp_high_water hook entirely:
+`core.economy_habit_units.fold_habit_economy` `continue`s on a `PAUSED`
+period before it ever builds an earned `PricedEvent`, so pausing (or
+un-pausing) can never move `_all_time_positive_xp` -- calling that hook
+here would be a guaranteed-no-op full-database fold on every Pause write.
+See `core.repair_hooks`'s own module docstring for why it, not this
+module, holds the deferred import of `core.economy_level`.
+
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit `today`/`as_of_date` parameter.
 """
@@ -28,6 +42,7 @@ from core.habits import (
 )
 from core.period_outcomes import RawOutcome, fold_period_outcomes
 from core.periods import Period, anchored_week_period, weekday_period
+from core.repair_hooks import on_backfill, on_correction, on_pause_change
 from core.versions import any_pause_covers, resolve_as_of
 
 # ---------------------------------------------------------------------------
@@ -66,6 +81,7 @@ def log_completion(conn: sqlite3.Connection, habit_id: int, completed_on: date, 
     conn.commit()
 
     _advance_best_streak(conn, habit_id, today)
+    on_backfill(conn, today, completed_on)
     return completion_id
 
 
@@ -97,6 +113,7 @@ def void_completion(conn: sqlite3.Connection, habit_id: int, completed_on: date,
     )
     conn.commit()
     _apply_correction_best_streak(conn, habit_id, today)
+    on_correction(conn, today, completed_on)
 
 
 # ---------------------------------------------------------------------------
@@ -128,6 +145,9 @@ def add_pause(
     conn.commit()
 
     _advance_best_streak(conn, habit_id, today)
+    on_pause_change(
+        conn, today, paused_from, (paused_until + timedelta(days=1)) if paused_until else today
+    )
     return pause_id
 
 
@@ -153,6 +173,12 @@ def void_pause(conn: sqlite3.Connection, habit_id: int, pause_id: int, today: da
     )
     conn.commit()
     _apply_correction_best_streak(conn, habit_id, today)
+
+    paused_from = date.fromisoformat(row["paused_from"])
+    paused_until = date.fromisoformat(row["paused_until"]) if row["paused_until"] else None
+    on_pause_change(
+        conn, today, paused_from, (paused_until + timedelta(days=1)) if paused_until else today
+    )
 
 
 # ---------------------------------------------------------------------------
