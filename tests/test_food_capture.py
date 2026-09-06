@@ -367,3 +367,48 @@ class TestClassifierFoodOperations:
         assert len(ops) == 2
         assert isinstance(ops[0], FoodOperation)
         assert isinstance(ops[1], ItemOperation)
+
+
+class TestVoiceFoodShowsTheVerbatimTranscript:
+    """33 D2: the prompt must show what was HEARD beside what will be
+    WRITTEN.
+
+    ⚠️ Food's voice confirmations originally rendered `op.food_name` under
+    the 🎤 -- the classifier's *interpretation*, not the raw words. That
+    defeats the entire purpose: the parse of a mis-heard sentence looks
+    perfectly reasonable, so showing only the parse cannot catch a
+    transcription error. "eight eggs" heard as "eggs" parses cleanly
+    either way; only the verbatim text reveals it.
+    """
+
+    def test_known_food_prompt_carries_the_spoken_words(self, conn, egg):
+        _calories_allowance(conn)
+        _protein_allowance(conn)
+        spoken = "yeah so i just had a couple of eggs for breakfast"
+
+        result = execute_operations(
+            conn,
+            [FoodOperation(food_name="eggs", quantity="2", occurred_on="2026-09-07")],
+            date(2026, 9, 7),
+            from_voice=True,
+            transcript=spoken,
+        )
+
+        assert len(result.pending) == 1
+        assert spoken in result.pending[0].prompt_text
+
+    def test_unknown_food_prompt_carries_the_spoken_words(self, conn):
+        _calories_allowance(conn)
+        spoken = "i had one of those chicken burritos at lunch"
+
+        result = execute_operations(
+            conn,
+            [FoodOperation(food_name="burrito", quantity="1", occurred_on="2026-09-07")],
+            date(2026, 9, 7),
+            from_voice=True,
+            transcript=spoken,
+            call_model=lambda _p: '{"portion": "1 burrito", "calories": 650, "protein_mg": 30000}',
+        )
+
+        assert len(result.pending) == 1
+        assert spoken in result.pending[0].prompt_text

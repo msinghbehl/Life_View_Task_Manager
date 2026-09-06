@@ -112,7 +112,9 @@ def execute_operations(
             else:
                 result.receipts.append(_execute_reading(conn, op, today))
         elif isinstance(op, FoodOperation):
-            outcome = execute_food_operation(conn, op, today, from_voice, call_model)
+            outcome = execute_food_operation(
+                conn, op, today, from_voice, call_model, transcript or ""
+            )
             if isinstance(outcome, PendingConfirmation):
                 result.pending.append(outcome)
             elif isinstance(outcome, Question):

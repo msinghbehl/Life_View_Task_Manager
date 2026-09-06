@@ -17,6 +17,7 @@ needs "today" takes it as an explicit `today` parameter.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import date
 from enum import Enum
 
@@ -196,6 +197,22 @@ def has_started_by(conn: sqlite3.Connection, allowance_id: int, day: date) -> bo
     listing *currently-due* Allowances filter on both ends."""
     first = bound_versions_for(conn, allowance_id)[0]["effective_from"]
     return date.fromisoformat(first) <= day
+
+
+def started_by(
+    conn: sqlite3.Connection, allowance_ids: Sequence[int], day: date
+) -> tuple[int, ...]:
+    """`allowance_ids` narrowed to those actually in force on `day`.
+
+    ⚠️ **Every write path must filter through this**, not just the read
+    widgets `has_started_by` was added for. An Entry written against an
+    unstarted Allowance commits, and only *then* does receipt-building
+    call `remaining()` and raise -- so the row survives while `bot.py`'s
+    poller swallows the exception and advances the offset: the user sees
+    silence, and a phantom Entry counts against a bound that does not
+    exist yet. Pass `occurred_on`, never `today` -- a backfilled Entry
+    belongs to the day it happened."""
+    return tuple(a for a in allowance_ids if has_started_by(conn, a, day))
 
 
 def supersede_bound(conn: sqlite3.Connection, allowance_id: int, new_amount: int, today: date) -> None:

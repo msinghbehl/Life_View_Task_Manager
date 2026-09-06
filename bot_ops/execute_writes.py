@@ -24,7 +24,7 @@ from bot_ops.operations import (
 )
 from bot_ops.receipts import ExecutionResult, Question, Receipt
 from core.allowance_log import remaining
-from core.allowances import get_allowance_or_raise
+from core.allowances import get_allowance_or_raise, started_by
 from core.areas import get_area, get_unsorted_area
 from core.economy_level import level
 from core.entries import create_entry
@@ -70,17 +70,36 @@ def _execute_entry(conn: sqlite3.Connection, op: EntryOperation, today: date) ->
         )
         return Question(text, op)
 
+    # ⚠️ An Allowance that has not started yet cannot receive an Entry.
+    # `create_entry` commits, and only then does receipt-building call
+    # `remaining()`, which raises `no version in force` out of
+    # `resolve_as_of` -- so the row survives while `bot.py`'s poller
+    # swallows the exception and advances the offset. The user sees
+    # nothing at all and a phantom Entry is left behind. Filter on
+    # `occurred_on`, not `today`: a backfilled Entry belongs to the day
+    # it happened.
+    occurred_on = date.fromisoformat(op.occurred_on)
+    allowance_ids = started_by(conn, op.allowance_ids, occurred_on)
+    if not allowance_ids:
+        names = ", ".join(op.candidate_names) if op.candidate_names else "it"
+        return Question(
+            f"❓ {Unit(op.unit).format(op.amount)} {op.unit} on {op.occurred_on} — "
+            f"{names} has not started yet, so there is nothing to count it against. "
+            f"Log it on or after the start date.",
+            op,
+        )
+
     # `create_entry` itself calls `core.repair_hooks.on_backfill`
     # (`advance_xp_high_water` + a coaching-note regeneration queue,
     # ticket 26/30 wiring) -- no separate call needed here.
     entry_id = create_entry(
-        conn, op.amount, Unit(op.unit), date.fromisoformat(op.occurred_on),
-        op.allowance_ids, today, note=op.note,
+        conn, op.amount, Unit(op.unit), occurred_on,
+        allowance_ids, today, note=op.note,
     )
 
     names = []
     lines = []
-    for allowance_id in op.allowance_ids:
+    for allowance_id in allowance_ids:
         allowance = get_allowance_or_raise(conn, allowance_id)
         names.append(allowance["name"])
         rem = remaining(conn, allowance_id, today)
