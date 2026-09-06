@@ -17,7 +17,7 @@ deleted between 5pm and midnight Pacific lands on the following UTC date.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from core.periods import PACIFIC
 
@@ -64,11 +64,16 @@ def in_force_on(conn: sqlite3.Connection, table: str, entity_id: int, day: date)
         # Never deleted — in force forever.
         return True
 
-    # Convert UTC timestamp to Pacific date and compare.
-    # deleted_at_utc is an ISO-8601 UTC string like '2026-09-06T05:56:01.483Z'
-    dt_utc = datetime.fromisoformat(deleted_at_utc.replace("Z", "+00:00"))
-    dt_pacific = dt_utc.astimezone(PACIFIC)
-    pacific_date = dt_pacific.date()
-
-    # In force if pacific_date > day.
-    return pacific_date > day
+    # Convert the UTC timestamp to its Pacific calendar date and compare.
+    # `deleted_at` is an ISO-8601 UTC string like '2026-09-06T05:56:01.483Z'.
+    dt = datetime.fromisoformat(deleted_at_utc.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        # ⚠️ Not reachable through any current write path -- every writer
+        # uses strftime('...Z'). Pinned anyway because the failure is
+        # silent and host-dependent: `.astimezone()` on a *naive* datetime
+        # assumes the machine's local timezone, so a bare timestamp would
+        # read correctly on this Pacific dev Mac and shift by a day on the
+        # UTC VPS the stack documents as the real host. Assume UTC, which
+        # is what every writer here actually means.
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(PACIFIC).date() > day

@@ -14,13 +14,17 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from core.economy_fold import forgone, growth
+from core.allowances import AllowancePeriod, Direction, create_allowance
+from core.economy_fold import forgone, growth, lost
+from core.entries import create_entry
+from core.goals import GoalKind, create_goal, mark_achieved
 from core.heatmap import MarkState, mark_for_day
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.heatmap import _dated_tasks_due_on
 from core.items import Kind, create_item
 from core.periods import PACIFIC
+from core.units import Unit
 from datetime import datetime
 
 
@@ -32,6 +36,19 @@ def _daily_habit(conn: sqlite3.Connection, start: date) -> int:
     return create_habit(
         conn, _area_id(conn), "Daily Task", ScheduleKind.WEEKDAY_SET, start, weekdays=frozenset(range(7))
     )
+
+
+def _daily_cap(conn: sqlite3.Connection, start: date, bound: int = 2000) -> int:
+    return create_allowance(
+        conn, _area_id(conn, "Financial"), "Calories", Direction.CAP, AllowancePeriod.DAY,
+        Unit.CALORIES, bound, start,
+    )
+
+
+def _deleted_at_on(d: date, hour: int = 10) -> str:
+    """A `deleted_at` string whose Pacific calendar date is `d` -- built
+    the same way the shipped tests in this file build one."""
+    return datetime(d.year, d.month, d.day, hour, 0, 0, tzinfo=PACIFIC).isoformat()
 
 
 class TestHeatmapMarkAfterDeletion:
@@ -251,3 +268,145 @@ class TestDeletedDatetask:
         assert _dated_tasks_due_on(conn, date(2026, 9, 10)) == []
         # The day the other Task was due, before the deletion: still there.
         assert len(_dated_tasks_due_on(conn, date(2026, 9, 2))) == 1
+
+
+class TestAllowanceLiveness:
+    """The shipped tests 1/2 only exercise the Habit path of D5. Every
+    call site (`_habit_verdicts_closing_on`, `_allowance_verdicts_closing_on`,
+    `_dated_tasks_due_on`) applies the identical `in_force_on` check, but
+    only the Habit and Task sites had a test. Proven gap: deleting the
+    `in_force_on` check from `_allowance_verdicts_closing_on` entirely
+    left all 7 shipped tests green. These two tests close that gap for
+    Allowances, mirroring TestHeatmapMarkAfterDeletion / TestHistoryPreserved."""
+
+    def test_deleted_allowance_does_not_count_after_deletion_day(self, conn: sqlite3.Connection):
+        start = date(2026, 8, 3)  # Monday
+        allowance_id = _daily_cap(conn, start)
+
+        for i in range(7):
+            d = start + timedelta(days=i)
+            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d)  # under the cap: met
+
+        assert mark_for_day(conn, start) == MarkState.ALL_SATISFIED
+
+        # Soft-delete the Allowance on day 7 (next Monday).
+        conn.execute(
+            "UPDATE allowance SET deleted_at = ? WHERE id = ?",
+            (_deleted_at_on(start + timedelta(days=7)), allowance_id),
+        )
+        conn.commit()
+
+        day_after_deletion = start + timedelta(days=8)
+        assert mark_for_day(conn, day_after_deletion) == MarkState.NOTHING_DUE
+
+    def test_deleted_allowance_still_counts_before_deletion_day(self, conn: sqlite3.Connection):
+        start = date(2026, 8, 3)  # Monday
+        allowance_id = _daily_cap(conn, start)
+
+        for i in range(7):
+            d = start + timedelta(days=i)
+            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d)
+
+        mark_before = mark_for_day(conn, start)
+
+        conn.execute(
+            "UPDATE allowance SET deleted_at = ? WHERE id = ?",
+            (_deleted_at_on(start + timedelta(days=7)), allowance_id),
+        )
+        conn.commit()
+
+        mark_after = mark_for_day(conn, start)
+        assert mark_before == mark_after == MarkState.ALL_SATISFIED
+
+
+class TestGoalLiveness:
+    """The shipped tests never exercise the Goal branch of D4's
+    `_TABLE_FOR` mapping (`EconomyEntityKind.GOAL -> "goal"`) at all.
+    Proven gap: remapping `EconomyEntityKind.GOAL` to the wrong table
+    ("allowance") left all 7 shipped tests green -- with no Allowance
+    ever created in this fixture file, that mutation makes every Goal
+    event's `in_force_on` lookup find no row and silently drop it,
+    which these tests would have caught."""
+
+    def _dated_goal(self, conn: sqlite3.Connection, target_date: date) -> int:
+        return create_goal(conn, _area_id(conn), "Run a marathon", GoalKind.DATED, target_date=target_date)
+
+    def test_goal_earned_xp_is_preserved_after_deletion(self, conn: sqlite3.Connection):
+        achieved_day = date(2026, 9, 1)
+        goal_id = self._dated_goal(conn, date(2027, 1, 1))
+        mark_achieved(conn, goal_id, achieved_day)
+
+        today = achieved_day + timedelta(days=60)
+        growth_before = growth(conn, achieved_day, achieved_day, today)
+        assert growth_before > 0  # sanity: mark_achieved actually earned something
+
+        # Soft-delete the Goal well after it was achieved.
+        conn.execute(
+            "UPDATE goal SET deleted_at = ? WHERE id = ?",
+            (_deleted_at_on(achieved_day + timedelta(days=30)), goal_id),
+        )
+        conn.commit()
+
+        growth_after = growth(conn, achieved_day, achieved_day, today)
+        assert growth_after == growth_before
+
+    def test_goal_earned_event_on_its_own_deletion_day_is_excluded(self, conn: sqlite3.Connection):
+        achieved_day = date(2026, 9, 1)
+        goal_id = self._dated_goal(conn, date(2027, 1, 1))
+        mark_achieved(conn, goal_id, achieved_day)
+
+        # Soft-delete the Goal later the SAME Pacific day it was achieved.
+        conn.execute(
+            "UPDATE goal SET deleted_at = ? WHERE id = ?",
+            (_deleted_at_on(achieved_day, hour=20), goal_id),
+        )
+        conn.commit()
+
+        today = achieved_day + timedelta(days=60)
+        # D1's boundary: the deletion day itself is not in force, so the
+        # earned event dated on that same day must not be counted.
+        assert growth(conn, achieved_day, achieved_day, today) == 0
+
+
+class TestBreaksLiveness:
+    """`_fold_everything` filters `earned`, `forgone` AND `breaks` (D4),
+    but no shipped test ever exercises the `breaks` list. Proven gap:
+    deleting the `breaks = [b for b in breaks if _in_force(b)]` line
+    entirely (so streak-break losses are never filtered) left all 7
+    shipped tests green."""
+
+    def test_streak_break_loss_before_deletion_preserved_after_deletion_stopped(
+        self, conn: sqlite3.Connection
+    ):
+        start = date(2026, 9, 1)  # Tuesday
+        habit_id = _daily_habit(conn, start)
+
+        # Bank XP for 4 days, then miss day 4 -- a real streak-break loss,
+        # dated at that period's end (day 4).
+        for i in range(4):
+            d = start + timedelta(days=i)
+            log_completion(conn, habit_id, d, d)
+        first_break_day = start + timedelta(days=4)
+
+        today = start + timedelta(days=60)
+        lost_from_first_break = lost(conn, first_break_day, first_break_day, today)
+        assert lost_from_first_break < 0  # sanity: a real loss was recorded
+
+        # Bank again (days 5-8), so day 9's miss produces a second,
+        # independent break -- this is the one that must be filtered.
+        for i in range(5, 9):
+            d = start + timedelta(days=i)
+            log_completion(conn, habit_id, d, d)
+        second_break_day = start + timedelta(days=9)
+
+        # Soft-delete the Habit ON the second break's own day.
+        conn.execute(
+            "UPDATE habit SET deleted_at = ? WHERE id = ?",
+            (_deleted_at_on(second_break_day), habit_id),
+        )
+        conn.commit()
+
+        # The first break, entirely before deletion, is unchanged.
+        assert lost(conn, first_break_day, first_break_day, today) == lost_from_first_break
+        # The second break, dated on the deletion day itself, is gone.
+        assert lost(conn, second_break_day, second_break_day, today) == 0
