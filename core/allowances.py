@@ -255,6 +255,24 @@ def correct_bound(
     on_correction_range(conn, today, window_start, window_end)
 
 
+def edit_allowance(
+    conn: sqlite3.Connection, allowance_id: int, *, name: str | None = None, area_id: int | None = None
+) -> None:
+    """Edit Allowance name/area_id (D4: validation in core)."""
+    get_live_allowance_or_raise(conn, allowance_id)
+    if name is not None:
+        if not (name := name.strip()):
+            raise ValueError("Allowance name must not be empty")
+    if area_id is not None:
+        validate_area_id(conn, area_id)
+    if name is not None:
+        conn.execute("UPDATE allowance SET name = ? WHERE id = ?", (name, allowance_id))
+    if area_id is not None:
+        conn.execute("UPDATE allowance SET area_id = ? WHERE id = ?", (area_id, allowance_id))
+    if name is not None or area_id is not None:
+        conn.commit()
+
+
 # ---------------------------------------------------------------------------
 # Entry -- append-only, voidable, many-to-many with Allowances. The
 # functions themselves live in `core.entries`, not here: this module

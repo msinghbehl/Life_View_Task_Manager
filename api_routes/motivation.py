@@ -33,6 +33,7 @@ from pydantic import BaseModel
 
 from api_routes.deps import get_conn
 from core.motivation import (
+    edit_motivation,
     get_motivation_or_raise,
     last_shown_on,
     list_live_motivation,
@@ -85,7 +86,7 @@ def patch_motivation_route(
     motivation_id: int, body: MotivationPatchRequest, conn: sqlite3.Connection = Depends(get_conn)
 ) -> dict[str, object]:
     try:
-        row = get_motivation_or_raise(conn, motivation_id)
+        get_motivation_or_raise(conn, motivation_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -109,14 +110,9 @@ def patch_motivation_route(
             status_code=400, detail="un-retiring a motivation item is not supported"
         )
 
-    if body.text is not None:
-        if row["kind"] != "quote":
-            raise HTTPException(status_code=400, detail="text applies only to a quote, not a clip")
-        conn.execute("UPDATE motivation SET body = ? WHERE id = ?", (body.text, motivation_id))
-        conn.commit()
-
-    if body.caption is not None:
-        conn.execute("UPDATE motivation SET caption = ? WHERE id = ?", (body.caption, motivation_id))
-        conn.commit()
+    try:
+        edit_motivation(conn, motivation_id, body=body.text, caption=body.caption)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return {"ok": True}

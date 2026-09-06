@@ -40,12 +40,24 @@ def retry_unclassified(
     resolved (`resolved_via='retried'`). On a second, fresh failure the
     row stays live with an updated `failure_reason`, ready for another
     Retry tap -- it is never dropped, and no *second* Unclassified row is
-    ever created for the same text."""
+    ever created for the same text.
+
+    If the original message was voice-originated, honors the confirmation
+    gate on retry (33: 'a voice note whose classification fails gets held
+    as Unclassified... a later /retry then executes it as if typed: immediate
+    write, no ✅. The spec draws no such exception; D1 says every write
+    originating from a voice note waits for a ✅.')."""
     row = get_unclassified_or_raise(conn, unclassified_id)
     if row["resolved_at"] is not None:
         raise ValueError(f"unclassified id={unclassified_id} is already resolved")
 
-    result = classify_and_execute(conn, row["raw_text"], today, call_model)
+    # Retrieve voice origin and transcript from the held row
+    from_voice = bool(row["from_voice"])
+    transcript = row["transcript"]
+
+    result = classify_and_execute(
+        conn, row["raw_text"], today, call_model, from_voice=from_voice, transcript=transcript
+    )
 
     if result is not None:
         mark_resolved(conn, unclassified_id, via="retried")

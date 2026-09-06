@@ -57,7 +57,7 @@ def test_a_voice_note_is_transcribed_and_captured_never_saved_as_a_clip(
     monkeypatch.setattr(
         bot,
         "handle_inbound_text",
-        lambda conn, text, today, model: captured.append(text) or _no_op_outcome(),
+        lambda conn, text, today, model, from_voice=False, transcript=None: captured.append(text) or _no_op_outcome(),
     )
 
     telegram = _FakeTelegram()
@@ -112,3 +112,69 @@ def _no_op_outcome() -> Any:
     outcome = _NoOpOutcome()
     outcome.result = type("R", (), {"receipts": [], "questions": [], "pending": []})()
     return outcome
+
+
+def test_voice_message_forwards_from_voice_true_and_transcript_to_handle_inbound_text(
+    conn: sqlite3.Connection, monkeypatch
+):
+    """Finding 1: The voice→from_voice wiring in bot.py has zero test
+    coverage. This test verifies that _handle_message actually forwards
+    from_voice=True and the verbatim transcript to handle_inbound_text.
+
+    This test discriminates: it will fail if from_voice=False is hardcoded
+    in the voice branch (the exact regression the validator tested for)."""
+    # Capture the kwargs passed to handle_inbound_text
+    captured_kwargs: list[dict[str, Any]] = []
+
+    def _spy_handle_inbound_text(conn, text, today, model, from_voice=False, transcript=None):
+        captured_kwargs.append({
+            "text": text,
+            "from_voice": from_voice,
+            "transcript": transcript,
+        })
+        return _no_op_outcome()
+
+    monkeypatch.setattr(bot, "handle_inbound_text", _spy_handle_inbound_text)
+    monkeypatch.setattr(bot, "transcribe", lambda audio: "walked twenty minutes at the gym")
+
+    telegram = _FakeTelegram()
+    bot._handle_message(conn, telegram, _voice_message(), model=lambda _: "{}")
+
+    # Verify that handle_inbound_text was called with from_voice=True
+    assert len(captured_kwargs) == 1
+    assert captured_kwargs[0]["from_voice"] is True
+    assert captured_kwargs[0]["transcript"] == "walked twenty minutes at the gym"
+    assert captured_kwargs[0]["text"] == "walked twenty minutes at the gym"
+
+
+def test_typed_message_forwards_from_voice_false_to_handle_inbound_text(
+    conn: sqlite3.Connection, monkeypatch
+):
+    """Verify that typed messages forward from_voice=False (the default)
+    to handle_inbound_text -- proves the flag is correctly scoped to voice
+    only and does not leak to typed messages."""
+    captured_kwargs: list[dict[str, Any]] = []
+
+    def _spy_handle_inbound_text(conn, text, today, model, from_voice=False, transcript=None):
+        captured_kwargs.append({
+            "text": text,
+            "from_voice": from_voice,
+            "transcript": transcript,
+        })
+        return _no_op_outcome()
+
+    monkeypatch.setattr(bot, "handle_inbound_text", _spy_handle_inbound_text)
+
+    telegram = _FakeTelegram()
+    typed_message = {
+        "chat": {"id": 1},
+        "message_id": 12,
+        "text": "walked twenty minutes",
+    }
+    bot._handle_message(conn, telegram, typed_message, model=lambda _: "{}")
+
+    # Verify that handle_inbound_text was called with from_voice=False
+    assert len(captured_kwargs) == 1
+    assert captured_kwargs[0]["from_voice"] is False
+    assert captured_kwargs[0]["transcript"] is None
+    assert captured_kwargs[0]["text"] == "walked twenty minutes"

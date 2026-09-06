@@ -164,3 +164,40 @@ def last_shown_on(conn: sqlite3.Connection, motivation_id: int) -> str | None:
         (motivation_id,),
     ).fetchone()
     return row["last"]
+
+
+# ---------------------------------------------------------------------------
+# Editing (web curation)
+# ---------------------------------------------------------------------------
+
+
+def edit_motivation(
+    conn: sqlite3.Connection,
+    motivation_id: int,
+    *,
+    body: str | None = None,
+    caption: str | None = None,
+) -> None:
+    """Edit a motivation item's body (quote) or caption. Both are optional;
+    at least one must be provided. For a quote, body is the text; for a
+    clip, body edits are rejected (LVTM-0009 -- quotes are curated, clips
+    are never edited after capture)."""
+    row = get_motivation_or_raise(conn, motivation_id)
+    if body is None and caption is None:
+        return  # no-op
+
+    if body is not None:
+        if row["kind"] != "quote":
+            raise ValueError("body applies only to a quote, not a clip")
+        body = body.strip()
+        if not body:
+            raise ValueError("a quote's body must not be empty")
+        conn.execute("UPDATE motivation SET body = ? WHERE id = ?", (body, motivation_id))
+
+    if caption is not None:
+        caption = caption.strip()
+        if not caption:
+            raise ValueError("caption must not be empty")
+        conn.execute("UPDATE motivation SET caption = ? WHERE id = ?", (caption, motivation_id))
+
+    conn.commit()

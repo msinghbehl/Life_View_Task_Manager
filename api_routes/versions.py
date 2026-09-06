@@ -1,11 +1,11 @@
 """The version-history trio (`GET`/`POST .../versions`,
-`PATCH .../versions/{id}`) -- closing more of `web/src/lib/gapApi.ts`'s
-`NOT_YET_ON_SERVER` gaps behind `VersionManager`/`SupersedeSheet`/
-`CorrectSheet`. The Habit Completion Backfill route
-(`POST /habits/{id}/completions`, `backfillApi`) lives in
-`api_routes/backfill.py` instead -- kept out of this file purely to stay
-under this project's ~300-line convention; it shares this module's
-`/habits` prefix concept but not its code.
+`PATCH .../versions/{id}`) for Allowances and Habits -- closing more of
+`web/src/lib/gapApi.ts`'s `NOT_YET_ON_SERVER` gaps behind
+`VersionManager`/`SupersedeSheet`/`CorrectSheet`. Task due-date versioning
+routes live in `api_routes/task_versions.py` instead -- kept separate
+purely to stay under this project's ~300-line convention. The Habit
+Completion Backfill route (`POST /habits/{id}/completions`, `backfillApi`)
+lives in `api_routes/backfill.py` instead for the same reason.
 
 ⚠️ **Supersede and Correct stay two separate routes on purpose**
 (LVTM-0025) -- `POST .../versions` always appends a new Version landing

@@ -14,7 +14,7 @@ Goal as earned."""
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, timedelta
+from datetime import date
 
 from core.allowance_log import add_pause as add_allowance_pause
 from core.allowance_log import void_pause as void_allowance_pause

@@ -26,17 +26,24 @@ ResolvedVia = str  # "retried" | "sorted_manually" -- see migration's CHECK
 
 
 def hold_unclassified(
-    conn: sqlite3.Connection, raw_text: str, failure_reason: str | None = None
+    conn: sqlite3.Connection,
+    raw_text: str,
+    failure_reason: str | None = None,
+    from_voice: bool = False,
+    transcript: str | None = None,
 ) -> int:
     """Hold a message the classifier could not turn into Operations after
-    two attempts. Never dropped, never filed as an Item or a Note."""
+    two attempts. Never dropped, never filed as an Item or a Note.
+
+    When from_voice=True, stores the voice origin and verbatim transcript
+    so that a later /retry can honor the confirmation gate (33)."""
     raw_text = raw_text.strip()
     if not raw_text:
         raise ValueError("Unclassified raw_text must not be empty")
 
     cursor = conn.execute(
-        "INSERT INTO unclassified (raw_text, failure_reason) VALUES (?, ?)",
-        (raw_text, failure_reason),
+        "INSERT INTO unclassified (raw_text, failure_reason, from_voice, transcript) VALUES (?, ?, ?, ?)",
+        (raw_text, failure_reason, 1 if from_voice else 0, transcript),
     )
     row_id = cursor.lastrowid
     if row_id is None:

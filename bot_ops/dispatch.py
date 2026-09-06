@@ -19,16 +19,28 @@ from core.unclassified import hold_unclassified
 
 
 def classify_and_execute(
-    conn: sqlite3.Connection, text: str, today: date, call_model: ModelCaller
+    conn: sqlite3.Connection,
+    text: str,
+    today: date,
+    call_model: ModelCaller,
+    from_voice: bool = False,
+    transcript: str | None = None,
 ) -> ExecutionResult | None:
     """Classify `text` and execute whatever comes back. Returns `None`
     (never an empty `ExecutionResult`) when classification itself failed
     twice -- the caller decides what "failed" means for its own state
-    (hold a fresh row, or leave an existing one live)."""
+    (hold a fresh row, or leave an existing one live).
+
+    When `from_voice=True`, every new-row operation is returned as a
+    `PendingConfirmation` (33 D1) rather than written immediately -- the
+    transcript is included in the confirmation prompt (33 D2). `transcript`
+    carries the verbatim transcription and is required when `from_voice=True`."""
     classification = classify_message(conn, text, today, call_model)
     if classification is None:
         return None
-    return execute_operations(conn, classification.operations, today)
+    return execute_operations(
+        conn, classification.operations, today, from_voice=from_voice, transcript=transcript
+    )
 
 
 @dataclass(frozen=True)
@@ -43,14 +55,27 @@ class DispatchOutcome:
 
 
 def handle_inbound_text(
-    conn: sqlite3.Connection, text: str, today: date, call_model: ModelCaller
+    conn: sqlite3.Connection,
+    text: str,
+    today: date,
+    call_model: ModelCaller,
+    from_voice: bool = False,
+    transcript: str | None = None,
 ) -> DispatchOutcome:
     """The fresh-message entrypoint: classify, execute, or hold a new
-    `Unclassified` row -- never dropped, never filed as a Note."""
-    result = classify_and_execute(conn, text, today, call_model)
+    `Unclassified` row -- never dropped, never filed as a Note.
+
+    When `from_voice=True`, passes the flag and transcript through to
+    `classify_and_execute` so that confirmation gates are applied (33 D1).
+    Also persists the voice origin to the held row so retry honors it (33)."""
+    result = classify_and_execute(conn, text, today, call_model, from_voice=from_voice, transcript=transcript)
     if result is None:
         unclassified_id = hold_unclassified(
-            conn, text, failure_reason="model unreachable or returned unparseable output twice"
+            conn,
+            text,
+            failure_reason="model unreachable or returned unparseable output twice",
+            from_voice=from_voice,
+            transcript=transcript,
         )
         return DispatchOutcome(result=None, unclassified_id=unclassified_id)
     return DispatchOutcome(result=result, unclassified_id=None)

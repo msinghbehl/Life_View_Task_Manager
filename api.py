@@ -38,6 +38,7 @@ from api_routes.backfill import router as backfill_router
 from api_routes.coaching import router as coaching_router
 from api_routes.deps import run_startup_migrations
 from api_routes.economy import router as economy_router
+from api_routes.edit import router as edit_router
 from api_routes.entities import router as entities_router
 from api_routes.entries import router as entries_router
 from api_routes.goals_overdue import router as goals_overdue_router
@@ -45,6 +46,7 @@ from api_routes.inbox import router as inbox_router
 from api_routes.motivation import router as motivation_router
 from api_routes.pinning import router as pinning_router
 from api_routes.sweep import router as sweep_router
+from api_routes.task_versions import router as task_versions_router
 from api_routes.versions import router as versions_router
 from api_routes.views import router as views_router
 from api_routes.widgets.economy import router as economy_widgets_router
@@ -112,6 +114,8 @@ app.include_router(areas_router)
 app.include_router(entities_router)
 app.include_router(entries_router)
 app.include_router(versions_router)
+app.include_router(task_versions_router)
+app.include_router(edit_router)
 app.include_router(backfill_router)
 app.include_router(motivation_router)
 app.include_router(inbox_router)

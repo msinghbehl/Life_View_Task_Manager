@@ -1,0 +1,135 @@
+"""The four private write executors, plus the two receipt helpers.
+
+Split out of `bot_ops/execute.py` to keep that file under the repo's
+300-line convention, following the same pattern this ticket already used
+for `execute_voice.py` / `execute_actions.py` / `execute_creates.py`.
+
+⚠️ These are the **only** implementations of each write, and both
+`execute_operations` (typed capture, immediate) and `confirm_operation`
+(voice capture, after a ✅) dispatch into them. Ticket 33's own note is
+the rule: "so there is exactly one implementation of each write." If you
+add a write path, call these -- never re-implement one.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+from fractions import Fraction
+
+from bot_ops.operations import (
+    CompletionOperation,
+    EntryOperation,
+    ItemOperation,
+    ReadingOperation,
+)
+from bot_ops.receipts import ExecutionResult, Question, Receipt
+from core.allowance_log import remaining
+from core.allowances import get_allowance_or_raise
+from core.areas import get_area, get_unsorted_area
+from core.economy_level import level
+from core.entries import create_entry
+from core.goal_readings import current_value, progress
+from core.goals import get_goal_or_raise
+from core.habit_log import current_streak, log_completion
+from core.habits import get_habit_or_raise
+from core.items import Kind, create_item_from_classifier
+from core.units import Unit
+
+
+# ---------------------------------------------------------------------------
+# New-row Operations
+# ---------------------------------------------------------------------------
+
+
+def _execute_item(conn: sqlite3.Connection, op: ItemOperation, today: date) -> Receipt:
+    if op.area_id is None:
+        area_id = get_unsorted_area(conn)["id"]
+        area_label = "Unsorted"
+    else:
+        area_id = op.area_id
+        area_row = get_area(conn, area_id)
+        if area_row is None:
+            raise ValueError(f"Item op names area_id={area_id}, which does not exist")
+        area_label = area_row["label"]
+
+    item_id = create_item_from_classifier(conn, Kind(op.item_kind), op.body, area_id, op.due_date)
+
+    text = f'📥 Captured #{item_id}: "{op.body}" → {area_label}'
+    if op.due_date:
+        text += f" (due {op.due_date})"
+    return Receipt(text, "item", item_id)
+
+
+def _execute_entry(conn: sqlite3.Connection, op: EntryOperation, today: date) -> Receipt | Question:
+    if not op.allowance_ids:
+        candidates = ", ".join(op.candidate_names) if op.candidate_names else "any Allowance"
+        amount_text = Unit(op.unit).format(op.amount)
+        text = (
+            f"❓ {amount_text} {op.unit} on {op.occurred_on} — which Allowance does this "
+            f"count against? Candidates: {candidates}"
+        )
+        return Question(text, op)
+
+    # `create_entry` itself calls `core.repair_hooks.on_backfill`
+    # (`advance_xp_high_water` + a coaching-note regeneration queue,
+    # ticket 26/30 wiring) -- no separate call needed here.
+    entry_id = create_entry(
+        conn, op.amount, Unit(op.unit), date.fromisoformat(op.occurred_on),
+        op.allowance_ids, today, note=op.note,
+    )
+
+    names = []
+    lines = []
+    for allowance_id in op.allowance_ids:
+        allowance = get_allowance_or_raise(conn, allowance_id)
+        names.append(allowance["name"])
+        rem = remaining(conn, allowance_id, today)
+        lines.append(f"{allowance['name']}  {Unit(allowance['unit']).format(rem)} left")
+
+    header = f"✅ Entry #{entry_id} {Unit(op.unit).format(op.amount)} {op.unit} → {', '.join(names)}"
+    text = header + "\n" + "\n".join(lines)
+    return Receipt(text, "entry", entry_id)
+
+
+def _execute_completion(conn: sqlite3.Connection, op: CompletionOperation, today: date) -> Receipt | Question:
+    if op.habit_id is None:
+        text = f'❓ Which habit is "{op.habit_name}"? I could not match it confidently.'
+        return Question(text, op)
+
+    completed_on = date.fromisoformat(op.completed_on)
+    # `log_completion` itself calls `core.repair_hooks.on_backfill` -- no
+    # separate call needed here (see `_execute_entry`'s identical note).
+    completion_id = log_completion(conn, op.habit_id, completed_on, today)
+
+    habit = get_habit_or_raise(conn, op.habit_id)
+    streak = current_streak(conn, op.habit_id, today)
+    text = f"✅ {habit['name']} done — streak {streak}"
+    return Receipt(text, "habit_completion", completion_id)
+
+
+def _execute_reading(conn: sqlite3.Connection, op: ReadingOperation, today: date) -> Receipt:
+    from core.goal_readings import add_reading
+
+    reading_id = add_reading(conn, op.goal_id, op.amount, date.fromisoformat(op.occurred_on), today, note=op.note)
+
+    goal = get_goal_or_raise(conn, op.goal_id)
+    unit = Unit(goal["unit"])
+    current = current_value(conn, op.goal_id)
+    pct = _percent(progress(conn, op.goal_id))
+    text = f"📈 {goal['name']}: {unit.format(current)} {unit.value} ({pct}% to target)"
+    return Receipt(text, "goal_reading", reading_id)
+
+
+def _percent(fraction: Fraction) -> int:
+    """Exact integer percentage, floored -- never a float (LVTM-0007's
+    rule extended to every derived quantity a receipt displays)."""
+    scaled = fraction * 100
+    return scaled.numerator // scaled.denominator
+
+
+def _maybe_append_level_up(
+    result: ExecutionResult, conn: sqlite3.Connection, today: date, level_before: int
+) -> None:
+    level_after = level(conn, today)
+    if level_after > level_before:
+        result.receipts.append(Receipt(f"🎉 Level up! You're now Level {level_after}."))

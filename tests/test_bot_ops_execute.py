@@ -139,13 +139,19 @@ class TestExecuteEntry:
         run the ambiguous-Entry path and assert it was never called."""
         calls: list[tuple] = []
 
-        import bot_ops.execute as execute_mod
+        # ⚠️ Patch `bot_ops.execute_writes`, which is where `create_entry` is
+        # actually called from -- the four write executors were split out of
+        # `bot_ops.execute` to hold that file under the 300-line convention.
+        # Patching the old module would now raise `AttributeError` rather
+        # than silently pass, which is why this import is worth being exact
+        # about: a spy installed on the wrong module proves nothing.
+        import bot_ops.execute_writes as writes_mod
 
         def _spy_create_entry(*args, **kwargs):
             calls.append((args, kwargs))
             raise AssertionError("create_entry must never be called with zero allowances")
 
-        monkeypatch.setattr(execute_mod, "create_entry", _spy_create_entry)
+        monkeypatch.setattr(writes_mod, "create_entry", _spy_create_entry)
 
         op = EntryOperation(amount=500, unit="USD", occurred_on="2026-08-10", allowance_ids=())
         result = execute_operations(conn, [op], date(2026, 8, 10))

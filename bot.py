@@ -32,7 +32,14 @@ from bot_ops.classifier import ModelCaller
 from bot_ops.dispatch import handle_inbound_text
 from bot_ops.execute import confirm_operation, decline_operation
 from bot_ops.offset import get_last_offset, set_last_offset
-from bot_ops.operations import ActionOperation, CreateOperation
+from bot_ops.operations import (
+    ActionOperation,
+    CompletionOperation,
+    CreateOperation,
+    EntryOperation,
+    ItemOperation,
+    ReadingOperation,
+)
 from bot_ops.transcribe import TranscriptionError, transcribe
 from bot_ops.unclassified_ops import retry_unclassified
 from core.allowance_log import remaining
@@ -78,12 +85,16 @@ TELEGRAM_TOKEN_ENV_VAR = "TELEGRAM_BOT_TOKEN"
 KNOWN_COMMANDS = frozenset({"/start", "/help", "/remaining", "/quote", "/retry"})
 
 # In-memory only (single-user, single-process, low volume) -- a pending
-# `ActionOperation`, or since LVTM-0029 a `CreateOperation`, awaiting a
-# ✅ Run / ❌ Cancel tap. Lost on restart, which only means an unconfirmed
-# operation must be re-sent; nothing is ever written from this dict, so
-# losing it loses no data -- and for a creation that is the whole point:
-# an unconfirmed commitment simply never comes into existence.
-_PENDING: dict[str, ActionOperation | CreateOperation] = {}
+# operation awaiting a ✅ Run / ❌ Cancel tap. May be an `ActionOperation`
+# (04 D10), a `CreateOperation` (LVTM-0029), or since ticket 33 a voice-
+# originated `EntryOperation`, `CompletionOperation`, `ReadingOperation`, or
+# `ItemOperation`. Lost on restart, which only means an unconfirmed operation
+# must be re-sent; nothing is ever written from this dict, so losing it loses
+# no data -- and for a creation or voice write that is the whole point: an
+# unconfirmed operation simply never comes into existence.
+_PENDING: dict[
+    str, ActionOperation | CreateOperation | EntryOperation | CompletionOperation | ReadingOperation | ItemOperation
+] = {}
 
 
 def _get_db_path() -> str:
@@ -248,10 +259,14 @@ def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any]
     # motivational clip, answered with a receipt saying exactly that. Photo
     # and video stay on the clip path: they are how 07 D4 seeds the
     # library, and there is nothing in them to extract.
+    from_voice = False
+    transcript = None
     if "voice" in message:
-        text = _transcribe_voice(telegram, chat_id, message)
-        if text is None:
+        transcript = _transcribe_voice(telegram, chat_id, message)
+        if transcript is None:
             return
+        text = transcript
+        from_voice = True
     elif any(k in message for k in ("video", "photo")):
         _handle_media(conn, telegram, chat_id, message)
         return
@@ -276,7 +291,7 @@ def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any]
         _handle_retry(conn, telegram, chat_id, stripped, today, model)
         return
 
-    outcome = handle_inbound_text(conn, text, today, model)
+    outcome = handle_inbound_text(conn, text, today, model, from_voice=from_voice, transcript=transcript)
     if outcome.unclassified_id is not None:
         telegram.send_message(
             chat_id,

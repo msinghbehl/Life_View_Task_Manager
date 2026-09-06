@@ -6,7 +6,7 @@ migration `0016`'s own docstrings)."""
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, timedelta
+from datetime import date
 
 from core.coaching_note import store_coaching_note
 from core.coaching_regen_queue import (

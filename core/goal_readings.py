@@ -141,6 +141,11 @@ def progress(conn: sqlite3.Connection, goal_id: int) -> Fraction:
     start_value = int(goal["start_value"])
     target_value = int(goal["target_value"])
     current = current_value(conn, goal_id)
-    # create_goal already refuses start_value == target_value, so this
-    # denominator is never zero for any Goal that could reach this line.
+    # ⚠️ Both write paths refuse start_value == target_value -- `create_goal`
+    # via `_validate_measure_fields`, and `edit_goal` via
+    # `_validate_measure_edit` -- so this denominator is never zero. That
+    # second guard was missing once, and a single PATCH collapsing the two
+    # values made this line raise `ZeroDivisionError` on every later read,
+    # 500ing every surface that draws a Goal. If a third write path to
+    # `start_value`/`target_value` is ever added, it owes the same check.
     return Fraction(current - start_value, target_value - start_value)

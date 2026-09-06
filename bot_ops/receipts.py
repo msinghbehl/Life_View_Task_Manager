@@ -22,6 +22,8 @@ from bot_ops.operations import (
     CompletionOperation,
     CreateOperation,
     EntryOperation,
+    ItemOperation,
+    ReadingOperation,
 )
 
 
@@ -57,9 +59,13 @@ class PendingConfirmation:
     Carries a `CreateOperation` as well as an `ActionOperation` since
     LVTM-0029 -- a creation is gated by the identical mechanism, and the
     ✅ tap is what stands in for `CreateEntityForm`'s "I understand these
-    are permanent" checkbox."""
+    are permanent" checkbox.
 
-    operation: ActionOperation | CreateOperation
+    Since ticket 33, also carries voice-originated `EntryOperation`,
+    `CompletionOperation`, `ReadingOperation`, and `ItemOperation` --
+    every write from voice waits for confirmation (33 D1)."""
+
+    operation: ActionOperation | CreateOperation | EntryOperation | CompletionOperation | ReadingOperation | ItemOperation
     prompt_text: str
 
 
