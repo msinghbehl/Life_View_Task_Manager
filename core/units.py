@@ -31,6 +31,7 @@ class Unit(Enum):
     CALORIES = "CALORIES"
     MINUTES = "MINUTES"
     GRAMS = "GRAMS"
+    FLUID_OUNCES = "FLUID_OUNCES"
     COUNT = "COUNT"
 
     @property
@@ -87,6 +88,8 @@ _DECIMAL_PLACES: dict[Unit, int] = {
     Unit.CALORIES: 0,
     Unit.MINUTES: 0,
     Unit.GRAMS: 0,
+    # Whole ounces -- fluid intake is logged as "16 oz", never "16.4".
+    Unit.FLUID_OUNCES: 0,
     Unit.COUNT: 0,
 }
 

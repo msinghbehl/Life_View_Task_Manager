@@ -26,6 +26,8 @@ ROUND_TRIP_CASES = [
     (Unit.CALORIES, "0", 0, "0"),
     (Unit.MINUTES, "40", 40, "40"),
     (Unit.GRAMS, "150", 150, "150"),
+    (Unit.FLUID_OUNCES, "100", 100, "100"),
+    (Unit.FLUID_OUNCES, "0", 0, "0"),
     (Unit.COUNT, "3", 3, "3"),
 ]
 
@@ -50,6 +52,7 @@ def test_every_enum_member_has_a_round_trip_case():
         (Unit.POUNDS, "2.55"),  # more precision than 1dp
         (Unit.CALORIES, "2200.5"),  # calories has no fractional part
         (Unit.COUNT, "3.5"),
+        (Unit.FLUID_OUNCES, "16.4"),  # whole ounces -- nobody logs 16.4
     ],
 )
 def test_parse_rejects_excess_precision(unit, text):

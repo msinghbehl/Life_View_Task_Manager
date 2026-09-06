@@ -179,6 +179,25 @@ def bound_versions_for(conn: sqlite3.Connection, allowance_id: int) -> list[sqli
     return rows
 
 
+def has_started_by(conn: sqlite3.Connection, allowance_id: int, day: date) -> bool:
+    """Whether this Allowance's first bound Version is in force on `day`.
+
+    ⚠️ The symmetric partner to `archived_from`, and it was missing. An
+    Allowance created with a future `effective_from` -- a real case: a
+    commitment set up on a Saturday to begin the following Monday -- has
+    no bound in force yet, so `core.allowance_log.remaining` raises
+    `ValueError: no version in force` out of `core.versions.resolve_as_of`.
+    Nothing caught it, so `RemainingGauge` and the Allowance
+    `StreakPanel` both returned a 500 and took the whole Today screen
+    down with them, for every Area, until the start date arrived.
+
+    "Not started yet" is not an error and not a breach -- it is simply
+    not due, exactly as `archived_from` means "no longer due". Callers
+    listing *currently-due* Allowances filter on both ends."""
+    first = bound_versions_for(conn, allowance_id)[0]["effective_from"]
+    return date.fromisoformat(first) <= day
+
+
 def supersede_bound(conn: sqlite3.Connection, allowance_id: int, new_amount: int, today: date) -> None:
     """Append a new bound Version -- the ordinary edit (LVTM-0025).
     Lands at the next *day* boundary, never today: tightening a Cap at

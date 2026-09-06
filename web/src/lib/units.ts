@@ -12,6 +12,7 @@ const DECIMAL_PLACES: Record<string, number> = {
   CALORIES: 0,
   MINUTES: 0,
   GRAMS: 0,
+  FLUID_OUNCES: 0,
   COUNT: 0,
 };
 
@@ -21,6 +22,7 @@ const SUFFIX: Record<string, string> = {
   CALORIES: ' cal',
   MINUTES: ' min',
   GRAMS: ' g',
+  FLUID_OUNCES: ' oz',
   COUNT: '',
 };
 

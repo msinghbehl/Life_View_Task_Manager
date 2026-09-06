@@ -49,6 +49,7 @@ from api_routes.empty_state import (
 )
 from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
+from core.allowances import has_started_by
 from core.allowance_log import best_streak as allowance_best_streak
 from core.allowance_log import check_breach
 from core.allowance_log import current_bound as allowance_current_bound
@@ -115,6 +116,12 @@ def remaining_gauge(
         for r in _live_rows_in_scope(conn, "allowance", scope)
         if r["id"] not in absorbed.allowance_ids
         and (r["archived_from"] is None or r["archived_from"] > today.isoformat())
+        # ⚠️ Symmetric with `archived_from` above: an Allowance whose first
+        # bound Version starts in the future is not due yet, exactly as an
+        # archived one is no longer due. Without this, `remaining` raises
+        # out of `resolve_as_of` and 500s the whole widget -- see
+        # `core.allowances.has_started_by`.
+        and has_started_by(conn, r["id"], today)
     ]
 
     items = []
@@ -179,7 +186,17 @@ def streak_panel(
         rows = [r for r in _live_rows_in_scope(conn, "habit", scope) if r["id"] not in excluded]
     else:
         excluded = absorbed.allowance_ids
-        rows = [r for r in _live_rows_in_scope(conn, "allowance", scope) if r["id"] not in excluded]
+        # ⚠️ `has_started_by` for the same reason as `RemainingGauge` above:
+        # an Allowance that has not begun has no bound to fold a period
+        # verdict against, and `period_outcomes_for` raises rather than
+        # returning an empty streak. A Habit needs no equivalent guard --
+        # its own fold returns an empty period grid for a future start
+        # instead of raising, which is why only this branch broke.
+        rows = [
+            r
+            for r in _live_rows_in_scope(conn, "allowance", scope)
+            if r["id"] not in excluded and has_started_by(conn, r["id"], today)
+        ]
 
     items = []
     for row in rows:

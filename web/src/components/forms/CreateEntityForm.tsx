@@ -245,9 +245,14 @@ export function CreateEntityForm() {
                 <div className="field">
                   <label htmlFor="entity-unit">Unit</label>
                   <select id="entity-unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
+                    {/* Every member of core.units.Unit -- an option missing
+                        here is a unit you cannot create an Allowance in. */}
                     <option value="USD">USD</option>
+                    <option value="POUNDS">Pounds</option>
                     <option value="CALORIES">Calories</option>
                     <option value="MINUTES">Minutes</option>
+                    <option value="GRAMS">Grams</option>
+                    <option value="FLUID_OUNCES">Fluid ounces</option>
                     <option value="COUNT">Count</option>
                   </select>
                 </div>
