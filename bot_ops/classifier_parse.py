@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from fractions import Fraction
 
 from bot_ops.classifier_prompt import ClassifierContext
 from bot_ops.ids import parse_ref
@@ -25,6 +26,7 @@ from bot_ops.operations import (
     CompletionOperation,
     CreateOperation,
     EntryOperation,
+    FoodOperation,
     ItemOperation,
     Operation,
     ReadingOperation,
@@ -74,6 +76,8 @@ def _parse_one(
         return _parse_action(op)
     if op_type == "create":
         return _parse_create(op, area_ids)
+    if op_type == "food":
+        return _parse_food(op)
     raise ValueError(f"unknown operation type {op_type!r}")
 
 
@@ -135,6 +139,27 @@ def _parse_reading(op: dict, goal_units: dict[int, str]) -> ReadingOperation:
     date.fromisoformat(occurred_on)
     note = op.get("note")
     return ReadingOperation(goal_id=goal_id, amount=amount, occurred_on=occurred_on, note=note)
+
+
+def _parse_food(op: dict) -> FoodOperation:
+    """No id-list to validate against here (unlike entry/completion/
+    reading) -- a food name resolves against the food table only at
+    *execute* time (D1/D3: the classifier never sees that table). Only
+    shape-validates: a non-empty name, a quantity that parses as an exact
+    decimal (never a float), and a real ISO date."""
+    food_name = str(op["food_name"]).strip()
+    if not food_name:
+        raise ValueError("food_name must not be empty")
+    quantity = str(op["quantity"]).strip()
+    try:
+        parsed_quantity = Fraction(quantity)
+    except (ValueError, ZeroDivisionError) as exc:
+        raise ValueError(f"quantity {quantity!r} is not a valid decimal") from exc
+    if parsed_quantity <= 0:
+        raise ValueError(f"quantity {quantity!r} must be positive")
+    occurred_on = op["occurred_on"]
+    date.fromisoformat(occurred_on)
+    return FoodOperation(food_name=food_name, quantity=quantity, occurred_on=occurred_on)
 
 
 def _parse_action(op: dict) -> ActionOperation:

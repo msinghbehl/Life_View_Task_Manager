@@ -22,6 +22,8 @@ from bot_ops.operations import (
     CompletionOperation,
     CreateOperation,
     EntryOperation,
+    FoodLookupProposal,
+    FoodOperation,
     ItemOperation,
     ReadingOperation,
 )
@@ -63,9 +65,22 @@ class PendingConfirmation:
 
     Since ticket 33, also carries voice-originated `EntryOperation`,
     `CompletionOperation`, `ReadingOperation`, and `ItemOperation` --
-    every write from voice waits for confirmation (33 D1)."""
+    every write from voice waits for confirmation (33 D1).
 
-    operation: ActionOperation | CreateOperation | EntryOperation | CompletionOperation | ReadingOperation | ItemOperation
+    Since ticket 34, also carries `FoodOperation` (a KNOWN food arriving
+    by voice -- 33's rule is unchanged, D4) and `FoodLookupProposal` (an
+    UNKNOWN food, always gated regardless of voice/typed, D4)."""
+
+    operation: (
+        ActionOperation
+        | CreateOperation
+        | EntryOperation
+        | CompletionOperation
+        | ReadingOperation
+        | ItemOperation
+        | FoodOperation
+        | FoodLookupProposal
+    )
     prompt_text: str
 
 

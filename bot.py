@@ -37,6 +37,8 @@ from bot_ops.operations import (
     CompletionOperation,
     CreateOperation,
     EntryOperation,
+    FoodLookupProposal,
+    FoodOperation,
     ItemOperation,
     ReadingOperation,
 )
@@ -88,12 +90,22 @@ KNOWN_COMMANDS = frozenset({"/start", "/help", "/remaining", "/quote", "/retry"}
 # operation awaiting a ✅ Run / ❌ Cancel tap. May be an `ActionOperation`
 # (04 D10), a `CreateOperation` (LVTM-0029), or since ticket 33 a voice-
 # originated `EntryOperation`, `CompletionOperation`, `ReadingOperation`, or
-# `ItemOperation`. Lost on restart, which only means an unconfirmed operation
+# `ItemOperation`. Since ticket 34, also a `FoodOperation` (a known food
+# arriving by voice) or a `FoodLookupProposal` (an unknown food, any
+# origin -- D4). Lost on restart, which only means an unconfirmed operation
 # must be re-sent; nothing is ever written from this dict, so losing it loses
 # no data -- and for a creation or voice write that is the whole point: an
 # unconfirmed operation simply never comes into existence.
 _PENDING: dict[
-    str, ActionOperation | CreateOperation | EntryOperation | CompletionOperation | ReadingOperation | ItemOperation
+    str,
+    ActionOperation
+    | CreateOperation
+    | EntryOperation
+    | CompletionOperation
+    | ReadingOperation
+    | ItemOperation
+    | FoodOperation
+    | FoodLookupProposal,
 ] = {}
 
 

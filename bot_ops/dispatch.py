@@ -34,12 +34,17 @@ def classify_and_execute(
     When `from_voice=True`, every new-row operation is returned as a
     `PendingConfirmation` (33 D1) rather than written immediately -- the
     transcript is included in the confirmation prompt (33 D2). `transcript`
-    carries the verbatim transcription and is required when `from_voice=True`."""
+    carries the verbatim transcription and is required when `from_voice=True`.
+
+    `call_model` is threaded through to `execute_operations` unchanged --
+    ticket 34's food capture is the only Operation kind that ever calls it,
+    for the one OpenRouter lookup an unknown food needs (D5)."""
     classification = classify_message(conn, text, today, call_model)
     if classification is None:
         return None
     return execute_operations(
-        conn, classification.operations, today, from_voice=from_voice, transcript=transcript
+        conn, classification.operations, today,
+        from_voice=from_voice, transcript=transcript, call_model=call_model,
     )
 
 

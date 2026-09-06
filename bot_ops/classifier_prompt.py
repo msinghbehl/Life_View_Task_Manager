@@ -69,7 +69,7 @@ a single JSON object of the shape:
 {{"operations": [ ... ]}}
 
 Each element has a "type" field, one of "item", "entry", "completion",
-"reading", "action":
+"reading", "action", "food":
 
 - item: {{"type": "item", "item_kind": "Task"|"Idea"|"Note", "body": str,
   "area_id": int or null, "due_date": "YYYY-MM-DD" or null}}
@@ -100,6 +100,19 @@ Each element has a "type" field, one of "item", "entry", "completion",
   ⚠️ A message like "$500 into savings" is BOTH an entry against a
   spending Allowance AND a reading against a savings Goal -- emit BOTH
   operations, never only one derived from the other.
+
+- food: {{"type": "food", "food_name": str, "quantity": "2" (decimal
+  string, never scaled), "occurred_on": "YYYY-MM-DD"}}
+  Emit this for something EATEN or DRUNK that has a nutrition value --
+  "I ate 2 eggs", "had a banana", "protein shake after gym". "food_name"
+  is the singular food/drink name as said (e.g. "egg", not "eggs" --
+  matching is case-insensitive against a stored alias list too, so either
+  works). "quantity" is how many of that food/portion, as a decimal
+  string ("0.5" for half). ⚠️ NEVER estimate or invent calories/protein
+  yourself -- you cannot see the food table, and resolving nutrition is
+  done at write time, not here. Emit exactly one food operation per
+  distinct food/drink named, even in a list ("eggs and a banana" -> two
+  food operations, not one).
 
 - action: {{"type": "action", "verb": one of
   {[v.value for v in ActionVerb]}, "ref": a bare number for an Item or a

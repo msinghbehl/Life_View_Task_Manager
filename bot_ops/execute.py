@@ -20,8 +20,10 @@ import sqlite3
 from collections.abc import Sequence
 from datetime import date
 
+from bot_ops.classifier import ModelCaller
 from bot_ops.execute_actions import build_pending_confirmation, confirm_action
 from bot_ops.execute_creates import build_create_confirmation, confirm_create
+from bot_ops.execute_food import confirm_food_lookup, confirm_known_food, execute_food_operation
 from bot_ops.execute_writes import (
     _execute_completion,
     _execute_entry,
@@ -40,11 +42,13 @@ from bot_ops.operations import (
     CreateOperation,
     CompletionOperation,
     EntryOperation,
+    FoodLookupProposal,
+    FoodOperation,
     ItemOperation,
     Operation,
     ReadingOperation,
 )
-from bot_ops.receipts import ExecutionResult, Question, Receipt
+from bot_ops.receipts import ExecutionResult, PendingConfirmation, Question, Receipt
 from core.economy_level import level
 
 
@@ -54,6 +58,7 @@ def execute_operations(
     today: date,
     from_voice: bool = False,
     transcript: str | None = None,
+    call_model: ModelCaller | None = None,
 ) -> ExecutionResult:
     """Walk one message's Operation list, writing every new-row
     Operation immediately (unless from_voice=True) and collecting every
@@ -64,7 +69,12 @@ def execute_operations(
     When from_voice=True (33 D1), every new-row Operation is gated behind
     a confirmation prompt instead of being written immediately. The prompt
     includes the verbatim transcript and the resolved entity (33 D2 & D3).
-    `transcript` is required and non-empty when from_voice=True."""
+    `transcript` is required and non-empty when from_voice=True.
+
+    `call_model` (ticket 34) is used ONLY for a `FoodOperation` naming a
+    food not already in the food table -- the one OpenRouter lookup D5
+    allows. Every other Operation kind ignores it; it may be left `None`
+    for any test or caller that never emits a `FoodOperation`."""
     result = ExecutionResult.empty()
     level_before = level(conn, today)
 
@@ -101,6 +111,20 @@ def execute_operations(
                 result.pending.append(build_voice_reading_confirmation(conn, op, transcript or ""))
             else:
                 result.receipts.append(_execute_reading(conn, op, today))
+        elif isinstance(op, FoodOperation):
+            outcome = execute_food_operation(conn, op, today, from_voice, call_model)
+            if isinstance(outcome, PendingConfirmation):
+                result.pending.append(outcome)
+            elif isinstance(outcome, Question):
+                # ⚠️ A failed nutrition lookup must reach the user as a
+                # question, never as an exception: `bot.py`'s poller
+                # isolates a raising update and advances the offset, so a
+                # raise here would land as total silence -- which, on a
+                # path used at mealtimes several times a day, is
+                # indistinguishable from success.
+                result.questions.append(outcome)
+            else:
+                result.receipts.extend(outcome)
         elif isinstance(op, CreateOperation):
             # ⚠️ Never executed inline -- a creation is always proposed and
             # never written on the model's say-so (LVTM-0029 rule 1).
@@ -128,7 +152,9 @@ def confirm_operation(
     | EntryOperation
     | CompletionOperation
     | ReadingOperation
-    | ItemOperation,
+    | ItemOperation
+    | FoodOperation
+    | FoodLookupProposal,
     today: date,
 ) -> Receipt:
     """Perform the write a `PendingConfirmation` was waiting on. Dispatches
@@ -138,6 +164,9 @@ def confirm_operation(
     - `EntryOperation`/`CompletionOperation`/`ReadingOperation`/`ItemOperation`
       -> the same `_execute_*` functions that would run inline for typed
       capture (33), ensuring there is exactly one implementation of each write
+    - `FoodOperation`/`FoodLookupProposal` (34) -> `bot_ops.execute_food`'s
+      `confirm_known_food`/`confirm_food_lookup` -- a known food arriving by
+      voice, or an unknown food of either origin (D4)
 
     Wraps all executors with the same level-up check `execute_operations`
     runs, so a confirmed operation's own receipt can carry a level-up line."""
@@ -146,6 +175,10 @@ def confirm_operation(
         receipt = confirm_create(conn, operation, today)
     elif isinstance(operation, ActionOperation):
         receipt = confirm_action(conn, operation, today)
+    elif isinstance(operation, FoodOperation):
+        receipt = confirm_known_food(conn, operation, today)
+    elif isinstance(operation, FoodLookupProposal):
+        receipt = confirm_food_lookup(conn, operation, today)
     elif isinstance(operation, ItemOperation):
         receipt = _execute_item(conn, operation, today)
     elif isinstance(operation, EntryOperation):
@@ -183,7 +216,9 @@ def decline_operation(
     | EntryOperation
     | CompletionOperation
     | ReadingOperation
-    | ItemOperation,
+    | ItemOperation
+    | FoodOperation
+    | FoodLookupProposal,
 ) -> str:
     """Writes nothing at all -- the declined half of 04 D10's split and
     33 D1's confirmation gate. Takes the operation only so a caller has
@@ -207,5 +242,13 @@ def decline_operation(
         return f"Cancelled: mark {operation.habit_name} done."
     elif isinstance(operation, ReadingOperation):
         return "Cancelled: log reading."
+    elif isinstance(operation, FoodOperation):
+        return f'Cancelled: log "{operation.food_name}".'
+    elif isinstance(operation, FoodLookupProposal):
+        # ⚠️ D4's other half of "write nothing and store nothing": nothing
+        # was written to reach this state (the lookup itself never writes),
+        # so there is nothing here to clean up either -- the same shape as
+        # CreateOperation's own note above.
+        return f'Cancelled: log "{operation.food_name}" (not saved to your food table).'
     else:  # pragma: no cover - defensive
         return "Cancelled."
