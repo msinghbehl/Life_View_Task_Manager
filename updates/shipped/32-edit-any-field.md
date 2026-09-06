@@ -100,3 +100,60 @@ negative-Entry-amount hole found in the stabilization pass.
 - [ ] Re-filing an Area moves that entity's historical XP (LVTM-0024's
       deliberate exclusion) — assert it, don't assume it.
 - [ ] Full suite green; `ruff` clean; no file over ~300 lines.
+
+---
+
+## Shipped — 2026-09-06 (`e4b378f`)
+
+Status: **shipped**. Every gate line above is met; validated adversarially
+over three rounds (implement → validate → fix → re-validate), with each
+fix proven by *mutation* rather than by assertion.
+
+### What review caught that the tests did not
+
+**A second write path silently invalidated a documented invariant.**
+`core.goal_readings.progress` divides by `(target_value - start_value)`
+and carried a comment reasoning *"create_goal already refuses
+start_value == target_value, so this denominator is never zero."* That
+was true when written. `edit_goal` — added by this ticket — became a
+second write path to those columns and never asked
+`_validate_measure_fields`, so a single PATCH setting the two equal made
+`progress` raise `ZeroDivisionError` on every subsequent read. Neither
+`api_routes/widgets/goals.py` nor `api_routes/goal_absorption.py` catches
+it, so the Growth view, the Area page and that Goal's block would 500
+permanently, unrecoverable through the UI. Reproduced through `core`
+directly, so the bot would have walked straight through it.
+
+⚠️ The guard now lives in `core.goals_edit._validate_measure_edit`, and
+`progress`'s comment names **both** write paths plus the obligation on
+any third. *A comment that reasons from another function's behaviour is a
+tripwire, not documentation — adding a write path silently disarms it.*
+
+**A kind-keyed blacklist let foreign fields through as false successes.**
+The refusal maps were keyed by kind, so a field belonging to a *different*
+kind matched no bucket, fell through every check, and reached an
+`_edit_*` helper that reads only its own keys and drops the rest —
+`PATCH /entities/habit/{id} {"target_date": ...}` answered
+`200 {"ok": true}` having written nothing. Replaced with a per-kind
+whitelist (`_PLAIN_FIELDS`). ⚠️ **A false success is worse than either
+alternative**: a refusal teaches, a missing field reads as an oversight,
+but `{"ok": true}` actively asserts a write that never happened.
+
+A related trap: `bound` was declared `str | None`, so the natural
+`{"bound": 999999}` died as a Pydantic *type* error before the refusal
+could speak. Refused fields are now typed `Any` — the refusal is the
+entire reason they are declared.
+
+### Two tests were rewritten because they encoded the bug
+
+`test_edits_goal_start_value` / `test_edits_goal_target_value` created an
+*unmeasured* Goal and set one measure field alone, leaving
+`start_value=100, target_value=NULL`. They passed only because the guard
+was missing. ⚠️ Flagged explicitly to the validator as a
+"test-changed-to-fit-implementation" suspect and cleared on the merits.
+
+### Deferred, deliberately
+
+**Phase B — the web UI for editing.** The routes and their refusals are
+now known-good, which was the precondition. `PATCH` is currently reachable
+only by hand.

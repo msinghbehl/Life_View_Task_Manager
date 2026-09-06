@@ -94,3 +94,53 @@ a keyboard unambiguous.
 - [ ] A voice `entry` naming no Allowance still asks the existing
       Question rather than a confirmation.
 - [ ] Full suite green; `ruff` clean; no file over ~300 lines.
+
+---
+
+## Shipped — 2026-09-06 (`e4b378f`)
+
+Status: **shipped**. Every gate line above is met, verified end-to-end
+against a simulated Telegram exchange, not only by unit tests.
+
+### The gate was real but nothing connected a voice note to it
+
+The first validation round mutated `bot.py`'s voice branch to
+`from_voice = False` — the exact regression where voice silently stops
+requiring confirmation — and **all 2713 tests still passed**. Every test
+drove `execute_operations` with `from_voice=True` typed in by hand, which
+only ever proves the function honours an argument it was handed;
+`tests/test_bot_voice_capture.py` even accepted the kwarg and never
+looked at it.
+
+⚠️ **A test that cannot fail is not coverage.** Both wirings are now
+mutation-proven: breaking the `bot.py` branch fails
+`test_voice_message_forwards_from_voice_true_and_transcript_to_handle_inbound_text`,
+and breaking the retry threading fails the retry test.
+
+### `/retry` bypassed the gate entirely
+
+A voice note whose classification fails is held as `Unclassified`, which
+stored **raw text only** — voice origin lived nowhere. A later `/retry`
+re-ran it as if typed: immediate write, no ✅. Migration `0020` adds
+`from_voice`/`transcript`; `retry_unclassified` honours them. Every
+call site of `classify_and_execute` was audited for other bypasses;
+`api_routes/inbox.py`'s retry deliberately 501s and reaches no classifier.
+
+### Verified end-to-end, not just in units
+
+One voice note yielding three operations produced three separate prompts,
+each with its own keyboard (20 D2). Confirming one, **declining** the
+second and confirming the third left exactly `habit_completion=1`,
+`entry_live=0`, `item_live=1` — declining really does leave no row.
+An Entry naming no Allowance still asks the existing **Question** rather
+than a confirmation, with no keyboard attached.
+
+### Open, non-blocking
+
+`bot.py` is 419 lines, over the 300-line convention — pre-existing and
+already listed among CLAUDE.md's flagged-not-split files. The four write
+executors moved to `bot_ops/execute_writes.py`, bringing `execute.py`
+from 314 to 211. ⚠️ That split immediately exposed a live trap: a test
+spy was patching `create_entry` on the module it was no longer called
+from. **A spy on the wrong module proves nothing** — it was retargeted
+and re-proven by mutation.

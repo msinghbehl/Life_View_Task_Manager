@@ -422,6 +422,41 @@ needs a decision or its own scope):
 - No `print()`/`console.log()` in production runtime code.
 - Enforce fixed enums at classification/validation boundaries — never write
   an off-list value to storage (this held in Task_IQ and should hold here).
+- **A write that changes nothing must never answer `{"ok": true}`.**
+  Validate edits against a **whitelist** of what this entity kind may
+  plainly write, never a blacklist of what it may not — a blacklist keyed
+  by kind lets a field belonging to a *different* kind fall through every
+  check and reach a helper that silently drops unknown keys.
+  `PATCH /entities/habit/{id} {"target_date": ...}` returned
+  `200 {"ok": true}` having written nothing for exactly that reason.
+  ⚠️ **A false success is worse than a refusal or a missing field**: a
+  refusal teaches and a gap reads as an oversight, but `{"ok": true}`
+  asserts a write that never happened. Relatedly, type a *refused* field
+  as `Any`: a narrow annotation makes the framework reject a wrong-typed
+  value before your refusal can speak, and the refusal is the only reason
+  the field is declared ([32](./updates/shipped/32-edit-any-field.md)).
+- **A comment that reasons from another function's behaviour is a
+  tripwire, not documentation.** `goal_readings.progress` explained that
+  its denominator could never be zero *because `create_goal` refuses
+  it* — true until `edit_goal` became a second write path to the same two
+  columns and never asked. One PATCH then made every later read raise
+  `ZeroDivisionError`, 500ing the Growth view, the Area page and the Goal
+  block permanently. Before adding a second writer to any column, find
+  what the *readers* assume about it; if a guard is stated in prose, the
+  new path owes the same guard, and the prose owes an update naming every
+  path ([LVTM-0011](./docs/adr/0011-measured-goals-fold-a-reading-log.md)).
+- **A test that cannot fail is not coverage.** Prove a regression test by
+  reintroducing the bug and watching it fail — every fix in
+  [32](./updates/shipped/32-edit-any-field.md)/[33](./updates/shipped/33-confirm-every-voice-write.md)
+  was accepted only on that evidence. ⚠️ Two specific traps seen here: a
+  test that passes the flag it claims to verify (mutating `bot.py`'s
+  voice branch left all 2713 tests green, because every test handed
+  `from_voice=True` in by hand rather than exercising the wiring), and a
+  test asserting an identity it supplied itself (`area_share(conn, X).area_id
+  == X`, on a fixture with no XP, so nothing could move). A fixture with
+  nothing at stake cannot prove a thing moved — and after moving code,
+  re-check that every `monkeypatch` still targets the module the function
+  is actually *called* from; a spy on the wrong module proves nothing.
 - Files < 300 lines; split when larger.
 
 ## Issue board
