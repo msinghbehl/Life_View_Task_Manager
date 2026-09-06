@@ -37,6 +37,8 @@ from core.economy_allowance_units import fold_allowance_economy
 from core.economy_events import PricedEvent
 from core.economy_goal_task_units import fold_goal_economy, fold_task_economy
 from core.economy_habit_units import fold_habit_economy
+from core.liveness import in_force_on
+from core.xp_rates import EconomyEntityKind
 
 
 def _validate_window(since: date, until: date, today: date) -> None:
@@ -94,6 +96,15 @@ class _AllEvents:
     breaks: tuple[PricedEvent, ...]
 
 
+# Mapping from EconomyEntityKind to the base table name (ticket 35).
+_TABLE_FOR = {
+    EconomyEntityKind.HABIT: "habit",
+    EconomyEntityKind.ALLOWANCE: "allowance",
+    EconomyEntityKind.GOAL: "goal",
+    EconomyEntityKind.TASK: "item",
+}
+
+
 def _fold_everything(conn: sqlite3.Connection, today: date) -> _AllEvents:
     """Every priced event in the whole database, up to `today` -- the
     one full walk `growth`/`forgone`/`lost`/`core.economy_area.area_share`
@@ -129,6 +140,17 @@ def _fold_everything(conn: sqlite3.Connection, today: date) -> _AllEvents:
         t = fold_task_economy(conn, item_id, today)
         earned.extend(t.earned)
         forgone.extend(t.forgone)
+
+    # Filter all events by liveness: keep only events from entities that
+    # are in force on the event's date (ticket 35). Do NOT drop entities
+    # from the walk — keep history of deleted commitments, but stop
+    # counting them after their deletion date.
+    def _in_force(e: PricedEvent) -> bool:
+        return in_force_on(conn, _TABLE_FOR[e.entity_kind], e.entity_id, e.on)
+
+    earned = [e for e in earned if _in_force(e)]
+    forgone = [f for f in forgone if _in_force(f)]
+    breaks = [b for b in breaks if _in_force(b)]
 
     return _AllEvents(earned=tuple(earned), forgone=tuple(forgone), breaks=tuple(breaks))
 

@@ -44,6 +44,7 @@ from core.allowance_log import period_outcomes_for as allowance_period_outcomes_
 from core.economy_allowance_units import _allowance_period_grid
 from core.economy_habit_units import _habit_period_grid
 from core.habit_log import period_outcomes_for as habit_period_outcomes_for
+from core.liveness import in_force_on
 from core.period_outcomes import FoldedOutcome, fold_period_outcomes
 from core.task_due_dates import all_item_ids_with_any_due_date_version, resolve_due_date_as_of
 
@@ -73,10 +74,13 @@ def _habit_verdicts_closing_on(conn: sqlite3.Connection, d: date) -> list[Folded
     """Every Habit period that **closes exactly on** `d`, folded to its
     `FoldedOutcome`. Reuses `core.economy_habit_units`'s own period-grid
     reconstruction (already the single mirror of `core.habit_log`'s
-    walk) rather than a third copy of the same loop."""
+    walk) rather than a third copy of the same loop. Skips soft-deleted
+    Habits that are not in force on `d`."""
     verdicts: list[FoldedOutcome] = []
     as_of = d + timedelta(days=1)
     for habit_id in _all_habit_ids(conn):
+        if not in_force_on(conn, "habit", habit_id, d):
+            continue
         periods = _habit_period_grid(conn, habit_id, as_of)
         raw_outcomes = habit_period_outcomes_for(conn, habit_id, as_of)
         if len(periods) != len(raw_outcomes):  # pragma: no cover - drift guard
@@ -89,9 +93,13 @@ def _habit_verdicts_closing_on(conn: sqlite3.Connection, d: date) -> list[Folded
 
 
 def _allowance_verdicts_closing_on(conn: sqlite3.Connection, d: date) -> list[FoldedOutcome]:
+    """Every Allowance period that **closes exactly on** `d`, folded to its
+    `FoldedOutcome`. Skips soft-deleted Allowances that are not in force on `d`."""
     verdicts: list[FoldedOutcome] = []
     as_of = d + timedelta(days=1)
     for allowance_id in _all_allowance_ids(conn):
+        if not in_force_on(conn, "allowance", allowance_id, d):
+            continue
         periods = _allowance_period_grid(conn, allowance_id, as_of)
         raw_outcomes = allowance_period_outcomes_for(conn, allowance_id, as_of)
         if len(periods) != len(raw_outcomes):  # pragma: no cover - drift guard
@@ -114,11 +122,14 @@ def _dated_tasks_due_on(conn: sqlite3.Connection, d: date) -> list[bool]:
     see this module's docstring) rather than querying the live
     `item.due_date` column, and resolves each one's due date *as of `d`*
     -- an Item re-dated or cleared after `d` must not change what `d`
-    itself already showed as due."""
+    itself already showed as due. Skips soft-deleted Tasks that are not
+    in force on `d`."""
     due_on_d: list[bool] = []
     for item_id in all_item_ids_with_any_due_date_version(conn):
         row = conn.execute("SELECT kind, status FROM item WHERE id = ?", (item_id,)).fetchone()
         if row is None or row["kind"] != "Task":
+            continue
+        if not in_force_on(conn, "item", item_id, d):
             continue
         if resolve_due_date_as_of(conn, item_id, d) != d:
             continue
