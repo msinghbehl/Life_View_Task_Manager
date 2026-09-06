@@ -32,6 +32,41 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 TELEGRAM_API_BASE = "https://api.telegram.org/bot{token}"
 
 
+def _strip_json_fence(text: str) -> str:
+    """Unwrap a Markdown code fence around a JSON reply, if present.
+
+    ⚠️ **This is what made the bot work at all.** `response_format:
+    json_object` is an OpenAI-family parameter; Anthropic models reached
+    through OpenRouter ignore it and answer in prose habits -- wrapping
+    the object in ```json ... ```. The HTTP call still returns 200 with a
+    perfectly good body, so nothing raised and no fallback model was ever
+    tried; `json.loads` then failed on the backticks and **every single
+    message became `Unclassified`**. A 100% capture failure that looked,
+    from the outside, like a model that could not understand plain
+    English.
+
+    Stripping here rather than in `bot_ops.classifier_parse` is
+    deliberate: this is a *transport* concern, not a parsing one, and
+    fixing it at the single point where model output enters the system
+    covers `execute_food_lookup`'s nutrition call and every future JSON
+    caller for free. It also keeps 03 D9's promise that models swap by
+    env var alone -- a parser that only tolerated one provider's
+    formatting habits would quietly break that.
+
+    Only ever strips an *outer* fence, so JSON containing backticks in a
+    string value is untouched.
+    """
+    stripped = text.strip()
+    if not stripped.startswith("```"):
+        return text
+    stripped = stripped[3:]
+    if stripped[:4].lower() == "json":
+        stripped = stripped[4:]
+    if stripped.rstrip().endswith("```"):
+        stripped = stripped.rstrip()[:-3]
+    return stripped.strip()
+
+
 def call_openrouter(prompt: str, *, client: httpx.Client, json_mode: bool = True) -> str:
     """One model call -- tries the configured model, then each entry of
     `OPENROUTER_FALLBACKS` in order, so a single provider outage reroutes
@@ -66,7 +101,8 @@ def call_openrouter(prompt: str, *, client: httpx.Client, json_mode: bool = True
                 timeout=30.0,
             )
             response.raise_for_status()
-            return str(response.json()["choices"][0]["message"]["content"])
+            content = str(response.json()["choices"][0]["message"]["content"])
+            return _strip_json_fence(content) if json_mode else content
         except Exception as exc:  # noqa: BLE001 -- try the next fallback model
             last_error = exc
             continue

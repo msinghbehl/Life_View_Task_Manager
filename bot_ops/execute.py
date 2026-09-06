@@ -79,65 +79,96 @@ def execute_operations(
     level_before = level(conn, today)
 
     for op in operations:
-        if isinstance(op, ItemOperation):
-            if from_voice:
-                result.pending.append(build_voice_item_confirmation(conn, op, transcript or ""))
-            else:
-                result.receipts.append(_execute_item(conn, op, today))
-        elif isinstance(op, EntryOperation):
-            if from_voice:
-                confirmation = build_voice_entry_confirmation(conn, op, transcript or "")
-                if confirmation is None:
-                    # Entry with no resolved allowances still asks the Question (33 D:
-                    # "An EntryOperation with empty allowance_ids must still produce
-                    # the existing Question, not a confirmation").
-                    _dispatch(result, _execute_entry(conn, op, today))
-                else:
-                    result.pending.append(confirmation)
-            else:
-                _dispatch(result, _execute_entry(conn, op, today))
-        elif isinstance(op, CompletionOperation):
-            if from_voice:
-                confirmation = build_voice_completion_confirmation(conn, op, transcript or "")
-                if confirmation is None:
-                    # Completion with no resolved habit still asks the Question
-                    _dispatch(result, _execute_completion(conn, op, today))
-                else:
-                    result.pending.append(confirmation)
-            else:
-                _dispatch(result, _execute_completion(conn, op, today))
-        elif isinstance(op, ReadingOperation):
-            if from_voice:
-                result.pending.append(build_voice_reading_confirmation(conn, op, transcript or ""))
-            else:
-                result.receipts.append(_execute_reading(conn, op, today))
-        elif isinstance(op, FoodOperation):
-            outcome = execute_food_operation(
-                conn, op, today, from_voice, call_model, transcript or ""
+        # ⚠️ A refusal from `core/` must reach the user as words, never as
+        # an exception. `bot.py`'s poller wraps `_dispatch_update` in
+        # `except Exception`, logs, and advances the offset -- so a raise
+        # here is delivered as *complete silence*, and the user cannot
+        # tell it apart from a successful capture. Found by simulation:
+        # "$40 on dinner out" resolved against a COUNT Allowance and
+        # raised `Entry unit USD does not match allowance 5's unit COUNT`,
+        # which the person would have experienced as the bot ignoring them.
+        # Only `ValueError` is caught -- that is `core`'s refusal channel,
+        # and its messages are written to be read. Anything else is a real
+        # defect and must keep crashing loudly.
+        try:
+            _execute_one(
+                result, conn, op, today, from_voice, transcript, call_model
             )
-            if isinstance(outcome, PendingConfirmation):
-                result.pending.append(outcome)
-            elif isinstance(outcome, Question):
-                # ⚠️ A failed nutrition lookup must reach the user as a
-                # question, never as an exception: `bot.py`'s poller
-                # isolates a raising update and advances the offset, so a
-                # raise here would land as total silence -- which, on a
-                # path used at mealtimes several times a day, is
-                # indistinguishable from success.
-                result.questions.append(outcome)
-            else:
-                result.receipts.extend(outcome)
-        elif isinstance(op, CreateOperation):
-            # ⚠️ Never executed inline -- a creation is always proposed and
-            # never written on the model's say-so (LVTM-0029 rule 1).
-            result.pending.append(build_create_confirmation(conn, op))
-        elif isinstance(op, ActionOperation):
-            result.pending.append(build_pending_confirmation(conn, op))
-        else:  # pragma: no cover - defensive, the Union above is exhaustive
-            raise TypeError(f"unknown operation type {type(op).__name__}")
+        except ValueError as exc:
+            result.questions.append(Question(f"⚠️ {exc}", op))
 
     _maybe_append_level_up(result, conn, today, level_before)
     return result
+
+
+def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
+    result: ExecutionResult,
+    conn: sqlite3.Connection,
+    op: Operation,
+    today: date,
+    from_voice: bool,
+    transcript: str | None,
+    call_model: ModelCaller | None,
+) -> None:
+    """Route one Operation to its executor. Split out of the loop above so
+    a `core` refusal can be caught per-operation: one bad Operation in a
+    three-Operation message must not discard the other two."""
+    if isinstance(op, ItemOperation):
+        if from_voice:
+            result.pending.append(build_voice_item_confirmation(conn, op, transcript or ""))
+        else:
+            result.receipts.append(_execute_item(conn, op, today))
+    elif isinstance(op, EntryOperation):
+        if from_voice:
+            confirmation = build_voice_entry_confirmation(conn, op, transcript or "")
+            if confirmation is None:
+                # Entry with no resolved allowances still asks the Question (33 D:
+                # "An EntryOperation with empty allowance_ids must still produce
+                # the existing Question, not a confirmation").
+                _dispatch(result, _execute_entry(conn, op, today))
+            else:
+                result.pending.append(confirmation)
+        else:
+            _dispatch(result, _execute_entry(conn, op, today))
+    elif isinstance(op, CompletionOperation):
+        if from_voice:
+            confirmation = build_voice_completion_confirmation(conn, op, transcript or "")
+            if confirmation is None:
+                # Completion with no resolved habit still asks the Question
+                _dispatch(result, _execute_completion(conn, op, today))
+            else:
+                result.pending.append(confirmation)
+        else:
+            _dispatch(result, _execute_completion(conn, op, today))
+    elif isinstance(op, ReadingOperation):
+        if from_voice:
+            result.pending.append(build_voice_reading_confirmation(conn, op, transcript or ""))
+        else:
+            result.receipts.append(_execute_reading(conn, op, today))
+    elif isinstance(op, FoodOperation):
+        outcome = execute_food_operation(
+            conn, op, today, from_voice, call_model, transcript or ""
+        )
+        if isinstance(outcome, PendingConfirmation):
+            result.pending.append(outcome)
+        elif isinstance(outcome, Question):
+            # ⚠️ A failed nutrition lookup must reach the user as a
+            # question, never as an exception: `bot.py`'s poller
+            # isolates a raising update and advances the offset, so a
+            # raise here would land as total silence -- which, on a
+            # path used at mealtimes several times a day, is
+            # indistinguishable from success.
+            result.questions.append(outcome)
+        else:
+            result.receipts.extend(outcome)
+    elif isinstance(op, CreateOperation):
+        # ⚠️ Never executed inline -- a creation is always proposed and
+        # never written on the model's say-so (LVTM-0029 rule 1).
+        result.pending.append(build_create_confirmation(conn, op))
+    elif isinstance(op, ActionOperation):
+        result.pending.append(build_pending_confirmation(conn, op))
+    else:  # pragma: no cover - defensive, the Union above is exhaustive
+        raise TypeError(f"unknown operation type {type(op).__name__}")
 
 
 def _dispatch(result: ExecutionResult, outcome: Receipt | Question) -> None:
