@@ -194,7 +194,14 @@ def main() -> None:
     imp.set_defaults(func=cmd_import)
 
     args = parser.parse_args()
-    args.func(connect(args.db), args)
+    try:
+        args.func(connect(args.db), args)
+    except ValueError as exc:
+        # A refusal from `core/` -- or a mistyped number -- is written to
+        # be read by a person. Printing the message beats a traceback that
+        # buries it under `Fraction.__new__`.
+        print(f"  refused: {exc}")
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":
