@@ -108,6 +108,12 @@ class TestExecuteEntry:
         assert "38.00" in result.receipts[0].text  # 50.00 - 12.00
 
     def test_zero_resolved_allowances_asks_never_writes(self, conn: sqlite3.Connection):
+        # D2: Create allowances so they appear as candidates in the question.
+        # The question now dynamically computes candidates instead of using
+        # classifier hints, so we need actual allowances to exist (38 D2).
+        _allowance(conn, "Frivolous")
+        _allowance(conn, "Takeaways")
+
         op = EntryOperation(
             amount=1200, unit="USD", occurred_on="2026-08-10",
             allowance_ids=(), candidate_names=("Frivolous", "Takeaways"),

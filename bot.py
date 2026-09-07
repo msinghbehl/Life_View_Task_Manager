@@ -31,6 +31,7 @@ import httpx
 from bot_ops.classifier import ModelCaller
 from bot_ops.dispatch import handle_inbound_text
 from bot_ops.execute import confirm_operation, decline_operation
+from bot_ops.humanize_refusal import humanize_refusal
 from bot_ops.offset import get_last_offset, set_last_offset
 from bot_ops.operations import (
     ActionOperation,
@@ -331,7 +332,8 @@ def _handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[s
             receipt = confirm_operation(conn, operation, today)
             telegram.send_message(chat_id, receipt.text)
         except ValueError as exc:
-            telegram.send_message(chat_id, f"⚠️ {exc}")
+            humanized = humanize_refusal(conn, str(exc))
+            telegram.send_message(chat_id, f"⚠️ {humanized}")
         telegram.answer_callback_query(callback["id"], "Done.")
     else:
         telegram.send_message(chat_id, decline_operation(operation))

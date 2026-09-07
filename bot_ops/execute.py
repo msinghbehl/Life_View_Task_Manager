@@ -37,6 +37,7 @@ from bot_ops.execute_voice import (
     build_voice_item_confirmation,
     build_voice_reading_confirmation,
 )
+from bot_ops.humanize_refusal import humanize_refusal
 from bot_ops.operations import (
     ActionOperation,
     CreateOperation,
@@ -95,7 +96,8 @@ def execute_operations(
                 result, conn, op, today, from_voice, transcript, call_model
             )
         except ValueError as exc:
-            result.questions.append(Question(f"⚠️ {exc}", op))
+            humanized = humanize_refusal(conn, str(exc))
+            result.questions.append(Question(f"⚠️ {humanized}", op))
 
     _maybe_append_level_up(result, conn, today, level_before)
     return result

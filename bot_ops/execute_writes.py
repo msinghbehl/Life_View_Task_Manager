@@ -36,6 +36,36 @@ from core.items import Kind, create_item_from_classifier
 from core.units import Unit
 
 
+def _format_backfill_date(dt: date, today: date) -> str:
+    """Format a date as %a %-d %b (e.g. 'Tue 15 Sep'), but only if it
+    differs from today. Returns empty string if same-day."""
+    if dt == today:
+        return ""
+    return f" — {dt.strftime('%a %-d %b').strip()} (backfilled)"
+
+
+def _get_live_allowance_candidates(
+    conn: sqlite3.Connection, unit: str, occurred_on: date
+) -> list[str]:
+    """Allowances with this unit that have started by occurred_on.
+
+    Filters to only candidates that could actually receive an Entry,
+    since offering one that would refuse anyway is worse than offering
+    nothing."""
+    rows = conn.execute(
+        "SELECT id, name FROM allowance_live WHERE unit = ? ORDER BY id",
+        (unit,),
+    ).fetchall()
+
+    candidate_ids = [r["id"] for r in rows]
+    # Filter to started ones
+    started = started_by(conn, candidate_ids, occurred_on)
+
+    # Return names in order
+    started_set = set(started)
+    return [r["name"] for r in rows if r["id"] in started_set]
+
+
 # ---------------------------------------------------------------------------
 # New-row Operations
 # ---------------------------------------------------------------------------
@@ -62,11 +92,26 @@ def _execute_item(conn: sqlite3.Connection, op: ItemOperation, today: date) -> R
 
 def _execute_entry(conn: sqlite3.Connection, op: EntryOperation, today: date) -> Receipt | Question:
     if not op.allowance_ids:
-        candidates = ", ".join(op.candidate_names) if op.candidate_names else "any Allowance"
         amount_text = Unit(op.unit).format(op.amount)
+        occurred_on = date.fromisoformat(op.occurred_on)
+
+        # D2: Get live Allowance candidates that have started, or say there
+        # are none (replacing the placeholder "any Allowance").
+        candidates_list = _get_live_allowance_candidates(conn, op.unit, occurred_on)
+        if not candidates_list:
+            # ⚠️ Not a "Candidates:" value -- asking which Allowance it
+            # counts against and then answering "none exist" in the same
+            # breath is a question with no possible answer. When there is
+            # nothing to choose from, state the fact instead of asking.
+            return Question(
+                f"❓ {amount_text} {op.unit} on {op.occurred_on} — you have no "
+                f"Allowance measured in {op.unit}.",
+                op,
+            )
+
         text = (
             f"❓ {amount_text} {op.unit} on {op.occurred_on} — which Allowance does this "
-            f"count against? Candidates: {candidates}"
+            f"count against? Candidates: {', '.join(candidates_list)}"
         )
         return Question(text, op)
 
@@ -105,14 +150,27 @@ def _execute_entry(conn: sqlite3.Connection, op: EntryOperation, today: date) ->
         rem = remaining(conn, allowance_id, today)
         lines.append(f"{allowance['name']}  {Unit(allowance['unit']).format(rem)} left")
 
-    header = f"✅ Entry #{entry_id} {Unit(op.unit).format(op.amount)} {op.unit} → {', '.join(names)}"
+    # D4: Add date when backfilled (occurred_on != today)
+    date_text = _format_backfill_date(occurred_on, today)
+    header = f"✅ Entry #{entry_id} {Unit(op.unit).format(op.amount)} {op.unit} → {', '.join(names)}{date_text}"
     text = header + "\n" + "\n".join(lines)
     return Receipt(text, "entry", entry_id)
 
 
 def _execute_completion(conn: sqlite3.Connection, op: CompletionOperation, today: date) -> Receipt | Question:
     if op.habit_id is None:
-        text = f'❓ Which habit is "{op.habit_name}"? I could not match it confidently.'
+        # D3: Name the candidates if any match loosely
+        candidates = []
+        for row in conn.execute("SELECT name FROM habit_live ORDER BY id").fetchall():
+            if _names_corroborate(op.habit_name, row["name"]):
+                candidates.append(row["name"])
+
+        if candidates:
+            candidates_str = '" or "'.join(candidates)
+            text = f'❓ Which habit is "{op.habit_name}" — "{candidates_str}"?'
+        else:
+            text = f'❓ Which habit is "{op.habit_name}"? Nothing matched.'
+
         return Question(text, op)
 
     completed_on = date.fromisoformat(op.completed_on)
@@ -122,7 +180,10 @@ def _execute_completion(conn: sqlite3.Connection, op: CompletionOperation, today
 
     habit = get_habit_or_raise(conn, op.habit_id)
     streak = current_streak(conn, op.habit_id, today)
-    text = f"✅ {habit['name']} done — streak {streak}"
+
+    # D4: Add date when backfilled (completed_on != today)
+    date_text = _format_backfill_date(completed_on, today)
+    text = f"✅ {habit['name']} done{date_text} — streak {streak}"
     return Receipt(text, "habit_completion", completion_id)
 
 
