@@ -63,13 +63,32 @@ Today's date is {today.isoformat()}. Resolve every relative date phrase
 ("friday", "tomorrow") to an absolute ISO-8601 date (YYYY-MM-DD).
 
 A message may contain several distinct things at once -- split it into a
-list of Operations, one per distinct thing that happened. A message that
-reports something NOT done, declines an action, or otherwise carries no
-event to record is valid: return {{"operations": []}} and the message will be
-acknowledged without writing anything. Example: "skipped the gym today" has
-no event to record; return an empty operations list. This is different from
-a message that cannot be understood -- only use empty operations when you
-comprehend the message but there is nothing to write.
+list of Operations, one per distinct thing that happened.
+
+⚠️ "Nothing happened" and "something happened but I cannot tell what" are
+DIFFERENT answers, and confusing them loses the user's data:
+
+- Nothing happened -- the message reports something NOT done, declines,
+  or carries no event at all. Return {{"operations": []}}. Example:
+  "skipped the gym today". Only use this when you understand the message
+  AND there is genuinely nothing to record.
+
+- Something happened but the target is unclear -- ALWAYS emit the
+  operation anyway, with the unresolved id left null (a completion's
+  "habit_id", an entry's empty "allowance_ids"). The system will ask the
+  user which one they meant. Examples: "skincare" when two skincare
+  Habits exist -> a completion with "habit_id": null and "habit_name":
+  "skincare". "45 minutes" -> an entry with "allowance_ids": [] and unit
+  MINUTES.
+
+⚠️ NEVER return an empty operations list for an ambiguous message. The
+event did happen; an empty list silently throws it away, while a null id
+lets the user resolve it in one reply.
+
+Reply with the JSON object and NOTHING else -- no code fence, no
+explanation before or after it, no note about why you chose what you
+chose. An empty operations list needs no justification; the object alone
+is a complete answer.
 
 Reply with ONLY a single JSON object of the shape:
 

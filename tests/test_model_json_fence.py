@@ -186,3 +186,44 @@ class TestTheStripIsActuallyWiredIn:
         )
 
         assert raw == "```keep these```"
+
+
+class TestJsonFollowedByProse:
+    """Found by the SECOND simulation, after ticket 41's prompt change.
+
+    Inviting the model to recognise a non-event also invited it to explain
+    itself: the reply became a good JSON object followed by a stray
+    closing fence and a paragraph. `json.loads` fails on that exactly as
+    it failed on a leading fence, and three messages in fifty became
+    `Unclassified` -- including two that had previously asked a proper
+    question."""
+
+    def test_trailing_fence_and_explanation_are_discarded(self):
+        raw = (
+            '{\n  "operations": []\n}\n```\n\n'
+            'The message "skincare" is too vague to classify. It does not '
+            "clearly indicate:\n- A completion of a specific habit"
+        )
+        assert json.loads(_strip_json_fence(raw)) == {"operations": []}
+
+    def test_a_leading_preamble_is_discarded(self):
+        raw = 'Here is the classification:\n\n{"operations": [{"type": "item"}]}'
+        assert json.loads(_strip_json_fence(raw)) == {"operations": [{"type": "item"}]}
+
+    def test_a_brace_inside_a_string_does_not_truncate_the_object(self):
+        """⚠️ Brace-counting must be string-aware. A note is free text and
+        may contain a brace; naive counting would cut the object short and
+        turn a good reply into an Unclassified row."""
+        raw = '{"operations": [{"type": "item", "body": "burrito {sic} and }"}]} trailing junk'
+        parsed = json.loads(_strip_json_fence(raw))
+        assert parsed["operations"][0]["body"] == "burrito {sic} and }"
+
+    def test_an_escaped_quote_does_not_end_the_string(self):
+        raw = r'{"operations": [{"body": "he said \"hi\" }"}]}' + "\nnoise"
+        parsed = json.loads(_strip_json_fence(raw))
+        assert parsed["operations"][0]["body"] == 'he said "hi" }'
+
+    def test_text_with_no_json_at_all_is_returned_unchanged(self):
+        """A genuinely unparseable reply must still fail loudly enough to
+        reach the retry, not be silently turned into something else."""
+        assert _strip_json_fence("I cannot help with that.") == "I cannot help with that."

@@ -55,16 +55,65 @@ def _strip_json_fence(text: str) -> str:
 
     Only ever strips an *outer* fence, so JSON containing backticks in a
     string value is untouched.
+
+    ⚠️ **A fence is not the only thing a model wraps JSON in.** The second
+    simulation caught the same failure in a new shape: the reply began
+    with a perfectly good object and then carried on with a stray closing
+    fence and a paragraph explaining itself --
+
+        {"operations": []}
+        ```
+        The message "skincare" is too vague to classify...
+
+    `json.loads` fails on that exactly as it failed on the leading fence,
+    and the whole message became `Unclassified` again. So this now
+    extracts the first complete JSON value rather than only unwrapping a
+    fence: whatever a model decides to say *around* its answer, the answer
+    itself still arrives. That is the point of doing it at the transport
+    layer -- prose habits are a property of the provider, and 03 D9
+    promises models swap by env var alone.
     """
     stripped = text.strip()
-    if not stripped.startswith("```"):
-        return text
-    stripped = stripped[3:]
-    if stripped[:4].lower() == "json":
-        stripped = stripped[4:]
-    if stripped.rstrip().endswith("```"):
-        stripped = stripped.rstrip()[:-3]
-    return stripped.strip()
+    if stripped.startswith("```"):
+        stripped = stripped[3:]
+        if stripped[:4].lower() == "json":
+            stripped = stripped[4:]
+        if stripped.rstrip().endswith("```"):
+            stripped = stripped.rstrip()[:-3]
+        stripped = stripped.strip()
+    extracted = _first_json_object(stripped)
+    return extracted if extracted is not None else stripped
+
+
+def _first_json_object(text: str) -> str | None:
+    """The first balanced `{...}` in `text`, or None if there isn't one.
+
+    Brace-counting, but string-aware: a `{`, `}` or escaped quote inside a
+    string value must not move the depth, or a note reading
+    `"had a burrito {sic}"` would truncate the object mid-way. Scanning
+    rather than regex for the same reason -- balanced delimiters are not a
+    regular language."""
+    start = text.find("{")
+    if start == -1:
+        return None
+    depth, in_string, escaped = 0, False, False
+    for index in range(start, len(text)):
+        char = text[index]
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\":
+            escaped = True
+        elif char == '"':
+            in_string = not in_string
+        elif not in_string:
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return text[start : index + 1]
+    return None
 
 
 def call_openrouter(prompt: str, *, client: httpx.Client, json_mode: bool = True) -> str:
