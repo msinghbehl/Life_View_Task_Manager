@@ -154,3 +154,26 @@ actually types, so dropping it costs a match on every future capture.
 - [ ] With only `Calories` live, a food still logs calories and skips
       protein without erroring.
 - [ ] Full suite green; `ruff` clean; no file over ~300 lines.
+
+---
+
+# Shipped — verified 2026-09-07
+
+Built and in use; the ticket simply was not moved when it landed.
+Confirmed complete by the two three-week simulations rather than by
+inspection alone:
+
+- **A known food resolves from the table** and multiplies correctly —
+  "two eggs and a banana" wrote 140 cal / 12 g and 121 cal / 1 g, and
+  "two slices of bread" wrote exactly 2×.
+- **An unknown food is looked up, priced, and gated behind ✅** (D4) —
+  chicken burrito, peanut butter and salad were each proposed with their
+  numbers and only written on confirmation.
+- **Two Entries per food, one per unit** (D2), asserted by row count.
+- Migration `0021_food.sql` applied; 13 foods live.
+
+Two changes landed on top of this ticket afterwards:
+[43](43-ux-one-meal-produces-four-receipts.md) made one food produce one
+receipt rather than one per unit (presentation only — the Entry rows are
+unchanged), and D3's rounding was already amended during the original
+build to `round_half_up`.
