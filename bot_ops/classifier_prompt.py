@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from bot_ops.operations import ActionVerb
 from core.areas import list_live_areas
@@ -45,6 +45,40 @@ def load_context(conn: sqlite3.Connection) -> ClassifierContext:
     return ClassifierContext(areas=areas, habits=habits, allowances=allowances, measured_goals=measured_goals)
 
 
+def _day_reference_table(today: date, back: int = 7, forward: int = 7) -> str:
+    """The last `back` days through the next `forward`, each with its
+    weekday name, so the model resolves "Tuesday" by looking it up rather
+    than by computing it (ticket 45).
+
+    ⚠️ Built from the `today` argument, never from the wall clock --
+    `build_prompt` is a pure function of its inputs, which is the only
+    reason prompt *content* is testable at all, and ticket 42's whole
+    lesson was that this file must not depend on when it runs.
+
+    The arithmetic this replaces is the kind a language model is
+    unreliable at and which nothing in the prompt made checkable: asked
+    on Thursday 2026-09-17 to resolve "Tuesday", the classifier answered
+    2026-09-16 -- a Wednesday. It collided with an existing completion and
+    surfaced as a refusal; on an empty day it would have written a
+    completion to the wrong date silently.
+    """
+    lines = []
+    for offset in range(-back, forward + 1):
+        day = today + timedelta(days=offset)
+        if offset == 0:
+            when = "today"
+        elif offset == -1:
+            when = "yesterday"
+        elif offset == 1:
+            when = "tomorrow"
+        elif offset < 0:
+            when = f"{-offset} days ago"
+        else:
+            when = f"in {offset} days"
+        lines.append(f"  {day.isoformat()} = {day.strftime('%A')} ({when})")
+    return "\n".join(lines)
+
+
 def build_prompt(context: ClassifierContext, message: str, today: date) -> str:
     """Pure string formatting -- no DB access, so prompt *content* is
     testable independent of prompt *loading* (`load_context`)."""
@@ -59,8 +93,15 @@ def build_prompt(context: ClassifierContext, message: str, today: date) -> str:
     )
 
     return f"""You are the capture classifier for a personal task/habit/goal manager.
-Today's date is {today.isoformat()}. Resolve every relative date phrase
-("friday", "tomorrow") to an absolute ISO-8601 date (YYYY-MM-DD).
+Today is {today.strftime('%A')} {today.isoformat()}. Resolve every relative
+date phrase ("friday", "tomorrow", "last Tuesday") to an absolute ISO-8601
+date (YYYY-MM-DD) by LOOKING IT UP in this table -- do not calculate it:
+
+{_day_reference_table(today)}
+
+⚠️ A bare weekday name in the past tense means the MOST RECENT one. "I
+went to the gym on Tuesday", said on a Thursday, means 2 days ago, not 5
+days ahead.
 
 A message may contain several distinct things at once -- split it into a
 list of Operations, one per distinct thing that happened.

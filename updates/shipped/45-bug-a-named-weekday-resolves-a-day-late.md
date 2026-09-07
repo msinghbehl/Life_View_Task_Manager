@@ -133,3 +133,24 @@ whole file must not depend on when it happens to run.
 - Prompt length. The table is ~15 short lines on a prompt that already
   carries every Habit, Allowance, Area and Goal; the classification call
   is already the only per-message model use (04 D9).
+
+---
+
+# Verified against the live model — 2026-09-07
+
+The deterministic tests cover the table; this is the end-to-end check
+they deliberately cannot make. Asked as if today were Thursday
+2026-09-17:
+
+```
+"I forgot, I went to the gym on Tuesday too"  -> 2026-09-15   (was 09-16)
+"went to the gym yesterday"                   -> 2026-09-16
+"gym last Friday"                             -> 2026-09-11
+```
+
+⚠️ This is evidence, **not a test**. It is one sample from a
+probabilistic component and must not be turned into an assertion — the
+prompt makes the right answer a lookup rather than a calculation, which
+is the most this layer can guarantee. If a wrong date is ever seen again,
+the structural fallback named above (resolving weekday names in
+`bot_ops/classifier_parse.py`) is the next step, and only then.
