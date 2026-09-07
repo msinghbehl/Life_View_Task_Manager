@@ -58,3 +58,54 @@ The empty-operations path exists because of
 That ticket was right that a stated non-event deserves an answer; this is
 the cost of the escape hatch it opened, and the holding behaviour is what
 pays for it.
+
+---
+
+# Decision — 2026-09-07: keep the mitigation, do not build the guard
+
+The structural fix proposed above — *"check whether the message contains a
+live Habit or Allowance name; if it does and the model returned zero
+operations, ask rather than accept"* — **does not work, and would undo
+ticket 41.** Tested against the two real messages:
+
+```
+"skipped the gym today, too tired"   contains a live Habit name: True
+"read 5 pages before bed"            contains a live Habit name: True
+```
+
+Both contain one. The guard fires identically on the genuine non-event
+and on the lost capture, so it cannot tell them apart — and turning
+*"skipped the gym today"* into *"which habit did you mean?"* is precisely
+the behaviour
+[41](../shipped/41-improvement-a-stated-non-event-is-held-as-unclassified.md)
+exists to remove.
+
+What actually separates the two cases is **negation**, and detecting
+negation reliably is the same language problem the classifier is already
+being asked to solve. A second, cruder attempt at it in `bot_ops/` would
+not be more reliable than the first — it would just fail differently, and
+deterministically, on a fixed list of words.
+
+## What stands instead
+
+The mitigation shipped in `5e4ea3d`: a zero-operation message is **held
+and recoverable**, and the reply says how (`/retry N`). No capture is
+lost; at worst one is deferred by a tap. That is a structural guarantee
+and does not depend on the model.
+
+## What would change this decision
+
+Real usage, not another simulation. Specifically:
+
+- If the inbox accumulates held non-events faster than it is worth
+  clearing, the *acknowledgement wording* is the thing to revisit, not
+  the classifier.
+- If a real capture is dropped often enough to be annoying, the honest
+  next step is a **second classifier attempt on an empty result** — ask
+  the same model again, and accept the empty answer only if it repeats.
+  That costs one extra call on a rare path, uses no new heuristic, and
+  is testable with a stub that returns different answers in sequence.
+
+⚠️ Do not reach for a keyword list of negations. It is the shape of fix
+that looks reasonable in a diff and fails on the first sentence nobody
+thought of.
