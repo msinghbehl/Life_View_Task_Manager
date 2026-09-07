@@ -137,8 +137,9 @@ def _parse_reading(op: dict, goal_units: dict[int, str]) -> ReadingOperation:
     amount = unit.parse(str(op["amount"]))
     occurred_on = op["occurred_on"]
     date.fromisoformat(occurred_on)
+    goal_name = str(op.get("goal_name", "")).strip()
     note = op.get("note")
-    return ReadingOperation(goal_id=goal_id, amount=amount, occurred_on=occurred_on, note=note)
+    return ReadingOperation(goal_id=goal_id, amount=amount, occurred_on=occurred_on, goal_name=goal_name, note=note)
 
 
 def _parse_food(op: dict) -> FoodOperation:

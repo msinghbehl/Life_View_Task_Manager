@@ -142,9 +142,15 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
             _dispatch(result, _execute_completion(conn, op, today))
     elif isinstance(op, ReadingOperation):
         if from_voice:
-            result.pending.append(build_voice_reading_confirmation(conn, op, transcript or ""))
+            confirmation = build_voice_reading_confirmation(conn, op, transcript or "")
+            if confirmation is None:
+                # Reading with ambiguous Goal target still asks the Question
+                # (ticket 36: same guard as _execute_reading)
+                _dispatch(result, _execute_reading(conn, op, today))
+            else:
+                result.pending.append(confirmation)
         else:
-            result.receipts.append(_execute_reading(conn, op, today))
+            _dispatch(result, _execute_reading(conn, op, today))
     elif isinstance(op, FoodOperation):
         outcome = execute_food_operation(
             conn, op, today, from_voice, call_model, transcript or ""

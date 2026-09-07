@@ -94,12 +94,20 @@ Each element has a "type" field, one of "item", "entry", "completion",
   no confident match, return "habit_id": null and keep the raw name in
   "habit_name" -- never fall through to an Item.
 
-- reading: {{"type": "reading", "goal_id": int, "amount": "182" (decimal
-  string), "occurred_on": "YYYY-MM-DD", "note": str or null}}
-  "goal_id" must be one of the live Measured Goals below.
-  ⚠️ A message like "$500 into savings" is BOTH an entry against a
-  spending Allowance AND a reading against a savings Goal -- emit BOTH
-  operations, never only one derived from the other.
+- reading: {{"type": "reading", "goal_id": int, "goal_name": str,
+  "amount": "182" (decimal string), "occurred_on": "YYYY-MM-DD",
+  "note": str or null}}
+  "goal_id" must be one of the live Measured Goals below. Emit a Reading
+  ONLY when the message identifies a specific Goal -- by name, or because
+  exactly one Goal uses that unit. If several Goals share the unit and
+  none is named, still emit the reading but set "goal_name" to what the
+  user actually said, so the executor can ask which Goal is meant. If
+  exactly one Goal uses the unit, you MAY ABSTAIN on "goal_name" and it
+  will still write.
+  ⚠️ A message can be both an Entry against an Allowance AND a Reading
+  against a Goal -- "$300 into my Retirement Fund" can be both if you see
+  a Retirement Fund Allowance and a Retirement Fund measured Goal. Emit
+  both operations, never only one derived from the other.
 
 - food: {{"type": "food", "food_name": str, "quantity": "2" (decimal
   string, never scaled), "occurred_on": "YYYY-MM-DD"}}

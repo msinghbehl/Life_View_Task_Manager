@@ -88,11 +88,14 @@ class ReadingOperation:
     """A Reading against a Measured Goal (13 D8, née `GoalProgress`).
     Carries `amount + unit + target Goal` only -- whether the log sums or
     levels is the Goal's own property (LVTM-0011); this operation is
-    identical either way."""
+    identical either way. Ticket 36 adds `goal_name` as corroboration
+    when multiple Goals share a unit -- if goal_name does not match the
+    goal's actual name, _execute_reading asks instead of writing."""
 
     goal_id: int
     amount: int  # already scaled via core.units.Unit
     occurred_on: str  # ISO date
+    goal_name: str = ""  # what the message called the Goal, as said (empty defaults to asking)
     note: str | None = None
     kind: OperationKind = field(default=OperationKind.READING, init=False)
 

@@ -126,13 +126,54 @@ def _execute_completion(conn: sqlite3.Connection, op: CompletionOperation, today
     return Receipt(text, "habit_completion", completion_id)
 
 
-def _execute_reading(conn: sqlite3.Connection, op: ReadingOperation, today: date) -> Receipt:
-    from core.goal_readings import add_reading
+def _names_corroborate(said: str, actual: str) -> bool:
+    """Whether what the message called the Goal backs up the Goal the
+    classifier picked. Deliberately loose (case-insensitive containment
+    either way): a failed match only ever produces a question, never a
+    wrong write, so the cost of being too strict is one extra tap and the
+    cost of being too loose is a corrupted Goal (ticket 34 D6 makes the
+    same argument for food names)."""
+    said, actual = said.strip().lower(), actual.strip().lower()
+    return bool(said) and (said in actual or actual in said)
 
-    reading_id = add_reading(conn, op.goal_id, op.amount, date.fromisoformat(op.occurred_on), today, note=op.note)
 
+def _execute_reading(conn: sqlite3.Connection, op: ReadingOperation, today: date) -> Receipt | Question:
+    """Write a Reading, or ask when the target Goal is a guess (36).
+
+    ⚠️ The guard is **unit ambiguity**, not magnitude. When exactly one
+    live measured Goal uses this unit, the classifier had no choice to get
+    wrong and the Reading lands unattended. When several share it, the
+    picked Goal must be corroborated by what the message actually called
+    it -- otherwise "$500 into savings" silently restates an unrelated
+    debt Goal as 99% paid off, which is what happened.
+
+    ⚠️ Corroboration only ever *confirms* `op.goal_id`; a `goal_name`
+    matching some **other** Goal is a disagreement between two signals,
+    and disagreement is exactly the uncertainty this guard exists to
+    catch. Never resolve it by letting the name win -- that would
+    reintroduce the same silent misdirected write through a different
+    door."""
     goal = get_goal_or_raise(conn, op.goal_id)
     unit = Unit(goal["unit"])
+
+    siblings = conn.execute(
+        "SELECT name FROM goal_live WHERE unit = ? AND measure_kind IS NOT NULL ORDER BY id",
+        (goal["unit"],),
+    ).fetchall()
+
+    if len(siblings) > 1 and not _names_corroborate(op.goal_name, goal["name"]):
+        candidates = " · ".join(s["name"] for s in siblings)
+        return Question(
+            f"❓ Which Goal is this {unit.format(op.amount)} {unit.value} reading for?"
+            f"\n   Candidates: {candidates}",
+            op,
+        )
+
+    from core.goal_readings import add_reading
+
+    reading_id = add_reading(
+        conn, op.goal_id, op.amount, date.fromisoformat(op.occurred_on), today, note=op.note
+    )
     current = current_value(conn, op.goal_id)
     pct = _percent(progress(conn, op.goal_id))
     text = f"📈 {goal['name']}: {unit.format(current)} {unit.value} ({pct}% to target)"
