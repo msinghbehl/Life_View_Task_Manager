@@ -40,6 +40,11 @@ from core.habits import (
     parse_weekdays,
     schedule_versions_for,
 )
+from core.habit_streak import (
+    live_completion_dates as _live_completion_dates,
+    live_pauses as _live_pauses,
+    settled_open_period_outcome,
+)
 from core.period_outcomes import RawOutcome, fold_period_outcomes
 from core.periods import Period, anchored_week_period, weekday_period
 from core.repair_hooks import on_backfill, on_correction, on_pause_change
@@ -186,27 +191,6 @@ def void_pause(conn: sqlite3.Connection, habit_id: int, pause_id: int, today: da
 # ---------------------------------------------------------------------------
 
 
-def _live_pauses(conn: sqlite3.Connection, habit_id: int) -> list[tuple[date, date | None]]:
-    rows = conn.execute(
-        "SELECT paused_from, paused_until FROM habit_pause "
-        "WHERE habit_id = ? AND voided_at IS NULL",
-        (habit_id,),
-    ).fetchall()
-    return [
-        (
-            date.fromisoformat(r["paused_from"]),
-            date.fromisoformat(r["paused_until"]) if r["paused_until"] else None,
-        )
-        for r in rows
-    ]
-
-
-def _live_completion_dates(conn: sqlite3.Connection, habit_id: int) -> set[str]:
-    rows = conn.execute(
-        "SELECT completed_on FROM habit_completion WHERE habit_id = ? AND voided_at IS NULL",
-        (habit_id,),
-    ).fetchall()
-    return {r["completed_on"] for r in rows}
 
 
 def _outcome_for_period(
@@ -265,6 +249,10 @@ def period_outcomes_for(
 
 def current_streak(conn: sqlite3.Connection, habit_id: int, as_of_date: date) -> int:
     raw = period_outcomes_for(conn, habit_id, as_of_date)
+    # Ticket 37: include today's open period if settled (LVTM-0006 modified)
+    settled = settled_open_period_outcome(conn, habit_id, as_of_date)
+    if settled is not None:
+        raw.append(settled)
     return fold_period_outcomes(raw).current_streak
 
 
@@ -295,13 +283,35 @@ def best_streak(conn: sqlite3.Connection, habit_id: int, today: date) -> int:
     For a real historical best-streak-as-of-a-past-date (nothing here
     needs one), call `period_outcomes_for` at that date and fold it
     yourself with `core.period_outcomes.fold_period_outcomes` -- that
-    reads only the log as it stood then, with no live cache."""
+    reads only the log as it stood then, with no live cache.
+
+    ⚠️ Ticket 37 (D4): include the settled-open period in the max, so the
+    live best_streak() can never show current_streak lower than best_streak."""
     habit = get_habit_or_raise(conn, habit_id)
-    return max(int(habit["best_streak"]), _folded_best(conn, habit_id, today))
+    return max(int(habit["best_streak"]), _folded_best_with_settled_today(conn, habit_id, today))
 
 
 def _folded_best(conn: sqlite3.Connection, habit_id: int, as_of_date: date) -> int:
+    """The best streak folded from closed periods only (no open period).
+
+    Used by `_advance_best_streak` and `_apply_correction_best_streak`
+    to update the stored column -- the stored column must NEVER be
+    advanced by an unsettled open period (ticket 37 D4)."""
     raw = period_outcomes_for(conn, habit_id, as_of_date)
+    return fold_period_outcomes(raw).best_streak
+
+
+def _folded_best_with_settled_today(conn: sqlite3.Connection, habit_id: int, as_of_date: date) -> int:
+    """The best streak folded from closed periods PLUS the settled-open
+    period if applicable (ticket 37 D4).
+
+    Used by the live `best_streak()` function so it can never display
+    current_streak higher than best_streak."""
+    raw = period_outcomes_for(conn, habit_id, as_of_date)
+    # Ticket 37: include today's open period if settled
+    settled = settled_open_period_outcome(conn, habit_id, as_of_date)
+    if settled is not None:
+        raw.append(settled)
     return fold_period_outcomes(raw).best_streak
 
 
