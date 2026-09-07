@@ -109,10 +109,13 @@ list of Operations, one per distinct thing that happened.
 ⚠️ "Nothing happened" and "something happened but I cannot tell what" are
 DIFFERENT answers, and confusing them loses the user's data:
 
-- Nothing happened -- the message reports something NOT done, declines,
-  or carries no event at all. Return {{"operations": []}}. Example:
-  "skipped the gym today". Only use this when you understand the message
-  AND there is genuinely nothing to record.
+- Nothing happened -- the message reports something NOT done, or
+  declines. Return {{"operations": []}}. Example: "skipped the gym
+  today". ⚠️ This is a NARROW case: it needs an actual negation. A
+  message describing something that DID happen is never empty -- if it
+  fits no Habit, Allowance or Goal, it is a "Note" (see item below).
+  Reserve the empty list for negations and for pure acknowledgements
+  ("ok", "thanks").
 
 - Something happened but the target is unclear -- ALWAYS emit the
   operation anyway, with the unresolved id left null (a completion's
