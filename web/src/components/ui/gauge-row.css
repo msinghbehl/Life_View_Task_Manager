@@ -75,11 +75,26 @@
   font-weight: 600;
 }
 
-.gauge-row__num {
+.gauge-row__nums {
   flex: none;
-  width: 66px;
+  width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+}
+
+.gauge-row__num {
   text-align: right;
   font-size: 13.5px;
+}
+
+/* What has been logged this period, under what is left. Deliberately
+   quieter: `remaining` is the number you act on, `logged` is the one you
+   are reassured by. */
+.gauge-row__done {
+  font-size: 10.5px;
+  color: var(--ink3);
 }
 
 .gauge-row__per {

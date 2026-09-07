@@ -17,7 +17,7 @@ import {
   useStreakPanel,
 } from '../../hooks/useWidgets';
 import { useAreaName } from '../../hooks/useAreas';
-import { loggedFillFraction } from '../../lib/types';
+import { loggedAmount, loggedFillFraction } from '../../lib/types';
 import { formatAmount } from '../../lib/units';
 import { todayIso, windowSince } from '../../lib/dates';
 
@@ -125,6 +125,7 @@ export function AreaPage() {
                         breached={g.breached}
                         pace={g.pace}
                         fillFraction={loggedFillFraction(g)}
+                        logged={loggedAmount(g)}
                         direction={g.direction}
                       />
                     </ul>

@@ -247,3 +247,20 @@
   border-color: transparent;
   background: none;
 }
+
+
+/* A finished Task stays visible and reads as finished.
+   ⚠️ Scoped to `.task-row`. Applied to every `[data-done]` row it also
+   struck through completed *Habits*, which reads as cancelled rather
+   than achieved — the opposite of what a done habit means. A Habit shows
+   its completion with the ✓ and streak it already carries. */
+.rows > li.task-row[data-done='yes'] .row-name {
+  color: var(--ink3);
+  text-decoration: line-through;
+}
+
+.task-check--done {
+  border-color: var(--good);
+  background: var(--good);
+  color: var(--on-accent, #fff);
+}

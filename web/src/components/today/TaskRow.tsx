@@ -9,6 +9,10 @@ interface TaskRowProps {
   /** Ideas and Notes never reach `Done` — they are promoted or deleted
    * — so they get no checkbox rather than one that always refuses. */
   completable: boolean;
+  /** A finished Task stays on the page, ticked, rather than vanishing.
+   * Disappearing is poor feedback — it reads as "did that work?" — and
+   * the done count needs it present to be countable at all. */
+  done?: boolean;
 }
 
 /**
@@ -20,7 +24,7 @@ interface TaskRowProps {
  * refused `PATCH item.status` and pointed at `core.items.complete_task`,
  * which nothing exposed.
  */
-export function TaskRow({ id, body, areaId, completable }: TaskRowProps) {
+export function TaskRow({ id, body, areaId, completable, done = false }: TaskRowProps) {
   const areaName = useAreaName(areaId);
   const queryClient = useQueryClient();
   const complete = useMutation({
@@ -32,8 +36,12 @@ export function TaskRow({ id, body, areaId, completable }: TaskRowProps) {
   });
 
   return (
-    <li data-done={complete.isPending ? 'pending' : 'no'}>
-      {completable ? (
+    <li className="task-row" data-done={done ? 'yes' : complete.isPending ? 'pending' : 'no'}>
+      {done ? (
+        <span className="task-check task-check--done" aria-label="Done">
+          ✓
+        </span>
+      ) : completable ? (
         <button
           type="button"
           className="task-check"

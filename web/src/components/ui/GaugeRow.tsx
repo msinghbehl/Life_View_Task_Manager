@@ -15,6 +15,12 @@ interface GaugeRowProps {
    * not here; this prop is display-only and never a second source of
    * truth for `remaining` itself. */
   fillFraction: number;
+  /** How much has been logged this period — consumed against a Cap,
+   * contributed toward a Floor. Shown beside `remaining` because the two
+   * answer different questions: "how much have I done" and "how much is
+   * left", and a gauge that only ever answers the second never shows you
+   * the day you are actually having. */
+  logged: number;
   /** Decides what a *full* bar means, which is the only place a Cap and
    * a Floor differ here: filling a Cap is a warning, filling a Floor is
    * progress. Branched in CSS, never in this component's logic. */
@@ -32,6 +38,7 @@ export function GaugeRow({
   breached,
   pace,
   fillFraction,
+  logged,
   direction,
   onLog,
 }: GaugeRowProps) {
@@ -59,7 +66,10 @@ export function GaugeRow({
           <b style={{ left: `${Math.min(1, Math.max(0, paceNum)) * 100}%` }} />
         )}
       </span>
-      <span className="gauge-row__num num">{formatAmount(remaining, unit)}</span>
+      <span className="gauge-row__nums">
+        <span className="gauge-row__num num">{formatAmount(remaining, unit)}</span>
+        <span className="gauge-row__done num">{formatAmount(logged, unit)} in</span>
+      </span>
       <span className="gauge-row__per">{period}</span>
       {onLog && (
         <button

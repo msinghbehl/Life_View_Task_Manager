@@ -4,7 +4,7 @@ import { GaugeRow } from '../ui/GaugeRow';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
 import { useFilteredList, useRemainingGauge, useStreakPanel } from '../../hooks/useWidgets';
 import { TaskRow } from './TaskRow';
-import { loggedFillFraction } from '../../lib/types';
+import { loggedAmount, loggedFillFraction } from '../../lib/types';
 
 /**
  * Today's commitments, grouped by **cadence** rather than by entity type
@@ -38,7 +38,10 @@ export function CommitmentsByPeriod() {
   // bottom of the page. "What do I owe today" is one question.
   const { data: dueToday } = useFilteredList(
     { all_areas: true },
-    { status: 'Open', window: 'today', sort: 'urgency' },
+    // ⚠️ `all`, not `Open`. Completing a Task used to make it vanish,
+    // which is poor feedback and makes "1 of 5 done" impossible to show:
+    // the finished ones are exactly what the counter needs to count.
+    { status: 'all', window: 'today', sort: 'urgency' },
   );
   const [logTarget, setLogTarget] = useState<{ id: number; name: string; unit: string } | null>(
     null,
@@ -58,18 +61,40 @@ export function CommitmentsByPeriod() {
         const total = groupHabits.length + groupGauges.length + groupTasks.length;
         if (total === 0) return null;
 
+        // ⚠️ "Completed" is only meaningful for things you can finish.
+        // A Habit is met, a Task is Done, a Floor reaches its minimum —
+        // all three are obligations discharged. A **Cap is not**: you do
+        // not complete a calorie limit, you stay inside it, and counting
+        // one as "done" at 9am because you have not eaten yet would be
+        // the same backwards reading the fill bar had (ticket 47). Caps
+        // are therefore absent from these ratios and carry their own
+        // consumed/remaining figures on the row instead.
+        const habitsDone = groupHabits.filter(
+          (h) => (h.period_required ?? 0) > 0 && (h.period_done ?? 0) >= (h.period_required ?? 0),
+        ).length;
+        const habitsDue = groupHabits.filter((h) => (h.period_required ?? 0) > 0).length;
+        const tasksDone = groupTasks.filter((i) => i.status === 'Done').length;
+        const floors = groupGauges.filter((g) => g.direction === 'floor');
+        const floorsMet = floors.filter((g) => g.remaining <= 0).length;
+        const breached = groupGauges.filter((g) => g.breached).length;
+
         return (
           <section className="section" key={key} aria-labelledby={`period-${key}`}>
             <h2 className="eyebrow" id={`period-${key}`}>
               <span>{label}</span>
-              <span className="n">{total}</span>
+              <span className="n">
+                {habitsDone + tasksDone + floorsMet}/{habitsDue + groupTasks.length + floors.length}{' '}
+                done
+              </span>
             </h2>
 
             {groupHabits.length > 0 && (
               <>
                 <p className="subhead">
                   <span>Habits</span>
-                  <span className="num">{groupHabits.length}</span>
+                  <span className="num">
+                    {habitsDone}/{habitsDue} done
+                  </span>
                 </p>
               <ul className="rows">
                 {groupHabits.map((h) => {
@@ -113,7 +138,17 @@ export function CommitmentsByPeriod() {
               <>
                 <p className="subhead">
                   <span>Allowances</span>
-                  <span className="num">{groupGauges.length}</span>
+                  <span className="num">
+                    {/* ⚠️ "floors" is named explicitly because the ratio
+                        counts fewer things than the list shows: only a
+                        Floor can be *met*. A Cap is respected, not
+                        completed, so "0/4 met" over six rows would
+                        otherwise read as a miscount. */}
+                    {floors.length > 0 && `${floorsMet}/${floors.length} floors met`}
+                    {floors.length > 0 && breached > 0 && ' · '}
+                    {breached > 0 && `${breached} over`}
+                    {floors.length === 0 && breached === 0 && groupGauges.length}
+                  </span>
                 </p>
               <ul className="rows">
                 {groupGauges.map((g) => (
@@ -126,6 +161,7 @@ export function CommitmentsByPeriod() {
                     breached={g.breached}
                     pace={g.pace}
                     fillFraction={loggedFillFraction(g)}
+                    logged={loggedAmount(g)}
                     direction={g.direction}
                     onLog={() =>
                       setLogTarget({ id: g.allowance_id, name: g.name, unit: g.unit })
@@ -140,7 +176,9 @@ export function CommitmentsByPeriod() {
               <>
                 <p className="subhead">
                   <span>Tasks</span>
-                  <span className="num">{groupTasks.length}</span>
+                  <span className="num">
+                    {tasksDone}/{groupTasks.length} done
+                  </span>
                 </p>
                 <ul className="rows">
                   {groupTasks.map((item) => (
@@ -150,6 +188,7 @@ export function CommitmentsByPeriod() {
                       body={item.body}
                       areaId={item.area_id}
                       completable={item.kind === 'Task'}
+                      done={item.status === 'Done'}
                     />
                   ))}
                 </ul>

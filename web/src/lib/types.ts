@@ -69,6 +69,16 @@ export interface RemainingGaugeItem {
  * one and contributed in the other — in both, the thing you actually
  * did. The directions differ in what a *full* bar means, which is a
  * colour decision made in `gauge-row.css`, not a geometry one. */
+/** How much has been logged against an Allowance this period —
+ * consumed for a Cap, contributed for a Floor. `bound − remaining` in
+ * both directions, for the reason `loggedFillFraction` explains.
+ *
+ * ⚠️ Clamped at 0 so an over-budget Cap (negative `remaining`) reports
+ * more consumed than its bound rather than something nonsensical, and
+ * never a negative "done". */
+export const loggedAmount = (item: Pick<RemainingGaugeItem, 'remaining' | 'bound'>): number =>
+  Math.max(0, item.bound - item.remaining);
+
 export const loggedFillFraction = (item: Pick<RemainingGaugeItem, 'remaining' | 'bound'>): number =>
   item.bound > 0 ? Math.min(1, Math.max(0, 1 - item.remaining / item.bound)) : 0;
 
