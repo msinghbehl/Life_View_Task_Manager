@@ -18,18 +18,20 @@ loop. This is the active task; nothing else is in flight.
 |---|---|---|
 | 35 | Deleted commitments fold forever | ✅ **shipped** (`d237b9f`) |
 | 36 | A Reading silently rewrites a Goal | ✅ **shipped** (`8489f24`) |
-| 37 | Streak receipt always one short | 🔨 **next** |
-| 38 | Refusals leak row ids, questions name no candidates | backlog |
-| 39 | A spend has nowhere to land | backlog — ⚠️ **needs a decision from the user**, not code |
+| 37 | Streak receipt always one short | ✅ **shipped** (`8d7660a`) |
+| 38 | Refusals leak row ids, questions name no candidates | 🔨 **next** |
+| 39 | A spend has nowhere to land | ✅ **shipped** (`bec6dba`) — config only, decision taken |
 | 40 | Backfill receipt never names the day | backlog |
 | 41 | A stated non-event is held as Unclassified | backlog |
 | 42 | Bot reads the wall clock, not the Pacific boundary | backlog |
 | 43 | One meal produces four receipts | backlog |
 | 44 | Not-yet-started Allowance reports as absent | backlog |
 
-Do 36 next. Leave 39 until last and **ask the user** — it is a modelling
-choice (a second Allowance vs. archive-and-recreate), not an
-implementation.
+Do 38 next, then 40, 41, 42, 43, 44.
+
+Both product decisions have been taken by the user (2026-09-06): a Habit
+streak **counts today** once today's verdict is settled (37), and Dining
+out gets **a second, USD Allowance** alongside its occurrence cap (39).
 
 ### The loop, exactly
 
