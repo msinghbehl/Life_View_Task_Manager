@@ -62,6 +62,30 @@ Both product decisions have been taken by the user (2026-09-06): a Habit
 streak **counts today** once today's verdict is settled (37), and Dining
 out gets **a second, USD Allowance** alongside its occurrence cap (39).
 
+### Day-one feedback (2026-09-07), all shipped
+
+Real use immediately found what two simulations had not — all of it in
+the **web UI**, which the simulations never exercised:
+
+- **47** — a gauge bar was `remaining/bound`, so an untouched calorie cap
+  rendered *full* and drained as you ate. Now fills as you log; Caps turn
+  `--bad` at the bound, Floors `--good` when met.
+- **49** — the Inbox showed three Retry buttons and **no messages**.
+  `.btn` is `width:100%`, so inside the flex row it took 436px of 446px
+  and clipped the text to zero width. ⚠️ Nearly missed because a
+  Playwright `innerText()` check returned the text — it is in the DOM,
+  just invisible. **For a visual defect, assert geometry or look at the
+  pixels.**
+- **48** — Today now groups by day / week / month with Habits and
+  Allowances together, and a weekly Habit shows `1/3 this week` instead
+  of a demoralising `streak 0`.
+- Statements of fact ("Bought a walking pad today") returned zero
+  operations; ticket 41's empty-answer hatch was too wide. They are Notes.
+
+⚠️ **The web UI is the untested surface.** Every simulation drove
+`bot_ops` and `core` directly. If another verification pass is run,
+drive the browser.
+
 ### The loop, exactly
 
 Per ticket, in this order:
