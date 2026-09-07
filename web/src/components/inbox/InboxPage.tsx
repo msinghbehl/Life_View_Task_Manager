@@ -76,7 +76,7 @@ export function InboxPage() {
                   {unclassified?.map((row) => (
                     <li key={row.id}>
                       <span className="row-name">{row.raw_text}</span>
-                      <Button variant="secondary" onClick={() => retry.mutate(row.id)}>
+                      <Button variant="secondary" className="btn--inline" onClick={() => retry.mutate(row.id)}>
                         Retry
                       </Button>
                     </li>
