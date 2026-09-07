@@ -31,6 +31,18 @@ from zoneinfo import ZoneInfo
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
 
+def format_day(d: date) -> str:
+    """A date as a person reads it: "Tue 15 Sep".
+
+    One implementation, because there was briefly a second: a receipt used
+    `%a %-d %b` while a widget used `%a %d %b` with the leading zero
+    stripped by string replacement, which is the same output reached by a
+    more fragile route. `%-d` is a glibc/BSD extension (fine on this Mac
+    and on Linux, absent on Windows), so the zero-strip is done explicitly
+    here rather than relying on it."""
+    return d.strftime("%a %d %b").replace(" 0", " ", 1)
+
+
 def today_pacific(now: datetime | None = None) -> date:
     """Today's date in Pacific timezone (America/Los_Angeles), fixed and
     recorded per LVTM-0008. The one legitimate wall-clock call site for

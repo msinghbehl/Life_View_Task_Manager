@@ -50,6 +50,7 @@ from api_routes.empty_state import (
 from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowances import has_started_by
+from core.periods import format_day
 from core.allowance_log import best_streak as allowance_best_streak
 from core.allowance_log import check_breach
 from core.allowance_log import current_bound as allowance_current_bound
@@ -165,24 +166,35 @@ def remaining_gauge(
     # If we have live Allowances that just haven't started yet, say when they begin
     if not_started:
         from core.allowances import bound_versions_for
-        # Get the earliest start date from not-started Allowances
-        earliest_start = None
-        for allowance in not_started:
-            first_version = bound_versions_for(conn, allowance["id"])[0]
-            start_date = date.fromisoformat(first_version["effective_from"])
-            if earliest_start is None or start_date < earliest_start:
-                earliest_start = start_date
 
-        if earliest_start is not None:
-            count = len(not_started)
-            # Use %a %-d %b format from ticket 40 (e.g. "Mon 7 Sep")
-            # %-d is platform-dependent (not portable), so we'll format it differently
-            start_text = earliest_start.strftime("%a %d %b").replace(" 0", " ")  # Remove leading zero
-            # ⚠️ Both halves agree on number, and the verb is attached to
-            # the noun, not floated after "start". Written the other way
-            # this rendered "1 Allowance start sMon 7 Sep."
-            subject = "1 Allowance starts" if count == 1 else f"{count} Allowances start"
-            message = f"{subject} {start_text}."
+        starts = sorted(
+            date.fromisoformat(bound_versions_for(conn, a["id"])[0]["effective_from"])
+            for a in not_started
+        )
+        if starts:
+            earliest = starts[0]
+            # ⚠️ Count only the Allowances that start on the date being
+            # named. Counting *all* of them against the earliest date reads
+            # "2 Allowances start Mon 7 Sep" when the second starts a week
+            # later -- a sentence that is simply false. When the dates
+            # differ, name the number scheduled and when the first arrives,
+            # which is both true and the more useful thing to know.
+            on_earliest = sum(1 for s in starts if s == earliest)
+            start_text = format_day(earliest)
+            if on_earliest == len(starts):
+                # ⚠️ Number and verb must agree, and the verb belongs to the
+                # noun. Floated after "start" this rendered
+                # "1 Allowance start sMon 7 Sep."
+                message = (
+                    f"1 Allowance starts {start_text}."
+                    if on_earliest == 1
+                    else f"{len(starts)} Allowances start {start_text}."
+                )
+            else:
+                message = (
+                    f"{len(starts)} Allowances scheduled — "
+                    f"the first starts {start_text}."
+                )
             return list_envelope(
                 [], empty_state(EmptyReason.EMPTY_AND_CORRECT, message)
             )

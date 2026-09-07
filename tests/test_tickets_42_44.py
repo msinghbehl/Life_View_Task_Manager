@@ -12,7 +12,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from bot_ops.execute import confirm_operation
 from bot_ops.operations import ActionOperation, ActionVerb
 from bot_ops.ids import EntityRef, EntityTable
 from bot_ops.receipts import PendingConfirmation
@@ -139,34 +138,57 @@ class Test3ConfirmationTappedNextDayWritesProposedDay:
 class Test4ExistingConfirmationsStillWorkWithDefaultDate:
     """Test 4: Existing confirmations still work when no date is carried (default)."""
 
-    def test_pending_confirmation_default_none_date(self, conn: sqlite3.Connection) -> None:
-        """Create a PendingConfirmation without explicit proposed_date and verify it works."""
-        # Set up a simple Habit
+    def test_a_confirmation_carrying_no_date_falls_back_to_the_tap_date(
+        self, conn: sqlite3.Connection
+    ) -> None:
+        """⚠️ Must drive `bot._handle_callback_query`, or it proves nothing.
+
+        An earlier version built a `PendingConfirmation`, asserted its
+        `proposed_date` was `None`, then called `confirm_operation`
+        directly -- never touching the fallback branch it is named for.
+        Breaking that branch left the entire 2867-test suite green.
+
+        The default exists so the builders that predate ticket 42 keep
+        working, so the fallback is the compatibility guarantee and needs
+        real coverage."""
+        import bot
+
         area_id = create_area(conn, "Test", "Test area")
         habit_id = create_habit(
-            conn,
-            area_id=area_id,
-            name="Test Habit 2",
+            conn, area_id=area_id, name="Test Habit 2",
             schedule_kind=ScheduleKind.WEEKDAY_SET,
-            weekdays=frozenset({0, 1, 2, 3, 4}),
-            start_date=date(2026, 9, 1),
+            weekdays=frozenset(range(7)), start_date=date(2026, 9, 1),
         )
+        tap = date(2026, 9, 8)
 
-        op = ActionOperation(
-            verb=ActionVerb.DONE,
-            ref=EntityRef(EntityTable.HABIT, habit_id),
-        )
-
-        # Create PendingConfirmation without proposed_date (should default to None)
-        pending = PendingConfirmation(op, "Done Test Habit 2?")
+        op = ActionOperation(verb=ActionVerb.DONE, ref=EntityRef(EntityTable.HABIT, habit_id))
+        pending = PendingConfirmation(op, "Done?")
         assert pending.proposed_date is None
+        bot._PENDING["k4"] = pending
 
-        # Should still be creatable and usable
-        today = date(2026, 9, 7)
-        receipt = confirm_operation(conn, pending.operation, today)
+        class _Spy:
+            def send_message(self, chat_id, text, reply_markup=None, disable_notification=False):
+                pass
 
-        # Verify it was written
-        assert "done" in receipt.text.lower()
+            def answer_callback_query(self, callback_query_id, text):
+                pass
+
+        bot._handle_callback_query(
+            conn, _Spy(),
+            {"id": "c4", "data": "confirm:k4", "message": {"chat": {"id": 1}}},
+            tap,
+        )
+
+        rows = [
+            r["completed_on"]
+            for r in conn.execute(
+                "SELECT completed_on FROM habit_completion WHERE habit_id = ? AND voided_at IS NULL",
+                (habit_id,),
+            ).fetchall()
+        ]
+        assert rows == [tap.isoformat()], (
+            f"with no proposed_date the tap date must be used, got {rows}"
+        )
 
 
 class Test5GaugeNamesStartDateWhenAllowancesExistButNotStarted:
@@ -254,3 +276,32 @@ class Test6GenuinelyEmptyScopeKeepsOldWording:
 
         # Should still say "No Allowances in this scope yet."
         assert "No Allowances" in message
+
+
+class TestFoundInReview:
+    """Adversarial review found the D3 message stating something false."""
+
+    def test_allowances_with_different_start_dates_do_not_all_claim_the_earliest(
+        self, conn, client_factory
+    ) -> None:
+        """⚠️ Counting every not-yet-started Allowance against the *earliest*
+        start date produces a false sentence.
+
+        Two Allowances, one starting 7 Sep and one starting 14 Sep, read
+        "2 Allowances start Mon 7 Sep." -- which is simply untrue of the
+        second. Name the number scheduled and when the first arrives."""
+        area_id = create_area(conn, "Fitness", "Fitness area")
+        for name, start in (("Coffee", date(2026, 9, 7)), ("Water", date(2026, 9, 14))):
+            create_allowance(
+                conn, area_id=area_id, name=name, direction=Direction.CAP,
+                period=AllowancePeriod.DAY, unit=Unit.COUNT, bound_amount=3,
+                start_date=start,
+            )
+
+        client = client_factory(today=date(2026, 9, 6))
+        message = client.get(
+            "/widgets/remaining-gauge", params={"area_id": area_id}
+        ).json()["empty"]["message"]
+
+        assert message == "2 Allowances scheduled — the first starts Mon 7 Sep.", message
+        assert "2 Allowances start Mon 7 Sep" not in message
