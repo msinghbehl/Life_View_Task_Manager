@@ -235,7 +235,16 @@ def confirm_operation(
             raise ValueError(f"confirmed Completion has no resolved habit: {operation}")
         receipt = outcome
     elif isinstance(operation, ReadingOperation):
-        receipt = _execute_reading(conn, operation, today)
+        outcome = _execute_reading(conn, operation, today)
+        # Same as Entry and Completion above: reaching a confirmation means
+        # the target was already certain (`build_voice_reading_confirmation`
+        # returns None otherwise, 36 D4), so a Question here is a real
+        # defect -- and without this branch it would be returned as a
+        # `Receipt`, which type-checks only by accident because both carry
+        # a `.text`.
+        if isinstance(outcome, Question):
+            raise ValueError(f"confirmed Reading has an ambiguous Goal: {operation}")
+        receipt = outcome
     else:  # pragma: no cover - defensive, the Union above is exhaustive
         raise TypeError(f"unknown operation type {type(operation).__name__}")
 

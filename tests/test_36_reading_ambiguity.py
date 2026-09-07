@@ -318,3 +318,84 @@ class TestReadingAmbiguity:
         assert "entry against a\n  spending Allowance AND a reading against a savings Goal" not in source, (
             "Prompt should not contain the exact bad instruction from the old prompt"
         )
+
+
+class TestSharedGuardAcrossPaths:
+    """⚠️ The typed and voice paths must refuse identically (36 D4).
+
+    Both defects below were found by adversarial review, not by the
+    original tests, because nothing here exercised the voice path at all.
+    """
+
+    def test_a_shared_substring_does_not_corroborate_either_goal(
+        self, conn: sqlite3.Connection
+    ):
+        """Two Goals whose names share a word are not disambiguated by
+        that word. "house" matches "House Down Payment" AND "House
+        Renovation Fund", so it identifies neither -- but a corroboration
+        check that only compares against the *picked* Goal returns True
+        and writes to whichever one the classifier guessed."""
+        _measured_goal(
+            conn, name="House Down Payment", start=0, target=5000000,
+            measure_kind=MeasureKind.SUM, unit=Unit.USD,
+        )
+        wrong_id = _measured_goal(
+            conn, name="House Renovation Fund", start=0, target=2000000,
+            measure_kind=MeasureKind.SUM, unit=Unit.USD,
+        )
+
+        before = conn.execute("SELECT COUNT(*) c FROM goal_reading").fetchone()["c"]
+        op = ReadingOperation(
+            goal_id=wrong_id, amount=50000, occurred_on="2026-09-18", goal_name="house"
+        )
+        result = execute_operations(conn, [op], date(2026, 9, 18))
+
+        assert len(result.questions) == 1, "a word matching both Goals must ask"
+        assert result.receipts == []
+        assert conn.execute("SELECT COUNT(*) c FROM goal_reading").fetchone()["c"] == before
+
+    def test_voice_never_proposes_what_typed_capture_would_refuse(
+        self, conn: sqlite3.Connection
+    ):
+        """The voice builder must refuse exactly when `_execute_reading`
+        would ask. It previously proposed a confident prompt naming the
+        name-matched Goal while the operation still carried the
+        classifier's original goal_id -- so tapping ✅ wrote nothing and
+        asked again."""
+        from bot_ops.execute_voice import build_voice_reading_confirmation
+        from bot_ops.execute_writes import _execute_reading
+
+        _measured_goal(
+            conn, name="Savings Fund", start=0, target=50000,
+            measure_kind=MeasureKind.SUM, unit=Unit.USD,
+        )
+        debt_id = _measured_goal(
+            conn, name="Clear the credit card", start=50000, target=0,
+            measure_kind=MeasureKind.LEVEL, unit=Unit.USD,
+        )
+
+        # classifier picked the debt Goal; the message named the other one
+        op = ReadingOperation(
+            goal_id=debt_id, amount=50000, occurred_on="2026-09-18", goal_name="Savings"
+        )
+
+        assert build_voice_reading_confirmation(conn, op, "put $500 into savings") is None
+        assert isinstance(_execute_reading(conn, op, date(2026, 9, 18)), Question)
+
+    def test_voice_still_proposes_when_the_goal_is_certain(
+        self, conn: sqlite3.Connection
+    ):
+        """The refusal must not swallow the unambiguous case -- otherwise
+        voice Readings stop working entirely."""
+        from bot_ops.execute_voice import build_voice_reading_confirmation
+
+        goal_id = _measured_goal(
+            conn, name="Lose weight", start=2000, target=1800,
+            measure_kind=MeasureKind.LEVEL, unit=Unit.POUNDS,
+        )
+        op = ReadingOperation(
+            goal_id=goal_id, amount=1950, occurred_on="2026-09-18", goal_name="weight"
+        )
+        confirmation = build_voice_reading_confirmation(conn, op, "weight 195")
+        assert confirmation is not None
+        assert "Lose weight" in confirmation.prompt_text

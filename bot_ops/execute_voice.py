@@ -21,6 +21,7 @@ from bot_ops.operations import (
     ItemOperation,
     ReadingOperation,
 )
+from bot_ops.execute_writes import reading_target_is_certain
 from bot_ops.receipts import PendingConfirmation
 from core.allowances import get_allowance_or_raise
 from core.areas import get_area, get_unsorted_area
@@ -95,60 +96,35 @@ def build_voice_completion_confirmation(
 def build_voice_reading_confirmation(
     conn: sqlite3.Connection, op: ReadingOperation, transcript: str
 ) -> PendingConfirmation | None:
-    """Build a confirmation prompt for a voice Reading. Returns None if the
-    Reading is ambiguous (multiple Goals share the unit and goal_name does not
-    corroborate), matching the guard in _execute_reading (ticket 36).
+    """Build a confirmation prompt for a voice Reading, or `None` when the
+    target Goal is a guess rather than a fact.
+
+    ⚠️ The certainty test is imported, never re-implemented. A first pass
+    carried its own copy here and drifted: it proposed a write to whichever
+    Goal the *name* matched while the operation still carried the
+    classifier's original `goal_id`, so the prompt promised "Savings Fund"
+    and the ✅ then wrote nothing and asked again. 36 D4 requires that
+    voice can never propose a write typed capture would refuse, and one
+    shared implementation is the only way to keep that true.
+
+    Returning `None` hands the operation back to `_execute_reading`, which
+    produces the question -- so the user always gets words, never silence.
 
     The prompt shows the transcript and the goal name and Area (33 D2 & D3)."""
+    certain, _siblings = reading_target_is_certain(conn, op)
+    if not certain:
+        return None
+
     goal = get_goal_or_raise(conn, op.goal_id)
-    unit_str = goal["unit"]
-
-    # Ticket 36: Check for unit ambiguity, same as _execute_reading does
-    goals_with_unit = conn.execute(
-        "SELECT id, name FROM goal_live WHERE unit = ? AND measure_kind IS NOT NULL ORDER BY id",
-        (unit_str,),
-    ).fetchall()
-
-    # If exactly one Goal has this unit, propose unattended
-    if len(goals_with_unit) == 1:
-        area_id = goal["area_id"]
-        area_label = get_area(conn, area_id)["label"] if area_id else "Unknown Area"
-        unit = Unit(unit_str) if unit_str else Unit.COUNT
-
-        amount_text = unit.format(op.amount)
-        prompt = (
-            f"🎤 \"{transcript}\"\n\n"
-            f"Log {amount_text} {unit.value} for {goal['name']} ({area_label}) on {op.occurred_on}?"
-        )
-        return PendingConfirmation(op, prompt)
-
-    # Multiple Goals share this unit — corroborate with goal_name
-    if op.goal_name:
-        # Loose matching: case-insensitive substring either way
-        goal_name_lower = op.goal_name.lower()
-        candidates = goals_with_unit
-        matches = []
-        for g in candidates:
-            goal_name_actual = g["name"].lower()
-            if goal_name_lower in goal_name_actual or goal_name_actual in goal_name_lower:
-                matches.append(g)
-
-        # If goal_name matches exactly one candidate, propose to that Goal
-        if len(matches) == 1:
-            matched_goal = get_goal_or_raise(conn, matches[0]["id"])
-            area_id = matched_goal["area_id"]
-            area_label = get_area(conn, area_id)["label"] if area_id else "Unknown Area"
-            unit = Unit(unit_str) if unit_str else Unit.COUNT
-
-            amount_text = unit.format(op.amount)
-            prompt = (
-                f"🎤 \"{transcript}\"\n\n"
-                f"Log {amount_text} {unit.value} for {matched_goal['name']} ({area_label}) on {op.occurred_on}?"
-            )
-            return PendingConfirmation(op, prompt)
-
-    # Ambiguous: refuse to propose (same as _execute_reading would ask)
-    return None
+    area_id = goal["area_id"]
+    area_label = get_area(conn, area_id)["label"] if area_id else "Unknown Area"
+    unit = Unit(goal["unit"]) if goal["unit"] else Unit.COUNT
+    prompt = (
+        f"\U0001f3a4 \"{transcript}\"\n\n"
+        f"Log {unit.format(op.amount)} {unit.value} for {goal['name']} "
+        f"({area_label}) on {op.occurred_on}?"
+    )
+    return PendingConfirmation(op, prompt)
 
 
 def build_voice_item_confirmation(
