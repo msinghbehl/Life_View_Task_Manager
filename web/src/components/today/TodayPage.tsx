@@ -1,8 +1,7 @@
 import '../ui/layout.css';
 import './today.css';
 import { AlertZone } from './AlertZone';
-import { GaugesSection } from './GaugesSection';
-import { HabitsSection } from './HabitsSection';
+import { CommitmentsByPeriod } from './CommitmentsByPeriod';
 import { DueTodaySection } from './DueTodaySection';
 import { OpenLoopsSection } from './OpenLoopsSection';
 import { InboxRowSection } from './InboxRowSection';
@@ -24,8 +23,7 @@ export function TodayPage() {
           <h1>Today</h1>
         </header>
         <AlertZone />
-        <GaugesSection />
-        <HabitsSection />
+        <CommitmentsByPeriod />
         <DueTodaySection />
         <OpenLoopsSection />
         <InboxRowSection />

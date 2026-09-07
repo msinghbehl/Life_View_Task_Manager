@@ -89,6 +89,16 @@ export interface StreakPanelItem {
   shields_held?: number;
   best_streak?: number;
   period_outcomes?: PeriodOutcome[];
+  /** Habit only, `window=today`. `"day"` for a weekday-set Habit and
+   * `"week"` for an n-per-week one — what lets Today group daily and
+   * weekly commitments apart, and what decides whether a streak or a
+   * `2/3 this week` figure is the useful number to show. */
+  cadence?: 'day' | 'week';
+  /** Completions in the current period, and how many it needs.
+   * `period_required === 0` means nothing is due today, which is not the
+   * same as due-and-unmet and must not be drawn as an obligation. */
+  period_done?: number;
+  period_required?: number;
 }
 
 /* ---------------------------------------------------------------- */

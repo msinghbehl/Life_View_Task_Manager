@@ -146,3 +146,42 @@ def settled_open_period_outcome(
     # was_met=True case of the shared rule, and a pause must not override
     # it (LVTM-0024).
     return outcome_for_period(True, day_period, pauses)
+
+
+def current_period_progress(
+    conn: sqlite3.Connection, habit_id: int, as_of_date: date
+) -> tuple[str, int, int]:
+    """`(cadence, done, required)` for the period `as_of_date` falls in.
+
+    Exists because "streak 0" is a true but useless thing to tell someone
+    who has just been to the gym. A 3-per-week Habit does not settle its
+    week until the third completion (ticket 37 D2), so the streak
+    correctly reads 0 all the way through — and the user reads that as
+    "my gym visit did not register". `1 of 3 this week` says what is
+    actually happening.
+
+    `cadence` is `"day"` or `"week"`, and is also what lets the UI group
+    daily and weekly commitments apart.
+
+    A `weekday_set` day that is not scheduled returns `required = 0` —
+    nothing is due, which is different from due-and-unmet (LVTM-0022's
+    own distinction) and must not be drawn as an unfinished obligation.
+    """
+    habit = get_habit_or_raise(conn, habit_id)
+    versions = schedule_versions_for(conn, habit_id)
+    completions = live_completion_dates(conn, habit_id)
+
+    if ScheduleKind(versions[0]["schedule_kind"]) is ScheduleKind.WEEKDAY_SET:
+        weekdays = parse_weekdays(resolve_as_of(versions, as_of_date)["weekdays"])
+        if weekday_period(as_of_date, weekdays) is None:
+            return "day", 0, 0
+        return "day", (1 if as_of_date.isoformat() in completions else 0), 1
+
+    week = anchored_week_period(as_of_date, date.fromisoformat(habit["anchor_date"]))
+    required = int(resolve_as_of(versions, week.start)["n_per_week"])  # type: ignore[arg-type]
+    done = sum(
+        1
+        for c in completions
+        if week.start.isoformat() <= c <= week.end.isoformat()
+    )
+    return "week", done, required

@@ -50,6 +50,7 @@ from api_routes.empty_state import (
 from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowances import has_started_by
+from core.habit_streak import current_period_progress
 from core.periods import format_day
 from core.allowance_log import best_streak as allowance_best_streak
 from core.allowance_log import check_breach
@@ -261,6 +262,14 @@ def streak_panel(
                 entry["current_streak"] = habit_current_streak(conn, entity_id, today)
                 entry["shields_held"] = habit_shields_held(conn, entity_id, today)
                 entry["best_streak"] = habit_best_streak(conn, entity_id, today)
+                # Cadence + this period's progress (ticket 48). "streak 0"
+                # is true but useless for a 3-per-week Habit you have just
+                # done once; `cadence` is also what lets Today group daily
+                # and weekly commitments apart.
+                cadence, done, required = current_period_progress(conn, entity_id, today)
+                entry["cadence"] = cadence
+                entry["period_done"] = done
+                entry["period_required"] = required
             else:
                 entry["current_streak"] = allowance_current_streak(conn, entity_id, today)
                 entry["shields_held"] = allowance_shields_held(conn, entity_id, today)
