@@ -46,6 +46,16 @@ export function CommitmentsByPeriod() {
   const [logTarget, setLogTarget] = useState<{ id: number; name: string; unit: string } | null>(
     null,
   );
+  // ⚠️ Only the day group opens. `Today` grew to ~32 rows once week and
+  // month joined it, which is the "too busy" the user hit.
+  //
+  // A fourth bottom-bar tab was the obvious alternative and is refused
+  // here: LVTM-0020 fixes the bar at three slots (Today · Growth ·
+  // Areas), and a weekly Allowance is not a *review* surface — its
+  // current period is live right now, which is `Today`'s own job. The
+  // page stays one page; the horizons you are not acting on this minute
+  // are folded away with their counters still visible.
+  const [open, setOpen] = useState<Record<string, boolean>>({ day: true });
 
   if (!gauges || !habits) return null;
 
@@ -78,17 +88,28 @@ export function CommitmentsByPeriod() {
         const floorsMet = floors.filter((g) => g.remaining <= 0).length;
         const breached = groupGauges.filter((g) => g.breached).length;
 
+        const isOpen = open[key] ?? false;
         return (
           <section className="section" key={key} aria-labelledby={`period-${key}`}>
             <h2 className="eyebrow" id={`period-${key}`}>
-              <span>{label}</span>
+              <button
+                type="button"
+                className="eyebrow__toggle"
+                aria-expanded={isOpen}
+                onClick={() => setOpen((o) => ({ ...o, [key]: !isOpen }))}
+              >
+                <span className="eyebrow__caret" aria-hidden="true">
+                  {isOpen ? '▾' : '▸'}
+                </span>
+                {label}
+              </button>
               <span className="n">
                 {habitsDone + tasksDone + floorsMet}/{habitsDue + groupTasks.length + floors.length}{' '}
                 done
               </span>
             </h2>
 
-            {groupHabits.length > 0 && (
+            {isOpen && groupHabits.length > 0 && (
               <>
                 <p className="subhead">
                   <span>Habits</span>
@@ -134,7 +155,7 @@ export function CommitmentsByPeriod() {
               </>
             )}
 
-            {groupGauges.length > 0 && (
+            {isOpen && groupGauges.length > 0 && (
               <>
                 <p className="subhead">
                   <span>Allowances</span>
@@ -172,7 +193,7 @@ export function CommitmentsByPeriod() {
               </>
             )}
 
-            {groupTasks.length > 0 && (
+            {isOpen && groupTasks.length > 0 && (
               <>
                 <p className="subhead">
                   <span>Tasks</span>

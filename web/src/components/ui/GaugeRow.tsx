@@ -70,7 +70,17 @@ export function GaugeRow({
         <span className="gauge-row__num num">{formatAmount(remaining, unit)}</span>
         <span className="gauge-row__done num">{formatAmount(logged, unit)} in</span>
       </span>
-      <span className="gauge-row__per">{period}</span>
+      <span className="gauge-row__per">
+        {period}
+        {/* ⚠️ A Cap and a Floor rendered identically — same amber bar
+            filling left to right, same number beside it — so nothing on
+            the row said whether you were spending toward a limit or
+            building toward a target. The user reasonably concluded their
+            calorie Cap had been configured as a Floor. The bound is the
+            same shape in both; only its *meaning* differs, so the row has
+            to say which. */}
+        <span className="gauge-row__dir">{direction === 'cap' ? 'max' : 'min'}</span>
+      </span>
       {onLog && (
         <button
           type="button"
