@@ -22,12 +22,13 @@ loop. This is the active task; nothing else is in flight.
 | 38 | Refusals leak row ids, questions name no candidates | ✅ **shipped** (`cc7bffd`) |
 | 39 | A spend has nowhere to land | ✅ **shipped** (`bec6dba`) — config only, decision taken |
 | 40 | Backfill receipt never names the day | ✅ **shipped** (`cc7bffd`, with 38) |
-| 41 | A stated non-event is held as Unclassified | 🔨 **next** |
-| 42 | Bot reads the wall clock, not the Pacific boundary | backlog |
-| 43 | One meal produces four receipts | backlog |
-| 44 | Not-yet-started Allowance reports as absent | backlog |
+| 41 | A stated non-event is held as Unclassified | ✅ **shipped** (`92fed20`) |
+| 42 | Bot reads the wall clock, not the Pacific boundary | ✅ **shipped** (`a04f7ec`) |
+| 43 | One meal produces four receipts | ✅ **shipped** (`92fed20`, with 41) |
+| 44 | Not-yet-started Allowance reports as absent | ✅ **shipped** (`a04f7ec`, with 42) |
 
-Do 41 next, then 42, 43, 44.
+**All ten tickets are shipped.** The loop below is kept because it worked
+and is the shape to reuse for the next batch.
 
 Tickets touching the same strings are worth speccing **together** -- 38
 and 40 both rewrote the same receipt builders, and two agents editing
