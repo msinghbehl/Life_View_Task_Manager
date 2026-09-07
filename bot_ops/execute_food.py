@@ -117,13 +117,14 @@ def execute_food_operation(
     from_voice: bool,
     call_model: ModelCaller | None,
     transcript: str = "",
-) -> list[Receipt] | PendingConfirmation | Question:
+) -> Receipt | PendingConfirmation | Question:
     """The one entrypoint `bot_ops.execute.execute_operations` calls for a
-    `FoodOperation`. Returns a list of Receipts (typed capture of a KNOWN
-    food -- lands immediately, 0-2 Entries), a `PendingConfirmation` (voice
-    capture of a known food per ticket 33's unchanged rule, or ANY capture
-    of an unknown food per D4), or a `Question` when the nutrition lookup
-    failed and the user has to supply the numbers."""
+    `FoodOperation`. Returns one Receipt (typed or confirmed capture of a
+    KNOWN food -- lands immediately, 0-2 Entries combined into one message),
+    a `PendingConfirmation` (voice capture of a known food per ticket 33's
+    unchanged rule, or ANY capture of an unknown food per D4), or a
+    `Question` when the nutrition lookup failed and the user has to supply
+    the numbers."""
     food_row = lookup_by_name_or_alias(conn, op.food_name)
 
     if food_row is None:
@@ -136,7 +137,8 @@ def execute_food_operation(
             op, food_row, calories_amount, protein_amount, transcript
         )
 
-    return write_food_entries(
+    receipts = write_food_entries(
         conn, food_row["name"], op.quantity, calories_amount, protein_amount,
         date.fromisoformat(op.occurred_on), today,
     )
+    return combine_food_receipts(receipts)

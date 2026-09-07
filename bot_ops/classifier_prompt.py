@@ -63,8 +63,15 @@ Today's date is {today.isoformat()}. Resolve every relative date phrase
 ("friday", "tomorrow") to an absolute ISO-8601 date (YYYY-MM-DD).
 
 A message may contain several distinct things at once -- split it into a
-list of Operations, one per distinct thing that happened. Reply with ONLY
-a single JSON object of the shape:
+list of Operations, one per distinct thing that happened. A message that
+reports something NOT done, declines an action, or otherwise carries no
+event to record is valid: return {{"operations": []}} and the message will be
+acknowledged without writing anything. Example: "skipped the gym today" has
+no event to record; return an empty operations list. This is different from
+a message that cannot be understood -- only use empty operations when you
+comprehend the message but there is nothing to write.
+
+Reply with ONLY a single JSON object of the shape:
 
 {{"operations": [ ... ]}}
 
@@ -120,7 +127,12 @@ Each element has a "type" field, one of "item", "entry", "completion",
   yourself -- you cannot see the food table, and resolving nutrition is
   done at write time, not here. Emit exactly one food operation per
   distinct food/drink named, even in a list ("eggs and a banana" -> two
-  food operations, not one).
+  food operations, not one). ⚠️ If the message already resolved to a COUNT
+  Allowance of the same name in the same message, prefer not emitting a
+  food operation -- this is best-effort guidance to a probabilistic
+  classifier, not a guarantee, and it prevents double-counting (e.g.,
+  "3 coffees" resolves to the Coffee cap; do not also emit a food lookup
+  for coffee nutrition).
 
 - action: {{"type": "action", "verb": one of
   {[v.value for v in ActionVerb]}, "ref": a bare number for an Item or a

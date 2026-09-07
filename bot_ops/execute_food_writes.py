@@ -71,12 +71,10 @@ def write_food_entries(
 
 
 def combine_food_receipts(receipts: list[Receipt]) -> Receipt:
-    """`confirm_operation` must return exactly one `Receipt`, but a food
-    can write up to two Entries (D2) -- combined here into one reply
-    rather than inventing a second return shape. The immediate (typed,
-    known-food) path does not use this: it extends `ExecutionResult.
-    receipts` directly, so each Entry still gets its own Telegram
-    message, same as every other multi-Entry capture."""
+    """A food can write up to two Entries (D2) -- combine them into one
+    receipt rather than sending multiple Telegram messages for a single
+    food capture. Used by both the typed (immediate) and voice (confirmed)
+    known-food paths (ticket 43 D3)."""
     if not receipts:
         return Receipt("🍽 Logged — nothing counted toward any live Allowance.")
     text = "\n\n".join(r.text for r in receipts)

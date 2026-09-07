@@ -23,6 +23,10 @@ from datetime import date
 from bot_ops.classifier import ModelCaller
 from bot_ops.execute_actions import build_pending_confirmation, confirm_action
 from bot_ops.execute_creates import build_create_confirmation, confirm_create
+# Re-exported so `bot_ops.execute` stays the one import site for the
+# confirm/decline pair. Splitting the file was a size change, not an
+# API change, and callers should not have to know where it moved.
+from bot_ops.execute_decline import decline_operation as decline_operation
 from bot_ops.execute_food import confirm_food_lookup, confirm_known_food, execute_food_operation
 from bot_ops.execute_writes import (
     _execute_completion,
@@ -168,7 +172,7 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
             # indistinguishable from success.
             result.questions.append(outcome)
         else:
-            result.receipts.extend(outcome)
+            result.receipts.append(outcome)
     elif isinstance(op, CreateOperation):
         # ⚠️ Never executed inline -- a creation is always proposed and
         # never written on the model's say-so (LVTM-0029 rule 1).
@@ -258,47 +262,3 @@ def confirm_operation(
             entity_id=receipt.entity_id,
         )
     return receipt
-
-
-def decline_operation(
-    operation: ActionOperation
-    | CreateOperation
-    | EntryOperation
-    | CompletionOperation
-    | ReadingOperation
-    | ItemOperation
-    | FoodOperation
-    | FoodLookupProposal,
-) -> str:
-    """Writes nothing at all -- the declined half of 04 D10's split and
-    33 D1's confirmation gate. Takes the operation only so a caller has
-    something to log; there is no DB access here to decline.
-
-    ⚠️ A declined creation must leave nothing behind, which is free here
-    only because `execute_operations` never wrote it in the first place
-    (LVTM-0029 rule 1) -- there is no half-created row to clean up.
-
-    A declined voice write leaves no row (33's validation gate) since
-    voice operations are never written until confirmation (33 D1)."""
-    if isinstance(operation, CreateOperation):
-        return f'Cancelled: create {operation.commitment_kind.value} "{operation.name}".'
-    elif isinstance(operation, ActionOperation):
-        return f"Cancelled: {operation.verb.value} {operation.ref.table.value} #{operation.ref.id}."
-    elif isinstance(operation, ItemOperation):
-        return f'Cancelled: capture Item "{operation.body}".'
-    elif isinstance(operation, EntryOperation):
-        return "Cancelled: log entry."
-    elif isinstance(operation, CompletionOperation):
-        return f"Cancelled: mark {operation.habit_name} done."
-    elif isinstance(operation, ReadingOperation):
-        return "Cancelled: log reading."
-    elif isinstance(operation, FoodOperation):
-        return f'Cancelled: log "{operation.food_name}".'
-    elif isinstance(operation, FoodLookupProposal):
-        # ⚠️ D4's other half of "write nothing and store nothing": nothing
-        # was written to reach this state (the lookup itself never writes),
-        # so there is nothing here to clean up either -- the same shape as
-        # CreateOperation's own note above.
-        return f'Cancelled: log "{operation.food_name}" (not saved to your food table).'
-    else:  # pragma: no cover - defensive
-        return "Cancelled."

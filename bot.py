@@ -30,7 +30,8 @@ import httpx
 
 from bot_ops.classifier import ModelCaller
 from bot_ops.dispatch import handle_inbound_text
-from bot_ops.execute import confirm_operation, decline_operation
+from bot_ops.execute import confirm_operation
+from bot_ops.execute_decline import decline_operation
 from bot_ops.humanize_refusal import humanize_refusal
 from bot_ops.offset import get_last_offset, set_last_offset
 from bot_ops.operations import (
@@ -115,6 +116,8 @@ def _get_db_path() -> str:
 
 
 def _reply_execution_result(telegram: TelegramClient, chat_id: int, result: Any) -> None:
+    has_messages = bool(result.receipts or result.questions or result.pending)
+
     for receipt in result.receipts:
         telegram.send_message(chat_id, receipt.text)
     for question in result.questions:
@@ -123,6 +126,15 @@ def _reply_execution_result(telegram: TelegramClient, chat_id: int, result: Any)
         key = uuid.uuid4().hex[:12]
         _PENDING[key] = pending.operation
         telegram.send_message(chat_id, pending.prompt_text, reply_markup=confirmation_keyboard(key))
+
+    # D1: a classified message must always answer. A zero-operation
+    # classification means the user stated a non-event (skipped the gym,
+    # didn't have breakfast, etc.) which is valid and requires no write --
+    # the period fold derives the miss from the absence of a completion.
+    # But silence reads as a crashed bot from the user's chair, so we send
+    # an acknowledgement.
+    if not has_messages:
+        telegram.send_message(chat_id, "👍 Got it — nothing to log for that.")
 
 
 def _handle_remaining(conn: Any, telegram: TelegramClient, chat_id: int, today: date) -> None:

@@ -89,7 +89,7 @@ class TestKnownFoodTypedCapture:
 
         assert len(result.pending) == 0
         assert len(result.questions) == 0
-        assert len(result.receipts) == 2, "one Entry per unit (D2)"
+        assert len(result.receipts) == 1, "one Entry per unit (D2), combined into one receipt (D3)"
 
         rows = conn.execute(
             "SELECT e.amount, e.unit, ea.allowance_id FROM entry_live e "
@@ -217,7 +217,7 @@ class TestUnknownFoodGate:
 
         assert model.calls == 1, "a cached food must perform NO second lookup"
         assert len(second.pending) == 0
-        assert len(second.receipts) == 2
+        assert len(second.receipts) == 1, "combined into one receipt (D3)"
 
     def test_case_insensitive_second_mention_still_hits_cache(self, conn):
         """`core.food.lookup_by_name_or_alias` matches case-insensitively
