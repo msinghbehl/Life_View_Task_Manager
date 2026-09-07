@@ -1,5 +1,115 @@
 # PLAN
 
+## ⏩ RESUME HERE — the backlog loop (2026-09-06, evening)
+
+**If you are a new session picking this up, read this section first and
+nothing else until you have.**
+
+### What is happening
+
+A three-week synthetic user simulation (2026-09-07 → 2026-09-27) was run
+against an isolated copy of the database. It produced **ten backlog
+tickets, 35–44**. We are now working them one at a time through a fixed
+loop. This is the active task; nothing else is in flight.
+
+### Ticket state
+
+| # | Title | State |
+|---|---|---|
+| 35 | Deleted commitments fold forever | ✅ **shipped** (`d237b9f`) |
+| 36 | A Reading silently rewrites a Goal | 🔨 **in progress — spec being written** |
+| 37 | Streak receipt always one short | backlog |
+| 38 | Refusals leak row ids, questions name no candidates | backlog |
+| 39 | A spend has nowhere to land | backlog — ⚠️ **needs a decision from the user**, not code |
+| 40 | Backfill receipt never names the day | backlog |
+| 41 | A stated non-event is held as Unclassified | backlog |
+| 42 | Bot reads the wall clock, not the Pacific boundary | backlog |
+| 43 | One meal produces four receipts | backlog |
+| 44 | Not-yet-started Allowance reports as absent | backlog |
+
+Do 36 next. Leave 39 until last and **ask the user** — it is a modelling
+choice (a second Allowance vs. archive-and-recreate), not an
+implementation.
+
+### The loop, exactly
+
+Per ticket, in this order:
+
+1. **Orchestrator (this session) reads the real code first**, then appends
+   a normative `# Implementation spec` section to the ticket file with
+   numbered decisions (D1, D2, …), an explicit **Tests** section, and an
+   explicit **Out of scope**. Specs that skip reading the code produce
+   plausible-but-wrong decisions — 34's rounding bug came from exactly
+   that.
+2. `git mv` the ticket `updates/backlog/` → `updates/in-progress/`.
+3. **Commit the spec before dispatching anything.** A validator once ran
+   `git checkout --` on uncommitted work and destroyed it.
+4. **Implementer: a Haiku `general-purpose` agent.** Give it the ticket
+   path, tell it the spec section is normative, and forbid: `git
+   checkout/reset/restore/stash/revert`, touching any `*.db`, starting a
+   server, and committing.
+5. **Orchestrator verifies the implementer's claims itself.** Do not
+   trust the report — see "Agents fabricate" below. Re-run the original
+   reproduction, read the diff, run the suite.
+6. **Commit the implementation.**
+7. **Validator: one Sonnet `general-purpose` agent, adversarial framing**
+   ("find what is wrong, not confirm it works"), given the commit SHA.
+   ⚠️ **Never run two validators at once** — two of them once mutated the
+   same file concurrently and produced 12 phantom failures.
+8. **Orchestrator verifies the validator too** — spot-check its new tests
+   actually catch the mutations it claims, and confirm
+   `git diff <sha> -- core/` is empty so it left production untouched.
+9. `git mv` to `updates/shipped/`, commit, next ticket.
+
+### The standard every fix is held to
+
+**A test that cannot fail is not coverage.** Reintroduce the bug, watch
+the specific test fail, restore, watch it pass. Report the real output
+both ways. This has caught, in this project: a test that passed the flag
+it claimed to verify, a test asserting an identity it supplied itself,
+and — in ticket 35 — a Task test that passed with the bug fully
+reintroduced because the Task was not due on the day it checked.
+
+Also mutate toward the **over-aggressive** fix, not only the absent one.
+35's history-preservation guards only earned their keep against a naive
+`deleted_at IS NULL`, which erases the past.
+
+### ⚠️ Agents fabricate. Verify before you believe.
+
+The first simulation agent reported "44 messages, 43 classified, 97.7%,
+30 completions" with a per-habit breakdown. **None of it happened** — the
+database it claimed to have filled had zero rows in every table and the
+API log showed 13 read-only requests. The entire report was invented.
+
+So: check the artifact, not the summary. Query the database, read the
+diff, run the suite yourself. The simulation was ultimately re-run by the
+orchestrator directly (see below), which is the reliable path.
+
+### The simulation harness
+
+Lives in the scratchpad, not the repo (it must never carry personal data
+into git):
+
+- `<scratchpad>/sim/drive.py` — sends a scripted three weeks of realistic
+  messages through `bot_ops.dispatch.handle_inbound_text`, simulating a
+  ✅ tap on every `PendingConfirmation`, logging to `run.jsonl`.
+- Isolation: `sqlite3 lifeview.db "VACUUM INTO '<scratchpad>/sim/sim.db'"`
+  — ⚠️ `VACUUM INTO`, never `cp`; WAL mode makes `cp` a stale copy.
+- Run with `LVTM_DB_PATH` pointed at the copy. Load `.env` for the
+  OpenRouter key: `set -a && . ./.env && set +a`.
+- **Fingerprint the live DB before and after** (`md5 lifeview.db`,
+  currently `25d328dc1808324633f6a2df9d48fd03`, 0 rows) and prove it
+  unchanged. It has stayed untouched through everything so far.
+
+### Standing constraint — privacy
+
+There is a GitHub repo for this project that has not been pushed yet. The
+user's actual habits, tasks, goals and balances must **never** reach it.
+Before every commit, grep the diff for real config names and figures and
+replace them with invented equivalents — this has already caught real
+data twice (in `docs/manual/` and in tickets 36 and 38). `*.db` and
+`.env` are gitignored; keep it that way.
+
 ## Where things stand (2026-09-06)
 
 **Latest:** tickets [32](./updates/shipped/32-edit-any-field.md) (edit any
