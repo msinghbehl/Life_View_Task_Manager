@@ -239,3 +239,11 @@ export const economyApi = {
   lostForgone: (since: string, until: string) =>
     api.get<LostForgoneSummary>(`/economy/lost-forgone?since=${since}&until=${until}`),
 };
+
+
+export const itemsApi = {
+  /** ⚠️ A completion is an **event**, so it is a POST to its own path
+   * rather than a status field — `PATCH item.status` is refused on
+   * purpose (`api_routes/edit.py`). */
+  complete: (id: number) => api.post<{ ok: true }>(`/items/${id}/complete`),
+};

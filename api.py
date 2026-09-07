@@ -43,6 +43,7 @@ from api_routes.entities import router as entities_router
 from api_routes.entries import router as entries_router
 from api_routes.goals_overdue import router as goals_overdue_router
 from api_routes.inbox import router as inbox_router
+from api_routes.items import router as items_router
 from api_routes.motivation import router as motivation_router
 from api_routes.pinning import router as pinning_router
 from api_routes.sweep import router as sweep_router
@@ -119,6 +120,7 @@ app.include_router(edit_router)
 app.include_router(backfill_router)
 app.include_router(motivation_router)
 app.include_router(inbox_router)
+app.include_router(items_router)
 app.include_router(coaching_router)
 app.include_router(economy_router)
 app.include_router(goals_overdue_router)

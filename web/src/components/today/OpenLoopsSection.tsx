@@ -1,6 +1,6 @@
 import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
 import { useFilteredList } from '../../hooks/useWidgets';
-import { useAreaName } from '../../hooks/useAreas';
+import { TaskRow } from './TaskRow';
 
 /**
  * Fourth in Today's fixed order. "Open loops" are dateless open Tasks
@@ -28,7 +28,7 @@ export function OpenLoopsSection() {
     return (
       <section className="section" aria-labelledby="open-loops-heading">
         <h2 className="eyebrow" id="open-loops-heading">
-          <span>Open loops</span>
+          <span>Anytime</span>
         </h2>
         <EmptyState kind="empty-and-broken" title="Couldn't load this" body="Open loops couldn't be fetched." />
       </section>
@@ -38,7 +38,7 @@ export function OpenLoopsSection() {
   return (
     <section className="section" aria-labelledby="open-loops-heading">
       <h2 className="eyebrow" id="open-loops-heading">
-        <span>Open loops</span>
+        <span>Anytime</span>
         <span className="n">{data.items.length}</span>
       </h2>
       {data.empty ? (
@@ -50,7 +50,17 @@ export function OpenLoopsSection() {
       ) : (
         <ul className="rows">
           {data.items.map((item) => (
-            <OpenLoopRow key={item.id} body={item.body} areaId={item.area_id} />
+            <TaskRow
+              key={item.id}
+              id={item.id}
+              body={item.body}
+              areaId={item.area_id}
+              // ⚠️ This section is dateless *Items*, not only Tasks — an
+              // Idea or a Note lives here too and never reaches Done
+              // (it is promoted or deleted), so only a Task gets the
+              // control.
+              completable={item.kind === 'Task'}
+            />
           ))}
         </ul>
       )}
@@ -58,12 +68,4 @@ export function OpenLoopsSection() {
   );
 }
 
-function OpenLoopRow({ body, areaId }: { body: string; areaId: number | null }) {
-  const areaName = useAreaName(areaId);
-  return (
-    <li>
-      <span className="row-name">{body}</span>
-      {areaId != null && <span className="row-area">{areaName}</span>}
-    </li>
-  );
-}
+

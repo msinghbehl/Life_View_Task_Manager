@@ -200,3 +200,50 @@
   flex-wrap: wrap;
   gap: 7px;
 }
+
+
+/* A sub-group label inside a period section (ticket 51) — quieter than
+   `.eyebrow`, which names the period itself. Without these the Today
+   group was fifteen undifferentiated rows. */
+.subhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 14px 0 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+
+.subhead:first-of-type {
+  margin-top: 6px;
+}
+
+/* The control that finishes a Task. Sized to the row, not to the page —
+   `.btn` is a full-width form button and would collapse its siblings
+   (the bug ticket 49 fixed in the Inbox). */
+.task-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1.5px solid var(--rule);
+  background: var(--bg2);
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.task-check:active {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.task-check--none {
+  border-color: transparent;
+  background: none;
+}

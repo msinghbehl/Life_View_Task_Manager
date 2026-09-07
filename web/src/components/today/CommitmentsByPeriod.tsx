@@ -2,7 +2,8 @@ import '../ui/layout.css';
 import { useState } from 'react';
 import { GaugeRow } from '../ui/GaugeRow';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
-import { useRemainingGauge, useStreakPanel } from '../../hooks/useWidgets';
+import { useFilteredList, useRemainingGauge, useStreakPanel } from '../../hooks/useWidgets';
+import { TaskRow } from './TaskRow';
 import { loggedFillFraction } from '../../lib/types';
 
 /**
@@ -33,6 +34,12 @@ const GROUPS = [
 export function CommitmentsByPeriod() {
   const { data: gauges } = useRemainingGauge({ all_areas: true });
   const { data: habits } = useStreakPanel({ all_areas: true }, 'habit', 'today');
+  // Tasks due today belong IN today, not in a separate section at the
+  // bottom of the page. "What do I owe today" is one question.
+  const { data: dueToday } = useFilteredList(
+    { all_areas: true },
+    { status: 'Open', window: 'today', sort: 'urgency' },
+  );
   const [logTarget, setLogTarget] = useState<{ id: number; name: string; unit: string } | null>(
     null,
   );
@@ -47,16 +54,23 @@ export function CommitmentsByPeriod() {
         // rather than showing a heading over a void.
         const groupHabits = habits.items.filter((h) => h.cadence === key);
         const groupGauges = gauges.items.filter((g) => g.period === key);
-        if (groupHabits.length === 0 && groupGauges.length === 0) return null;
+        const groupTasks = key === 'day' ? (dueToday?.items ?? []) : [];
+        const total = groupHabits.length + groupGauges.length + groupTasks.length;
+        if (total === 0) return null;
 
         return (
           <section className="section" key={key} aria-labelledby={`period-${key}`}>
             <h2 className="eyebrow" id={`period-${key}`}>
               <span>{label}</span>
-              <span className="n">{groupHabits.length + groupGauges.length}</span>
+              <span className="n">{total}</span>
             </h2>
 
             {groupHabits.length > 0 && (
+              <>
+                <p className="subhead">
+                  <span>Habits</span>
+                  <span className="num">{groupHabits.length}</span>
+                </p>
               <ul className="rows">
                 {groupHabits.map((h) => {
                   const done = h.period_done ?? 0;
@@ -92,9 +106,15 @@ export function CommitmentsByPeriod() {
                   );
                 })}
               </ul>
+              </>
             )}
 
             {groupGauges.length > 0 && (
+              <>
+                <p className="subhead">
+                  <span>Allowances</span>
+                  <span className="num">{groupGauges.length}</span>
+                </p>
               <ul className="rows">
                 {groupGauges.map((g) => (
                   <GaugeRow
@@ -113,6 +133,27 @@ export function CommitmentsByPeriod() {
                   />
                 ))}
               </ul>
+              </>
+            )}
+
+            {groupTasks.length > 0 && (
+              <>
+                <p className="subhead">
+                  <span>Tasks</span>
+                  <span className="num">{groupTasks.length}</span>
+                </p>
+                <ul className="rows">
+                  {groupTasks.map((item) => (
+                    <TaskRow
+                      key={item.id}
+                      id={item.id}
+                      body={item.body}
+                      areaId={item.area_id}
+                      completable={item.kind === 'Task'}
+                    />
+                  ))}
+                </ul>
+              </>
             )}
           </section>
         );
