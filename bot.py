@@ -33,6 +33,7 @@ from bot_ops.dispatch import handle_inbound_text
 from bot_ops.execute import confirm_operation
 from bot_ops.execute_decline import decline_operation
 from bot_ops.humanize_refusal import humanize_refusal
+from core.unclassified import hold_unclassified
 from bot_ops.offset import get_last_offset, set_last_offset
 from bot_ops.receipts import PendingConfirmation
 from bot_ops.transcribe import TranscriptionError, transcribe
@@ -306,7 +307,32 @@ def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any]
         )
         return
     assert outcome.result is not None
-    _reply_execution_result(telegram, chat_id, outcome.result)
+    result = outcome.result
+    if not (result.receipts or result.questions or result.pending):
+        # ⚠️ A zero-Operation classification is the model saying "I
+        # understood, and there is nothing to record". Usually true --
+        # "skipped the gym today" is a non-event, and the period fold
+        # derives the miss from the absence of a completion.
+        #
+        # But the second simulation caught the same phrase ("read 5 pages
+        # before bed") classifying as a completion on two days and as
+        # nothing on a third. Before ticket 41 a confused model produced an
+        # `Unclassified` row, which is recoverable; an unrecorded
+        # acknowledgement is not. So the raw text is held anyway and the
+        # reply says how to get it back. An inbox row for a genuine
+        # non-event is mild noise; a silently dropped completion breaks a
+        # streak and every fold that reads it.
+        held = hold_unclassified(
+            conn, text, "classified with no operations",
+            from_voice=from_voice, transcript=transcript,
+        )
+        telegram.send_message(
+            chat_id,
+            f"👍 Got it — nothing logged for that. "
+            f"If it should have been, reply /retry {held}.",
+        )
+        return
+    _reply_execution_result(telegram, chat_id, result)
 
 
 def _handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[str, Any], today: date) -> None:

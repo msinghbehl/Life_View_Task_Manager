@@ -8,6 +8,7 @@ and classifier prompt improvements. Each test proves its requirement by:
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import date
 
 import pytest
@@ -149,9 +150,18 @@ class TestZeroOperationsNoUnclassified:
     """D1: Zero operations must not create an Unclassified row. The message
     was understood; it simply had no event to record."""
 
-    def test_empty_classification_creates_no_unclassified(self, conn):
-        """When the classifier returns empty operations, the outcome must not
-        create an Unclassified row."""
+    def test_empty_classification_is_not_a_dispatch_level_failure(self, conn):
+        """⚠️ This is about the *dispatch* layer only.
+
+        `handle_inbound_text` must not treat "understood, nothing to
+        record" as a classification failure -- that is what would give the
+        user a `/retry` that can only fail again.
+
+        The bot layer above it does now hold the raw text as well, so the
+        message stays recoverable when the model wrongly returns nothing
+        for a real capture. See
+        `TestZeroOperationsStaysRecoverable` -- the two are not in
+        conflict: dispatch reports success, `_handle_message` keeps a copy."""
         from bot_ops.dispatch import handle_inbound_text
         from core.unclassified import list_live_unclassified
 
@@ -262,3 +272,46 @@ class TestOnlyOneUnitReturnsOneReceipt:
 # EXTRA: Mutation test helper (not a pytest test, but evidence generator)
 # ============================================================================
 
+
+
+class TestZeroOperationsStaysRecoverable:
+    """Found by the second simulation, after 41 shipped."""
+
+    def test_a_zero_operation_message_is_held_so_it_can_be_retried(
+        self, conn: sqlite3.Connection
+    ):
+        """⚠️ The same phrase classified two different ways.
+
+        "read 5 pages before bed" logged a completion on two days of the
+        simulation and returned zero operations on a third. Before ticket
+        41 a confused model produced an `Unclassified` row, which the user
+        can `/retry`; an acknowledgement that records nothing cannot be
+        recovered, so 41 traded a silence for a quiet loss.
+
+        The raw text is now held anyway and the reply says how to get it
+        back. An inbox row for a genuine non-event is mild noise; a
+        dropped completion breaks a streak and every fold that reads it."""
+        import bot
+
+        sent: list[str] = []
+
+        class _Spy:
+            def send_message(self, chat_id, text, reply_markup=None, disable_notification=False):
+                sent.append(text)
+
+        bot._handle_message(
+            conn, _Spy(),
+            {"chat": {"id": 1}, "text": "read 5 pages before bed", "message_id": 1},
+            lambda prompt: json.dumps({"operations": []}),
+        )
+
+        rows = conn.execute(
+            "SELECT raw_text, failure_reason FROM unclassified WHERE resolved_at IS NULL"
+        ).fetchall()
+        assert len(rows) == 1, "a zero-operation message must remain recoverable"
+        assert rows[0]["raw_text"] == "read 5 pages before bed"
+
+        assert len(sent) == 1
+        assert "/retry" in sent[0], sent[0]
+        # ...and it must still read as an acknowledgement, not as a failure.
+        assert "couldn't make sense" not in sent[0].lower()
