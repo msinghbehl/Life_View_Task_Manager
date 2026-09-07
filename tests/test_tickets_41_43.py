@@ -124,6 +124,22 @@ class TestNormalResultUnaffected:
         assert len(result.questions) == 0
         assert len(result.pending) == 0
 
+        # ⚠️ And it must reach Telegram as exactly one message. Asserting
+        # only on the ExecutionResult leaves the send loop untested: a
+        # regression that emitted every receipt twice passed this test
+        # unchanged, which is the same "hand the flag in yourself" trap
+        # ticket 33 was caught by.
+        import bot
+
+        sent: list[str] = []
+
+        class _Spy:
+            def send_message(self, chat_id, text, reply_markup=None, disable_notification=False):
+                sent.append(text)
+
+        bot._reply_execution_result(_Spy(), 1, result)
+        assert len(sent) == 1, f"expected one message, got {len(sent)}"
+
 
 # ============================================================================
 # Test 3: Zero operations does not create an Unclassified row
@@ -204,6 +220,15 @@ class TestOneFoodOneReceiptTwoEntries:
         ).fetchall()
         assert rows[0]["cnt"] == 2, "Must still write TWO Entries (one per unit)"
 
+        # ⚠️ Combined means *both* Entries are in the text, not merely that
+        # one Receipt came back. Returning `receipts[0]` also yields one
+        # Receipt and two rows, and passed both assertions above while
+        # silently dropping the protein line from what the user reads --
+        # "quietly shows less" rather than "quietly writes less". Assert
+        # the content, not the count.
+        text = result.receipts[0].text
+        assert "CALORIES" in text and "GRAMS" in text, text
+
 
 # ============================================================================
 # Test 6: A food with only one unit still returns exactly one receipt
@@ -237,17 +262,3 @@ class TestOnlyOneUnitReturnsOneReceipt:
 # EXTRA: Mutation test helper (not a pytest test, but evidence generator)
 # ============================================================================
 
-def test_mutation_one_entry_instead_of_two_is_caught(conn, egg):
-    """MUTATION TEST: If the food path is changed to write only ONE Entry
-    instead of two (i.e., break the writes), spec test 5 above must catch it.
-
-    This test documents which assertion catches that mutation.
-    (To actually run this, temporarily mutate execute_food_writes.py to skip
-    the protein write, then run test 5 above -- it should fail on the
-    row-count assertion.)
-    """
-    # This is a documentation test showing which assertion catches the mutation
-    # When you modify execute_food_writes.py to write only one Entry,
-    # test_two_eggs_produces_one_receipt_two_entries (test 5) will fail on:
-    # assert rows[0]["cnt"] == 2, "Must still write TWO Entries (one per unit)"
-    pass
