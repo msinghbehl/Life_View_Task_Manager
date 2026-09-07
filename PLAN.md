@@ -17,8 +17,8 @@ loop. This is the active task; nothing else is in flight.
 | # | Title | State |
 |---|---|---|
 | 35 | Deleted commitments fold forever | ✅ **shipped** (`d237b9f`) |
-| 36 | A Reading silently rewrites a Goal | 🔨 **in progress — spec being written** |
-| 37 | Streak receipt always one short | backlog |
+| 36 | A Reading silently rewrites a Goal | ✅ **shipped** (`8489f24`) |
+| 37 | Streak receipt always one short | 🔨 **next** |
 | 38 | Refusals leak row ids, questions name no candidates | backlog |
 | 39 | A spend has nowhere to land | backlog — ⚠️ **needs a decision from the user**, not code |
 | 40 | Backfill receipt never names the day | backlog |

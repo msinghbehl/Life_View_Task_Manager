@@ -51,3 +51,46 @@ The refusal message itself is covered separately by
 [38](38-ux-refusals-leak-row-ids-and-name-no-candidates.md); whichever
 option is chosen here, that message should say what to do next rather
 than only what it would not do.
+
+---
+
+# Resolved — 2026-09-06
+
+**Decision: option 1.** The user chose to keep the occurrence cap and add
+a separate weekly dollar cap. No code changed; this was a modelling gap,
+not a defect.
+
+Applied to the live database via `scripts/allowances.py`:
+
+```
+added #14  Dining out $ (Financial, cap per week) 100.00 USD from 2026-09-07
+```
+
+Rehearsed on a `VACUUM INTO` copy first, then applied, with a backup at
+`~/LifeView-backups/lifeview-20260906-195351-pre-ticket39.db`.
+
+## Verified end-to-end, not assumed
+
+The open question in the original ticket was whether the classifier would
+actually reach **both** Allowances from one message, or merely relocate
+the ambiguity. It reaches both:
+
+```
+"$40 on dinner out"   -> ✅ 40.00 USD → Dining out $   (60.00 left)
+                         ✅ 1 COUNT   → Dining out     (1 left)
+"dinner out tonight"  -> ✅ 1 COUNT   → Dining out     (0 left)
+```
+
+A message carrying an amount records the money and the occurrence; one
+without records only the occurrence. No question, no refusal.
+
+⚠️ **The $100/week bound is a placeholder**, chosen because two dinners
+out is what the occurrence cap allows. Change it with:
+
+```bash
+python scripts/allowances.py bound 14 --to <amount>
+```
+
+See [docs/manual/allowances.md](../../docs/manual/allowances.md) — note
+that a bound change is a **Supersede**, landing at the next period
+boundary, so setting it before Monday costs nothing.
