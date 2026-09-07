@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { GaugeRow } from '../ui/GaugeRow';
 import { EmptyStateFromServer } from '../ui/EmptyState';
 import { useRemainingGauge } from '../../hooks/useWidgets';
-import { remainingFillFraction } from '../../lib/types';
+import { loggedFillFraction } from '../../lib/types';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
 
 /**
@@ -11,7 +11,7 @@ import { LogEntrySheet } from '../forms/LogEntrySheet';
  * across `Today`, so this section never takes a range control.
  *
  * Each gauge's fill is computed from the real `remaining / bound` ratio
- * via `remainingFillFraction()`, using the configured bound amount now
+ * via `loggedFillFraction()`, using the configured bound amount now
  * included in `RemainingGaugeItem` (added alongside `remaining` in phase 7
  * D14 to replace the earlier `pace`-based approximation).
  */
@@ -46,7 +46,8 @@ export function GaugesSection() {
               period={g.period}
               breached={g.breached}
               pace={g.pace}
-              fillFraction={remainingFillFraction(g)}
+              fillFraction={loggedFillFraction(g)}
+              direction={g.direction}
               onLog={() => setLogTarget({ id: g.allowance_id, name: g.name, unit: g.unit })}
             />
           ))}

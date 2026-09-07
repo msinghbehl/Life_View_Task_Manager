@@ -52,12 +52,25 @@ export interface RemainingGaugeItem {
   pinned: boolean;
 }
 
-/** How full a `GaugeRow`'s bar should read — `remaining / bound`, so a
- * fresh, untouched Allowance (`remaining === bound`) renders completely
- * full rather than the fixed half-full guess this used to fall back to
- * when `pace` was `null` (every `day` Allowance, always). */
-export const remainingFillFraction = (item: Pick<RemainingGaugeItem, 'remaining' | 'bound'>): number =>
-  item.bound > 0 ? item.remaining / item.bound : 0;
+/** How full a `GaugeRow`'s bar should read — **what you have logged**,
+ * `1 − remaining / bound`, clamped to [0, 1].
+ *
+ * ⚠️ It used to be `remaining / bound`, which rendered an untouched
+ * 2500-calorie Cap as a completely full bar that then *drained* as you
+ * ate. Read by anyone who has seen a progress bar, that says you have
+ * already consumed 2500. The earlier version was fixing a different bug
+ * (a fixed half-full guess when `pace` was null) and picked the
+ * denominator that made an untouched gauge look "complete"; it solved
+ * that and introduced this.
+ *
+ * ⚠️ The same formula serves a Cap and a Floor, which looks wrong and
+ * is not: `remaining` is "left before the ceiling" for a Cap and "left
+ * before the minimum" for a Floor, so `bound − remaining` is consumed in
+ * one and contributed in the other — in both, the thing you actually
+ * did. The directions differ in what a *full* bar means, which is a
+ * colour decision made in `gauge-row.css`, not a geometry one. */
+export const loggedFillFraction = (item: Pick<RemainingGaugeItem, 'remaining' | 'bound'>): number =>
+  item.bound > 0 ? Math.min(1, Math.max(0, 1 - item.remaining / item.bound)) : 0;
 
 /* ---------------------------------------------------------------- */
 /* StreakPanel — one endpoint, two entity kinds                       */

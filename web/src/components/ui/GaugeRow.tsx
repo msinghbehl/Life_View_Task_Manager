@@ -9,12 +9,16 @@ interface GaugeRowProps {
   period: string;
   breached: boolean;
   pace: Fraction | null;
-  /** `remaining / bound`, clamped to [0, 1] by this component — the
-   * caller computes it (see `useWidgets.ts`'s `RemainingGauge` mapping)
-   * since `bound` lives on the API response, not here; this prop is
-   * display-only and never a second source of truth for `remaining`
-   * itself. */
+  /** How much of the bound has been **logged** — `1 − remaining/bound`,
+   * already clamped to [0, 1] by `loggedFillFraction`. The caller
+   * computes it (see `types.ts`) since `bound` lives on the API response,
+   * not here; this prop is display-only and never a second source of
+   * truth for `remaining` itself. */
   fillFraction: number;
+  /** Decides what a *full* bar means, which is the only place a Cap and
+   * a Floor differ here: filling a Cap is a warning, filling a Floor is
+   * progress. Branched in CSS, never in this component's logic. */
+  direction: 'cap' | 'floor' | string;
   onLog?: () => void;
 }
 
@@ -28,11 +32,21 @@ export function GaugeRow({
   breached,
   pace,
   fillFraction,
+  direction,
   onLog,
 }: GaugeRowProps) {
   const paceNum = fractionToNumber(pace);
+  // ⚠️ `met` is only ever set for a Floor. A Cap that is merely
+  // under-budget must stay neutral: LVTM-0028 reserves `--good` for an
+  // actual win, and spending it on "you have not eaten too much yet"
+  // would cheapen it everywhere else it appears.
+  const met = direction === 'floor' && fillFraction >= 1;
   return (
-    <li className="gauge-row" data-state={breached ? 'breach' : 'ok'}>
+    <li
+      className="gauge-row"
+      data-direction={direction}
+      data-state={breached ? 'breach' : met ? 'met' : 'ok'}
+    >
       <span className="gauge-row__flag" aria-hidden="true">
         {breached ? '⚠' : ''}
       </span>

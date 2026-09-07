@@ -51,8 +51,23 @@
   border-radius: 1px;
 }
 
+/* ⚠️ The bar shows what you have LOGGED (ticket 47), so it starts empty
+   and fills. The two directions share that geometry and differ only
+   here, in what a full bar means. */
 .gauge-row[data-state='breach'] .gauge-row__bar i {
   background: var(--bad);
+}
+
+/* A Floor reaching its minimum is LVTM-0028's "empty-and-complete win",
+   which is what `--good` is reserved for. Deliberately scoped to
+   `data-direction='floor'`: a Cap under budget is not a win, it is just
+   a day that is not over. */
+.gauge-row[data-direction='floor'][data-state='met'] .gauge-row__bar i {
+  background: var(--good);
+}
+
+.gauge-row[data-direction='floor'][data-state='met'] .gauge-row__num {
+  color: var(--good);
 }
 
 .gauge-row[data-state='breach'] .gauge-row__num {

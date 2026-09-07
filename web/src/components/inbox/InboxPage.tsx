@@ -70,7 +70,7 @@ export function InboxPage() {
                 <span className="n">{unclassifiedCount}</span>
               </h2>
               {unclassifiedCount === 0 ? (
-                <EmptyState kind="empty-and-complete" title="None held" body="The classifier hasn't failed on anything recently." />
+                <EmptyState kind="empty-and-complete" title="None held" body="Everything you sent was logged somewhere." />
               ) : (
                 <ul className="rows">
                   {unclassified?.map((row) => (

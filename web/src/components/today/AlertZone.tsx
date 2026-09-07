@@ -31,8 +31,14 @@ export function AlertZone() {
               ⚠
             </span>
             <Link to="/inbox" className="zone__txt">
-              <span className="num">{unclassifiedCount}</span> Unclassified — held after the
-              classifier failed
+              {/* ⚠️ Not "held after the classifier failed" any more. Since
+                  ticket 41 this queue also holds messages the classifier
+                  *understood* and found nothing to record in — a stated
+                  non-event, or a capture it wrongly returned empty for.
+                  Calling those a failure tells the user something untrue
+                  about their own message. */}
+              <span className="num">{unclassifiedCount}</span> Held — nothing was logged for
+              {unclassifiedCount === 1 ? ' this' : ' these'}
             </Link>
             <span className="zone__chev" aria-hidden="true">
               ›
