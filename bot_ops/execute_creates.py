@@ -54,11 +54,15 @@ def _schedule_line(op: CreateOperation) -> str:
 
 
 def build_create_confirmation(
-    conn: sqlite3.Connection, op: CreateOperation
+    conn: sqlite3.Connection, op: CreateOperation, proposed_date: date | None = None
 ) -> PendingConfirmation:
     """A read-only description of the commitment confirming `op` would
     create -- never writes anything. Names every permanent field in full;
-    see this module's docstring for why that is required, not cosmetic."""
+    see this module's docstring for why that is required, not cosmetic.
+
+    `proposed_date` (ticket 42) carries the date when the operation was
+    proposed, used when confirming to write against the proposed day
+    rather than the tap day."""
     area = _area_label(conn, op.area_id)
 
     if op.commitment_kind is CommitmentKind.HABIT:
@@ -92,7 +96,7 @@ def build_create_confirmation(
             "Open-ended, no measure — add a target date or a measure in the web app.",
         ]
 
-    return PendingConfirmation(op, "\n".join(lines))
+    return PendingConfirmation(op, "\n".join(lines), proposed_date=proposed_date)
 
 
 def confirm_create(conn: sqlite3.Connection, op: CreateOperation, today: date) -> Receipt:

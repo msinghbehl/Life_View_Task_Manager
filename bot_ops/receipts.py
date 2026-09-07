@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
 from bot_ops.operations import (
     ActionOperation,
@@ -69,7 +70,12 @@ class PendingConfirmation:
 
     Since ticket 34, also carries `FoodOperation` (a KNOWN food arriving
     by voice -- 33's rule is unchanged, D4) and `FoodLookupProposal` (an
-    UNKNOWN food, always gated regardless of voice/typed, D4)."""
+    UNKNOWN food, always gated regardless of voice/typed, D4).
+
+    Since ticket 42, carries `proposed_date` (the date when the operation
+    was proposed, defaulting to None) -- used when confirming to write
+    against the proposed day, not the tap day, so a voice note at 23:58
+    confirmed at 00:01 lands on the day it was actually captured (D2)."""
 
     operation: (
         ActionOperation
@@ -82,6 +88,7 @@ class PendingConfirmation:
         | FoodLookupProposal
     )
     prompt_text: str
+    proposed_date: date | None = None
 
 
 @dataclass

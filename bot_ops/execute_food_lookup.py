@@ -96,7 +96,7 @@ def _lookup_nutrition(
 
 
 def build_unknown_food_confirmation(
-    op: FoodOperation, call_model: ModelCaller | None, transcript: str = ""
+    op: FoodOperation, call_model: ModelCaller | None, transcript: str = "", proposed_date: date | None = None
 ) -> PendingConfirmation | Question:
     """D4: an unknown food is proposed, never written on the model's own
     say-so. Performs the ONE lookup call this proposal needs (D5) and
@@ -104,7 +104,11 @@ def build_unknown_food_confirmation(
     lookup -- never anything a ✅ tap has not first seen in full.
 
     Returns a **Question** when the lookup fails outright, so the capture
-    still gets an answer the user can act on instead of vanishing."""
+    still gets an answer the user can act on instead of vanishing.
+
+    `proposed_date` (ticket 42) carries the date when the operation was
+    proposed, used when confirming to write against the proposed day
+    rather than the tap day."""
     if call_model is None:
         raise ValueError("an unknown food capture needs a model caller to look it up")
     lookup = _lookup_nutrition(op.food_name, op.quantity, call_model)
@@ -135,7 +139,7 @@ def build_unknown_food_confirmation(
         f"{Unit.GRAMS.format(protein_amount)} g protein\n"
         "  Log it, and remember it for next time?"
     )
-    return PendingConfirmation(proposal, prompt)
+    return PendingConfirmation(proposal, prompt, proposed_date=proposed_date)
 
 
 def _resolve_lookup_amounts(proposal: FoodLookupProposal) -> tuple[int, int]:

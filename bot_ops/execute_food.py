@@ -66,6 +66,7 @@ def build_known_food_confirmation(
     calories_amount: int,
     protein_amount: int,
     transcript: str = "",
+    proposed_date: date | None = None,
 ) -> PendingConfirmation:
     """A known food arriving by VOICE still confirms (ticket 33's rule,
     unchanged by D4) -- this is that prompt.
@@ -76,7 +77,11 @@ def build_known_food_confirmation(
     confirmation showing only the parsed result cannot catch a
     transcription error, because the parse of a mis-heard sentence looks
     perfectly reasonable. "I ate eight eggs" mis-heard as "I ate eggs"
-    parses cleanly either way; only the raw words reveal it."""
+    parses cleanly either way; only the raw words reveal it.
+
+    `proposed_date` (ticket 42) carries the date when the operation was
+    proposed, used when confirming to write against the proposed day
+    rather than the tap day."""
     heard = transcript.strip() or op.food_name
     prompt = (
         f'🎤 "{heard}"\n\n'
@@ -84,7 +89,7 @@ def build_known_food_confirmation(
         f"{Unit.CALORIES.format(calories_amount)} cal, "
         f"{Unit.GRAMS.format(protein_amount)} g protein?"
     )
-    return PendingConfirmation(op, prompt)
+    return PendingConfirmation(op, prompt, proposed_date=proposed_date)
 
 
 def confirm_known_food(conn: sqlite3.Connection, op: FoodOperation, today: date) -> Receipt:
@@ -128,13 +133,13 @@ def execute_food_operation(
     food_row = lookup_by_name_or_alias(conn, op.food_name)
 
     if food_row is None:
-        return build_unknown_food_confirmation(op, call_model, transcript)
+        return build_unknown_food_confirmation(op, call_model, transcript, proposed_date=today)
 
     calories_amount, protein_amount = resolve_known_food(conn, food_row, op.quantity)
 
     if from_voice:
         return build_known_food_confirmation(
-            op, food_row, calories_amount, protein_amount, transcript
+            op, food_row, calories_amount, protein_amount, transcript, proposed_date=today
         )
 
     receipts = write_food_entries(

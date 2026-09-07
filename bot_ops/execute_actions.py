@@ -39,10 +39,14 @@ from core.items import Kind, Status, complete_task, delete_item, get_item_or_rai
 from core.promote import _LEGAL_PROMOTIONS, PromotedToKind
 
 
-def build_pending_confirmation(conn: sqlite3.Connection, op: ActionOperation) -> PendingConfirmation:
+def build_pending_confirmation(conn: sqlite3.Connection, op: ActionOperation, proposed_date: date | None = None) -> PendingConfirmation:
     """A read-only description of what confirming `op` would do -- never
     writes anything. `bot.py` renders `prompt_text` alongside the
-    inline-keyboard buttons that eventually call `confirm_action`/decline."""
+    inline-keyboard buttons that eventually call `confirm_action`/decline.
+
+    `proposed_date` (ticket 42) carries the date when the operation was
+    proposed, used when confirming to write against the proposed day
+    rather than the tap day."""
     ref = op.ref
     verb = op.verb.value
 
@@ -66,7 +70,7 @@ def build_pending_confirmation(conn: sqlite3.Connection, op: ActionOperation) ->
         prompt = f"Promote {label} to {op.argument}? Opens a form; nothing is created yet."
     elif op.verb is ActionVerb.EXTEND:
         prompt = f"Extend {label} to {op.argument}? Reason: {op.reason}"
-    return PendingConfirmation(op, prompt)
+    return PendingConfirmation(op, prompt, proposed_date=proposed_date)
 
 
 def confirm_action(conn: sqlite3.Connection, op: ActionOperation, today: date) -> Receipt:

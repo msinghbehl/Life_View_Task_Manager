@@ -14,6 +14,7 @@ for typed capture -- there is exactly one implementation of each write
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
 from bot_ops.operations import (
     CompletionOperation,
@@ -40,7 +41,7 @@ def _area_label(conn: sqlite3.Connection, area_id: int | None) -> str:
 
 
 def build_voice_entry_confirmation(
-    conn: sqlite3.Connection, op: EntryOperation, transcript: str
+    conn: sqlite3.Connection, op: EntryOperation, transcript: str, proposed_date: date | None = None
 ) -> PendingConfirmation | None:
     """Build a confirmation prompt for a voice Entry. Returns `None` if the
     operation has no resolved allowances -- in that case, the existing
@@ -49,7 +50,11 @@ def build_voice_entry_confirmation(
     confirmation").
 
     The prompt shows the transcript and the resolved allowances with Areas
-    (33 D2 & D3)."""
+    (33 D2 & D3).
+
+    `proposed_date` (ticket 42) carries the date when the operation was
+    proposed, used when confirming to write against the proposed day
+    rather than the tap day."""
     if not op.allowance_ids:
         return None
 
@@ -67,18 +72,22 @@ def build_voice_entry_confirmation(
         f"🎤 \"{transcript}\"\n\n"
         f"Log {amount_text} {op.unit} on {op.occurred_on} against {allowance_text}?"
     )
-    return PendingConfirmation(op, prompt)
+    return PendingConfirmation(op, prompt, proposed_date=proposed_date)
 
 
 def build_voice_completion_confirmation(
-    conn: sqlite3.Connection, op: CompletionOperation, transcript: str
+    conn: sqlite3.Connection, op: CompletionOperation, transcript: str, proposed_date: date | None = None
 ) -> PendingConfirmation | None:
     """Build a confirmation prompt for a voice Completion. Returns `None` if
     the operation has no resolved habit (habit_id is None) -- in that case,
     the existing `Question` is returned instead.
 
     The prompt shows the transcript and the resolved habit name and Area
-    (33 D2 & D3)."""
+    (33 D2 & D3).
+
+    `proposed_date` (ticket 42) carries the date when the operation was
+    proposed, used when confirming to write against the proposed day
+    rather than the tap day."""
     if op.habit_id is None:
         return None
 
@@ -90,11 +99,11 @@ def build_voice_completion_confirmation(
         f"🎤 \"{transcript}\"\n\n"
         f"Mark {habit['name']} ({area_label}) done on {op.completed_on}?"
     )
-    return PendingConfirmation(op, prompt)
+    return PendingConfirmation(op, prompt, proposed_date=proposed_date)
 
 
 def build_voice_reading_confirmation(
-    conn: sqlite3.Connection, op: ReadingOperation, transcript: str
+    conn: sqlite3.Connection, op: ReadingOperation, transcript: str, proposed_date: date | None = None
 ) -> PendingConfirmation | None:
     """Build a confirmation prompt for a voice Reading, or `None` when the
     target Goal is a guess rather than a fact.
@@ -110,7 +119,11 @@ def build_voice_reading_confirmation(
     Returning `None` hands the operation back to `_execute_reading`, which
     produces the question -- so the user always gets words, never silence.
 
-    The prompt shows the transcript and the goal name and Area (33 D2 & D3)."""
+    The prompt shows the transcript and the goal name and Area (33 D2 & D3).
+
+    `proposed_date` (ticket 42) carries the date when the operation was
+    proposed, used when confirming to write against the proposed day
+    rather than the tap day."""
     certain, _siblings = reading_target_is_certain(conn, op)
     if not certain:
         return None
@@ -124,17 +137,21 @@ def build_voice_reading_confirmation(
         f"Log {unit.format(op.amount)} {unit.value} for {goal['name']} "
         f"({area_label}) on {op.occurred_on}?"
     )
-    return PendingConfirmation(op, prompt)
+    return PendingConfirmation(op, prompt, proposed_date=proposed_date)
 
 
 def build_voice_item_confirmation(
-    conn: sqlite3.Connection, op: ItemOperation, transcript: str
+    conn: sqlite3.Connection, op: ItemOperation, transcript: str, proposed_date: date | None = None
 ) -> PendingConfirmation:
     """Build a confirmation prompt for a voice Item (a Task/Idea/Note).
     Always succeeds.
 
     The prompt shows the transcript and the resolved item text and Area
-    (33 D2 & D3)."""
+    (33 D2 & D3).
+
+    `proposed_date` (ticket 42) carries the date when the operation was
+    proposed, used when confirming to write against the proposed day
+    rather than the tap day."""
     area_label = _area_label(conn, op.area_id)
 
     prompt = (
@@ -144,4 +161,4 @@ def build_voice_item_confirmation(
     if op.due_date:
         prompt += f"\nDue: {op.due_date}"
 
-    return PendingConfirmation(op, prompt)
+    return PendingConfirmation(op, prompt, proposed_date=proposed_date)

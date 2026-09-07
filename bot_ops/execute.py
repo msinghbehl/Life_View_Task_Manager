@@ -121,12 +121,12 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
     three-Operation message must not discard the other two."""
     if isinstance(op, ItemOperation):
         if from_voice:
-            result.pending.append(build_voice_item_confirmation(conn, op, transcript or ""))
+            result.pending.append(build_voice_item_confirmation(conn, op, transcript or "", proposed_date=today))
         else:
             result.receipts.append(_execute_item(conn, op, today))
     elif isinstance(op, EntryOperation):
         if from_voice:
-            confirmation = build_voice_entry_confirmation(conn, op, transcript or "")
+            confirmation = build_voice_entry_confirmation(conn, op, transcript or "", proposed_date=today)
             if confirmation is None:
                 # Entry with no resolved allowances still asks the Question (33 D:
                 # "An EntryOperation with empty allowance_ids must still produce
@@ -138,7 +138,7 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
             _dispatch(result, _execute_entry(conn, op, today))
     elif isinstance(op, CompletionOperation):
         if from_voice:
-            confirmation = build_voice_completion_confirmation(conn, op, transcript or "")
+            confirmation = build_voice_completion_confirmation(conn, op, transcript or "", proposed_date=today)
             if confirmation is None:
                 # Completion with no resolved habit still asks the Question
                 _dispatch(result, _execute_completion(conn, op, today))
@@ -148,7 +148,7 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
             _dispatch(result, _execute_completion(conn, op, today))
     elif isinstance(op, ReadingOperation):
         if from_voice:
-            confirmation = build_voice_reading_confirmation(conn, op, transcript or "")
+            confirmation = build_voice_reading_confirmation(conn, op, transcript or "", proposed_date=today)
             if confirmation is None:
                 # Reading with ambiguous Goal target still asks the Question
                 # (ticket 36: same guard as _execute_reading)
@@ -176,9 +176,9 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
     elif isinstance(op, CreateOperation):
         # ⚠️ Never executed inline -- a creation is always proposed and
         # never written on the model's say-so (LVTM-0029 rule 1).
-        result.pending.append(build_create_confirmation(conn, op))
+        result.pending.append(build_create_confirmation(conn, op, proposed_date=today))
     elif isinstance(op, ActionOperation):
-        result.pending.append(build_pending_confirmation(conn, op))
+        result.pending.append(build_pending_confirmation(conn, op, proposed_date=today))
     else:  # pragma: no cover - defensive, the Union above is exhaustive
         raise TypeError(f"unknown operation type {type(op).__name__}")
 

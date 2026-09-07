@@ -111,18 +111,26 @@ def remaining_gauge(
     assert scope is not None
 
     absorbed = absorbed_entity_ids(conn, scope)
-    rows = [
+    all_rows = [
         r
         for r in _live_rows_in_scope(conn, "allowance", scope)
         if r["id"] not in absorbed.allowance_ids
         and (r["archived_from"] is None or r["archived_from"] > today.isoformat())
+    ]
+
+    # Track which Allowances haven't started (for message in empty state)
+    not_started = []
+    rows = []
+    for r in all_rows:
         # ⚠️ Symmetric with `archived_from` above: an Allowance whose first
         # bound Version starts in the future is not due yet, exactly as an
         # archived one is no longer due. Without this, `remaining` raises
         # out of `resolve_as_of` and 500s the whole widget -- see
         # `core.allowances.has_started_by`.
-        and has_started_by(conn, r["id"], today)
-    ]
+        if has_started_by(conn, r["id"], today):
+            rows.append(r)
+        else:
+            not_started.append(r)
 
     items = []
     for row in rows:
@@ -153,6 +161,32 @@ def remaining_gauge(
 
     if items:
         return list_envelope(items, None)
+
+    # If we have live Allowances that just haven't started yet, say when they begin
+    if not_started:
+        from core.allowances import bound_versions_for
+        # Get the earliest start date from not-started Allowances
+        earliest_start = None
+        for allowance in not_started:
+            first_version = bound_versions_for(conn, allowance["id"])[0]
+            start_date = date.fromisoformat(first_version["effective_from"])
+            if earliest_start is None or start_date < earliest_start:
+                earliest_start = start_date
+
+        if earliest_start is not None:
+            count = len(not_started)
+            # Use %a %-d %b format from ticket 40 (e.g. "Mon 7 Sep")
+            # %-d is platform-dependent (not portable), so we'll format it differently
+            start_text = earliest_start.strftime("%a %d %b").replace(" 0", " ")  # Remove leading zero
+            # ⚠️ Both halves agree on number, and the verb is attached to
+            # the noun, not floated after "start". Written the other way
+            # this rendered "1 Allowance start sMon 7 Sep."
+            subject = "1 Allowance starts" if count == 1 else f"{count} Allowances start"
+            message = f"{subject} {start_text}."
+            return list_envelope(
+                [], empty_state(EmptyReason.EMPTY_AND_CORRECT, message)
+            )
+
     # Allowances are configuration, not a queue -- a fresh Area with none
     # yet is neutral, never framed as a "win".
     return list_envelope(

@@ -31,6 +31,30 @@ from zoneinfo import ZoneInfo
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
 
+def today_pacific(now: datetime | None = None) -> date:
+    """Today's date in Pacific timezone (America/Los_Angeles), fixed and
+    recorded per LVTM-0008. The one legitimate wall-clock call site for
+    the bot, read once and in the right zone.
+
+    Used in `bot.py` to derive the day for all message handling, replacing
+    naive `date.today()`, which reads the *machine's* timezone. That
+    agrees with Pacific only by accident of where this host happens to be
+    configured: on a UTC host every capture between 5pm and midnight
+    Pacific would be dated to tomorrow, breaking streaks and marking
+    heatmap days that have not begun.
+
+    `now` exists so the conversion can be tested against a fixed instant
+    rather than against the clock -- a test that reads the real time can
+    only ever confirm the host's own timezone, which is the very thing
+    this function must not depend on. Pass an aware datetime; a naive one
+    is assumed UTC rather than silently taking the host's zone."""
+    if now is None:
+        now = datetime.now(UTC)
+    elif now.tzinfo is None:
+        now = now.replace(tzinfo=UTC)
+    return now.astimezone(PACIFIC).date()
+
+
 def local_midnight(d: date) -> datetime:
     """The Pacific-timezone instant of local midnight (00:00) at the
     start of calendar day `d`.

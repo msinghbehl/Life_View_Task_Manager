@@ -34,21 +34,13 @@ from bot_ops.execute import confirm_operation
 from bot_ops.execute_decline import decline_operation
 from bot_ops.humanize_refusal import humanize_refusal
 from bot_ops.offset import get_last_offset, set_last_offset
-from bot_ops.operations import (
-    ActionOperation,
-    CompletionOperation,
-    CreateOperation,
-    EntryOperation,
-    FoodLookupProposal,
-    FoodOperation,
-    ItemOperation,
-    ReadingOperation,
-)
+from bot_ops.receipts import PendingConfirmation
 from bot_ops.transcribe import TranscriptionError, transcribe
 from bot_ops.unclassified_ops import retry_unclassified
 from core.allowance_log import remaining
 from core.db import connect, run_migrations
 from core.motivation import add_clip, add_quote
+from core.periods import today_pacific
 from core.units import Unit
 from notifier_ops.messages import Keyboard, as_transport_payload
 from notifier_ops.nightly import run_nightly_checks
@@ -89,26 +81,15 @@ TELEGRAM_TOKEN_ENV_VAR = "TELEGRAM_BOT_TOKEN"
 KNOWN_COMMANDS = frozenset({"/start", "/help", "/remaining", "/quote", "/retry"})
 
 # In-memory only (single-user, single-process, low volume) -- a pending
-# operation awaiting a ✅ Run / ❌ Cancel tap. May be an `ActionOperation`
-# (04 D10), a `CreateOperation` (LVTM-0029), or since ticket 33 a voice-
-# originated `EntryOperation`, `CompletionOperation`, `ReadingOperation`, or
-# `ItemOperation`. Since ticket 34, also a `FoodOperation` (a known food
-# arriving by voice) or a `FoodLookupProposal` (an unknown food, any
-# origin -- D4). Lost on restart, which only means an unconfirmed operation
-# must be re-sent; nothing is ever written from this dict, so losing it loses
-# no data -- and for a creation or voice write that is the whole point: an
-# unconfirmed operation simply never comes into existence.
-_PENDING: dict[
-    str,
-    ActionOperation
-    | CreateOperation
-    | EntryOperation
-    | CompletionOperation
-    | ReadingOperation
-    | ItemOperation
-    | FoodOperation
-    | FoodLookupProposal,
-] = {}
+# confirmation awaiting a ✅ Run / ❌ Cancel tap. Each entry is a
+# PendingConfirmation that carries both the operation and the proposed_date
+# (ticket 42: the date when the operation was proposed, used when confirming
+# to write against the proposed day rather than the tap day). Lost on restart,
+# which only means an unconfirmed operation must be re-sent; nothing is ever
+# written from this dict, so losing it loses no data -- and for a creation or
+# voice write that is the whole point: an unconfirmed operation simply never
+# comes into existence.
+_PENDING: dict[str, PendingConfirmation] = {}
 
 
 def _get_db_path() -> str:
@@ -124,7 +105,7 @@ def _reply_execution_result(telegram: TelegramClient, chat_id: int, result: Any)
         telegram.send_message(chat_id, question.text)
     for pending in result.pending:
         key = uuid.uuid4().hex[:12]
-        _PENDING[key] = pending.operation
+        _PENDING[key] = pending
         telegram.send_message(chat_id, pending.prompt_text, reply_markup=confirmation_keyboard(key))
 
     # D1: a classified message must always answer. A zero-operation
@@ -274,7 +255,7 @@ def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any]
     global _LAST_CHAT_ID
     chat_id = message["chat"]["id"]
     _LAST_CHAT_ID = chat_id
-    today = date.today()  # noqa: DTZ011 -- this file is the one legitimate wall-clock call site for the bot
+    today = today_pacific()  # the one legitimate wall-clock call site for the bot, read once in the right zone
 
     # ⚠️ Voice is CAPTURE, not media. Ticket 04 settled this -- "voice
     # needs no new design ... `transcribe.py` feeds the same capture path,
@@ -334,21 +315,26 @@ def _handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[s
     chat_id = callback["message"]["chat"]["id"]
     _LAST_CHAT_ID = chat_id
     action, _, key = data.partition(":")
-    operation = _PENDING.pop(key, None)
-    if operation is None:
+    pending = _PENDING.pop(key, None)
+    if pending is None:
         telegram.answer_callback_query(callback["id"], "This confirmation has expired.")
         return
 
     if action == "confirm":
         try:
-            receipt = confirm_operation(conn, operation, today)
+            # Use the proposed_date from the pending confirmation if available,
+            # otherwise fall back to the tap date (today). This ensures voice
+            # notes captured late and confirmed after midnight are written to
+            # the day they were captured (ticket 42 D2).
+            confirm_date = pending.proposed_date if pending.proposed_date is not None else today
+            receipt = confirm_operation(conn, pending.operation, confirm_date)
             telegram.send_message(chat_id, receipt.text)
         except ValueError as exc:
             humanized = humanize_refusal(conn, str(exc))
             telegram.send_message(chat_id, f"⚠️ {humanized}")
         telegram.answer_callback_query(callback["id"], "Done.")
     else:
-        telegram.send_message(chat_id, decline_operation(operation))
+        telegram.send_message(chat_id, decline_operation(pending.operation))
         telegram.answer_callback_query(callback["id"], "Cancelled.")
 
 
@@ -360,7 +346,7 @@ def _dispatch_update(conn: Any, telegram: TelegramClient, update: dict[str, Any]
     if "message" in update:
         _handle_message(conn, telegram, update["message"], model)
     elif "callback_query" in update:
-        _handle_callback_query(conn, telegram, update["callback_query"], date.today())  # noqa: DTZ011
+        _handle_callback_query(conn, telegram, update["callback_query"], today_pacific())
 
 
 def run_forever() -> None:  # pragma: no cover -- real network loop, see module docstring
