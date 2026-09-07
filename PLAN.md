@@ -27,8 +27,32 @@ loop. This is the active task; nothing else is in flight.
 | 43 | One meal produces four receipts | ✅ **shipped** (`92fed20`, with 41) |
 | 44 | Not-yet-started Allowance reports as absent | ✅ **shipped** (`a04f7ec`, with 42) |
 
-**All ten tickets are shipped.** The loop below is kept because it worked
-and is the shape to reuse for the next batch.
+**All ten tickets are shipped**, and a second full simulation was run
+against the fixed code to verify them (2026-09-07). Result: **50 messages,
+0 crashes, 0 unclassified**, every one answered.
+
+That verification run earned its keep — it found three defects the unit
+tests could not:
+
+1. **The original 100%-classification bug in a new shape.** Ticket 41's
+   own prompt change invited the model to explain itself, so replies
+   became good JSON followed by a stray fence and a paragraph.
+   `json.loads` failed exactly as it had on a leading fence and three of
+   fifty messages became `Unclassified`. `_strip_json_fence` now extracts
+   the first balanced JSON object (string-aware), so prose *around* the
+   answer no longer costs the answer.
+2. **The empty-operations escape hatch dropping real captures.** The same
+   phrase classified two ways across days. `_handle_message` now holds the
+   raw text anyway, so it is recoverable via `/retry`.
+3. **A prompt that over-encouraged the empty answer**, turning ambiguous
+   captures into "nothing to log". "Nothing happened" and "something
+   happened but the target is unclear" are now separated explicitly.
+
+Two residual findings are filed as **45** (a named weekday resolves a day
+late) and **46** (classifier nondeterminism, now mitigated). Both are
+classifier-reliability issues; neither corrupts data.
+
+The loop below is kept because it worked and is the shape to reuse.
 
 Tickets touching the same strings are worth speccing **together** -- 38
 and 40 both rewrote the same receipt builders, and two agents editing
