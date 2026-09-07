@@ -7,6 +7,8 @@ import { useQueueCount } from '../../hooks/useWidgets';
 import { EmptyState } from '../ui/EmptyState';
 import { unclassifiedApi } from '../../lib/gapApi';
 import { Button } from '../ui/Button';
+import { KeepSheet } from './KeepSheet';
+import { useState } from 'react';
 
 /**
  * `/inbox` — deliberately outside the view grammar and the three-slot
@@ -37,9 +39,21 @@ export function InboxPage() {
   const { data: unclassified } = useUnclassified();
   const { data: unsorted } = useQueueCount({ all_areas: true });
 
-  const retry = useMutation({
-    mutationFn: (id: number) => unclassifiedApi.retry(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['gap', 'unclassified'] }),
+  const [keeping, setKeeping] = useState<{ id: number; rawText: string } | null>(null);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['gap', 'unclassified'] });
+
+  const keep = useMutation({
+    mutationFn: (v: { id: number; kind: string; body: string; area_id: number | null }) =>
+      unclassifiedApi.keep(v.id, { kind: v.kind, body: v.body, area_id: v.area_id }),
+    onSuccess: () => {
+      setKeeping(null);
+      refresh();
+    },
+  });
+
+  const dismiss = useMutation({
+    mutationFn: (id: number) => unclassifiedApi.dismiss(id),
+    onSuccess: refresh,
   });
 
   const unclassifiedCount = unclassified?.length ?? 0;
@@ -76,8 +90,25 @@ export function InboxPage() {
                   {unclassified?.map((row) => (
                     <li key={row.id}>
                       <span className="row-name">{row.raw_text}</span>
-                      <Button variant="secondary" className="btn--inline" onClick={() => retry.mutate(row.id)}>
-                        Retry
+                      {/* ⚠️ Retry is deliberately absent: it 501s on the
+                          API process, because re-classifying needs an
+                          OpenRouter call only bot.py makes. Offering a
+                          button that cannot work was worse than not
+                          offering it -- send `/retry <id>` in Telegram
+                          for that. Keep and Dismiss need no model. */}
+                      <Button
+                        variant="secondary"
+                        className="btn--inline"
+                        onClick={() => setKeeping({ id: row.id, rawText: row.raw_text })}
+                      >
+                        Keep
+                      </Button>
+                      <Button
+                        variant="quiet"
+                        className="btn--inline"
+                        onClick={() => dismiss.mutate(row.id)}
+                      >
+                        Dismiss
                       </Button>
                     </li>
                   ))}
@@ -102,6 +133,13 @@ export function InboxPage() {
           </>
         )}
       </div>
+      {keeping && (
+        <KeepSheet
+          rawText={keeping.rawText}
+          onCancel={() => setKeeping(null)}
+          onKeep={(payload) => keep.mutate({ id: keeping.id, ...payload })}
+        />
+      )}
     </main>
   );
 }

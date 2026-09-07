@@ -45,9 +45,12 @@ from __future__ import annotations
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from api_routes.deps import get_conn
-from core.unclassified import get_unclassified_or_raise, list_live_unclassified
+from core.areas import get_unsorted_area
+from core.items import Kind, create_item
+from core.unclassified import get_unclassified_or_raise, list_live_unclassified, mark_resolved
 
 router = APIRouter(prefix="/unclassified", tags=["unclassified"])
 
@@ -81,3 +84,82 @@ def retry_unclassified_route(
             "makes today; see this module's docstring for the full reasoning"
         ),
     )
+
+
+class KeepBody(BaseModel):
+    """What to file a held message as. `body` is editable because the
+    point of manual triage is that the words as sent were not quite
+    right; `area_id` may be `None`, which files it to `Unsorted` exactly
+    as an abstaining classifier would."""
+
+    kind: str = "Note"
+    body: str
+    area_id: int | None = None
+
+
+@router.post("/{unclassified_id}/keep")
+def keep_unclassified_route(
+    unclassified_id: int, payload: KeepBody, conn: sqlite3.Connection = Depends(get_conn)
+) -> dict[str, object]:
+    """File a held message as an Item and resolve it.
+
+    ⚠️ Unlike `/retry`, this needs **no model call** -- the user has
+    already decided what the thing is, which is the whole point of manual
+    triage. That is why it can live on the API process at all while retry
+    cannot (LVTM-0009: the bot records events, the web UI configures; a
+    person sorting their own inbox is configuring).
+
+    ⚠️ The original `raw_text` is left untouched. `body` creates the Item
+    with corrected wording, but the held row keeps a faithful record of
+    what was actually sent -- editing it would rewrite history to make the
+    past look like it parsed.
+    """
+    get_or_404(conn, unclassified_id)
+    body = payload.body.strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="body must not be empty")
+    try:
+        kind = Kind(payload.kind)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"unknown kind {payload.kind!r} -- one of {[k.value for k in Kind]}",
+        ) from exc
+
+    # ⚠️ `create_item` refuses `area_id=None` outright -- every Item needs
+    # exactly one Area. An unplaced capture falls back to `Unsorted`
+    # (LVTM-0003), resolved here exactly as `bot_ops.execute_writes` does
+    # for a classifier that abstained, rather than by making the caller
+    # know Unsorted's id.
+    area_id = payload.area_id if payload.area_id is not None else get_unsorted_area(conn)["id"]
+    try:
+        item_id = create_item(conn, kind, body, area_id, allow_unsorted=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    mark_resolved(conn, unclassified_id, via="sorted_manually")
+    return {"ok": True, "item_id": item_id}
+
+
+@router.post("/{unclassified_id}/dismiss")
+def dismiss_unclassified_route(
+    unclassified_id: int, conn: sqlite3.Connection = Depends(get_conn)
+) -> dict[str, object]:
+    """Resolve a held message **without writing anything**.
+
+    The right answer for a genuine non-event ("skipped the gym today") or
+    a stray message ("Okay."). Nothing is deleted: the row keeps its
+    `raw_text` and gains `resolved_via = 'sorted_manually'`, so the record
+    of what was sent survives (LVTM-0002 -- nothing is ever hard-deleted
+    here either).
+    """
+    get_or_404(conn, unclassified_id)
+    mark_resolved(conn, unclassified_id, via="sorted_manually")
+    return {"ok": True}
+
+
+def get_or_404(conn: sqlite3.Connection, unclassified_id: int) -> None:
+    try:
+        get_unclassified_or_raise(conn, unclassified_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
