@@ -428,7 +428,15 @@ class TestWeekPeriodAllowance:
             conn, _area_id(conn), "Weekly spend", Direction.CAP, AllowancePeriod.WEEK,
             Unit.USD, 5000, start,
         )
-        create_entry(conn, 3000, Unit.USD, start + timedelta(days=2), [allowance_id], today=start)
+        # `today` is the day the Entry is logged, so it cannot precede
+        # `occurred_on` -- this used to pass `today=start` for an Entry two
+        # days later, which `create_entry` now refuses as a future date
+        # (matching `log_completion`/`add_reading`). The subject of the test
+        # is the weekly fold, which is unaffected.
+        create_entry(
+            conn, 3000, Unit.USD, start + timedelta(days=2), [allowance_id],
+            today=start + timedelta(days=2),
+        )
         assert remaining(conn, allowance_id, start + timedelta(days=3)) == 2000
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=8))
         assert raw == [RawOutcome.MET]

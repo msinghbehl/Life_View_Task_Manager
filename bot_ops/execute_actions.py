@@ -100,6 +100,7 @@ def _confirm_done_item(conn: sqlite3.Connection, op: ActionOperation, today: dat
 
 
 def _confirm_done_habit(conn: sqlite3.Connection, op: ActionOperation, today: date) -> Receipt:
+    from bot_ops.execute_writes import completion_receipt_text
     from core.habit_log import current_streak, log_completion
 
     # `log_completion` itself calls `core.repair_hooks.on_backfill` --
@@ -107,7 +108,15 @@ def _confirm_done_habit(conn: sqlite3.Connection, op: ActionOperation, today: da
     completion_id = log_completion(conn, op.ref.id, today, today)
     habit = get_habit_or_raise(conn, op.ref.id)
     streak = current_streak(conn, op.ref.id, today)
-    return Receipt(f"✅ {habit['name']} done — streak {streak}", "habit_completion", completion_id)
+    # ⚠️ One builder, not a second copy of the wording. This path pins both
+    # dates to `today` so it can never backfill -- but ticket 40's date
+    # suffix lived only in `execute_writes` and would have been silently
+    # missing here the moment that changed.
+    return Receipt(
+        completion_receipt_text(habit["name"], today, today, streak),
+        "habit_completion",
+        completion_id,
+    )
 
 
 def _confirm_void_entry(conn: sqlite3.Connection, op: ActionOperation, today: date) -> Receipt:

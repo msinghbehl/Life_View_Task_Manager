@@ -14,6 +14,8 @@ and updates/in-progress/40-ux-a-backfill-receipt-never-names-the-day-it-wrote.md
 from __future__ import annotations
 
 import re
+
+import pytest
 import sqlite3
 from datetime import date, timedelta
 
@@ -251,3 +253,76 @@ class TestExistingBehaviorPreserved:
         assert "backfilled" not in receipt_text.lower()
         # Should be terse: just "✅ Entry #X ..."
         assert "✅" in receipt_text
+
+
+class TestFoundInReview:
+    """Three defects adversarial review found in the first pass."""
+
+    def test_a_future_dated_entry_is_refused_not_labelled_backfilled(
+        self, conn: sqlite3.Connection
+    ):
+        """⚠️ `log_completion` and `add_reading` have always refused a
+        future date; `create_entry` did not, and nothing upstream did
+        either -- the classifier only checks the string parses as a date.
+
+        Printing the date on the receipt (40) is what exposed it: a
+        future Entry came back labelled "(backfilled)", the opposite of
+        what happened. The label was only the symptom. `Remaining`,
+        Breach and the XP fold all read the Entry log by `occurred_on`,
+        so a mis-resolved "next Tuesday" spends a week nobody has lived
+        and can book a Breach for it."""
+        from core.entries import create_entry
+        from core.units import Unit
+
+        today = date(2026, 9, 6)
+        allowance_id = _allowance(conn, "Dining", start=date(2026, 9, 1))
+        with pytest.raises(ValueError, match="future date"):
+            create_entry(
+                conn, 1200, Unit.USD, today + timedelta(days=10),
+                [allowance_id], today=today,
+            )
+        assert conn.execute("SELECT COUNT(*) c FROM entry").fetchone()["c"] == 0
+
+    def test_humanize_refusal_survives_a_lookup_that_raises(
+        self, conn: sqlite3.Connection
+    ):
+        """Cosmetics must never cost the user their message. This runs on
+        the way to *delivering* a refusal, so a raise here is swallowed by
+        `bot.py`'s poller and the person gets silence -- strictly worse
+        than the leaked id it exists to hide. An id too large for SQLite
+        raises OverflowError, which is not a `sqlite3.Error`."""
+        huge = "9" * 400
+        text = f"habit {huge} is soft-deleted"
+        assert humanize_refusal(conn, text) == text
+
+    def test_a_short_name_matching_everything_asks_for_more_not_a_wall(
+        self, conn: sqlite3.Connection
+    ):
+        """Loose containment means "a" matches almost every Habit. Naming
+        twenty of them is less usable than naming none."""
+        for i in range(8):
+            create_habit(
+                conn, _area_id(conn), f"Habit alpha {i}", ScheduleKind.WEEKDAY_SET,
+                date(2026, 9, 1), weekdays=frozenset(range(7)),
+            )
+        result = execute_operations(
+            conn,
+            [CompletionOperation(habit_id=None, habit_name="a", completed_on="2026-09-06")],
+            date(2026, 9, 6),
+        )
+        text = result.questions[0].text
+        assert "matches 8 habits" in text
+        assert "Habit alpha 0" not in text
+
+    def test_the_done_button_shares_the_completion_receipt_builder(self):
+        """`bot_ops.execute_actions` built its own copy of the completion
+        receipt, so ticket 40's date suffix was missing there. That path
+        pins both dates to today and so cannot backfill *today* -- but a
+        second copy of the wording is how it would silently regress."""
+        import inspect
+
+        from bot_ops import execute_actions
+
+        source = inspect.getsource(execute_actions)
+        assert "completion_receipt_text" in source
+        assert "done — streak" not in source

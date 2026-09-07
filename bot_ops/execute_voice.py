@@ -21,7 +21,7 @@ from bot_ops.operations import (
     ItemOperation,
     ReadingOperation,
 )
-from bot_ops.execute_writes import reading_target_is_certain
+from bot_ops.reading_guard import reading_target_is_certain
 from bot_ops.receipts import PendingConfirmation
 from core.allowances import get_allowance_or_raise
 from core.areas import get_area, get_unsorted_area

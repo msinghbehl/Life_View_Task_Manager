@@ -33,32 +33,44 @@ def humanize_refusal(conn: sqlite3.Connection, text: str) -> str:
     """
     def replace_id(match: re.Match[str]) -> str:
         entity_type = match.group(1).lower()
-        entity_id = int(match.group(2))
+        column = "body" if entity_type == "item" else "name"
+        try:
+            row = conn.execute(
+                f"SELECT {column} AS label FROM {_TABLES[entity_type]} WHERE id = ?",  # noqa: S608
+                (int(match.group(2)),),
+            ).fetchone()
+        except (sqlite3.Error, OverflowError, ValueError):
+            # ⚠️ Cosmetics must never cost the user their message. This
+            # function runs on the way to *delivering a refusal*, so a raise
+            # here is swallowed by `bot.py`'s poller and the person is left
+            # with silence -- strictly worse than the leaked id this exists
+            # to hide. An id too large for SQLite raises OverflowError, which
+            # is not a `sqlite3.Error`, so it must be named explicitly.
+            return match.group(0)
+        if row is None:
+            return match.group(0)
+        # ⚠️ Returned from a function, never as a string template, so a name
+        # containing a backslash or `\1` is inserted literally rather than
+        # being read as a backreference by `re.sub`.
+        return f'"{str(row["label"])[:40]}"'
 
-        if entity_type == "habit":
-            row = conn.execute("SELECT name FROM habit WHERE id = ?", (entity_id,)).fetchone()
-            if row:
-                return f'"{row["name"]}"'
-        elif entity_type == "allowance":
-            row = conn.execute("SELECT name FROM allowance WHERE id = ?", (entity_id,)).fetchone()
-            if row:
-                return f'"{row["name"]}"'
-        elif entity_type == "goal":
-            row = conn.execute("SELECT name FROM goal WHERE id = ?", (entity_id,)).fetchone()
-            if row:
-                return f'"{row["name"]}"'
-        elif entity_type == "item":
-            row = conn.execute("SELECT body FROM item WHERE id = ?", (entity_id,)).fetchone()
-            if row:
-                body = row["body"][:40]
-                return f'"{body}"'
-
-        # Row does not exist — leave the text unchanged
-        return match.group(0)
-
+    # ⚠️ The pattern deliberately requires the id to be followed by a
+    # non-word boundary and does not know *where* in the sentence it sits,
+    # so it would also rewrite "item 5" appearing inside quoted user text.
+    # No refusal in `core/` embeds a user-supplied body or note today --
+    # they carry bare ids only -- but that is an assumption about other
+    # functions, which CLAUDE.md rightly calls a tripwire rather than a
+    # guarantee. Before adding a refusal that interpolates user content,
+    # scope this match or exempt that message.
     return re.sub(
         r"\b(habit|allowance|goal|item)\s+(\d+)\b",
         replace_id,
         text,
         flags=re.IGNORECASE,
     )
+
+
+# The four base tables, mapped from the keyword the pattern matches. A
+# table name is interpolated into SQL below, so it comes from this dict and
+# never from message text; the id is always a bound parameter.
+_TABLES = {"habit": "habit", "allowance": "allowance", "goal": "goal", "item": "item"}

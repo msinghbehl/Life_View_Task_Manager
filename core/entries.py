@@ -104,6 +104,22 @@ def create_entry(
             f"an Entry amount must not be negative (got {amount}) -- void or "
             "correct the original Entry instead of logging its opposite"
         )
+    if occurred_on > today:
+        # ⚠️ `core.habit_log.log_completion` and `core.goal_readings.add_reading`
+        # have always refused a future date; this function did not, and the
+        # asymmetry was invisible until ticket 40 started printing the date on
+        # the receipt -- a future Entry came back labelled "(backfilled)",
+        # which is the opposite of what happened.
+        #
+        # The label was the symptom. The defect is that an Entry consumed a
+        # period that has not occurred: `Remaining`, Breach and the XP fold
+        # all read the Entry log by `occurred_on`, so a date the classifier
+        # mis-resolved ("next Tuesday") silently spends a future week's
+        # budget and can book a Breach for a period nobody has lived.
+        #
+        # Guarded here rather than at the receipt, because the bot, the API
+        # and `scripts/` all write through this one function.
+        raise ValueError("cannot log an Entry for a future date")
     if not allowance_ids:
         raise ValueError(
             "an Entry must name at least one Allowance -- there is no "
