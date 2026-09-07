@@ -30,7 +30,6 @@ needs "today" takes it as an explicit `today`/`as_of_date` parameter.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
 from datetime import date, timedelta
 
 from core.habits import (
@@ -43,12 +42,13 @@ from core.habits import (
 from core.habit_streak import (
     live_completion_dates as _live_completion_dates,
     live_pauses as _live_pauses,
+    outcome_for_period as _outcome_for_period,
     settled_open_period_outcome,
 )
 from core.period_outcomes import RawOutcome, fold_period_outcomes
-from core.periods import Period, anchored_week_period, weekday_period
+from core.periods import anchored_week_period, weekday_period
 from core.repair_hooks import on_backfill, on_correction, on_pause_change
-from core.versions import any_pause_covers, resolve_as_of
+from core.versions import resolve_as_of
 
 # ---------------------------------------------------------------------------
 # Completions
@@ -191,17 +191,6 @@ def void_pause(conn: sqlite3.Connection, habit_id: int, pause_id: int, today: da
 # ---------------------------------------------------------------------------
 
 
-
-
-def _outcome_for_period(
-    was_met: bool, period: Period, pauses: Sequence[tuple[date, date | None]]
-) -> RawOutcome:
-    """LVTM-0024's rule in one place: met wins over paused, always."""
-    if was_met:
-        return RawOutcome.MET
-    if any_pause_covers(period, pauses):
-        return RawOutcome.PAUSED
-    return RawOutcome.FAILED
 
 
 def period_outcomes_for(

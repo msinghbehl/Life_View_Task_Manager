@@ -192,3 +192,38 @@ don't assume it (see Tests 6 and 7).
 - Shield milestones. A shield is earned on reaching 10/25/50/…; whether
   an open period may *earn* one is deliberately left alone — the streak
   it displays may include today, but nothing is granted for it.
+
+---
+
+# Corrections found in review
+
+**D5's caller list was incomplete.** It named three readers; there are
+six. The three it missed, and what review established about each:
+
+- `notifier_ops/last_call.py` — calls `current_streak` only for Habits
+  that are *not* settled today (weekday-set with no completion; n_per_week
+  below target on the week's last day). Structurally a no-op here, checked
+  rather than assumed.
+- `notifier_ops/derived_history.py` — `best_ever_line` does pick up the
+  new behaviour, and both its numbers move together. That is the ripple
+  the ticket asked for ("the receipt, the streak panel and the Check-in
+  must all move together"), but D5 failed to name it.
+- `scripts/habits.py` — the admin CLI, consistent, benign.
+
+**A defect the shipped tests did not catch.** `settled_open_period_outcome`
+carried its own copy of LVTM-0024's verdict rule with the order inverted —
+pause tested before completion — so a Habit paused today and completed
+anyway reported `PAUSED`, dropping the completion. That is ticket 37's own
+off-by-one, reintroduced in the fix for it. The rule now has exactly one
+implementation (`core.habit_streak.outcome_for_period`), imported by
+`core.habit_log`, with a test asserting the two are the same object.
+
+**Two shipped tests are weaker than the spec asked.** Test 5 (Allowances
+unchanged) cannot fail from any bug in this commit — it guards a future
+edit to untouched code, which is a narrow but honest purpose. Test 6 does
+not call `core.heatmap.mark_for_day` as specified; it checks
+`period_outcomes_for`'s length instead, which correlates but is not the
+same assertion. Left as-is: `core/heatmap.py` and `core/economy_fold.py`
+never import `current_streak` or `core.habit_streak` at all, which is the
+stronger structural guarantee, and D5's real content is now covered by
+the deduplication test above.

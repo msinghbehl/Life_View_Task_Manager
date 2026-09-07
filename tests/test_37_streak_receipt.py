@@ -200,3 +200,53 @@ class TestStreakReceiptFix:
 
         # And the live function should report 2
         assert best_streak(conn, habit_id, start + timedelta(days=1)) == 2
+
+
+class TestOpenPeriodHonoursTheSharedRule:
+    """Found by adversarial review: the open-period path had its own copy
+    of LVTM-0024's verdict rule, with the order inverted."""
+
+    def test_a_habit_paused_today_but_done_anyway_still_counts(
+        self, conn: sqlite3.Connection
+    ):
+        """⚠️ LVTM-0024: **met wins over paused, always.**
+
+        `core.habit_log`'s closed-period path has always honoured this.
+        The open-period path tested the pause *first* and returned
+        `PAUSED`, discarding a completion that had actually happened --
+        reproducing ticket 37's own off-by-one for anyone who logs a Habit
+        on a day they had paused it. Nothing prevents that: `log_completion`
+        does not consult pauses.
+
+        The control assertion matters as much as the subject: the same
+        situation one day later, once the period has closed, must give the
+        same answer. If the two paths disagree, one of them is wrong."""
+        from core.habit_log import add_pause
+
+        start = date(2026, 8, 3)  # Monday
+        habit_id = create_habit(
+            conn, _area_id(conn), "Stretch", ScheduleKind.WEEKDAY_SET,
+            start, weekdays=frozenset(range(7)),
+        )
+        add_pause(conn, habit_id, start, start, start)
+        log_completion(conn, habit_id, start, start)
+
+        # Closed-period control: asked the next day, the pause loses to the
+        # completion and the period reads MET.
+        assert period_outcomes_for(conn, habit_id, start + timedelta(days=1))[0].value == "met"
+
+        # The open period, asked on the day itself, must agree.
+        assert current_streak(conn, habit_id, start) == 1, (
+            "a paused-but-completed day must count, exactly as it does once closed"
+        )
+
+    def test_the_verdict_rule_has_exactly_one_implementation(self):
+        """The inversion above was possible only because the three-line
+        rule existed twice. `core.habit_log` must import it, not restate
+        it -- a second copy is what this test exists to prevent."""
+        import inspect
+
+        from core import habit_log, habit_streak
+
+        assert habit_log._outcome_for_period is habit_streak.outcome_for_period
+        assert "def outcome_for_period" not in inspect.getsource(habit_log)

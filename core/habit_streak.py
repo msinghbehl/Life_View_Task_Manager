@@ -1,10 +1,14 @@
 """Streak computation including settled-open-period logic (ticket 37).
 
-Separate module to keep `core.habit_log` under the 300-line convention.
+Holds LVTM-0024's met-wins-over-paused rule (the single copy, imported
+by `core.habit_log`) and the settled-open-period logic ticket 37 needs,
+keeping both out of `core.habit_log`, which is already over the 300-line
+convention.
 """
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import date
 
 from core.habits import (
@@ -14,7 +18,7 @@ from core.habits import (
     schedule_versions_for,
 )
 from core.period_outcomes import RawOutcome
-from core.periods import anchored_week_period, weekday_period
+from core.periods import Period, anchored_week_period, weekday_period
 from core.versions import any_pause_covers, resolve_as_of
 
 
@@ -43,13 +47,21 @@ def live_pauses(conn: sqlite3.Connection, habit_id: int) -> list[tuple[date, dat
     ]
 
 
-def _outcome_for_period(
-    was_met: bool, pauses: list[tuple[date, date | None]]
+def outcome_for_period(
+    was_met: bool, period: Period, pauses: Sequence[tuple[date, date | None]]
 ) -> RawOutcome:
-    """LVTM-0024's rule: met wins over paused, always."""
+    """LVTM-0024's rule in one place: **met wins over paused, always.**
+
+    ⚠️ Lives here, and is imported by `core.habit_log`, so there is
+    exactly one statement of the rule. A second copy in this module got
+    the order backwards -- testing the pause *before* the completion --
+    which made a Habit that was paused today and done anyway report
+    `PAUSED`, dropping the very completion ticket 37 exists to count. Two
+    copies of a three-line rule is all it took."""
     if was_met:
         return RawOutcome.MET
-    # Note: any_pause_covers is imported in habit_log, we'll handle this differently
+    if any_pause_covers(period, pauses):
+        return RawOutcome.PAUSED
     return RawOutcome.FAILED
 
 
@@ -128,8 +140,9 @@ def settled_open_period_outcome(
         anchor = date.fromisoformat(habit["anchor_date"])
         day_period = anchored_week_period(as_of_date, anchor)
 
-    # The open period is settled, so it's MET (we already checked it meets the requirement)
-    # But we need to handle the paused case
-    if any_pause_covers(day_period, pauses):
-        return RawOutcome.PAUSED
-    return RawOutcome.MET
+    # Reaching here means `is_open_period_settled` said yes, and it only
+    # ever says yes because the requirement is already *met* -- a completed
+    # scheduled day, or a week whose count has reached `n`. So this is the
+    # was_met=True case of the shared rule, and a pause must not override
+    # it (LVTM-0024).
+    return outcome_for_period(True, day_period, pauses)
