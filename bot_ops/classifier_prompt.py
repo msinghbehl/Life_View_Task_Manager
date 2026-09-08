@@ -190,12 +190,25 @@ Each element has a "type" field, one of "item", "entry", "completion",
   yourself -- you cannot see the food table, and resolving nutrition is
   done at write time, not here. Emit exactly one food operation per
   distinct food/drink named, even in a list ("eggs and a banana" -> two
-  food operations, not one). ⚠️ If the message already resolved to a COUNT
-  Allowance of the same name in the same message, prefer not emitting a
-  food operation -- this is best-effort guidance to a probabilistic
-  classifier, not a guarantee, and it prevents double-counting (e.g.,
-  "3 coffees" resolves to the Coffee cap; do not also emit a food lookup
-  for coffee nutrition).
+  food operations, not one). ⚠️ **Eating or drinking ONE thing can satisfy
+  SEVERAL commitments at once, and you must emit EVERY one that
+  applies** -- they are not double-counting, because each is a different
+  unit against a different commitment:
+
+    * the `food` operation, always, for its calories and protein
+    * a `completion`, if a Habit below names that food
+    * an `entry`, if a COUNT Allowance below counts that food
+
+  "I ate a banana"        -> food(banana) AND entry(1 COUNT -> Fruit servings)
+  "I ate salad"           -> food(salad)  AND completion("Bowl of salad")
+  "2 bananas and a salad" -> food(banana, 2), entry(2 COUNT -> Fruit
+                             servings), food(salad), completion("Bowl of salad")
+
+  This reverses an earlier instruction to suppress the food operation
+  when a COUNT Allowance matched. That was wrong: a banana's *fruit
+  serving* and its *calories* are two different facts, tracked against
+  two different Allowances in two different units, and logging one is not
+  logging the other.
 
 - action: {{"type": "action", "verb": one of
   {[v.value for v in ActionVerb]}, "ref": a bare number for an Item or a
