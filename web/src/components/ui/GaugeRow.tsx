@@ -43,6 +43,13 @@ export function GaugeRow({
   onLog,
 }: GaugeRowProps) {
   const paceNum = fractionToNumber(pace);
+  // ⚠️ `core.allowance_log.remaining` is `bound - consumed`, deliberately
+  // unclamped, so an overshoot arrives here as a negative. Rendering it
+  // raw printed "-3", which reads as a subtraction rather than as three
+  // over. Show the magnitude with a "+" and let the state carry the
+  // meaning: over a Cap is `--bad`, over a Floor is `--good`.
+  const over = remaining < 0;
+  const shown = over ? `+${formatAmount(-remaining, unit)}` : formatAmount(remaining, unit);
   // ⚠️ `met` is only ever set for a Floor. A Cap that is merely
   // under-budget must stay neutral: LVTM-0028 reserves `--good` for an
   // actual win, and spending it on "you have not eaten too much yet"
@@ -67,7 +74,7 @@ export function GaugeRow({
         )}
       </span>
       <span className="gauge-row__nums">
-        <span className="gauge-row__num num">{formatAmount(remaining, unit)}</span>
+        <span className="gauge-row__num num">{shown}</span>
         <span className="gauge-row__done num">{formatAmount(logged, unit)} in</span>
       </span>
       <span className="gauge-row__per">

@@ -139,3 +139,11 @@
   color: var(--ink3);
   text-transform: none;
 }
+
+
+/* An overshoot is shown as `+N`, not as a negative `remaining`. The two
+   directions mean opposite things and are coloured accordingly: over a
+   Cap is a breach, over a Floor is doing more than you promised. */
+.gauge-row[data-direction='floor'][data-state='met'] .gauge-row__done {
+  color: var(--good);
+}
