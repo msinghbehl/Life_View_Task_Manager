@@ -50,16 +50,22 @@ export function GaugeRow({
   // meaning: over a Cap is `--bad`, over a Floor is `--good`.
   const over = remaining < 0;
   const shown = over ? `+${formatAmount(-remaining, unit)}` : formatAmount(remaining, unit);
-  // ⚠️ `met` is only ever set for a Floor. A Cap that is merely
-  // under-budget must stay neutral: LVTM-0028 reserves `--good` for an
-  // actual win, and spending it on "you have not eaten too much yet"
-  // would cheapen it everywhere else it appears.
-  const met = direction === 'floor' && fillFraction >= 1;
+  // ⚠️ Both directions can be *achieved*, and they achieve it at
+  // opposite ends of the same bar (user decision, ticket 55, overriding
+  // 52 D2's "a Cap cannot be completed").
+  //
+  // A Floor is achieved only once it reaches its minimum. A Cap is
+  // achieved for as long as it stays at or under its ceiling — being
+  // under budget is not "not yet failed", it is the thing succeeding,
+  // and it is true at every moment of the day rather than only at the
+  // close. The bar still fills toward the ceiling as you consume, so the
+  // green shows you succeeding while the fill shows you spending.
+  const achieved = direction === 'cap' ? remaining >= 0 : fillFraction >= 1;
   return (
     <li
       className="gauge-row"
       data-direction={direction}
-      data-state={breached ? 'breach' : met ? 'met' : 'ok'}
+      data-state={over && direction === 'cap' ? 'breach' : achieved ? 'met' : 'ok'}
     >
       <span className="gauge-row__flag" aria-hidden="true">
         {breached ? '⚠' : ''}

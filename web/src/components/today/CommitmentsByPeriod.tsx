@@ -71,22 +71,26 @@ export function CommitmentsByPeriod() {
         const total = groupHabits.length + groupGauges.length + groupTasks.length;
         if (total === 0) return null;
 
-        // ⚠️ "Completed" is only meaningful for things you can finish.
-        // A Habit is met, a Task is Done, a Floor reaches its minimum —
-        // all three are obligations discharged. A **Cap is not**: you do
-        // not complete a calorie limit, you stay inside it, and counting
-        // one as "done" at 9am because you have not eaten yet would be
-        // the same backwards reading the fill bar had (ticket 47). Caps
-        // are therefore absent from these ratios and carry their own
-        // consumed/remaining figures on the row instead.
+        // ⚠️ Both Allowance directions count as achieved, at opposite
+        // ends of the same bar (ticket 55, user decision — this reverses
+        // 52 D2, which had excluded Caps on the argument that you cannot
+        // "complete" a limit).
+        //
+        // The reversal is right: staying under a ceiling IS the thing
+        // succeeding, and unlike a Floor it is true at every moment
+        // rather than only once a threshold is crossed. A Cap counts
+        // while `remaining >= 0`; a Floor counts only once it has
+        // reached its minimum (`remaining <= 0`). Same comparison,
+        // opposite sign, because the bound means opposite things.
         const habitsDone = groupHabits.filter(
           (h) => (h.period_required ?? 0) > 0 && (h.period_done ?? 0) >= (h.period_required ?? 0),
         ).length;
         const habitsDue = groupHabits.filter((h) => (h.period_required ?? 0) > 0).length;
         const tasksDone = groupTasks.filter((i) => i.status === 'Done').length;
-        const floors = groupGauges.filter((g) => g.direction === 'floor');
-        const floorsMet = floors.filter((g) => g.remaining <= 0).length;
-        const breached = groupGauges.filter((g) => g.breached).length;
+        const gaugesOk = groupGauges.filter((g) =>
+          g.direction === 'cap' ? g.remaining >= 0 : g.remaining <= 0,
+        ).length;
+        const over = groupGauges.filter((g) => g.direction === 'cap' && g.remaining < 0).length;
 
         const isOpen = open[key] ?? false;
         return (
@@ -104,8 +108,8 @@ export function CommitmentsByPeriod() {
                 {label}
               </button>
               <span className="n">
-                {habitsDone + tasksDone + floorsMet}/{habitsDue + groupTasks.length + floors.length}{' '}
-                done
+                {habitsDone + tasksDone + gaugesOk}/
+                {habitsDue + groupTasks.length + groupGauges.length} done
               </span>
             </h2>
 
@@ -160,15 +164,11 @@ export function CommitmentsByPeriod() {
                 <p className="subhead">
                   <span>Allowances</span>
                   <span className="num">
-                    {/* ⚠️ "floors" is named explicitly because the ratio
-                        counts fewer things than the list shows: only a
-                        Floor can be *met*. A Cap is respected, not
-                        completed, so "0/4 met" over six rows would
-                        otherwise read as a miscount. */}
-                    {floors.length > 0 && `${floorsMet}/${floors.length} floors met`}
-                    {floors.length > 0 && breached > 0 && ' · '}
-                    {breached > 0 && `${breached} over`}
-                    {floors.length === 0 && breached === 0 && groupGauges.length}
+                    {/* Every Allowance is now countable, so the ratio
+                        covers the whole list and needs no qualifier —
+                        the mismatch that forced "floors met" is gone. */}
+                    {gaugesOk}/{groupGauges.length} ok
+                    {over > 0 && ` · ${over} over`}
                   </span>
                 </p>
               <ul className="rows">

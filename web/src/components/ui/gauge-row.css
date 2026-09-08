@@ -58,15 +58,15 @@
   background: var(--bad);
 }
 
-/* A Floor reaching its minimum is LVTM-0028's "empty-and-complete win",
-   which is what `--good` is reserved for. Deliberately scoped to
-   `data-direction='floor'`: a Cap under budget is not a win, it is just
-   a day that is not over. */
-.gauge-row[data-direction='floor'][data-state='met'] .gauge-row__bar i {
+/* ⚠️ `met` is no longer scoped to a Floor (ticket 55, user decision).
+   Both directions can be achieved; they simply achieve it at opposite
+   ends of the same bar. A Floor is met once it reaches its minimum; a
+   Cap is met for as long as it stays at or under its ceiling. */
+.gauge-row[data-state='met'] .gauge-row__bar i {
   background: var(--good);
 }
 
-.gauge-row[data-direction='floor'][data-state='met'] .gauge-row__num {
+.gauge-row[data-state='met'] .gauge-row__num {
   color: var(--good);
 }
 
@@ -144,6 +144,6 @@
 /* An overshoot is shown as `+N`, not as a negative `remaining`. The two
    directions mean opposite things and are coloured accordingly: over a
    Cap is a breach, over a Floor is doing more than you promised. */
-.gauge-row[data-direction='floor'][data-state='met'] .gauge-row__done {
+.gauge-row[data-state='met'] .gauge-row__done {
   color: var(--good);
 }
