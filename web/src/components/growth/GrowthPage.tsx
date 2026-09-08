@@ -8,14 +8,22 @@ import { LostForgonePanel } from './LostForgonePanel';
 import { LevelMarker } from './LevelMarker';
 import { CoachingArchive } from './CoachingArchive';
 import { useHeatmap } from '../../hooks/useWidgets';
-import { formatSince, todayIso, windowSince } from '../../lib/dates';
+import { formatSince, maxIso, todayIso, windowSince } from '../../lib/dates';
 
 /** The new system starts empty (LVTM-0016) -- no Task_IQ row is ever
  * imported, so the earliest a Growth figure can honestly claim is this
  * app's own first write. There is no server-reported "install date"
  * endpoint yet, so `all` falls back to this constant rather than an
  * unbounded query; flagged in this phase's report as a judgment call. */
-const LAUNCH_DATE = '2026-01-01';
+/** The day real use began. Everything before it is empty by
+ * construction — the system started with no imported history at all
+ * ([LVTM-0016](../../../docs/adr/0016-the-new-system-starts-empty.md)),
+ * so a window reaching back further does not show more, it shows the
+ * same figures spread over weeks that never happened and invites
+ * "why is my 30-day total so low".
+ *
+ * ⚠️ This was `2026-01-01`, a placeholder nobody revisited. */
+const LAUNCH_DATE = '2026-09-07';
 
 /**
  * `Growth` — where you review (LVTM-0020). Order fixed: `merged growth
@@ -28,7 +36,10 @@ const LAUNCH_DATE = '2026-01-01';
 export function GrowthPage() {
   const [window, setWindow] = useState<GrowthWindow>('30d');
   const today = todayIso();
-  const since = windowSince(today, window, LAUNCH_DATE);
+  // ⚠️ Clamped at the launch date. A 30-day window on day one otherwise
+  // reads "since Aug 9" over a baseline that did not exist, which is
+  // what LVTM-0012 means by every XP figure carrying an honest `since`.
+  const since = maxIso(windowSince(today, window, LAUNCH_DATE), LAUNCH_DATE);
   const { data: heatmapData } = useHeatmap({ all_areas: true }, since, today);
 
   return (

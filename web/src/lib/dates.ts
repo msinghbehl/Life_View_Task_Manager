@@ -1,15 +1,45 @@
-/** Small date helpers — all pure, all operating on plain `Date`/ISO
- * strings in the browser's local calendar day (America/Los_Angeles is
- * the server's own period-boundary timezone per LVTM-0008; this file
- * only formats client-side display strings and never decides a period
- * boundary itself). */
+/** Small date helpers.
+ *
+ * ⚠️ The comment that used to sit here claimed this file "only formats
+ * client-side display strings and never decides a period boundary
+ * itself". That was wrong: `todayIso()` is sent to the server as the
+ * `until` of every windowed query, so it decides exactly that.
+ *
+ * It was built on `toISOString()`, which converts to **UTC**. Every
+ * evening after 5pm Pacific that returns *tomorrow*, and the server
+ * refuses `until > today` — so the whole Growth page 400'd its heatmap,
+ * its Area shares and its Lost/Forgone panel, and rendered "— XP" over
+ * real data. Measured at 18:47 Pacific on 2026-09-07, `toISOString()`
+ * gave `2026-09-08`.
+ *
+ * This is ticket 42's defect in the frontend: the backend was moved to
+ * `core.periods.today_pacific` and the browser was never checked.
+ * LVTM-0008 fixes boundaries to America/Los_Angeles for both.
+ */
 
+const PACIFIC = 'America/Los_Angeles';
+
+/** The calendar date a `Date` falls on **in the browser's own zone** —
+ * never via UTC. Used for the results of date arithmetic, where the
+ * `Date` already represents a local calendar day and converting it
+ * would shift it by one. */
 export function isoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
 }
 
+/** Today in **Pacific**, matching the server's period boundary
+ * (LVTM-0008) rather than the device's zone, so the app agrees with the
+ * folds it is asking about even from another timezone. `en-CA` formats
+ * as `YYYY-MM-DD`. */
 export function todayIso(): string {
-  return isoDate(new Date());
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: PACIFIC,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
 export function addDays(iso: string, days: number): string {
@@ -73,4 +103,11 @@ export function windowSince(today: string, window: '30d' | '6mo' | '1yr' | 'all'
   }
   d.setFullYear(d.getFullYear() - 1);
   return isoDate(d);
+}
+
+
+/** The later of two ISO dates. Used to clamp a window's `since` at the
+ * launch date — ISO-8601 sorts lexicographically, so no parsing. */
+export function maxIso(a: string, b: string): string {
+  return a > b ? a : b;
 }

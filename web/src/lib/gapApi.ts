@@ -238,6 +238,13 @@ export interface LostForgoneSummary {
 export const economyApi = {
   lostForgone: (since: string, until: string) =>
     api.get<LostForgoneSummary>(`/economy/lost-forgone?since=${since}&until=${until}`),
+  /** ⚠️ The windowed Growth total, which previously had no endpoint at
+   * all — the page inferred it from `area-share`'s reduced fraction and
+   * printed 3 where the real figure was 120. */
+  growth: (since: string, until: string) =>
+    api.get<{ since: string; until: string; growth_xp: number }>(
+      `/economy/growth?since=${since}&until=${until}`,
+    ),
 };
 
 

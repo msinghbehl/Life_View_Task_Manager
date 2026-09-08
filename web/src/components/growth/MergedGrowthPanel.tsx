@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { useAreas } from '../../hooks/useAreas';
+import { useGrowthTotal } from '../../hooks/useGaps';
 import { AreaShareRow } from './AreaShareRow';
 import { formatSince } from '../../lib/dates';
 import { EmptyState } from '../ui/EmptyState';
@@ -21,7 +21,12 @@ interface MergedGrowthPanelProps {
  */
 export function MergedGrowthPanel({ since, until }: MergedGrowthPanelProps) {
   const { data: areas } = useAreas();
-  const [total, setTotal] = useState<number | null>(null);
+  // ⚠️ Read from `/economy/growth`, not reverse-engineered from a share
+  // fraction. `area-share` returns a *reduced* fraction — Fitness at
+  // `1/2` means 50%, and that denominator has nothing to do with the XP
+  // total — so the headline read "+3 XP" against a real 120.
+  const { data: growth } = useGrowthTotal(since, until);
+  const total = growth?.growth_xp ?? null;
 
   return (
     <section className="section" aria-labelledby="growth-heading">
@@ -43,7 +48,7 @@ export function MergedGrowthPanel({ since, until }: MergedGrowthPanelProps) {
       ) : (
         <ul className="area-share-list">
           {areas.map((area) => (
-            <AreaShareRow key={area.id} area={area} since={since} until={until} onTotal={setTotal} />
+            <AreaShareRow key={area.id} area={area} since={since} until={until} />
           ))}
         </ul>
       )}

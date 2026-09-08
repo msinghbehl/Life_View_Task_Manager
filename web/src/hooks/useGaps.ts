@@ -57,3 +57,13 @@ export function useLostForgone(since: string, until: string) {
     },
   });
 }
+
+
+/** The windowed Growth total (ticket 56). Its own endpoint, rather than
+ * a number reverse-engineered from a share fraction. */
+export function useGrowthTotal(since: string, until: string) {
+  return useQuery({
+    queryKey: ['gap', 'growth-total', since, until],
+    queryFn: () => economyApi.growth(since, until),
+  });
+}
