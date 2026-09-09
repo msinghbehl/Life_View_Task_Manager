@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from api_routes.deps import get_conn, get_today
 from core.allowances import get_live_allowance_or_raise
-from core.entries import create_entry, list_entries_on
+from core.entries import create_entry, list_entries_on, nutrition_logged_on
 from core.units import Unit
 
 router = APIRouter(prefix="/entries", tags=["entries"])
@@ -114,3 +114,16 @@ def list_entries_route(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"invalid date: {exc}") from exc
     return list_entries_on(conn, day)
+
+
+@router.get("/nutrition")
+def nutrition_route(
+    on: str = Query(...),
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> list[dict[str, object]]:
+    """What was eaten on one day, one row per food with totals."""
+    try:
+        day = date.fromisoformat(on)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"invalid date: {exc}") from exc
+    return nutrition_logged_on(conn, day)

@@ -86,6 +86,27 @@ the **web UI**, which the simulations never exercised:
 `bot_ops` and `core` directly. If another verification pass is run,
 drive the browser.
 
+### Day-two feedback (2026-09-08), all shipped
+
+Every one of these came from real use and none from a test:
+
+- **60** — the economy priced *today* as a failure. Five Habits completed
+  on the 7th showed `lost = -18 XP` on the 8th, charging streak breaks
+  for a day not yet lived. 2893 tests passed against it.
+- **61** — an ambiguous food name silently picked the **oldest** food,
+  logging a chicken breast at 110 cal instead of 190, twice. The
+  function's own docstring already promised it would ask.
+- **62** — a "Nutrition logged today" view, one row per food with a
+  quantity and totals, because a gauge total can never show you *which*
+  row is wrong.
+- **63** — the Area page asked for `window=30d` and rendered
+  `current_streak ?? 0`, a field that window never sends. ⚠️ My first fix
+  changed the API and a test correctly stopped it.
+
+⚠️ **`?? 0` and `|| 0` are how a missing field becomes a wrong number.**
+Twice now (56's growth total, 63's streaks) a fallback turned "no data"
+into a confident figure. Prefer an em dash.
+
 ### The loop, exactly
 
 Per ticket, in this order:

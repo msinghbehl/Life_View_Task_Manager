@@ -33,6 +33,7 @@ needs "today" takes it as an explicit `today` parameter.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Sequence
 from datetime import date
@@ -244,4 +245,67 @@ def list_entries_on(conn: sqlite3.Connection, day: date) -> list[dict[str, objec
             "allowance_name": r["allowance_name"],
         }
         for r in rows
+    ]
+
+
+# The food path writes its Entries with a `"<qty> x <food name>"` note
+# (`bot_ops.execute_food_writes`). That note is the ONLY link back to the
+# food, because ticket 34 D1 deliberately refused a `food_id` column on
+# `entry` -- an Entry stores the amount it resolved, never a pointer the
+# fold would dereference later. So the note is parsed here, in one place,
+# rather than in the client.
+_FOOD_NOTE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*x\s+(.+?)\s*$", re.IGNORECASE)
+
+
+def nutrition_logged_on(conn: sqlite3.Connection, day: date) -> list[dict[str, object]]:
+    """What was eaten on `day`, one row per food, with totals.
+
+    ⚠️ Only nutrition. A day's Entry log also carries fluids, coffee
+    counts and toothbrushings, and listing all of it made the view too
+    noisy to check against what you remember eating -- which is the only
+    reason it exists.
+
+    Eating the same food twice gives ONE row with `quantity: 2` and the
+    summed calories and protein, rather than two rows to add up by eye.
+    """
+    rows = conn.execute(
+        """
+        SELECT amount, unit, note FROM entry_live
+        WHERE occurred_on = ? AND note IS NOT NULL AND unit IN ('CALORIES', 'GRAMS')
+        ORDER BY id
+        """,
+        (day.isoformat(),),
+    ).fetchall()
+
+    totals: dict[str, dict[str, float]] = {}
+    order: list[str] = []
+    for row in rows:
+        match = _FOOD_NOTE.match(row["note"])
+        if match is None:
+            # A hand-written note that is not a food capture. Skipping it
+            # is right: this view answers "what did I eat", and a note
+            # reading "Decaf" on a COUNT Entry is not an answer to it.
+            continue
+        quantity, name = float(match.group(1)), match.group(2)
+        if name not in totals:
+            totals[name] = {"quantity": 0.0, "calories": 0, "protein_g": 0}
+            order.append(name)
+        bucket = totals[name]
+        if row["unit"] == "CALORIES":
+            # Quantity is counted once per capture, and a capture always
+            # writes its calories -- counting it on the protein row too
+            # would double every food that has both.
+            bucket["quantity"] += quantity
+            bucket["calories"] += row["amount"]
+        else:
+            bucket["protein_g"] += row["amount"]
+
+    return [
+        {
+            "food": name,
+            "quantity": totals[name]["quantity"],
+            "calories": int(totals[name]["calories"]),
+            "protein_g": int(totals[name]["protein_g"]),
+        }
+        for name in order
     ]

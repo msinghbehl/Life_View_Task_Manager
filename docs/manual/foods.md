@@ -63,6 +63,43 @@ A typo fix cannot restate what you ate last week.
 
 `--protein` and `--portion` work the same way.
 
+## Fix a name the bot does not recognise
+
+This is the one that bites in practice. The bot matches on **aliases**,
+so a food it cannot name is a food it will not find:
+
+```bash
+python scripts/foods.py edit 10 --alias "msft chicken,microsoft chicken,microsoft grilled chicken,work chicken"
+```
+
+⚠️ `--alias` **replaces the whole list**, it does not append. Run
+`list` first and paste the existing aliases back in alongside the new
+one, or you will silently drop the ones that already worked.
+
+Editing an alias is safe and changes no history: an Entry stores the
+amount resolved **when you logged it**, never a pointer to this table.
+
+⚠️ **Keep aliases specific.** A generic one on an older food quietly
+steals every later, more specific food — `chicken breast` on food #7
+catches anything mentioning a chicken breast, so a message meaning food
+#10 lands on #7 instead. When two foods both match and neither matches
+exactly, the bot now **asks** rather than guessing; before it silently
+took the lowest id, which is how two servings got logged at 110 cal
+instead of 190.
+
+## See what was actually logged
+
+`Today` has a **Nutrition logged today** section — one row per food, with
+how many you had and the calories and protein that produced. It is the
+fastest way to spot a food that resolved to the wrong entry, which a
+gauge total can never show you:
+
+```
+NUTRITION LOGGED TODAY            1,282 cal · 107 g
+  Banana                     2×    242 cal ·   2 g
+  MSFT Grilled Chicken       2×    380 cal ·  56 g
+```
+
 ## Retire one
 
 ```bash

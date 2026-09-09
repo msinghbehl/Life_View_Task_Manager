@@ -268,6 +268,15 @@ export interface EntryRow {
   allowance_name: string;
 }
 
+/** One food eaten on a day, with its quantity and summed totals. */
+export interface NutritionRow {
+  food: string;
+  quantity: number;
+  calories: number;
+  protein_g: number;
+}
+
 export const entriesApi = {
   listOn: (on: string) => api.get<EntryRow[]>(`/entries?on=${on}`),
+  nutritionOn: (on: string) => api.get<NutritionRow[]>(`/entries/nutrition?on=${on}`),
 };
