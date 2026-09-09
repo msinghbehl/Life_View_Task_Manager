@@ -2,6 +2,7 @@ import '../ui/layout.css';
 import './today.css';
 import { AlertZone } from './AlertZone';
 import { CommitmentsByPeriod } from './CommitmentsByPeriod';
+import { LoggedTodaySection } from './LoggedTodaySection';
 import { OpenLoopsSection } from './OpenLoopsSection';
 import { InboxRowSection } from './InboxRowSection';
 
@@ -23,6 +24,7 @@ export function TodayPage() {
         </header>
         <AlertZone />
         <CommitmentsByPeriod />
+        <LoggedTodaySection />
         <OpenLoopsSection />
         <InboxRowSection />
       </div>

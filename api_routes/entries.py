@@ -24,12 +24,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from api_routes.deps import get_conn, get_today
 from core.allowances import get_live_allowance_or_raise
-from core.entries import create_entry
+from core.entries import create_entry, list_entries_on
 from core.units import Unit
 
 router = APIRouter(prefix="/entries", tags=["entries"])
@@ -93,3 +93,24 @@ def create_entry_route(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return {"id": entry_id}
+
+
+@router.get("")
+def list_entries_route(
+    on: str = Query(...),
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> list[dict[str, object]]:
+    """Every live Entry logged on one day.
+
+    ⚠️ Added because there was no way to see what had actually been
+    recorded. A calorie gauge reading 1,122 tells you the total and
+    nothing about which rows produced it, so a mis-resolved food (a
+    chicken breast logged at 110 cal instead of 190) is invisible until
+    the total looks wrong -- and by then there is no way to find the row
+    that caused it.
+    """
+    try:
+        day = date.fromisoformat(on)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"invalid date: {exc}") from exc
+    return list_entries_on(conn, day)

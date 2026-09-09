@@ -209,3 +209,39 @@ def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> None:
     # is the one the Entry belonged to, which is what the coaching-note
     # regeneration needs to re-read.
     on_correction(conn, today, date.fromisoformat(row["occurred_on"]))
+
+
+def list_entries_on(conn: sqlite3.Connection, day: date) -> list[dict[str, object]]:
+    """Every live Entry that occurred on `day`, with the Allowances it
+    counted against.
+
+    ⚠️ Read-only, and deliberately returns the Entries themselves rather
+    than a total. `Remaining` is a fold and already has a home; this
+    exists so a person can audit *what* was logged, which is a different
+    question from *how much is left* -- and the one you need when a
+    number looks wrong and you want to find the row that caused it.
+    """
+    rows = conn.execute(
+        """
+        SELECT e.id, e.amount, e.unit, e.note, e.created_at,
+               a.id AS allowance_id, a.name AS allowance_name
+        FROM entry_live e
+        JOIN entry_allowance ea ON ea.entry_id = e.id
+        JOIN allowance a ON a.id = ea.allowance_id
+        WHERE e.occurred_on = ?
+        ORDER BY e.id, a.id
+        """,
+        (day.isoformat(),),
+    ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "amount": r["amount"],
+            "unit": r["unit"],
+            "note": r["note"],
+            "created_at": r["created_at"],
+            "allowance_id": r["allowance_id"],
+            "allowance_name": r["allowance_name"],
+        }
+        for r in rows
+    ]

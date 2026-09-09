@@ -254,3 +254,20 @@ export const itemsApi = {
    * purpose (`api_routes/edit.py`). */
   complete: (id: number) => api.post<{ ok: true }>(`/items/${id}/complete`),
 };
+
+
+/** One (Entry, Allowance) pair as `GET /entries?on=` returns it — an
+ * Entry counting against two Allowances appears twice. */
+export interface EntryRow {
+  id: number;
+  amount: number;
+  unit: string;
+  note: string | null;
+  created_at: string;
+  allowance_id: number;
+  allowance_name: string;
+}
+
+export const entriesApi = {
+  listOn: (on: string) => api.get<EntryRow[]>(`/entries?on=${on}`),
+};
