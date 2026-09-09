@@ -152,7 +152,29 @@ def _fold_everything(conn: sqlite3.Connection, today: date) -> _AllEvents:
     forgone = [f for f in forgone if _in_force(f)]
     breaks = [b for b in breaks if _in_force(b)]
 
-    return _AllEvents(earned=tuple(earned), forgone=tuple(forgone), breaks=tuple(breaks))
+    # ⚠️ A period that CLOSES today has not finished yet, and must not be
+    # priced as a failure. `period_fold_horizon` is `today + 1` so that a
+    # commitment met today earns immediately -- which is right, because a
+    # met period's verdict can no longer change -- but the same horizon
+    # was also judging every *unmet* period ending today as FAILED and
+    # charging a streak-break loss for it.
+    #
+    # Found in use: five daily Habits completed on 09-07 showed
+    # `lost = -18 XP` on 09-08, mid-morning, for the day the user still
+    # had ahead of them. As of 09-07 the same fold returned 0.
+    #
+    # This is ticket 37's open-period problem in the economy, where it
+    # costs XP rather than merely reading oddly. The asymmetry is the
+    # point: an earn today is settled (you did it), a loss today is not
+    # (you still might).
+    def _has_closed(event: PricedEvent) -> bool:
+        return event.on < today
+
+    return _AllEvents(
+        earned=tuple(earned),
+        forgone=tuple(f for f in forgone if _has_closed(f)),
+        breaks=tuple(b for b in breaks if _has_closed(b)),
+    )
 
 
 def growth(conn: sqlite3.Connection, since: date, until: date, today: date) -> int:

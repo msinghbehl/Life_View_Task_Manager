@@ -104,6 +104,7 @@ def cmd_edit(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
         calories=args.cal,
         protein_mg=_grams_to_mg(args.protein) if args.protein is not None else None,
         portion=args.portion,
+        aliases=args.alias,
     )
     after = get_live_food_or_raise(conn, args.id)
     print(
@@ -179,6 +180,7 @@ def main() -> None:
     edit.add_argument("--cal", type=int)
     edit.add_argument("--protein", help="in grams")
     edit.add_argument("--portion")
+    edit.add_argument("--alias", help="comma-separated, replaces the whole list")
     edit.set_defaults(func=cmd_edit)
 
     rm = sub.add_parser("rm", help="retire a food (soft-delete)")

@@ -50,6 +50,14 @@ def get_live_food_or_raise(conn: sqlite3.Connection, food_id: int) -> sqlite3.Ro
     return row
 
 
+class AmbiguousFoodError(ValueError):
+    """Raised when a food query matches several foods and none exactly.
+
+    A `ValueError` subclass on purpose: `bot_ops.execute` catches
+    `ValueError` per-operation and turns it into a Question, so this
+    reaches the user as words rather than as silence or a wrong write."""
+
+
 def lookup_by_name_or_alias(conn: sqlite3.Connection, query: str) -> sqlite3.Row | None:
     """Case-insensitive lookup by name or any alias (D6). Returns None if
     no match; raises if multiple matches (ambiguous and should ask which one,
@@ -87,8 +95,30 @@ def lookup_by_name_or_alias(conn: sqlite3.Connection, query: str) -> sqlite3.Row
             if query_lower in aliases:
                 return row
 
-    # If multiple substring matches exist, return the first (caller will ask for clarification)
-    return rows[0] if rows else None
+    # ⚠️ Several foods matched loosely and none matched exactly. This
+    # used to `return rows[0]` -- and because the query is `ORDER BY id`,
+    # that silently meant "the oldest food wins".
+    #
+    # Found in use: "chicken breast" matches both `Just Bare Chicken
+    # Breast` (110 cal / 24 g, id 7) and `MSFT Grilled Chicken Breast`
+    # (190 cal / 28 g, id 10). The user meant the second and the log
+    # recorded the first, twice, with no signal that a choice had been
+    # made at all. A generic alias on an older row quietly steals every
+    # later, more specific food -- `protein shake` on `ON Protein` does
+    # the same to `Nurri Protein Shake`.
+    #
+    # Wrong nutrition written silently is worse than a question: the
+    # gauge is a fold over these Entries, so it is wrong from then on and
+    # nothing ever says so. This module's own docstring already promised
+    # "raises if multiple matches (ambiguous and should ask which one)" --
+    # the promise was there, the code just did not keep it.
+    if len(rows) > 1:
+        names = ", ".join(r["name"] for r in rows)
+        raise AmbiguousFoodError(
+            f'"{query}" matches {len(rows)} foods -- {names}. '
+            f"Say which one, or add a more specific alias."
+        )
+    return rows[0]
 
 
 def list_live_foods(conn: sqlite3.Connection) -> list[sqlite3.Row]:
@@ -144,9 +174,21 @@ def edit_food(
     calories: int | None = None,
     protein_mg: int | None = None,
     portion: str | None = None,
+    aliases: str | None = None,
 ) -> None:
-    """Edit a food row (in-place, like a Correction). Only calories,
-    protein_mg, and portion are editable; name and aliases are not.
+    """Edit a food row (in-place, like a Correction). `name` stays
+    immutable; everything else here is editable.
+
+    ⚠️ `aliases` was excluded with no stated reason, and the omission had
+    a cost: the only way to teach the matcher a new name for a food was
+    to retire it and add it again. When "microsoft grilled chicken"
+    matched nothing -- only `msft` was an alias -- there was no way to fix
+    it in place.
+
+    Editing an alias cannot rewrite history: an Entry stores the amount
+    resolved *at write time* and never a `food_id` the fold dereferences
+    later (ticket 34 D1). So this is a matching hint, not a record, and is
+    safe to correct.
 
     An unspecified field is left alone. Soft-deleted rows cannot be edited."""
     get_live_food_or_raise(conn, food_id)
@@ -172,6 +214,13 @@ def edit_food(
             raise ValueError("portion description must not be empty")
         updates.append("portion = ?")
         params.append(portion)
+
+    if aliases is not None:
+        # Normalized exactly as `create_food` does, so a food edited here
+        # and one created with the same list match identically.
+        alias_list = [a.strip().lower() for a in aliases.split(",") if a.strip()]
+        updates.append("aliases = ?")
+        params.append(",".join(alias_list) if alias_list else None)
 
     if not updates:
         return  # No-op
