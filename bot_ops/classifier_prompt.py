@@ -9,7 +9,7 @@ boundary of any kind.
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from bot_ops.operations import ActionVerb
@@ -28,6 +28,14 @@ class ClassifierContext:
     habits: list[sqlite3.Row]
     allowances: list[sqlite3.Row]
     measured_goals: list[sqlite3.Row]
+    # ⚠️ Names only, never calories or protein. Listing the names turns
+    # "which food is this" from a guess into a lookup; listing the
+    # numbers would let the model invent nutrition, which is exactly what
+    # ticket 34 D5 keeps at write time instead.
+    # Defaulted so a caller that predates food capture -- and every test
+    # that builds a context by hand -- keeps working. An empty list is a
+    # real state anyway: a fresh install has no foods.
+    foods: list[sqlite3.Row] = field(default_factory=list)
 
 
 def load_context(conn: sqlite3.Connection) -> ClassifierContext:
@@ -42,7 +50,11 @@ def load_context(conn: sqlite3.Connection) -> ClassifierContext:
         "SELECT id, name, unit, measure_kind FROM goal_live "
         "WHERE measure_kind IS NOT NULL ORDER BY id"
     ).fetchall()
-    return ClassifierContext(areas=areas, habits=habits, allowances=allowances, measured_goals=measured_goals)
+    foods = conn.execute("SELECT id, name, aliases FROM food_live ORDER BY id").fetchall()
+    return ClassifierContext(
+        areas=areas, habits=habits, allowances=allowances,
+        measured_goals=measured_goals, foods=foods,
+    )
 
 
 def _day_reference_table(today: date, back: int = 7, forward: int = 7) -> str:
@@ -86,6 +98,13 @@ def build_prompt(context: ClassifierContext, message: str, today: date) -> str:
     habit_lines = "\n".join(f"- id={h['id']}: {h['name']}" for h in context.habits) or "(none yet)"
     allowance_lines = (
         "\n".join(f"- id={a['id']}: {a['name']} ({a['unit']})" for a in context.allowances) or "(none yet)"
+    )
+    food_lines = (
+        "\n".join(
+            f"- {f['name']}" + (f" (also: {f['aliases']})" if f["aliases"] else "")
+            for f in context.foods
+        )
+        or "(none yet)"
     )
     goal_lines = (
         "\n".join(f"- id={g['id']}: {g['name']} ({g['unit']}, {g['measure_kind']})" for g in context.measured_goals)
@@ -183,9 +202,16 @@ Each element has a "type" field, one of "item", "entry", "completion",
   string, never scaled), "occurred_on": "YYYY-MM-DD"}}
   Emit this for something EATEN or DRUNK that has a nutrition value --
   "I ate 2 eggs", "had a banana", "protein shake after gym". "food_name"
-  is the singular food/drink name as said (e.g. "egg", not "eggs" --
-  matching is case-insensitive against a stored alias list too, so either
-  works). "quantity" is how many of that food/portion, as a decimal
+  is the food as said. ⚠️ **If it appears in the "Known foods" list
+  below, copy that name EXACTLY.** Otherwise give the name as said,
+  singular ("egg", not "eggs").
+
+  ⚠️ **Never drop a brand or qualifier to reach a generic name.** "nurri
+  protein shake" is NOT "protein shake": the second is a different food
+  in the list, and shortening it logs the wrong calories and protein
+  under a name that looks right. "microsoft grilled chicken" is not
+  "chicken". Keep every word that distinguishes one food from another --
+  the list below is what tells you which words those are. "quantity" is how many of that food/portion, as a decimal
   string ("0.5" for half). ⚠️ NEVER estimate or invent calories/protein
   yourself -- you cannot see the food table, and resolving nutrition is
   done at write time, not here. Emit exactly one food operation per
@@ -258,6 +284,9 @@ Live Allowances:
 
 Live Measured Goals:
 {goal_lines}
+
+Known foods (use the EXACT name from this list when the message names one):
+{food_lines}
 
 Message: {message!r}
 """

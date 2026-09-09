@@ -79,6 +79,10 @@ one, or you will silently drop the ones that already worked.
 Editing an alias is safe and changes no history: an Entry stores the
 amount resolved **when you logged it**, never a pointer to this table.
 
+The bot is also given this list — **names and aliases, never the
+numbers** — so it can name a food exactly instead of guessing at it. That
+is why an alias you add here starts working immediately, with no restart.
+
 ⚠️ **Keep aliases specific.** A generic one on an older food quietly
 steals every later, more specific food — `chicken breast` on food #7
 catches anything mentioning a chicken breast, so a message meaning food
