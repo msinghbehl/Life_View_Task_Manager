@@ -17,7 +17,7 @@ import {
   useStreakPanel,
 } from '../../hooks/useWidgets';
 import { useAreaName } from '../../hooks/useAreas';
-import { loggedAmount, loggedFillFraction } from '../../lib/types';
+import { loggedAmount, loggedFillFraction, type StreakPanelItem } from '../../lib/types';
 import { formatAmount } from '../../lib/units';
 import { todayIso, windowSince } from '../../lib/dates';
 
@@ -56,6 +56,20 @@ function CreateAffordance({ kind, areaId, label }: { kind: string; areaId: numbe
     </Link>
   );
 }
+/** The number beside a Habit on an Area page. Mirrors Today's rule
+ * (ticket 48): an n-per-week Habit shows its progress through the week,
+ * because its streak stays 0 until the week is satisfied and "0" after a
+ * gym visit reads as "that did not register". Returns an em dash while
+ * the current-state call is still in flight, never a fabricated 0. */
+function habitFigure(now: StreakPanelItem | undefined): string {
+  if (!now) return '—';
+  const done = now.period_done ?? 0;
+  const required = now.period_required ?? 0;
+  if (required === 0) return '—';
+  if (now.cadence === 'week') return `${done}/${required}`;
+  return `${done >= required ? '✓ ' : ''}${now.current_streak ?? 0}d`;
+}
+
 export function AreaPage() {
   const params = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -66,6 +80,19 @@ export function AreaPage() {
   const { data: gauges } = useRemainingGauge(scope);
   const { data: habitStreaks } = useStreakPanel(scope, 'habit', '30d');
   const { data: allowanceStreaks } = useStreakPanel(scope, 'allowance', '30d');
+  // ⚠️ Two windows, deliberately. `30d` returns the marks strip and
+  // `today` returns the current-state figures -- they are different
+  // SHAPES from the same endpoint, which is LVTM-0018's whole point (the
+  // window is the mode switch) and is asserted by
+  // tests/test_api_window_mode_switch.py.
+  //
+  // This page was asking only for `30d` and then rendering
+  // `{h.current_streak ?? 0}d`, a field that window never sends. Every
+  // Habit therefore showed a confident "0d" however long its real streak
+  // was, which read as "nothing I captured registered here". The `?? 0`
+  // was what turned a missing field into a wrong number.
+  const { data: habitNow } = useStreakPanel(scope, 'habit', 'today');
+  const streakById = new Map((habitNow?.items ?? []).map((h) => [h.entity_id, h]));
   const { data: goals } = useGoalProgress(scope);
   const { data: measures } = useMeasureChart(scope);
 
@@ -168,7 +195,7 @@ export function AreaPage() {
                   <li key={h.entity_id}>
                     <span className="row-name">{h.name}</span>
                     {h.period_outcomes && <StreakStrip outcomes={h.period_outcomes} />}
-                    <span className="row-age num">{h.current_streak ?? 0}d</span>
+                    <span className="row-age num">{habitFigure(streakById.get(h.entity_id))}</span>
                   </li>
                 ))}
               </ul>
