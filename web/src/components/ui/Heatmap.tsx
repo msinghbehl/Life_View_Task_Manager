@@ -1,6 +1,6 @@
 import './heatmap.css';
 import { Mark } from './Mark';
-import type { HeatmapDay, MarkState } from '../../lib/types';
+import { HEATMAP_STATE_TO_MARK, type HeatmapDay, type MarkState } from '../../lib/types';
 
 const LEGEND: { state: MarkState; label: string }[] = [
   { state: 'none', label: 'Nothing was due' },
@@ -43,10 +43,27 @@ export function Heatmap({ days, onSelectDay, selected }: HeatmapProps) {
        * rather than a `role` override stripping them.
        */}
       <div className="heatmap__grid" role="list" aria-label="Consistency heatmap">
+        {/*
+         * ⚠️ Blank leading cells so the first day lands in its OWN
+         * weekday column. Without them the grid simply filled from
+         * column 1, so a series starting on a Monday drew its first mark
+         * under "S" and every column header was off by one — a calendar
+         * that silently disagrees with its own axis is worse than no
+         * axis at all.
+         *
+         * `getDay()` is already Sunday-first (0 = Sunday), matching the
+         * header, so the offset is the value itself. Parsed as local
+         * midnight, never `new Date(iso)`, which is UTC and would shift
+         * the weekday for anyone west of Greenwich — the same defect
+         * ticket 56 fixed in `todayIso`.
+         */}
+        {Array.from({ length: leadingBlanks(days) }, (_, i) => (
+          <span key={`blank-${i}`} className="heatmap__blank" aria-hidden="true" />
+        ))}
         {days.map((day) => (
           <div key={day.date} role="listitem" className="heatmap__cell">
             <Mark
-              state={day.state}
+              state={HEATMAP_STATE_TO_MARK[day.state]}
               size="cell"
               onClick={onSelectDay ? () => onSelectDay(day) : undefined}
               label={`${day.date}, ${day.state}`}
@@ -65,4 +82,12 @@ export function Heatmap({ days, onSelectDay, selected }: HeatmapProps) {
       {selected && <div className="heatmap__daysheet">{/* day detail slot */}</div>}
     </div>
   );
+}
+
+
+/** How many empty columns precede the first day, so the grid lines up
+ * with the Sunday-first header. */
+function leadingBlanks(days: HeatmapDay[]): number {
+  if (days.length === 0) return 0;
+  return new Date(`${days[0].date}T00:00:00`).getDay();
 }

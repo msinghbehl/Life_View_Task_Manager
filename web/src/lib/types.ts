@@ -182,11 +182,43 @@ export interface MeasureChartItem {
 /* Heatmap / ProgressionBadge / AreaShare                              */
 /* ---------------------------------------------------------------- */
 
+/** The UI's shape vocabulary — what `Mark` draws and what `mark.css`
+ * keys its six shapes off. */
 export type MarkState = 'none' | 'miss' | 'part' | 'met' | 'shield' | 'pause';
+
+/** ⚠️ What the SERVER sends, which is a different vocabulary:
+ * `core.heatmap.MarkState`'s own six values. These are the domain's
+ * names, and they are not interchangeable with the UI's.
+ *
+ * `HeatmapDay.state` used to be typed `MarkState`, which was simply
+ * false — and it is why nothing caught the bug. TypeScript happily
+ * accepted `all_satisfied` flowing into a `Mark`, `data-s="all_satisfied"`
+ * matched no rule in `mark.css`, and every cell rendered at the correct
+ * 29×29px with no background and no border. The whole consistency grid
+ * had been invisible since it shipped. */
+export type HeatmapState =
+  | 'nothing_due'
+  | 'none_met'
+  | 'partial'
+  | 'all_satisfied'
+  | 'shielded'
+  | 'paused';
+
+/** The one translation between them. `StreakStrip` has had the
+ * equivalent (`OUTCOME_TO_MARK`) for period outcomes since it shipped;
+ * the heatmap needed the same and never got one. */
+export const HEATMAP_STATE_TO_MARK: Record<HeatmapState, MarkState> = {
+  nothing_due: 'none',
+  none_met: 'miss',
+  partial: 'part',
+  all_satisfied: 'met',
+  shielded: 'shield',
+  paused: 'pause',
+};
 
 export interface HeatmapDay {
   date: string;
-  state: MarkState;
+  state: HeatmapState;
 }
 
 export interface ProgressionBadgeResponse {

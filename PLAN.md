@@ -122,6 +122,24 @@ the Habit was a tick and nothing ever asked for the number, while the
 Area page showed the Goal's *start value* as though it were a
 measurement. Fixed in [65](./updates/shipped/65-feat-weight-tracking-and-the-measure-chart.md).
 
+### ⚠️ A visual complaint needs a visual check
+
+Twice now a UI defect survived because the *data* was verified and the
+*pixels* were not:
+
+- **49** — `innerText()` returned the Inbox's message text while it was
+  clipped to 0px wide. "The text is in the DOM" is not "the user can see
+  it".
+- **66** — the heatmap fold returned the right state, so the panel was
+  dismissed as "sparse with one day of data". It had in fact been
+  invisible since it shipped: every cell rendered at a correct 29×29px
+  with no background, because the server's `all_satisfied` matched no CSS
+  rule keyed on the UI's `met`.
+
+Screenshot it, or assert geometry and computed style. And note both bugs
+were *type-clean*: 66's `HeatmapDay.state` was annotated as the UI's
+vocabulary, which certified the mistake rather than catching it.
+
 ### The loop, exactly
 
 Per ticket, in this order:

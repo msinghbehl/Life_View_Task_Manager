@@ -53,3 +53,10 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
 }
+
+
+/* Holds a column open before the series starts, so the first mark sits
+   under its real weekday. Deliberately draws nothing. */
+.heatmap__blank {
+  aspect-ratio: 1;
+}
