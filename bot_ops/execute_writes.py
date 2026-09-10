@@ -33,7 +33,7 @@ from core.allowances import get_allowance_or_raise, started_by
 from core.areas import get_area, get_unsorted_area
 from core.economy_level import level
 from core.entries import create_entry
-from core.goal_readings import current_value, progress
+from core.goal_readings import current_value, measured_goals_awaiting_reading, progress
 from core.goals import get_goal_or_raise
 from core.habit_log import current_streak, log_completion
 from core.habits import get_habit_or_raise
@@ -214,6 +214,23 @@ def _execute_completion(conn: sqlite3.Connection, op: CompletionOperation, today
     streak = current_streak(conn, op.habit_id, today)
 
     text = completion_receipt_text(habit["name"], completed_on, today, streak)
+
+    # ⚠️ A measurement Habit that records no measurement is a tick with no
+    # data behind it. "Weigh in" was completed on four consecutive days
+    # and `goal_reading` stayed empty, so the weight Goal still read its
+    # start value and its chart had nothing to draw.
+    #
+    # The ask rides this receipt rather than becoming a push: LVTM-0015
+    # allows a fact caused by a write to travel on that write's own
+    # receipt, and reserves pushes for questions nothing else will
+    # re-announce. Saying the number in the same message ("weighed in,
+    # 213 lbs") writes the Reading first, so this never asks twice.
+    for goal in measured_goals_awaiting_reading(conn, op.habit_id, completed_on):
+        unit = Unit(goal["unit"])
+        text += (
+            f"\n\n📏 What did it read? Reply with the number for "
+            f"{goal['name']} ({unit.value.lower()})."
+        )
     return Receipt(text, "habit_completion", completion_id)
 
 

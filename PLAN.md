@@ -107,6 +107,21 @@ Every one of these came from real use and none from a test:
 Twice now (56's growth total, 63's streaks) a fallback turned "no data"
 into a confident figure. Prefer an em dash.
 
+### Verification pass, four days of real use (2026-09-10)
+
+Everything reconciles. `PRAGMA integrity_check` ok; zero FK violations,
+orphan entries, negative amounts, future-dated rows or duplicate
+completions. All 14 gauges and 15 habit streaks match `core`; growth /
+forgone / lost match between API and core; day allowances recomputed
+from raw SQL show 0 mismatches; the nutrition view equals the Calories
+gauge exactly. Daily backups running. Three consecutive `all_satisfied`
+days.
+
+One finding: `goal_reading` was **empty** after four days of weigh-ins —
+the Habit was a tick and nothing ever asked for the number, while the
+Area page showed the Goal's *start value* as though it were a
+measurement. Fixed in [65](./updates/shipped/65-feat-weight-tracking-and-the-measure-chart.md).
+
 ### The loop, exactly
 
 Per ticket, in this order:

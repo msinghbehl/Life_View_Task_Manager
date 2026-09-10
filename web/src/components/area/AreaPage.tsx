@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { GaugeRow } from '../ui/GaugeRow';
+import { MeasureChart } from '../ui/MeasureChart';
 import { StreakStrip } from '../ui/StreakStrip';
 import { Heatmap } from '../ui/Heatmap';
 import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
@@ -18,7 +19,6 @@ import {
 } from '../../hooks/useWidgets';
 import { useAreaName } from '../../hooks/useAreas';
 import { loggedAmount, loggedFillFraction, type StreakPanelItem } from '../../lib/types';
-import { formatAmount } from '../../lib/units';
 import { todayIso, windowSince } from '../../lib/dates';
 
 /**
@@ -272,9 +272,18 @@ export function AreaPage() {
           ) : (
             <ul className="rows">
               {measures?.items.map((m) => (
-                <li key={m.goal_id}>
+                <li key={m.goal_id} className="measure-row">
                   <span className="row-name">{m.name}</span>
-                  <span className="row-age num">{formatAmount(m.current_value, m.unit)}</span>
+                  {/* ⚠️ The chart replaces the bare current value, which
+                      showed the Goal's START value whenever no Reading
+                      existed — indistinguishable from a real measurement
+                      that happened to equal it. */}
+                  <MeasureChart
+                    readings={m.readings}
+                    unit={m.unit}
+                    targetValue={m.target_value}
+                    startValue={m.start_value}
+                  />
                 </li>
               ))}
             </ul>

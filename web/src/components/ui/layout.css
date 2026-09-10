@@ -287,3 +287,11 @@
   font-size: 9px;
   color: var(--ink3);
 }
+
+
+/* A measured Goal's row is a block, not a single line — it carries a
+   chart under its name. */
+.rows > li.measure-row {
+  display: block;
+  padding-bottom: 8px;
+}

@@ -149,3 +149,36 @@ def progress(conn: sqlite3.Connection, goal_id: int) -> Fraction:
     # 500ing every surface that draws a Goal. If a third write path to
     # `start_value`/`target_value` is ever added, it owes the same check.
     return Fraction(current - start_value, target_value - start_value)
+
+
+def measured_goals_awaiting_reading(
+    conn: sqlite3.Connection, habit_id: int, day: date
+) -> list[sqlite3.Row]:
+    """Measured Goals this Habit serves that have no Reading yet on `day`.
+
+    ⚠️ The link is data, never a hard-coded name. A Habit serves a Goal
+    through `goal_link` (LVTM-0019, "a Goal absorbs what serves it"), so
+    "Weigh in" prompts for a weight because it is *linked to* the weight
+    Goal -- not because anything matches on the word "weigh". Link a
+    different Habit and it prompts instead, with no code change.
+
+    Used to decide whether a completion receipt should ask for the
+    number. Returns nothing once the day already has a Reading, so
+    logging the weight in the same breath ("weighed in, 213 lbs") is
+    never followed by a redundant question.
+    """
+    return conn.execute(
+        """
+        SELECT g.* FROM goal_live g
+        JOIN goal_link gl ON gl.goal_id = g.id
+        WHERE gl.entity_kind = 'habit'
+          AND gl.entity_id = ?
+          AND g.measure_kind IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM goal_reading_live r
+              WHERE r.goal_id = g.id AND r.occurred_on = ?
+          )
+        ORDER BY g.id
+        """,
+        (habit_id, day.isoformat()),
+    ).fetchall()
