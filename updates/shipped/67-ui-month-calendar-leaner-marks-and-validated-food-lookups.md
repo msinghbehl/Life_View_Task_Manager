@@ -84,3 +84,63 @@ a handful of almonds            1 handful of almonds (23g)        160 cal   6 g
 
 ⚠️ Evidence, not a test. Nothing here asserts what the model returns —
 the nine tests cover the validator and the retry, which are deterministic.
+
+---
+
+# Follow-up — the estimator was too cautious (same day)
+
+> *"I tried half a plate butter chicken biriyani and it came back with 'I couldn't look it up'. I like your algorithm, I only say that we still have an intelligence layer on top of it too."*
+
+⚠️ **The validation was not what refused it.** Reproduced first, and the
+model never reached the validator:
+
+```
+'butter chicken biriyani'               -> {"unknown": true}
+'half a plate butter chicken biriyani'  -> {"unknown": true}
+'butter chicken biryani'                -> {"unknown": true}
+```
+
+The prompt was the problem, and it was mine. It said *"prefer the
+manufacturer's label… close is fine, invented is not"* and then offered
+an `unknown` escape. A home-style dish has no label and no standard
+serving, so the model read "unrecognisable" and took the exit. I had
+written a rule for packaged food and applied it to everything a person
+actually eats.
+
+## D1 — estimating is the job, not a fallback
+
+The prompt now says so outright, and tells it **how**: decompose a
+composite dish into components, size each for the stated portion, add
+them up. Half a plate of biryani is a cup of basmati, a few ounces of
+chicken thigh, and a cream-and-butter tomato sauce — each of those is a
+number the model knows.
+
+`unknown` is narrowed to *the text names no food at all*, with the normal
+case named explicitly so it cannot be mistaken for the exception.
+
+## D2 — one push-back before accepting a refusal
+
+If it still answers `unknown`, it is re-asked once with the way out
+spelled out. Something that genuinely is not food says `unknown` again
+and becomes a Question — still the right answer, and better than a
+fabricated number.
+
+⚠️ A test previously asserted *"an explicit unknown must not be
+re-asked"*. That test encoded the over-cautious behaviour and was
+rewritten, not deleted — with the reason recorded, because the earlier
+reasoning ("an honest I-don't-know is worth more than a guess") is right
+in general and wrong when the refusal is reflex rather than honest.
+
+## The validator is unchanged
+
+Nothing was loosened. The physics check, the bounds and the informed
+retry all stand — the estimate still has to be defensible, it just has to
+be *attempted* first.
+
+```
+half a plate butter chicken biriyani   650 cal · 18 g
+butter chicken biriyani (0.5)          820 cal · 28 g
+rajma chawal                           420 cal · 12 g
+two rotis with dal                     450 cal · 15 g
+asdfgh                                 -> asks the user
+```

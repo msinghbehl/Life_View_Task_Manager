@@ -55,10 +55,23 @@ ONLY a single JSON object of this shape:
 - ⚠️ Protein carries 4 calories per gram, so the protein you give can
   NEVER account for more energy than "calories". If your numbers imply
   otherwise, one of them is wrong -- recheck before answering.
-- Prefer the manufacturer's label for a branded item, and a standard
-  reference (USDA FoodData Central) for a generic one. Close is fine;
-  invented is not. If the food is genuinely unrecognisable, reply
-  {{"unknown": true}} rather than guessing.
+- ⚠️ **Estimating is the job, not a fallback.** Most of what a person
+  eats has no label: a home-cooked curry, half a plate of biryani, a
+  restaurant bowl. Reach for the manufacturer's label when there IS one
+  and a standard reference (USDA FoodData Central) for a generic
+  ingredient, but a dish without either is still entirely estimable.
+- **For a composite or home-style dish, decompose it.** Break it into its
+  main components, size each one for the stated portion, and add them up.
+  "Half a plate of butter chicken biryani" is roughly a cup of cooked
+  basmati, a few ounces of chicken thigh, and a cream-and-butter
+  tomato sauce -- each of those is a number you know. Reason it through,
+  then report the total.
+- A good estimate beats no answer. The user has said they want close
+  figures, not perfect ones.
+- ⚠️ Reply {{"unknown": true}} ONLY when the text names no food at all
+  (a typo, a fragment, something that is not eaten). **Never** because a
+  dish lacks a standard serving size or an official label -- that is the
+  normal case, and the case you are here to estimate.
 
 Food: {food_name!r}. The user is logging a quantity of {quantity} of it.
 """
@@ -127,7 +140,7 @@ def _lookup_nutrition(
     exception.
     """
     complaint: str | None = None
-    for _attempt in range(LOOKUP_MAX_ATTEMPTS):
+    for attempt in range(LOOKUP_MAX_ATTEMPTS):
         try:
             prompt = _build_lookup_prompt(food_name, quantity)
             if complaint:
@@ -141,9 +154,28 @@ def _lookup_nutrition(
             if not isinstance(payload, dict):
                 raise ValueError("food lookup response was not a JSON object")
             if payload.get("unknown"):
-                # An honest "I don't know" is worth more than a guess --
-                # it becomes a Question the user can answer exactly.
-                return None
+                # ⚠️ Push back ONCE before accepting it. An over-cautious
+                # refusal is its own failure: "butter chicken biryani"
+                # came back unknown three spellings running, not because
+                # it is unrecognisable but because it has no label and no
+                # standard serving -- which is true of most of what
+                # anyone actually eats.
+                #
+                # A second ask that names the way out (decompose it)
+                # rescues those without weakening the honest case:
+                # something that genuinely is not food says unknown again
+                # and becomes a Question, which is still the right
+                # answer for it.
+                if attempt + 1 >= LOOKUP_MAX_ATTEMPTS:
+                    return None
+                complaint = (
+                    "you replied `unknown`. Unless the text names no food at all, "
+                    "that is not an acceptable answer -- a dish with no label and no "
+                    "standard serving is the NORMAL case. Decompose it into its main "
+                    "components, size each for the stated portion, add them up, and "
+                    "report the total"
+                )
+                continue
             portion = str(payload["portion"]).strip()
             calories = int(payload["calories"])
             protein_mg = int(payload["protein_mg"])

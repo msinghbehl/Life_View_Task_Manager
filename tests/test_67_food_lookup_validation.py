@@ -62,17 +62,35 @@ class TestTheRetry:
         assert "rejected" in prompts[1], "the second attempt must say what was wrong"
         assert "previous answer" in prompts[1]
 
-    def test_an_honest_unknown_is_not_retried_into_a_guess(self):
-        """A model saying it does not know is more useful than one
-        guessing: it becomes a Question the user can answer exactly."""
-        calls: list[str] = []
+    def test_an_over_cautious_unknown_is_pushed_back_on_once(self):
+        """⚠️ This test used to assert the opposite — that an `unknown`
+        was never re-asked — and that was wrong in practice.
+
+        "butter chicken biryani" came back unknown on three spellings
+        running, not because it is unrecognisable but because it has no
+        label and no standard serving, which is true of most of what
+        anyone actually eats. One push-back naming the way out
+        (decompose it) rescues those."""
+        prompts: list[str] = []
 
         def model(prompt: str) -> str:
-            calls.append(prompt)
+            prompts.append(prompt)
+            if len(prompts) == 1:
+                return json.dumps({"unknown": True})
+            return json.dumps({"portion": "half a plate", "calories": 820, "protein_mg": 28_000})
+
+        result = _lookup_nutrition("butter chicken biryani", "1", model)
+        assert result is not None and result["calories"] == 820
+        assert "Decompose" in prompts[1]
+
+    def test_a_repeated_unknown_is_finally_accepted(self):
+        """The honest case survives. Something that genuinely is not food
+        says unknown again and becomes a Question — still the right
+        answer for it, and better than a fabricated number."""
+        def model(prompt: str) -> str:
             return json.dumps({"unknown": True})
 
-        assert _lookup_nutrition("zzzzz", "1", model) is None
-        assert len(calls) == 1, "an explicit unknown must not be re-asked"
+        assert _lookup_nutrition("asdfgh", "1", model) is None
 
     def test_persistently_invalid_numbers_are_never_offered(self):
         """⚠️ The whole point. If it cannot produce a defensible pair, the
