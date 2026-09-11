@@ -52,8 +52,58 @@ ONLY a single JSON object of this shape:
   (milligrams, not grams -- more precision than the display unit, so
   later rounding happens once, not per-unit).
 
+- ⚠️ Protein carries 4 calories per gram, so the protein you give can
+  NEVER account for more energy than "calories". If your numbers imply
+  otherwise, one of them is wrong -- recheck before answering.
+- Prefer the manufacturer's label for a branded item, and a standard
+  reference (USDA FoodData Central) for a generic one. Close is fine;
+  invented is not. If the food is genuinely unrecognisable, reply
+  {{"unknown": true}} rather than guessing.
+
 Food: {food_name!r}. The user is logging a quantity of {quantity} of it.
 """
+
+
+# Bounds for ONE portion of one food. Wide on purpose -- these exist to
+# catch nonsense (a 10,000-calorie banana, a 500g-protein shake), never to
+# second-guess a plausible figure.
+MAX_CALORIES_PER_PORTION = 3000
+MAX_PROTEIN_MG_PER_PORTION = 300_000
+PROTEIN_KCAL_PER_GRAM = 4
+# Rounding slack: a label rounds both numbers independently, so protein
+# energy can legitimately land a little over the stated calories.
+PROTEIN_ENERGY_TOLERANCE = 1.15
+
+
+def _validation_error(portion: str, calories: int, protein_mg: int) -> str | None:
+    """Why these numbers cannot be right, or `None` if they might be.
+
+    ⚠️ Deliberately NOT a second model call. The checks below are
+    arithmetic and physics: they cost nothing, cannot themselves
+    hallucinate, and catch the failure that actually matters -- a
+    confident, wrong number written silently into a fold the user then
+    reads as fact.
+
+    The energy check is the load-bearing one. Protein is 4 kcal/g, so a
+    food cannot contain more protein-energy than total energy. That single
+    constraint rejects most invented pairs, because a model inventing one
+    number rarely keeps the other consistent with it.
+    """
+    if not portion:
+        return "no portion named"
+    if calories < 0 or protein_mg < 0:
+        return "a negative amount"
+    if calories > MAX_CALORIES_PER_PORTION:
+        return f"{calories} calories in one portion"
+    if protein_mg > MAX_PROTEIN_MG_PER_PORTION:
+        return f"{protein_mg / 1000:g} g of protein in one portion"
+    protein_energy = (protein_mg / 1000) * PROTEIN_KCAL_PER_GRAM
+    if protein_energy > calories * PROTEIN_ENERGY_TOLERANCE:
+        return (
+            f"{protein_mg / 1000:g} g protein is {protein_energy:.0f} calories "
+            f"of energy, but the food is said to have only {calories}"
+        )
+    return None
 
 
 LOOKUP_MAX_ATTEMPTS = 2
@@ -76,20 +126,32 @@ def _lookup_nutrition(
     the caller can voice (04 D2's "ask instead of guessing"), never as an
     exception.
     """
+    complaint: str | None = None
     for _attempt in range(LOOKUP_MAX_ATTEMPTS):
         try:
-            raw = call_model(_build_lookup_prompt(food_name, quantity))
+            prompt = _build_lookup_prompt(food_name, quantity)
+            if complaint:
+                # ⚠️ Retry with the reason attached. Re-asking the same
+                # question unchanged mostly re-earns the same answer; a
+                # model told which number contradicted which usually
+                # fixes the pair rather than repeating it.
+                prompt += f"\nYour previous answer was rejected: {complaint}. Correct it."
+            raw = call_model(prompt)
             payload = json.loads(raw)
             if not isinstance(payload, dict):
                 raise ValueError("food lookup response was not a JSON object")
+            if payload.get("unknown"):
+                # An honest "I don't know" is worth more than a guess --
+                # it becomes a Question the user can answer exactly.
+                return None
             portion = str(payload["portion"]).strip()
-            if not portion:
-                raise ValueError("food lookup returned an empty portion")
             calories = int(payload["calories"])
             protein_mg = int(payload["protein_mg"])
-            if calories < 0 or protein_mg < 0:
-                raise ValueError("food lookup returned a negative amount")
         except (ValueError, TypeError, KeyError, json.JSONDecodeError):
+            complaint = None
+            continue
+        complaint = _validation_error(portion, calories, protein_mg)
+        if complaint is not None:
             continue
         return {"portion": portion, "calories": calories, "protein_mg": protein_mg}
     return None

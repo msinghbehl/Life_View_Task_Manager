@@ -2,13 +2,13 @@ import '../ui/layout.css';
 import './growth.css';
 import { useState } from 'react';
 import { WindowPicker, type GrowthWindow } from '../ui/WindowPicker';
-import { Heatmap } from '../ui/Heatmap';
+import { MonthCalendar } from '../ui/MonthCalendar';
 import { MergedGrowthPanel } from './MergedGrowthPanel';
 import { LostForgonePanel } from './LostForgonePanel';
 import { LevelMarker } from './LevelMarker';
 import { CoachingArchive } from './CoachingArchive';
 import { useHeatmap } from '../../hooks/useWidgets';
-import { formatSince, maxIso, todayIso, windowSince } from '../../lib/dates';
+import { formatSince, lastDayOfMonth, maxIso, shiftMonth, todayIso, windowSince } from '../../lib/dates';
 
 /** The new system starts empty (LVTM-0016) -- no Task_IQ row is ever
  * imported, so the earliest a Growth figure can honestly claim is this
@@ -40,7 +40,22 @@ export function GrowthPage() {
   // reads "since Aug 9" over a baseline that did not exist, which is
   // what LVTM-0012 means by every XP figure carrying an honest `since`.
   const since = maxIso(windowSince(today, window, LAUNCH_DATE), LAUNCH_DATE);
-  const { data: heatmapData } = useHeatmap({ all_areas: true }, since, today);
+
+  // ⚠️ The calendar navigates by MONTH, independently of the page's
+  // window picker. They answer different questions: the picker scopes the
+  // XP figures ("how much growth since when"), the calendar asks "what
+  // did that month look like". Tying the calendar to a 30d/6mo/1yr window
+  // would mean it could never show a single clean month, which is the
+  // thing being asked for.
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const firstMonth = LAUNCH_DATE.slice(0, 7);
+  const thisMonth = today.slice(0, 7);
+  // Clamped to the tracked range at both ends: nothing exists before the
+  // launch date (LVTM-0016 -- the system starts empty), and a heatmap of
+  // the future is refused by the server anyway.
+  const monthStart = maxIso(`${month}-01`, LAUNCH_DATE);
+  const monthEnd = month === thisMonth ? today : lastDayOfMonth(month);
+  const { data: heatmapData } = useHeatmap({ all_areas: true }, monthStart, monthEnd);
 
   return (
     <main className="page" data-testid="growth-page">
@@ -60,7 +75,13 @@ export function GrowthPage() {
           <h2 className="eyebrow" id="heatmap-heading">
             <span>Consistency</span>
           </h2>
-          <Heatmap days={heatmapData?.items ?? []} />
+          <MonthCalendar
+            month={month}
+            days={heatmapData?.items ?? []}
+            today={today}
+            onPrev={month > firstMonth ? () => setMonth(shiftMonth(month, -1)) : null}
+            onNext={month < thisMonth ? () => setMonth(shiftMonth(month, 1)) : null}
+          />
         </section>
         <LevelMarker />
         <CoachingArchive />

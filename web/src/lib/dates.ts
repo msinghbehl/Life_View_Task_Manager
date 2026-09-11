@@ -111,3 +111,19 @@ export function windowSince(today: string, window: '30d' | '6mo' | '1yr' | 'all'
 export function maxIso(a: string, b: string): string {
   return a > b ? a : b;
 }
+
+
+/** `YYYY-MM` shifted by whole months. Built through `Date` rather than
+ * arithmetic on the month number, so December → January rolls the year. */
+export function shiftMonth(month: string, by: number): string {
+  const [year, monthNo] = month.split('-').map(Number);
+  const d = new Date(year, monthNo - 1 + by, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** The last calendar day of `YYYY-MM`. Day 0 of the next month is the
+ * last of this one, which gets February right in a leap year for free. */
+export function lastDayOfMonth(month: string): string {
+  const [year, monthNo] = month.split('-').map(Number);
+  return isoDate(new Date(year, monthNo, 0));
+}

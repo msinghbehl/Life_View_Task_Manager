@@ -16,10 +16,16 @@
   height: 14px;
 }
 
+/* ⚠️ Leaner than the original 8px-radius block (ticket 67). A four-day
+   strip could carry chunky cells; a full month is ~35 of them, and at
+   that density the heavy radius and full-bleed fill read as a wall
+   rather than as a calendar. The six SHAPES are untouched -- LVTM-0022
+   encodes state by shape, never by hue or size, so slimming the cell
+   must not slim what distinguishes the states. */
 .mk--cell {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .mk[data-s='none'] {
