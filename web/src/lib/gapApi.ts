@@ -63,8 +63,30 @@ export const entityApi = {
   create: (payload: CreateEntityPayload) => api.post<{ id: number }>('/entities', payload),
 };
 
+/**
+ * ⚠️ **This API has TWO amount conventions, and they are not
+ * interchangeable.** Both send a `string`, so TypeScript cannot tell them
+ * apart and picking the wrong one is silently wrong by a factor of 100 —
+ * which is exactly how `$33` was written as `$3,300.00`
+ * ([72](../../../updates/shipped/72-bug-a-dollar-entry-was-scaled-twice.md)).
+ *
+ * | Payload | Send | Server |
+ * |---|---|---|
+ * | `LogEntryPayload.amount` | the **raw typed text** (`"33"`) | `Unit.parse` scales it (`api_routes/entries.py`) |
+ * | `CreateEntityPayload.amount` | the **raw typed text** | `Unit.parse` scales it (`api_routes/entities.py`) |
+ * | `SupersedePayload.value` | the **scaled integer** (`"3300"`) | `_parse_scaled_int`, no scaling (`api_routes/versions.py`) |
+ * | `CorrectPayload.value` | the **scaled integer** | `_parse_scaled_int`, no scaling |
+ *
+ * So `parseAmount` belongs on the version payloads and **must not** touch
+ * the entry/entity ones, where it is a validator only. Before adding a
+ * third amount-carrying route, pick one of these two and say which here —
+ * do not invent a third.
+ */
+
 export interface LogEntryPayload {
   allowance_ids: number[];
+  /** ⚠️ The raw typed decimal (`"33"`), NOT `parseAmount`'s scaled
+   * integer — the server scales this one. See the table above. */
   amount: string;
   occurred_on: string;
   note?: string;
@@ -76,11 +98,14 @@ export const entryApi = {
 
 export interface SupersedePayload {
   field: 'bound' | 'schedule';
+  /** ⚠️ Already-scaled (`parseAmount`'s output) — the server does NOT
+   * scale this one. Opposite of `LogEntryPayload.amount`. */
   value: string;
 }
 
 export interface CorrectPayload {
   version_id: number;
+  /** ⚠️ Already-scaled, as `SupersedePayload.value`. */
   value: string;
 }
 

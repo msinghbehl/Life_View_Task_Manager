@@ -60,10 +60,17 @@ export function LogEntrySheet({
   const mutation = useMutation({
     mutationFn: () => {
       if (selectedId == null) throw new Error('Pick what this Entry counts against first.');
-      const amount = parseAmount(amountText, unit);
+      // ⚠️ Sends the RAW typed text, never `parseAmount`'s scaled integer.
+      // `POST /entries` scales server-side through the Allowance's own
+      // Unit (`api_routes/entries.py`: "amount arrives as a human-typed
+      // decimal string"), so pre-scaling here scaled it twice and wrote
+      // $33 as $3,300.00 — see
+      // updates/shipped/72-bug-a-dollar-entry-was-scaled-twice.md.
+      // `parseAmount` is still the client-side *validator* below; it is
+      // deliberately not the thing that goes over the wire.
       return entryApi.log({
         allowance_ids: [selectedId],
-        amount: String(amount),
+        amount: amountText.trim(),
         occurred_on: occurredOn,
         note: note || undefined,
       });

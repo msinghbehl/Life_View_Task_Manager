@@ -36,8 +36,36 @@ test('a Goal/Task has no permanent-field warning at all', async ({ page }) => {
   await expect(page.getByRole('button', { name: /create goal/i })).toBeEnabled();
 });
 
+/** A USD gauge on the **day** cadence.
+ *
+ * ⚠️ `DEFAULT_GAUGE_ITEM` is `period: 'week'`, and `CommitmentsByPeriod`
+ * opens only the `day` group (ticket 57) — so a gauge row reached via the
+ * default fixture is inside a collapsed `<details>` and its `+` button is
+ * not clickable. That silently broke every `.gauge-row__add` test when the
+ * cadence regrouping shipped; they had not been run since. USD is also the
+ * unit where a scaling slip is visible at all, since it is the only one
+ * here with decimal places. */
+const DAY_USD_GAUGE = {
+  items: [
+    {
+      allowance_id: 1,
+      name: 'Dining out $',
+      area_id: 2,
+      direction: 'cap',
+      period: 'day',
+      unit: 'USD',
+      remaining: 4200,
+      bound: 10000,
+      pace: { numerator: 3, denominator: 7 },
+      breached: false,
+      pinned: false,
+    },
+  ],
+  empty: null,
+};
+
 test('LogEntry sheet supports backdating up to today, never a future date', async ({ page }) => {
-  await mockApi(page);
+  await mockApi(page, { gauges: DAY_USD_GAUGE });
   await page.goto('/');
   await page.locator('.gauge-row__add').first().click();
   const dateInput = page.locator('#log-entry-date');
@@ -49,12 +77,41 @@ test('LogEntry sheet supports backdating up to today, never a future date', asyn
 });
 
 test('LogEntry sheet rejects a garbage amount before submitting', async ({ page }) => {
-  await mockApi(page);
+  await mockApi(page, { gauges: DAY_USD_GAUGE });
   await page.goto('/');
   await page.locator('.gauge-row__add').first().click();
   await page.locator('#log-entry-amount').fill('not-a-number');
   await page.getByRole('button', { name: /save entry/i }).click();
   await expect(page.locator('.field__error')).toBeVisible();
+});
+
+test('LogEntry sends the raw typed amount, so the server scales it exactly once', async ({
+  page,
+}) => {
+  // Regression (ticket 72): the sheet sent `parseAmount`'s ALREADY-SCALED
+  // integer to a route that scales again, so `$33` was stored as 330000 —
+  // $3,300.00 — and re-typing it as "33.00" reproduced it exactly, because
+  // both spellings scale to the same wrong number.
+  //
+  // ⚠️ Asserting on the mock's *response* could never catch this: the mock
+  // accepts whatever it is sent. Only the request BODY carries the bug, so
+  // that is what this reads — and it then applies the server's own rule to
+  // it (USD scales by 100, `core/units.py`) and checks the cents that would
+  // actually be stored. Asserting the literal string "33" would pass for a
+  // client that sent "33" and a server that didn't scale; this asserts the
+  // contract the two halves have to agree on.
+  await mockApi(page, { gauges: DAY_USD_GAUGE });
+  const sent = page.waitForRequest(
+    (r) => r.url().includes('/entries') && r.method() === 'POST',
+  );
+  await page.goto('/');
+  await page.locator('.gauge-row__add').first().click();
+  await page.locator('#log-entry-amount').fill('33');
+  await page.getByRole('button', { name: /save entry/i }).click();
+
+  const body = JSON.parse((await sent).postData() ?? '{}');
+  const centsTheServerWouldStore = Math.round(Number(body.amount) * 100);
+  expect(centsTheServerWouldStore).toBe(3300); // $33.00, not $3,300.00
 });
 
 test('Tab cycles inside an open sheet and is never frozen by a disabled control', async ({ page }) => {
