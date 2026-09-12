@@ -100,3 +100,60 @@ class TestTheRetry:
             return json.dumps({"portion": "x", "calories": 10, "protein_mg": 90_000})
 
         assert _lookup_nutrition("nonsense", "1", model) is None
+
+
+class TestTheNutritionModelOverride:
+    """⚠️ Scoped to nutrition only, on purpose.
+
+    The classifier runs on every message and is the whole per-message
+    cost; the lookup fires only for a food not yet in the table. Upgrading
+    the rare, reasoning-heavy call is cheap, and the classifier's own bugs
+    have been prompt bugs that a bigger model would not have fixed.
+    """
+
+    def test_it_falls_back_when_unset(self, monkeypatch):
+        """An additive override must change nothing for a deployment that
+        never sets it."""
+        from bot_ops.execute_food_lookup import _nutrition_model
+
+        monkeypatch.delenv("OPENROUTER_FOOD_MODEL", raising=False)
+        sentinel = object()
+        assert _nutrition_model(sentinel) is sentinel  # type: ignore[arg-type]
+
+    def test_it_replaces_the_caller_when_set(self, monkeypatch):
+        from bot_ops.execute_food_lookup import _nutrition_model
+
+        monkeypatch.setenv("OPENROUTER_FOOD_MODEL", "anthropic/claude-sonnet-5")
+        sentinel = object()
+        assert _nutrition_model(sentinel) is not sentinel  # type: ignore[arg-type]
+
+    def test_the_override_reaches_call_openrouter(self, monkeypatch):
+        """⚠️ Proves the env var is actually consulted at the transport,
+        not merely read. A helper that picks the name and never passes it
+        on would satisfy the two tests above and change no behaviour."""
+        import httpx
+
+        from telegram_client import call_openrouter
+
+        monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+        monkeypatch.setenv("OPENROUTER_MODEL", "base/model")
+        monkeypatch.setenv("OPENROUTER_FOOD_MODEL", "strong/model")
+        seen: list[str] = []
+
+        class _Resp:
+            status_code = 200
+
+            def raise_for_status(self) -> None: ...
+
+            def json(self) -> dict:
+                return {"choices": [{"message": {"content": '{"ok": true}'}}]}
+
+        class _Client:
+            def post(self, url, headers=None, json=None, timeout=None):  # noqa: A002
+                seen.append(json["model"])
+                return _Resp()
+
+        call_openrouter("x", client=_Client(), model_env_var="OPENROUTER_FOOD_MODEL")  # type: ignore[arg-type]
+        call_openrouter("x", client=_Client())  # type: ignore[arg-type]
+        assert seen == ["strong/model", "base/model"]
+        del httpx

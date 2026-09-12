@@ -18,6 +18,8 @@ mealtimes several times a day, silence is indistinguishable from success.
 """
 from __future__ import annotations
 
+import os
+
 import json
 import sqlite3
 from datetime import date
@@ -122,6 +124,21 @@ def _validation_error(portion: str, calories: int, protein_mg: int) -> str | Non
 LOOKUP_MAX_ATTEMPTS = 2
 
 
+def _nutrition_model(fallback: ModelCaller) -> ModelCaller:
+    """The configured nutrition model, or the caller's own if none is set.
+
+    Built here rather than threaded from `bot.py` so every path that
+    estimates a food -- typed capture, voice, /retry -- gets the same
+    model without four call sites having to remember."""
+    import httpx
+
+    from telegram_client import OPENROUTER_FOOD_MODEL_ENV_VAR, make_model_caller
+
+    if not os.environ.get(OPENROUTER_FOOD_MODEL_ENV_VAR):
+        return fallback
+    return make_model_caller(httpx.Client(), model_env_var=OPENROUTER_FOOD_MODEL_ENV_VAR)
+
+
 def _lookup_nutrition(
     food_name: str, quantity: str, call_model: ModelCaller
 ) -> dict[str, object] | None:
@@ -139,6 +156,10 @@ def _lookup_nutrition(
     the caller can voice (04 D2's "ask instead of guessing"), never as an
     exception.
     """
+    # ⚠️ Uses the food model when one is configured, falling back to the
+    # caller's own. Scoped to this function so the upgrade touches only
+    # nutrition estimation and never the per-message classifier.
+    call_model = _nutrition_model(call_model)
     complaint: str | None = None
     for attempt in range(LOOKUP_MAX_ATTEMPTS):
         try:

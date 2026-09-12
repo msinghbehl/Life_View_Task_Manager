@@ -25,6 +25,24 @@ from bot_ops.classifier import ModelCaller
 
 OPENROUTER_API_KEY_ENV_VAR = "OPENROUTER_API_KEY"
 OPENROUTER_MODEL_ENV_VAR = "OPENROUTER_MODEL"
+# ⚠️ An OPTIONAL stronger model for nutrition estimation only.
+#
+# The classifier runs on every single message and is the entire per-message
+# cost (04 D9, ~$0.25-1/month at the mid-tier default). Upgrading *it*
+# multiplies the main cost driver, and the bugs found there have been
+# prompt bugs, not capability ones -- a compound dish name split into its
+# fillings was fixed by describing the distinction, not by a bigger model.
+#
+# The nutrition lookup is different on both axes: it fires only for a food
+# not already in the table (rare, and rarer over time as the table fills),
+# and it is the one call where reasoning quality maps straight onto number
+# accuracy -- decomposing "half a plate of butter chicken biryani" into
+# rice, chicken and sauce is exactly the kind of work a stronger model
+# does better. Narrow scope, real payoff.
+#
+# Unset, it falls back to the ordinary model, so nothing changes for
+# anyone who does not set it.
+OPENROUTER_FOOD_MODEL_ENV_VAR = "OPENROUTER_FOOD_MODEL"
 OPENROUTER_FALLBACKS_ENV_VAR = "OPENROUTER_FALLBACKS"
 DEFAULT_OPENROUTER_MODEL = "anthropic/claude-haiku-4.5"  # mid-tier, per 04 D9
 
@@ -116,7 +134,9 @@ def _first_json_object(text: str) -> str | None:
     return None
 
 
-def call_openrouter(prompt: str, *, client: httpx.Client, json_mode: bool = True) -> str:
+def call_openrouter(
+    prompt: str, *, client: httpx.Client, json_mode: bool = True, model_env_var: str | None = None
+) -> str:
     """One model call -- tries the configured model, then each entry of
     `OPENROUTER_FALLBACKS` in order, so a single provider outage reroutes
     before `bot_ops.classifier`'s own two-attempt retry ever has to fire
@@ -131,7 +151,10 @@ def call_openrouter(prompt: str, *, client: httpx.Client, json_mode: bool = True
     api_key = os.environ.get(OPENROUTER_API_KEY_ENV_VAR)
     if not api_key:
         raise RuntimeError(f"required environment variable {OPENROUTER_API_KEY_ENV_VAR} is not set")
-    primary = os.environ.get(OPENROUTER_MODEL_ENV_VAR, DEFAULT_OPENROUTER_MODEL)
+    default = os.environ.get(OPENROUTER_MODEL_ENV_VAR, DEFAULT_OPENROUTER_MODEL)
+    # A caller-specified model wins; an unset one falls back, so the
+    # override is additive and never breaks an existing deployment.
+    primary = os.environ.get(model_env_var, default) if model_env_var else default
     fallbacks = [m.strip() for m in os.environ.get(OPENROUTER_FALLBACKS_ENV_VAR, "").split(",") if m.strip()]
 
     last_error: Exception | None = None
@@ -159,8 +182,12 @@ def call_openrouter(prompt: str, *, client: httpx.Client, json_mode: bool = True
     raise last_error
 
 
-def make_model_caller(client: httpx.Client, *, json_mode: bool = True) -> ModelCaller:
-    return lambda prompt: call_openrouter(prompt, client=client, json_mode=json_mode)
+def make_model_caller(
+    client: httpx.Client, *, json_mode: bool = True, model_env_var: str | None = None
+) -> ModelCaller:
+    return lambda prompt: call_openrouter(
+        prompt, client=client, json_mode=json_mode, model_env_var=model_env_var
+    )
 
 
 class TelegramClient:

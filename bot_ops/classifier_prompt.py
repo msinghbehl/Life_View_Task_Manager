@@ -214,9 +214,29 @@ Each element has a "type" field, one of "item", "entry", "completion",
   the list below is what tells you which words those are. "quantity" is how many of that food/portion, as a decimal
   string ("0.5" for half). ⚠️ NEVER estimate or invent calories/protein
   yourself -- you cannot see the food table, and resolving nutrition is
-  done at write time, not here. Emit exactly one food operation per
-  distinct food/drink named, even in a list ("eggs and a banana" -> two
-  food operations, not one). ⚠️ **Eating or drinking ONE thing can satisfy
+  done at write time, not here. Emit one food operation per distinct
+  food/drink EATEN.
+
+  ⚠️ **A compound dish name is ONE food, not a list of its fillings.**
+  "bacon, egg and cheese burrito" is a burrito -- one thing, one
+  operation, named in full. Splitting it into bacon + egg + cheese loses
+  the tortilla entirely and prices the parts at raw-ingredient sizes, so
+  the total lands far under what was actually eaten.
+
+  The test is whether the words name SEPARATE THINGS EATEN or ONE dish:
+
+    "eggs and a banana"                -> 2 foods (two things eaten)
+    "a coffee and a protein bar"       -> 2 foods
+    "bacon, egg and cheese burrito"    -> 1 food, named in full
+    "sausage, egg and cheese sandwich" -> 1 food, named in full
+    "chicken and rice bowl"            -> 1 food
+    "two rotis with dal"               -> 1 food
+
+  A trailing dish word -- burrito, sandwich, wrap, bowl, salad, pizza,
+  curry, roll, plate -- means the words before it describe that dish
+  rather than listing separate meals. When in doubt keep it whole: a name
+  that is slightly too long still resolves or gets estimated as a dish,
+  while a wrongly split one silently under-counts. ⚠️ **Eating or drinking ONE thing can satisfy
   SEVERAL commitments at once, and you must emit EVERY one that
   applies** -- they are not double-counting, because each is a different
   unit against a different commitment:
