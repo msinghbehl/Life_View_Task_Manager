@@ -266,6 +266,35 @@ back in ticket 04, never actually ported until now.
 Nothing here is blocking; each is either a deliberate open decision or a
 small, scoped follow-up.
 
+### Documented-only, awaiting a decision (do not implement unprompted)
+
+Six tickets in `updates/backlog/` are **specs, not queued work** — each was
+raised by the user with an explicit "document it, don't build it", or is
+gated on data that does not exist yet.
+
+| # | Ticket | Gate |
+|---|---|---|
+| 46 | the same phrase classifies two ways | observe-only |
+| 58 | logs have no provenance or verbatim record | needs a decision |
+| 59 | sustained consistency earns no more than day one | four ADRs bear on it |
+| 69 | a daily calorie buffer for what never gets logged | user wants it **week of 2026-09-20** |
+| 70 | a fitness coach over food, weight and workouts | **data**, not date — see below |
+| 71 | ingesting a workout log kept elsewhere | a few weeks out; feeds 70 |
+
+⚠️ **69, 70 and 71 settle each other and should be read together.** 69's
+buffer size is a guess (150 cal) that 70 could *derive* from weight trend
+vs. logged intake; 70's advice is actively harmful without 69, because
+logged calories are biased **low** in one direction (nobody logs cooking
+oil), so a coach reasoning "ate 1900, didn't lose weight" will recommend
+cutting food that is already being under-eaten; and 71 is what gives 70
+anything to say about training beyond *that* it happened.
+
+⚠️ **70's real gate is data volume, not the calendar.** `goal_reading` held
+**two** rows on 2026-09-12 — the weigh-in ask only shipped in ticket 65, so
+the series starts 2026-09-11. A coach handed that reads a 2 lb one-day drop
+as a trend. Ship it against a threshold (≥21 readings over ≥28 days) and
+have it refuse, out loud, below that.
+
 - ✅ **Done 2026-09-05: the bot can create commitments**
   ([LVTM-0029](./docs/adr/0029-the-bot-may-create-a-commitment-behind-a-confirmation-gate.md),
   amending LVTM-0009). *"Add a 3x-a-week gym habit under fitness"* now
