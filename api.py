@@ -133,6 +133,51 @@ app.include_router(economy_widgets_router)
 
 if _WEB_DIST.is_dir():
 
+    # FastAPI's own browsable surfaces genuinely belong to the API and
+    # must keep answering a browser navigation with their own content.
+    _API_OWNED_PATHS = frozenset({"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"})
+
+    @app.middleware("http")
+    async def _spa_for_html_navigation(request: Request, call_next):  # type: ignore[no-untyped-def]
+        """Serve the app when a **browser navigation** would otherwise be
+        answered with JSON (ticket 77).
+
+        ⚠️ The handler below already disambiguates the SPA from the API by
+        `Accept`, exactly as this module's own note describes — but it is
+        an *exception* handler, so it only ever runs when *no route
+        matched*. `/areas` **matches**: it is both a React Router page and
+        a real `GET /areas` API route. So a hard refresh on `/areas`
+        returned the raw Area list as JSON, and refreshing again returned
+        it again, because the collision is deterministic, not flaky. The
+        user reached the app again only by navigating from the root, where
+        React Router handles `/areas` client-side and the server is never
+        asked.
+
+        This completes that same content negotiation for the case where a
+        route *did* match: a request that explicitly asked for `text/html`
+        must never be handed JSON.
+
+        ⚠️ Keyed on the **response** being JSON, not on a list of
+        colliding paths. A hand-maintained list is a tripwire — it is
+        correct until someone adds a route, and nothing fails when they
+        do. `/areas` is the only collision today; this rule needs no edit
+        when it stops being.
+
+        ⚠️ Non-browser clients are untouched: `curl` sends `*/*` and
+        `apiClient.ts` sends `Accept: application/json`, neither of which
+        contains `text/html`. Only a real navigation is affected.
+        """
+        response = await call_next(request)
+        if (
+            request.method in ("GET", "HEAD")
+            and "text/html" in request.headers.get("accept", "")
+            and response.headers.get("content-type", "").startswith("application/json")
+            and request.url.path not in _API_OWNED_PATHS
+            and _INDEX_HTML.is_file()
+        ):
+            return FileResponse(_INDEX_HTML)
+        return response
+
     @app.exception_handler(StarletteHTTPException)
     async def _serve_frontend_or_reraise(
         request: Request, exc: StarletteHTTPException
