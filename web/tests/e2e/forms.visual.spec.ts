@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, setTheme, BREAKPOINTS } from './fixtures';
+import { mockApi, setTheme, BREAKPOINTS, DAY_USD_GAUGE } from './fixtures';
 
 for (const theme of ['light', 'dark'] as const) {
   for (const bp of BREAKPOINTS) {
@@ -15,7 +15,12 @@ for (const theme of ['light', 'dark'] as const) {
 
     test(`LogEntry sheet, ${theme}, ${bp.name}px`, async ({ page }) => {
       await page.setViewportSize({ width: bp.width, height: bp.height });
-      await mockApi(page);
+      // ⚠️ `DEFAULT_GAUGE_ITEM` is `period: 'week'`, and ticket 57's
+      // `CommitmentsByPeriod` opens only the `day` group — so the `+`
+      // button sat inside a collapsed section and these eight tests
+      // TIMED OUT rather than failing with a message that named the
+      // cause. See `fixtures.ts::DAY_USD_GAUGE`.
+      await mockApi(page, { gauges: DAY_USD_GAUGE });
       await page.goto('/');
       await setTheme(page, theme);
       await page.reload();

@@ -4,6 +4,7 @@ import { GaugeRow } from '../ui/GaugeRow';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
 import { useFilteredList, useRemainingGauge, useStreakPanel } from '../../hooks/useWidgets';
 import { TaskRow } from './TaskRow';
+import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
 import { loggedAmount, loggedFillFraction } from '../../lib/types';
 
 /**
@@ -32,8 +33,16 @@ const GROUPS = [
 ] as const;
 
 export function CommitmentsByPeriod() {
-  const { data: gauges } = useRemainingGauge({ all_areas: true });
-  const { data: habits } = useStreakPanel({ all_areas: true }, 'habit', 'today');
+  const {
+    data: gauges,
+    isLoading: gaugesLoading,
+    isError: gaugesError,
+  } = useRemainingGauge({ all_areas: true });
+  const {
+    data: habits,
+    isLoading: habitsLoading,
+    isError: habitsError,
+  } = useStreakPanel({ all_areas: true }, 'habit', 'today');
   // Tasks due today belong IN today, not in a separate section at the
   // bottom of the page. "What do I owe today" is one question.
   const { data: dueToday } = useFilteredList(
@@ -57,7 +66,61 @@ export function CommitmentsByPeriod() {
   // are folded away with their counters still visible.
   const [open, setOpen] = useState<Record<string, boolean>>({ day: true });
 
-  if (!gauges || !habits) return null;
+  if (gaugesLoading || habitsLoading) return null;
+
+  // ⚠️ A failure here used to `return null`, so `Today`'s main section
+  // simply vanished — no error, no empty state, just a page missing its
+  // largest block. Ticket 21 settled the four empty/failure states as a
+  // required, shared component precisely so a failure can never render as
+  // absence, and the regrouping in ticket 57 dropped that branch when it
+  // replaced `GaugesSection`.
+  //
+  // ⚠️ The server's own `empty` envelope is honoured when it sends one:
+  // it distinguishes `empty-and-broken` from `unreachable`, and only the
+  // server knows which (ticket 21 D1 — broken borrows `--bad`,
+  // unreachable stays neutral and names Tailscale).
+  if (gaugesError || habitsError || !gauges || !habits) {
+    return (
+      <section className="section" aria-labelledby="commitments-broken-heading">
+        <h2 className="eyebrow" id="commitments-broken-heading">
+          <span>Today</span>
+        </h2>
+        <EmptyState
+          kind="empty-and-broken"
+          title="Couldn't load this"
+          body="Today's commitments couldn't be fetched."
+        />
+      </section>
+    );
+  }
+
+  // ⚠️ A *failure* envelope surfaces even when the other half loaded
+  // fine, because half a section rendering normally is precisely how a
+  // failure disguises itself as absence — the user sees their habits and
+  // never learns the gauges are missing. `empty-and-correct` /
+  // `empty-and-complete` are the opposite case: they are legitimate
+  // states, so they only take over the section when there is genuinely
+  // nothing else in it.
+  const failure = [gauges.empty, habits.empty].find(
+    (e) => e?.reason === 'empty-and-broken',
+  );
+  const benign = gauges.empty ?? habits.empty;
+  const serverEmpty =
+    failure ?? (gauges.items.length === 0 && habits.items.length === 0 ? benign : undefined);
+  if (serverEmpty) {
+    return (
+      <section className="section" aria-labelledby="commitments-empty-heading">
+        <h2 className="eyebrow" id="commitments-empty-heading">
+          <span>Today</span>
+        </h2>
+        <EmptyStateFromServer
+          reason={serverEmpty.reason}
+          message={serverEmpty.message}
+          fixAction={serverEmpty.fix_action}
+        />
+      </section>
+    );
+  }
 
   return (
     <>
