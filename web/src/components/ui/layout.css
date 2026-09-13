@@ -295,3 +295,81 @@
   display: block;
   padding-bottom: 8px;
 }
+
+
+/* Delete an Idea or a Note from its row (ticket 75).
+   ⚠️ Two-step, never one tap. A soft-delete is recoverable in the
+   database (LVTM-0002) but NOT from any screen the user has, so from
+   where they sit it is one-way — and it sits inside a scrolling list on a
+   phone, which is where a stray tap happens. The confirm is inline rather
+   than a modal: a Sheet for "are you sure" over a two-word Note is
+   heavier than the act itself.
+   ⚠️ `--bad` is reserved for breaches and the alert zone (LVTM-0028), so
+   the resting control is neutral `--ink3` and only the armed `Delete`
+   borrows it — the row is not in a bad state just for offering the
+   option. */
+.row-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.row-del {
+  flex: none;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink3);
+  font-size: 15px;
+  line-height: 1;
+  /* A 28px box around a 15px glyph: the visible mark stays quiet while
+     the touch target clears the 24px minimum, so "subdued" is a visual
+     property and never a smaller thing to hit. */
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.row-del:hover,
+.row-del:focus-visible {
+  color: var(--bad);
+  border-color: var(--rule);
+}
+
+.row-del--confirm,
+.row-del--cancel {
+  font-size: 12px;
+  padding: 0 8px;
+  border-color: var(--rule);
+}
+
+.row-del--confirm {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.row-del[disabled] {
+  opacity: 0.6;
+}
+
+/* Sits on its own line under the row it belongs to -- a delete failure is
+   about that row, and pushing it into the flex line would reflow the name
+   it refers to.
+   ⚠️ `.rows > li` is `display: flex` with no wrap, so `flex-basis: 100%`
+   alone does nothing. Scoped via `:has()` rather than wrapping every row
+   unconditionally, so a long Item body cannot start wrapping its Area
+   chip onto a second line as a side effect. Degrades to an inline message
+   where `:has()` is unsupported, which is legible, just tighter. */
+.task-row:has(.row-error) {
+  flex-wrap: wrap;
+}
+
+.row-error {
+  flex-basis: 100%;
+  color: var(--bad);
+  font-size: 11px;
+}

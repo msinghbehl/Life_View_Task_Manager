@@ -167,3 +167,70 @@ test('ticking a Task updates the row in place, with no manual reload', async ({ 
   await expect(row).toHaveAttribute('data-done', 'yes');
   expect(fetches).toBeGreaterThan(1); // the list really was refetched
 });
+
+test('a Note offers delete instead of a checkbox, and it takes two taps', async ({ page }) => {
+  // Ticket 75: a Note renders in `Anytime` by design and never reaches
+  // Done, so it carries no checkbox (ticket 50). Until now it carried no
+  // other control either, making it a dead end on every web surface —
+  // `DELETE /items/{id}` did not exist at all.
+  const note = {
+    items: [
+      { id: 6, kind: 'Note', body: 'Bought a walking pad.', area_id: 1, status: 'Open', due_date: null, created_at: '2026-09-07' },
+    ],
+    empty: null,
+  };
+  let deleted = false;
+  await mockApi(page, { openLoops: note });
+  await page.route('**/widgets/filtered-list*window=dateless*', (route) =>
+    route.fulfill({ json: deleted ? { items: [], empty: { reason: 'empty-and-correct', message: 'No open loops.' } } : note }),
+  );
+  await page.route('**/items/6', (route) => {
+    deleted = true;
+    route.fulfill({ status: 204, body: '' });
+  });
+
+  await page.goto('/');
+  const row = page.locator('.task-row', { hasText: 'Bought a walking pad.' });
+
+  // A Note gets no completion control -- the blank slot, not a button.
+  await expect(row.locator('button.task-check')).toHaveCount(0);
+  await expect(row.locator('.task-check--none')).toHaveCount(1);
+
+  // ⚠️ One tap must NOT delete. Asserting only the end state would pass
+  // for a one-tap control, which is the thing being prevented.
+  await row.getByRole('button', { name: /delete "Bought a walking pad\./i }).click();
+  expect(deleted).toBe(false);
+  await expect(row.getByRole('button', { name: /^Cancel$/ })).toBeVisible();
+
+  // Cancel really cancels, and leaves the row usable again.
+  await row.getByRole('button', { name: /^Cancel$/ }).click();
+  expect(deleted).toBe(false);
+  await expect(row.getByRole('button', { name: /delete "Bought a walking pad\./i })).toBeVisible();
+
+  // Arm and confirm.
+  await row.getByRole('button', { name: /delete "Bought a walking pad\./i }).click();
+  await row.getByRole('button', { name: /^Delete$/ }).click();
+
+  // The row leaves the list with no manual reload -- the same
+  // invalidation contract ticket 73 fixed for completion.
+  await expect(page.locator('.task-row', { hasText: 'Bought a walking pad.' })).toHaveCount(0);
+  expect(deleted).toBe(true);
+});
+
+test('a Task keeps its checkbox and is not offered a delete control', async ({ page }) => {
+  // The control is scoped to rows with no competing action. A Task has a
+  // checkbox, and a destructive control beside it on a phone invites the
+  // mis-tap -- so this asserts the scoping deliberately rather than
+  // leaving it as an accident of the markup.
+  const task = {
+    items: [
+      { id: 7, kind: 'Task', body: 'run the dishwasher', area_id: 1, status: 'Open', due_date: null, created_at: '2026-09-07' },
+    ],
+    empty: null,
+  };
+  await mockApi(page, { openLoops: task });
+  await page.goto('/');
+  const row = page.locator('.task-row', { hasText: 'run the dishwasher' });
+  await expect(row.locator('button.task-check')).toHaveCount(1);
+  await expect(row.locator('.row-del')).toHaveCount(0);
+});
