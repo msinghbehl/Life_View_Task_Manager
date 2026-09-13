@@ -97,6 +97,15 @@
 /* A day outside the tracked range — before the system started, or still
    to come. Shows its number so the calendar stays readable as a
    calendar, but draws no Mark: there is no verdict to show. */
+/* An out-of-range day in the month grid (ticket 67) — a plain number, never
+ * a Mark, because outside the tracked range is not "nothing was due".
+ *
+ * ⚠️ No `opacity` here. `opacity: 0.35` over `--ink3` measured 1.65:1
+ * against the page ground — axe "serious", and genuinely too faint to
+ * read. LVTM-0028 solves each theme against its own ground, so the
+ * recession comes from the token, not from fading a compliant token until
+ * it fails. `--ink3` is already the muted step and meets AA on both
+ * grounds, which is the whole reason it exists. */
 .cal__out {
   aspect-ratio: 1;
   display: flex;
@@ -104,5 +113,4 @@
   justify-content: center;
   font-size: 10px;
   color: var(--ink3);
-  opacity: 0.35;
 }

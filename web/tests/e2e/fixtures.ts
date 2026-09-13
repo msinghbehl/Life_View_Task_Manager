@@ -59,6 +59,28 @@ const DEFAULT_GAUGE_ITEM = {
   pinned: false,
 };
 
+/** A gauge on the **day** cadence, in USD.
+ *
+ * ⚠️ Use this for any test that clicks a gauge row's `+`.
+ * `DEFAULT_GAUGE_ITEM` is `period: 'week'`, and ticket 57's
+ * `CommitmentsByPeriod` opens only the `day` group — so a default gauge
+ * row sits inside a collapsed section and its button is not clickable.
+ * That silently broke four `.gauge-row__add` tests across three spec
+ * files when the cadence regrouping shipped. USD is also the only unit
+ * here with decimal places, so it is the one where a scaling slip is
+ * visible at all (ticket 72). */
+export const DAY_USD_GAUGE = {
+  items: [
+    {
+      ...DEFAULT_GAUGE_ITEM,
+      name: 'Dining out $',
+      period: 'day',
+      unit: 'USD',
+    },
+  ],
+  empty: null,
+};
+
 const DEFAULT_HEATMAP_DAYS = Array.from({ length: 28 }, (_, i) => ({
   date: `2026-08-${String((i % 28) + 1).padStart(2, '0')}`,
   state: (['none', 'miss', 'part', 'met', 'shield', 'pause'] as const)[i % 6],

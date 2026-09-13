@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi } from './fixtures';
+import { mockApi, DAY_USD_GAUGE } from './fixtures';
 
 /** The deep-linked create form -- arrives cold with `?from=<id>`, one
  * screen, permanent fields flagged with friction that gates Save
@@ -35,34 +35,6 @@ test('a Goal/Task has no permanent-field warning at all', async ({ page }) => {
   await page.getByLabel('Area').selectOption({ label: 'Fitness' });
   await expect(page.getByRole('button', { name: /create goal/i })).toBeEnabled();
 });
-
-/** A USD gauge on the **day** cadence.
- *
- * ⚠️ `DEFAULT_GAUGE_ITEM` is `period: 'week'`, and `CommitmentsByPeriod`
- * opens only the `day` group (ticket 57) — so a gauge row reached via the
- * default fixture is inside a collapsed `<details>` and its `+` button is
- * not clickable. That silently broke every `.gauge-row__add` test when the
- * cadence regrouping shipped; they had not been run since. USD is also the
- * unit where a scaling slip is visible at all, since it is the only one
- * here with decimal places. */
-const DAY_USD_GAUGE = {
-  items: [
-    {
-      allowance_id: 1,
-      name: 'Dining out $',
-      area_id: 2,
-      direction: 'cap',
-      period: 'day',
-      unit: 'USD',
-      remaining: 4200,
-      bound: 10000,
-      pace: { numerator: 3, denominator: 7 },
-      breached: false,
-      pinned: false,
-    },
-  ],
-  empty: null,
-};
 
 test('LogEntry sheet supports backdating up to today, never a future date', async ({ page }) => {
   await mockApi(page, { gauges: DAY_USD_GAUGE });
@@ -122,7 +94,15 @@ test('Tab cycles inside an open sheet and is never frozen by a disabled control'
   // today cell the sheet has no pre-selected Allowance, so its submit
   // button starts disabled -- the default state of that path, not an edge
   // case.
-  const today = new Date().toISOString().slice(0, 10);
+  // ⚠️ Pacific, not `toISOString()`. The app's own `todayIso()` is
+  // Pacific (LVTM-0008, fixed in ticket 56), and `AreaPage` only opens the
+  // sheet for `day.date === todayIso()`. A UTC date made this test ask for
+  // TOMORROW's cell every evening after 5pm Pacific, so it passed all
+  // morning and failed all night — the very defect ticket 56 fixed, living
+  // inside the test that guards against it.
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Los_Angeles',
+  }).format(new Date());
   await mockApi(page, {
     heatmap: { items: [{ date: today, state: 'none' }], empty: null },
   });

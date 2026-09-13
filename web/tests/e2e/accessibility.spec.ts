@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { mockApi, setTheme } from './fixtures';
+import { mockApi, setTheme, DAY_USD_GAUGE } from './fixtures';
 
 const PAGES = ['/', '/growth', '/areas', '/areas/1', '/inbox', '/create?kind=goal'];
 
@@ -42,7 +42,7 @@ test('the LogEntry sheet traps focus on open and returns it on close', async ({ 
   // mirroring the one other documented WebKit gap in this suite
   // (`offline.spec.ts`'s SW-reload skip).
   test.skip(browserName === 'webkit', 'WebKit-only: focus restore after Escape not observed in time, see comment above');
-  await mockApi(page);
+  await mockApi(page, { gauges: DAY_USD_GAUGE });
   await page.goto('/');
   const trigger = page.locator('.gauge-row__add').first();
   await trigger.click();
@@ -61,7 +61,7 @@ test('the LogEntry sheet traps focus on open and returns it on close', async ({ 
 
 test('reduced motion collapses sheet animation to near-zero duration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await mockApi(page);
+  await mockApi(page, { gauges: DAY_USD_GAUGE });
   await page.goto('/');
   await page.locator('.gauge-row__add').first().click();
   // The browser normalises `0.001ms` to seconds in scientific notation
