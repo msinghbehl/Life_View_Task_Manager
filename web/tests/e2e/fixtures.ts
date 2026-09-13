@@ -38,6 +38,7 @@ export interface MockScenario {
   areaShare?: unknown;
   progressionBadge?: unknown;
   lostForgone?: unknown;
+  forgoneDetail?: unknown;
   coachingNotes?: unknown[];
   areas?: unknown[];
 }
@@ -188,6 +189,28 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
   await page.route('**/widgets/progression-badge*', (route) =>
     route.fulfill({ json: scenario.progressionBadge ?? { level: 7, xp_high_water: 4210 } }),
   );
+  // ⚠️ Registered BEFORE lost-forgone: `**/economy/lost-forgone*` would
+  // not match this path, but keeping the more specific route first makes
+  // the pairing obvious to the next reader.
+  await page.route('**/economy/forgone-detail*', (route) =>
+    route.fulfill({
+      json: scenario.forgoneDetail ?? {
+        since: '2026-08-01',
+        until: '2026-08-31',
+        forgone_xp: 60,
+        items: [
+          {
+            entity_kind: 'allowance', entity_id: 4, name: 'Coffee', area_id: 1,
+            on: '2026-08-31', xp: 60, units: 1,
+            period_start: '2026-08-25', period_end: '2026-08-31',
+            headline: 'Logged 2 against a cap of 1.17.',
+            note: 'The bound changed mid-period (1 for 5d, 2 for 1d), so this period was judged against the day-weighted blend of 1.17 — not the latest value.',
+          },
+        ],
+      },
+    }),
+  );
+
   await page.route('**/economy/lost-forgone*', (route) =>
     route.fulfill({ json: scenario.lostForgone ?? { since: '2026-08-01', until: '2026-08-31', lost_xp: 15, forgone_xp: 60 } }),
   );

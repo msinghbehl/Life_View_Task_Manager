@@ -198,14 +198,33 @@ def growth(conn: sqlite3.Connection, since: date, until: date, today: date) -> i
     return earned_total - loss_total
 
 
+def forgone_events(
+    conn: sqlite3.Connection, since: date, until: date, today: date
+) -> tuple[PricedEvent, ...]:
+    """Every priced Forgone unit dated within `[since, until]` -- the
+    individual events `forgone` below sums.
+
+    ⚠️ Exists so a breakdown of the Forgone figure can never disagree
+    with the figure itself: `forgone` is *defined* as the sum of this,
+    rather than the two walking the fold separately and being trusted to
+    agree. A read-side explanation that re-derived its own event list
+    would be a second implementation of the same rule, and this project
+    has already been bitten three times by exactly that shape (ticket
+    72's two scaling conventions, 73's invalidation key, 66's state
+    names). Naming which slot each unit came from is
+    `core.economy_explain`'s job, not this module's.
+    """
+    _validate_window(since, until, today)
+    events = _fold_everything(conn, today)
+    return tuple(e for e in events.forgone if since <= e.on <= until)
+
+
 def forgone(conn: sqlite3.Connection, since: date, until: date, today: date) -> int:
     """`Σ` of the counterfactual price of every required-but-unmet slot
     dated within `[since, until]`, across Habits, Allowances, and dated
     Goals/Tasks that failed or missed -- priced by the identical
     `core.economy_price.price(met=False)` path a realized earn uses."""
-    _validate_window(since, until, today)
-    events = _fold_everything(conn, today)
-    return sum(e.xp for e in events.forgone if since <= e.on <= until)
+    return sum(e.xp for e in forgone_events(conn, since, until, today))
 
 
 def lost(conn: sqlite3.Connection, since: date, until: date, today: date) -> int:

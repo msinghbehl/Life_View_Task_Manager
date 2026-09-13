@@ -79,3 +79,82 @@ test('a genuinely empty database shows no XP total, not "+1 XP"', async ({ page 
   await expect(total).toHaveText('— XP');
   await expect(total).not.toContainText('+1');
 });
+
+test.describe('the Forgone breakdown (ticket 76)', () => {
+  // Forgone shipped as a bare integer: it named no entity, no day and no
+  // reason, so it could be read but not acted on -- "I woke up and saw 10
+  // in forgone XP, but I have no clue what caused this."
+
+  test('the figure is not fetched apart before it is asked for', async ({ page }) => {
+    // ⚠️ The fold walks every Habit, Allowance, Goal and Task. Growth
+    // already pays for that walk three times, so the breakdown must be a
+    // question the user asks, not part of the page's resting cost.
+    let detailFetches = 0;
+    await mockApi(page);
+    await page.route('**/economy/forgone-detail*', (route) => {
+      detailFetches += 1;
+      route.fulfill({ json: { since: '2026-08-01', until: '2026-08-31', forgone_xp: 60, items: [] } });
+    });
+    await page.goto('/growth');
+    await expect(page.getByTestId('lost-forgone')).toBeVisible();
+    expect(detailFetches).toBe(0);
+  });
+
+  test('expanding names the entity, the period and the arithmetic', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/growth');
+    await page.getByRole('button', { name: /what caused this/i }).click();
+
+    const detail = page.getByTestId('forgone-detail');
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText('Coffee');
+    await expect(detail).toContainText('2026-08-25');
+    // The arithmetic the verdict used -- not a vague "you went over".
+    await expect(detail).toContainText('Logged 2 against a cap of 1.17');
+    // ⚠️ The blend explanation is the whole point: without it, "cap of
+    // 1.17" reads as a bug rather than a rule.
+    await expect(detail).toContainText('changed mid-period');
+    await expect(detail).toContainText('day-weighted');
+  });
+
+  test('the rows add up to the figure on the card', async ({ page }) => {
+    // ⚠️ A breakdown that can contradict the number it explains is worse
+    // than none. The two come from one fold server-side; this pins that
+    // the page renders both without transforming either.
+    await mockApi(page, {
+      lostForgone: { since: '2026-08-01', until: '2026-08-31', lost_xp: 0, forgone_xp: 25 },
+      forgoneDetail: {
+        since: '2026-08-01', until: '2026-08-31', forgone_xp: 25,
+        items: [
+          { entity_kind: 'habit', entity_id: 1, name: 'Gym', area_id: 1, on: '2026-08-30', xp: 15, units: 3, period_start: null, period_end: null, headline: '3 required completions not logged for this period.', note: null },
+          { entity_kind: 'task', entity_id: 9, name: 'File taxes', area_id: 2, on: '2026-08-28', xp: 10, units: 1, period_start: null, period_end: null, headline: 'Due 2026-08-28 and never completed.', note: null },
+        ],
+      },
+    });
+    await page.goto('/growth');
+    await page.getByRole('button', { name: /what caused this/i }).click();
+
+    // ⚠️ `allTextContents()` does not auto-wait, so it must be preceded by
+    // an assertion that does — otherwise it reads an empty list the
+    // instant the panel opens and "0 === 0" would quietly pass for a
+    // panel that never rendered anything.
+    await expect(page.locator('.forgone-detail__xp')).toHaveCount(2);
+    const xps = await page.locator('.forgone-detail__xp').allTextContents();
+    const summed = xps.reduce((t, x) => t + Number(x.replace(/[^0-9]/g, '')), 0);
+    expect(summed).toBe(25);
+    await expect(page.getByTestId('lost-forgone')).toContainText('25 XP');
+    // A grouped row says so rather than hiding the count.
+    await expect(page.getByTestId('forgone-detail')).toContainText('3 missed slots');
+  });
+
+  test('a zero Forgone offers no explanation to open', async ({ page }) => {
+    // A "What caused this?" control on a zero promises an answer and then
+    // shows an empty list.
+    await mockApi(page, {
+      lostForgone: { since: '2026-08-01', until: '2026-08-31', lost_xp: 15, forgone_xp: 0 },
+    });
+    await page.goto('/growth');
+    await expect(page.getByTestId('lost-forgone')).toBeVisible();
+    await expect(page.getByRole('button', { name: /what caused this/i })).toHaveCount(0);
+  });
+});

@@ -260,6 +260,33 @@ export interface LostForgoneSummary {
   forgone_xp: number;
 }
 
+export interface ForgoneRow {
+  entity_kind: 'habit' | 'allowance' | 'goal' | 'task';
+  entity_id: number;
+  name: string;
+  area_id: number | null;
+  on: string;
+  xp: number;
+  /** How many priced slots this row groups — an `n_per_week` Habit that
+   * missed 3 emits three units for one period, and three identical rows
+   * would read as three separate failures. */
+  units: number;
+  period_start: string | null;
+  period_end: string | null;
+  headline: string;
+  /** Present only when something non-obvious decided the verdict — today
+   * that means a bound that changed mid-period, so the period was judged
+   * against a day-weighted blend rather than the latest value. */
+  note: string | null;
+}
+
+export interface ForgoneDetail {
+  since: string;
+  until: string;
+  forgone_xp: number;
+  items: ForgoneRow[];
+}
+
 export const economyApi = {
   lostForgone: (since: string, until: string) =>
     api.get<LostForgoneSummary>(`/economy/lost-forgone?since=${since}&until=${until}`),
@@ -270,6 +297,11 @@ export const economyApi = {
     api.get<{ since: string; until: string; growth_xp: number }>(
       `/economy/growth?since=${since}&until=${until}`,
     ),
+  /** ⚠️ What produced the Forgone figure (ticket 76). The figure alone
+   * named no entity, no day and no reason, so it could be read but not
+   * acted on — and acting on it is the only thing Forgone is for. */
+  forgoneDetail: (since: string, until: string) =>
+    api.get<ForgoneDetail>(`/economy/forgone-detail?since=${since}&until=${until}`),
 };
 
 

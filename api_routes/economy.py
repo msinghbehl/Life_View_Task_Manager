@@ -17,6 +17,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_routes.deps import get_conn, get_today
+from core.economy_explain import explain_forgone
 from core.economy_fold import forgone, growth, lost
 
 router = APIRouter(prefix="/economy", tags=["economy"])
@@ -46,6 +47,61 @@ def lost_forgone_route(
         "until": until,
         "lost_xp": lost_xp,
         "forgone_xp": forgone_xp,
+    }
+
+
+@router.get("/forgone-detail")
+def forgone_detail_route(
+    since: str = Query(...),
+    until: str = Query(...),
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> dict[str, object]:
+    """What produced the Forgone figure — one explained row per
+    (entity, day), largest first (ticket 76).
+
+    ⚠️ `Growth` rendered Forgone as a bare integer, so the number named
+    no entity, no day and no reason: *"I woke up and saw 10 in forgone
+    XP, but I have no clue what caused this."* A figure you cannot
+    attribute is one you cannot act on, and Forgone is the one figure
+    whose whole purpose is to be acted on.
+
+    ⚠️ Returns `forgone_xp` alongside the rows, from the same
+    `core.economy_fold` walk, so a client can assert the rows add up
+    rather than trusting that they do.
+    """
+    try:
+        since_date = date.fromisoformat(since)
+        until_date = date.fromisoformat(until)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"invalid date: {exc}") from exc
+
+    try:
+        rows = explain_forgone(conn, since_date, until_date, today)
+        total = forgone(conn, since_date, until_date, today)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "since": since,
+        "until": until,
+        "forgone_xp": total,
+        "items": [
+            {
+                "entity_kind": r.entity_kind,
+                "entity_id": r.entity_id,
+                "name": r.name,
+                "area_id": r.area_id,
+                "on": r.on.isoformat(),
+                "xp": r.xp,
+                "units": r.units,
+                "period_start": r.period_start.isoformat() if r.period_start else None,
+                "period_end": r.period_end.isoformat() if r.period_end else None,
+                "headline": r.headline,
+                "note": r.note,
+            }
+            for r in rows
+        ],
     }
 
 

@@ -59,6 +59,27 @@ export function useLostForgone(since: string, until: string) {
 }
 
 
+/** What produced the Forgone figure (ticket 76).
+ *
+ * ⚠️ Fetched only when the card is actually expanded (`enabled`), not on
+ * every Growth render: the fold walks every Habit, Allowance, Goal and
+ * Task, and `Growth` already pays for that walk three times over. The
+ * breakdown is a question the user asks, not part of the page's resting
+ * state.
+ *
+ * ⚠️ No `catch`-to-empty fallback here, unlike `useLostForgone`. An empty
+ * list means "nothing was forgone", which is the opposite of what a
+ * failed request means — and this panel exists precisely because a
+ * confident-looking zero is what sent the user looking in the first
+ * place. */
+export function useForgoneDetail(since: string, until: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['gap', 'forgone-detail', since, until],
+    queryFn: () => economyApi.forgoneDetail(since, until),
+    enabled,
+  });
+}
+
 /** The windowed Growth total (ticket 56). Its own endpoint, rather than
  * a number reverse-engineered from a share fraction. */
 export function useGrowthTotal(since: string, until: string) {

@@ -149,3 +149,98 @@
   text-decoration: underline;
   padding: 4px 0;
 }
+
+
+/* The Forgone breakdown (ticket 76).
+   ⚠️ Deliberately quiet. Forgone is a counterfactual, not a failure the
+   user is being scolded for -- LVTM-0014's "structure punishes, the
+   economy rewards" -- so this reads as an explanation, not an alert, and
+   borrows no `--bad` except for a genuine load failure. */
+.lost-forgone__why {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.forgone-detail {
+  margin-top: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+  padding: 10px 12px;
+}
+
+.forgone-detail__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.forgone-detail__rows > li + li {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-faint);
+}
+
+.forgone-detail__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.forgone-detail__name {
+  font-weight: 600;
+}
+
+/* The figure is the thing being explained, so it keeps the mono/tabular
+   treatment every other figure in this system has (LVTM-0028). */
+.forgone-detail__xp {
+  flex: none;
+}
+
+.forgone-detail__when {
+  margin: 2px 0 0;
+  color: var(--ink3);
+  font-size: 11px;
+}
+
+.forgone-detail__why {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+/* The mid-period-blend explanation: the one line that turns "why is this
+   here at all?" into an answer, so it is set apart rather than buried in
+   the run of text above it. */
+.forgone-detail__note {
+  margin: 6px 0 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+  color: var(--ink2, var(--ink3));
+  font-size: 11px;
+}
+
+.forgone-detail__foot {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-faint);
+  color: var(--ink3);
+  font-size: 11px;
+}
+
+.forgone-detail__state {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.forgone-detail__state--bad {
+  color: var(--bad);
+}
