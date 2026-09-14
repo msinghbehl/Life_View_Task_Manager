@@ -65,6 +65,29 @@ def outcome_for_period(
     return RawOutcome.FAILED
 
 
+def has_started_by(schedule_versions: list[sqlite3.Row], as_of_date: date) -> bool:
+    """Whether this Habit's schedule was in force on `as_of_date` at all.
+
+    ⚠️ A Habit created with a **future** `start_date` has no schedule
+    Version in force before it, and `core.versions.resolve_as_of` raises
+    rather than returning `None` for that — correctly, since silently
+    resolving to nothing is how a wrong price gets looked up. But the
+    open-period readers below are called with *today* for every live
+    Habit, so one future-dated Habit made them raise and took the whole
+    `streak-panel` widget down with an unhandled 500: `Today`'s habit
+    section, gone, until the start date arrived.
+
+    Reproduced while archive-and-recreating an Allowance as two Habits
+    starting the next day — an ordinary, supported migration.
+
+    "Not started yet" is **nothing due**, which this module already
+    models as `required = 0` and which LVTM-0022 keeps deliberately
+    distinct from due-and-unmet. It is not an error, and it is certainly
+    not a 500.
+    """
+    return date.fromisoformat(schedule_versions[0]["effective_from"]) <= as_of_date
+
+
 def is_open_period_settled(
     conn: sqlite3.Connection,
     habit_id: int,
@@ -80,6 +103,8 @@ def is_open_period_settled(
     """
     habit = get_habit_or_raise(conn, habit_id)
     schedule_versions = schedule_versions_for(conn, habit_id)
+    if not has_started_by(schedule_versions, as_of_date):
+        return False  # nothing is due yet, so there is nothing to settle
     schedule_kind = ScheduleKind(schedule_versions[0]["schedule_kind"])
 
     completions = live_completion_dates(conn, habit_id)
@@ -170,6 +195,18 @@ def current_period_progress(
     habit = get_habit_or_raise(conn, habit_id)
     versions = schedule_versions_for(conn, habit_id)
     completions = live_completion_dates(conn, habit_id)
+
+    if not has_started_by(versions, as_of_date):
+        # `required = 0` — nothing due, the same answer an unscheduled
+        # weekday gives. The cadence still comes from the real schedule
+        # so the UI groups the row under the heading it will live in.
+        return (
+            "day"
+            if ScheduleKind(versions[0]["schedule_kind"]) is ScheduleKind.WEEKDAY_SET
+            else "week",
+            0,
+            0,
+        )
 
     if ScheduleKind(versions[0]["schedule_kind"]) is ScheduleKind.WEEKDAY_SET:
         weekdays = parse_weekdays(resolve_as_of(versions, as_of_date)["weekdays"])
