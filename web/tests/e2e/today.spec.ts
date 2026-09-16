@@ -234,3 +234,53 @@ test('a Task keeps its checkbox and is not offered a delete control', async ({ p
   await expect(row.locator('button.task-check')).toHaveCount(1);
   await expect(row.locator('.row-del')).toHaveCount(0);
 });
+
+test.describe('the cached-data banner (ticket 80)', () => {
+  // Reported as "my iPhone shows a previous view while my Mac is current".
+  // `Today` renders no OfflineGate by design -- that covers Growth and
+  // Area pages -- so a cached Today was pixel-identical to a live one.
+
+  test('a live page says nothing at all', async ({ page }) => {
+    // ⚠️ The over-correction guard. A banner that is always present is
+    // worse than none: it trains you to ignore the one case it exists for.
+    await mockApi(page);
+    await page.goto('/');
+    await expect(page.getByTestId('today-page')).toBeVisible();
+    await expect(page.locator('.stale-banner')).toHaveCount(0);
+  });
+
+  test('a service-worker-served response is labelled, with its age', async ({ page }) => {
+    // The service worker stamps `x-lv-from-cache` with the date the copy
+    // was originally fetched; this stands in for that worker, which
+    // Playwright cannot easily install per-test.
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toUTCString();
+    await mockApi(page);
+    await page.route('**/widgets/queue-count*', (route) =>
+      route.fulfill({
+        json: { count: 0, empty: null },
+        headers: { 'x-lv-from-cache': twoHoursAgo },
+      }),
+    );
+    await page.goto('/');
+    const banner = page.locator('.stale-banner');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText(/2 hr ago/);
+    // ⚠️ Names Tailscale, because that is the one-toggle fix (LVTM-0005).
+    await expect(banner).toContainText(/Tailscale/i);
+    await expect(banner.getByRole('button', { name: /retry/i })).toBeVisible();
+  });
+
+  test('it is not styled as an error', async ({ page }) => {
+    // LVTM-0028 reserves `--bad` for breaches and the alert zone; losing
+    // Tailscale is routine, not a failure to be alarmed by.
+    await mockApi(page);
+    await page.route('**/widgets/queue-count*', (route) =>
+      route.fulfill({ json: { count: 0, empty: null }, headers: { 'x-lv-from-cache': '1' } }),
+    );
+    await page.goto('/');
+    await expect(page.locator('.stale-banner')).toBeVisible();
+    await expect(page.getByTestId('alert-zone')).toHaveCount(0);
+    const role = await page.locator('.stale-banner').getAttribute('role');
+    expect(role).toBe('status'); // not "alert"
+  });
+});

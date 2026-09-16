@@ -73,3 +73,41 @@
   padding: 6px 10px;
   font-size: 11px;
 }
+
+
+/* "You are looking at saved data" (ticket 80).
+   ⚠️ Not `--bad`. Losing Tailscale is routine (LVTM-0005: the app is
+   reachable only over it), and LVTM-0028 reserves `--bad` for breaches
+   and the alert zone. This borrows the same calm, neutral zone
+   `unreachable` uses, and names Tailscale for the same reason: it is a
+   one-toggle fix, not an error to be alarmed by. */
+.stale-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.stale-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.stale-banner__retry {
+  flex: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  /* Clears the 24px touch minimum -- this is the control someone taps
+     the moment they notice the banner, and it lives on a phone. */
+  min-height: 28px;
+  padding: 0 10px;
+}

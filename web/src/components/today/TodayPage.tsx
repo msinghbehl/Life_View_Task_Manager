@@ -5,6 +5,7 @@ import { CommitmentsByPeriod } from './CommitmentsByPeriod';
 import { NutritionTodaySection } from './NutritionTodaySection';
 import { OpenLoopsSection } from './OpenLoopsSection';
 import { InboxRowSection } from './InboxRowSection';
+import { StaleDataBanner } from '../shell/StaleDataBanner';
 
 /**
  * `Today` — where you act (LVTM-0020). Fixed at `window=today`, so there
@@ -22,6 +23,13 @@ export function TodayPage() {
         <header className="page__head">
           <h1>Today</h1>
         </header>
+        {/* ⚠️ Above the alert zone, not inside it. LVTM-0021 admits only
+          * "a persistent, decaying condition that nothing will
+          * re-announce", and this is neither persistent nor decaying —
+          * it disappears the moment the network answers. It is a
+          * property of the whole page's data, so it sits above
+          * everything that data feeds. */}
+        <StaleDataBanner />
         <AlertZone />
         <CommitmentsByPeriod />
         <NutritionTodaySection />

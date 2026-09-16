@@ -63,6 +63,69 @@ export function buildQuery(
   return qs ? `?${qs}` : '';
 }
 
+/** Set by `sw.ts` on any response it served from its own cache instead of
+ * the network.
+ *
+ * ⚠️ `Today` has no offline gate by design (`OfflineGate` covers `Growth`
+ * and Area pages only), so a cached Today is pixel-identical to a live
+ * one — a phone showing two-day-old gauges looked exactly like a phone
+ * showing this morning's (ticket 80). The service worker is the only
+ * layer that knows which it served; this is how that fact reaches the
+ * UI. */
+const FROM_CACHE_HEADER = 'x-lv-from-cache';
+
+/** Which API reads are currently being served from the service worker's
+ * cache rather than the network, and when each of those copies was
+ * originally fetched.
+ *
+ * ⚠️ **Per-URL, not a single last-seen flag.** `Today` issues about six
+ * reads in parallel. A single flag set by whichever response landed last
+ * was meaningless: one cached gauge followed by five live reads cleared
+ * itself instantly, so the banner never appeared for the exact situation
+ * it exists for — a partly-stale page. A read is stale until a *live*
+ * response for that same URL replaces it.
+ *
+ * ⚠️ Module-level rather than React state: `request` is a plain function
+ * called from every hook, and threading a return channel through all of
+ * them would change ten signatures to carry one fact that is global
+ * anyway. */
+const cachedReads = new Map<string, number>();
+const cacheListeners = new Set<() => void>();
+
+/** ⚠️ A **primitive** (epoch ms, or `null`), never a `Date` or a
+ * recomputed object. `useSyncExternalStore` compares snapshots by
+ * identity, so a fresh object each call would look like a change on every
+ * render and loop forever. Held in a variable and only reassigned when it
+ * genuinely moves. */
+let cacheSnapshot: number | null = null;
+
+export function servedFromCacheAt(): number | null {
+  return cacheSnapshot;
+}
+
+export function subscribeToCacheState(fn: () => void): () => void {
+  cacheListeners.add(fn);
+  return () => {
+    cacheListeners.delete(fn);
+  };
+}
+
+function noteCacheState(url: string, res: Response): void {
+  const marker = res.headers.get(FROM_CACHE_HEADER);
+  if (marker) {
+    const parsed = marker === '1' ? Date.now() : new Date(marker).getTime();
+    cachedReads.set(url, Number.isNaN(parsed) ? Date.now() : parsed);
+  } else if (!cachedReads.delete(url)) {
+    return; // a live read that was already live -- nothing moved
+  }
+  // The oldest stale copy on the page is the honest thing to report: it
+  // is the worst the user is looking at, not the most flattering.
+  const next = cachedReads.size === 0 ? null : Math.min(...cachedReads.values());
+  if (next === cacheSnapshot) return;
+  cacheSnapshot = next;
+  for (const fn of cacheListeners) fn();
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     // ⚠️ Review-fix note: an explicit `Accept: application/json` is what
@@ -76,6 +139,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(init?.headers ?? {}) },
     ...init,
   });
+  noteCacheState(path, res);
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new ApiError(body || res.statusText, res.status);

@@ -131,6 +131,37 @@ app.include_router(goals_widgets_router)
 app.include_router(economy_widgets_router)
 
 
+@app.middleware("http")
+async def _no_store_on_api_responses(request: Request, call_next):  # type: ignore[no-untyped-def]
+    """Every JSON response is a **fold read live from the database**
+    (LVTM-0006), so it is stale the moment anything is logged. Nothing
+    this API returns may be reused by an HTTP cache, and until now it said
+    so nowhere: responses carried no `Cache-Control`, no `ETag`, no
+    `Vary` — leaving every intermediary free to apply heuristic freshness
+    to a number that changes all day (ticket 80).
+
+    ⚠️ Registered BEFORE `_spa_for_html_navigation`, which makes it the
+    *inner* middleware: the SPA one is outermost and may replace a JSON
+    response with `index.html`, and that rewritten response is a cacheable
+    shell, not an API read. Setting the header here means it travels with
+    the JSON and is correctly dropped along with it.
+
+    ⚠️ Keyed on the response's own content type, never on a path prefix.
+    This API has no `/api` namespace — `/areas`, `/entries`, `/widgets/*`
+    all sit at the root alongside the SPA's own routes — so a prefix rule
+    would be the same hand-maintained list that produced ticket 77.
+
+    This does **not** disable the service worker's own cache: Workbox
+    writes through the Cache Storage API, which does not honour HTTP cache
+    directives. That cache is deliberate offline policy and is bounded in
+    `sw.ts` instead.
+    """
+    response = await call_next(request)
+    if response.headers.get("content-type", "").startswith("application/json"):
+        response.headers["Cache-Control"] = "no-store, must-revalidate"
+    return response
+
+
 if _WEB_DIST.is_dir():
 
     # FastAPI's own browsable surfaces genuinely belong to the API and
