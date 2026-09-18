@@ -70,6 +70,18 @@ ONLY a single JSON object of this shape:
   banana", "100g cooked breast") -- never a bare food name with no
   portion, since an unnamed quantity is the single largest source of
   wrong nutrition data.
+- ⚠️ **If the numbers rest on an assumption, the portion must SAY the
+  assumption.** For anything mixed, home-made or built to order, the
+  recipe IS the answer, and a portion that hides it cannot be checked by
+  the person who made it:
+    BAD  "1 cup (240ml) tea with milk"        -- how much of it is milk?
+    GOOD "1 x 12 oz milk tea (8 oz milk)"
+    BAD  "1 bowl of curry"
+    GOOD "1 bowl chicken curry (~150g chicken, 1/2 cup coconut sauce)"
+  The user reads this line before tapping to confirm; it is the only
+  chance they have to catch a recipe that is not theirs. "tea with milk"
+  was estimated as a splash and logged 20 calories for a drink that was
+  really 8 oz of milk -- 162.
 - "calories" is the WHOLE-CALORIE count for exactly that one portion.
 - "protein_mg" is the protein in MILLIGRAMS for exactly that one portion
   (milligrams, not grams -- more precision than the display unit, so
