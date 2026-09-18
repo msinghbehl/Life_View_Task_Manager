@@ -211,7 +211,19 @@ Each element has a "type" field, one of "item", "entry", "completion",
   in the list, and shortening it logs the wrong calories and protein
   under a name that looks right. "microsoft grilled chicken" is not
   "chicken". Keep every word that distinguishes one food from another --
-  the list below is what tells you which words those are. "quantity" is how many of that food/portion, as a decimal
+  the list below is what tells you which words those are.
+
+  ⚠️ **Size and style words are qualifiers too -- keep them.** They are
+  not decoration; they are most of the calorie difference:
+
+    "small simple cookies"  -> "small plain cookie"  (NOT "cookie":
+                               a small plain one is a fraction of a
+                               large chocolate-chip one)
+    "large latte"           -> "large latte"
+    "half a plain bagel"    -> "plain bagel", quantity "0.5"
+
+  Drop a size or style word only when the food list below already
+  names the food exactly without it. "quantity" is how many of that food/portion, as a decimal
   string ("0.5" for half). ⚠️ NEVER estimate or invent calories/protein
   yourself -- you cannot see the food table, and resolving nutrition is
   done at write time, not here. Emit one food operation per distinct

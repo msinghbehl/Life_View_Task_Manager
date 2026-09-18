@@ -18,6 +18,8 @@ mealtimes several times a day, silence is indistinguishable from success.
 """
 from __future__ import annotations
 
+import re
+
 import os
 
 import json
@@ -39,7 +41,26 @@ from bot_ops.execute_food_writes import combine_food_receipts, write_food_entrie
 # ---------------------------------------------------------------------------
 
 
-def _build_lookup_prompt(food_name: str, quantity: str) -> str:
+def _build_lookup_prompt(food_name: str) -> str:
+    """⚠️ The quantity is deliberately NOT passed in.
+
+    It used to be, as a closing line ("The user is logging a quantity of 4
+    of it"), and the model reasonably sized its portion to the whole
+    order: asked about `cookie` with quantity 4 it answered *"4 medium
+    chocolate chip cookies, 560 cal"*. `write_food_entries` then multiplied
+    by the quantity a second time and logged **2240 calories** for four
+    small cookies (ticket 81).
+
+    It cut both ways: `butter chicken biryani` at quantity 0.75 came back
+    as *"0.75 of a restaurant serving"*, so the 0.75 was applied twice and
+    the meal was UNDER-counted — and that food row now permanently means
+    three-quarters of a serving, so logging one whole serving later
+    recorded 0.75 of one.
+
+    The lookup's only job is "what is ONE of this?"; scaling is the
+    caller\'s, and it cannot be done twice if the model never learns the
+    number.
+    """
     return f"""Estimate nutrition for a personal food-logging bot. Reply with
 ONLY a single JSON object of this shape:
 
@@ -75,7 +96,14 @@ ONLY a single JSON object of this shape:
   dish lacks a standard serving size or an official label -- that is the
   normal case, and the case you are here to estimate.
 
-Food: {food_name!r}. The user is logging a quantity of {quantity} of it.
+- ⚠️ **Describe exactly ONE of this food, always.** One cookie, one
+  serving, one bowl -- never "4 cookies" and never "half a plate",
+  however many the person is eating. How many they ate is applied
+  afterwards, by multiplying your answer; a portion covering several
+  already would be counted twice over. If a single unit is ambiguous,
+  pick the ordinary one and say which in "portion".
+
+Food: {food_name!r}
 """
 
 
@@ -88,6 +116,35 @@ PROTEIN_KCAL_PER_GRAM = 4
 # Rounding slack: a label rounds both numbers independently, so protein
 # energy can legitimately land a little over the stated calories.
 PROTEIN_ENERGY_TOLERANCE = 1.15
+
+
+_LEADING_COUNT = re.compile(r"^\s*(\d+(?:\.\d+)?)")
+
+
+def _portion_restates_quantity(portion: str, quantity: str) -> bool:
+    """Whether the portion has folded the requested quantity into itself.
+
+    ⚠️ The backstop for ticket 81. The prompt no longer tells the model
+    how many are being eaten, which should make this impossible — but a
+    prompt is one model swap away from behaving differently, and the
+    failure it guards is silent: `4 x cookie` at a portion of "4 medium
+    cookies" logged 2240 calories and looked exactly like a normal entry.
+
+    ⚠️ Compares against the **requested quantity**, never "does it start
+    with 1". Plenty of correct portions lead with another number — "100g
+    cooked breast", "240 ml", "5" for egg whites — and a start-with-1 rule
+    would reject all of them. Only a portion whose leading count equals
+    the quantity the user asked for is suspicious, and only when that
+    quantity is not 1.
+    """
+    try:
+        wanted = float(quantity)
+    except (TypeError, ValueError):
+        return False
+    if wanted == 1:
+        return False
+    match = _LEADING_COUNT.match(portion)
+    return match is not None and float(match.group(1)) == wanted
 
 
 def _validation_error(portion: str, calories: int, protein_mg: int) -> str | None:
@@ -163,7 +220,7 @@ def _lookup_nutrition(
     complaint: str | None = None
     for attempt in range(LOOKUP_MAX_ATTEMPTS):
         try:
-            prompt = _build_lookup_prompt(food_name, quantity)
+            prompt = _build_lookup_prompt(food_name)
             if complaint:
                 # ⚠️ Retry with the reason attached. Re-asking the same
                 # question unchanged mostly re-earns the same answer; a
@@ -202,6 +259,19 @@ def _lookup_nutrition(
             protein_mg = int(payload["protein_mg"])
         except (ValueError, TypeError, KeyError, json.JSONDecodeError):
             complaint = None
+            continue
+        if _portion_restates_quantity(portion, quantity):
+            # ⚠️ Re-ask rather than silently divide the numbers down. The
+            # portion text is what gets stored and shown on the ✅ prompt,
+            # so a quietly-rescaled figure under a portion that still
+            # reads "4 medium cookies" would be a different lie, not a
+            # fix -- and the food row would keep that wrong identity for
+            # every future log of it.
+            complaint = (
+                f"your portion {portion!r} describes {quantity} of them. Describe "
+                "exactly ONE, with its own calories and protein; how many were "
+                "eaten is applied afterwards"
+            )
             continue
         complaint = _validation_error(portion, calories, protein_mg)
         if complaint is not None:
