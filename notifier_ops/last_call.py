@@ -36,9 +36,11 @@ import sqlite3
 from datetime import date
 
 from core.allowance_log import current_streak as allowance_current_streak
+from core.allowance_log import is_paused_on as allowance_is_paused_on
 from core.allowance_log import remaining
 from core.allowances import AllowancePeriod, Direction, get_allowance_or_raise
 from core.habit_log import current_streak as habit_current_streak
+from core.habit_streak import is_paused_on as habit_is_paused_on
 from core.habits import (
     ScheduleKind,
     get_habit_or_raise,
@@ -67,6 +69,13 @@ _CONTEXT_TEXT = "🌙 Last call."
 
 
 def _habit_at_risk_tonight(conn: sqlite3.Connection, habit_id: int, today: date) -> bool:
+    # ⚠️ A paused period is not at risk -- there is nothing to lose.
+    # Nagging about something the user deliberately set aside is worse
+    # than saying nothing: it makes the pause look broken, and it trains
+    # them to ignore the one push whose whole job is to be worth reading
+    # (ticket 88).
+    if habit_is_paused_on(conn, habit_id, today):
+        return False
     habit = get_habit_or_raise(conn, habit_id)
     versions = schedule_versions_for(conn, habit_id)
     kind = ScheduleKind(versions[0]["schedule_kind"])
@@ -109,6 +118,8 @@ def _allowance_period(allowance: sqlite3.Row, d: date):
 
 
 def _allowance_at_risk_tonight(conn: sqlite3.Connection, allowance_id: int, today: date) -> bool:
+    if allowance_is_paused_on(conn, allowance_id, today):
+        return False  # see `_habit_at_risk_tonight`
     allowance = get_allowance_or_raise(conn, allowance_id)
     if Direction(allowance["direction"]) is not Direction.FLOOR:
         return False  # a Cap never "closes un-met" -- under bound is always fine

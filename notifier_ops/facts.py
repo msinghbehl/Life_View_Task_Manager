@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
 
-from core.allowance_log import remaining
+from core.allowance_log import is_paused_on, remaining
 from core.allowances import AllowancePeriod, Direction, bound_versions_for
 from core.goal_extensions import days_until_due
 from core.goal_readings import progress
@@ -126,6 +126,11 @@ def allowance_pace_warnings(conn: sqlite3.Connection, today: date) -> list[PaceW
             continue
 
         allowance_id = int(row["id"])
+        # ⚠️ A paused period cannot be "on track to miss" -- there is
+        # nothing to miss. Same rule as `last_call`, same predicate
+        # (ticket 88).
+        if is_paused_on(conn, allowance_id, today):
+            continue
         period = _allowance_period(row, today)
         bound = int(resolve_as_of(bound_versions_for(conn, allowance_id), today)["amount"])
         rem = remaining(conn, allowance_id, today)
