@@ -61,6 +61,7 @@ from core.goals import (  # noqa: E402
     mark_missed,
 )
 from core.goals_edit import edit_goal  # noqa: E402
+from core.sources import Source
 from core.units import Unit  # noqa: E402
 
 
@@ -212,7 +213,7 @@ def cmd_reading(conn, args) -> None:  # type: ignore[no-untyped-def]
     amount = unit.parse(args.value)
     today = today_from(args)
     occurred_on = date.fromisoformat(args.on) if args.on else today
-    reading_id = add_reading(conn, args.id, amount, occurred_on, today)
+    reading_id = add_reading(conn, args.id, amount, occurred_on, today, source=Source.SCRIPT)
     print(f"  #{args.id}: reading #{reading_id} logged for {occurred_on} ({args.value} {unit.value})")
 
 

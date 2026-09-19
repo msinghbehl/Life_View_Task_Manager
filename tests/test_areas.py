@@ -14,6 +14,7 @@ from core.areas import (
     retire_area,
     validate_area_id,
 )
+from core.sources import Source
 
 SEEDED_LABELS = {"Fitness", "Financial", "Work", "Career", "Personal", "Leisure"}
 
@@ -240,7 +241,7 @@ class TestRetireAndMergeOrphanNothing:
 
         leisure_id = _area_id(conn, "Leisure")
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.NOTE, "filed under Leisure", leisure_id)
+        item_id = create_item(conn, Kind.NOTE, "filed under Leisure", leisure_id, source=Source.SCRIPT)
 
         retire_area(conn, leisure_id, reassign_to_id=fitness_id)  # no `tables=`
 

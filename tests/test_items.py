@@ -19,6 +19,7 @@ from core.items import (
     set_due_date,
 )
 from core.promote import PromotedToKind, promote
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str) -> int:
@@ -35,7 +36,7 @@ def _area_id(conn: sqlite3.Connection, label: str) -> int:
 class TestCreateItem:
     def test_creates_an_open_item_with_the_given_fields(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "Renew passport", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "Renew passport", fitness_id, source=Source.SCRIPT)
 
         row = get_item(conn, item_id)
         assert row["kind"] == "Task"
@@ -51,59 +52,59 @@ class TestCreateItem:
     @pytest.mark.parametrize("kind", [Kind.TASK, Kind.IDEA, Kind.NOTE])
     def test_accepts_every_kind(self, conn: sqlite3.Connection, kind: Kind):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, kind, "something captured", fitness_id)
+        item_id = create_item(conn, kind, "something captured", fitness_id, source=Source.SCRIPT)
         assert get_item(conn, item_id)["kind"] == kind.value
 
     def test_rejects_empty_body(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
         with pytest.raises(ValueError):
-            create_item(conn, Kind.TASK, "   ", fitness_id)
+            create_item(conn, Kind.TASK, "   ", fitness_id, source=Source.SCRIPT)
 
     def test_rejects_missing_area(self, conn: sqlite3.Connection):
         with pytest.raises(ValueError):
-            create_item(conn, Kind.TASK, "no area", None)  # type: ignore[arg-type]
+            create_item(conn, Kind.TASK, "no area", None, source=Source.SCRIPT)  # type: ignore[arg-type]
 
     def test_rejects_unknown_area_id(self, conn: sqlite3.Connection):
         with pytest.raises(ValueError):
-            create_item(conn, Kind.TASK, "ghost area", 999_999)
+            create_item(conn, Kind.TASK, "ghost area", 999_999, source=Source.SCRIPT)
 
     def test_rejects_a_retired_area_id(self, conn: sqlite3.Connection):
         leisure_id = _area_id(conn, "Leisure")
         fitness_id = _area_id(conn, "Fitness")
         retire_area(conn, leisure_id, reassign_to_id=fitness_id)
         with pytest.raises(ValueError):
-            create_item(conn, Kind.TASK, "retired area", leisure_id)
+            create_item(conn, Kind.TASK, "retired area", leisure_id, source=Source.SCRIPT)
 
     def test_rejects_unsorted_by_default(self, conn: sqlite3.Connection):
         unsorted_id = get_unsorted_area(conn)["id"]
         with pytest.raises(ValueError):
-            create_item(conn, Kind.TASK, "bad path", unsorted_id)
+            create_item(conn, Kind.TASK, "bad path", unsorted_id, source=Source.SCRIPT)
 
     def test_rejects_unsorted_even_with_allow_unsorted_false_explicit(
         self, conn: sqlite3.Connection
     ):
         unsorted_id = get_unsorted_area(conn)["id"]
         with pytest.raises(ValueError):
-            create_item(conn, Kind.TASK, "bad path", unsorted_id, allow_unsorted=False)
+            create_item(conn, Kind.TASK, "bad path", unsorted_id, allow_unsorted=False, source=Source.SCRIPT)
 
     def test_accepts_a_date_object_due_date(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
         item_id = create_item(
-            conn, Kind.TASK, "dated task", fitness_id, due_date=date(2026, 9, 1)
+            conn, Kind.TASK, "dated task", fitness_id, due_date=date(2026, 9, 1), source=Source.SCRIPT
         )
         assert get_item(conn, item_id)["due_date"] == "2026-09-01"
 
     def test_accepts_an_iso_string_due_date(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
         item_id = create_item(
-            conn, Kind.TASK, "dated task", fitness_id, due_date="2026-09-01"
+            conn, Kind.TASK, "dated task", fitness_id, due_date="2026-09-01", source=Source.SCRIPT
         )
         assert get_item(conn, item_id)["due_date"] == "2026-09-01"
 
     def test_rejects_a_garbage_due_date_string(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
         with pytest.raises(ValueError):
-            create_item(conn, Kind.TASK, "bad date", fitness_id, due_date="not-a-date")
+            create_item(conn, Kind.TASK, "bad date", fitness_id, due_date="not-a-date", source=Source.SCRIPT)
 
 
 class TestCreateItemFromClassifier:
@@ -137,7 +138,7 @@ class TestCreateItemFromClassifier:
 class TestSetDueDate:
     def test_sets_a_due_date_on_an_open_task(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id, source=Source.SCRIPT)
         set_due_date(conn, item_id, "2026-12-25", date(2026, 8, 1))
         assert get_item(conn, item_id)["due_date"] == "2026-12-25"
 
@@ -145,7 +146,7 @@ class TestSetDueDate:
         self, conn: sqlite3.Connection
     ):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "will be deleted", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "will be deleted", fitness_id, source=Source.SCRIPT)
         delete_item(conn, item_id)
         with pytest.raises(ValueError):
             set_due_date(conn, item_id, "2026-12-25", date(2026, 8, 1))
@@ -156,14 +157,14 @@ class TestSetDueDate:
         self, conn: sqlite3.Connection
     ):
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "will be promoted", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "will be promoted", fitness_id, source=Source.SCRIPT)
         promote(conn, idea_id, PromotedToKind.GOAL, 1)
         with pytest.raises(ValueError):
             set_due_date(conn, idea_id, "2026-12-25", date(2026, 8, 1))
 
     def test_rejects_setting_a_due_date_on_a_done_task(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "already done", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "already done", fitness_id, source=Source.SCRIPT)
         complete_task(conn, item_id)
         with pytest.raises(ValueError):
             set_due_date(conn, item_id, "2026-12-25", date(2026, 8, 1))
@@ -172,39 +173,39 @@ class TestSetDueDate:
 class TestCompleteTask:
     def test_moves_an_open_task_to_done(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id, source=Source.SCRIPT)
         complete_task(conn, item_id)
         assert get_item(conn, item_id)["status"] == "Done"
 
     def test_rejects_completing_an_idea(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.IDEA, "might do this", fitness_id)
+        item_id = create_item(conn, Kind.IDEA, "might do this", fitness_id, source=Source.SCRIPT)
         with pytest.raises(ValueError):
             complete_task(conn, item_id)
 
     def test_rejects_completing_a_note(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.NOTE, "just a fact", fitness_id)
+        item_id = create_item(conn, Kind.NOTE, "just a fact", fitness_id, source=Source.SCRIPT)
         with pytest.raises(ValueError):
             complete_task(conn, item_id)
 
     def test_rejects_completing_an_already_done_task(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id, source=Source.SCRIPT)
         complete_task(conn, item_id)
         with pytest.raises(ValueError):
             complete_task(conn, item_id)
 
     def test_rejects_completing_a_deleted_task(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "do the thing", fitness_id, source=Source.SCRIPT)
         delete_item(conn, item_id)
         with pytest.raises(ValueError):
             complete_task(conn, item_id)
 
     def test_rejects_completing_a_promoted_task(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "will become a habit", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "will become a habit", fitness_id, source=Source.SCRIPT)
         promote(conn, item_id, PromotedToKind.HABIT, 42)
         with pytest.raises(ValueError):
             complete_task(conn, item_id)
@@ -223,7 +224,7 @@ class TestDeleteItem:
     @pytest.mark.parametrize("kind", [Kind.TASK, Kind.IDEA, Kind.NOTE])
     def test_soft_deletes_any_kind(self, conn: sqlite3.Connection, kind: Kind):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, kind, "to be deleted", fitness_id)
+        item_id = create_item(conn, kind, "to be deleted", fitness_id, source=Source.SCRIPT)
         delete_item(conn, item_id)
         row = get_item(conn, item_id)
         assert row["status"] == "Deleted"
@@ -231,7 +232,7 @@ class TestDeleteItem:
 
     def test_deleted_item_drops_out_of_item_live(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "to be deleted", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "to be deleted", fitness_id, source=Source.SCRIPT)
         delete_item(conn, item_id)
         live_ids = {
             row["id"] for row in conn.execute("SELECT id FROM item_live").fetchall()
@@ -243,7 +244,7 @@ class TestDeleteItem:
         directly, mirroring `core.areas.get_area`'s treatment of a
         retired Area."""
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "to be deleted", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "to be deleted", fitness_id, source=Source.SCRIPT)
         delete_item(conn, item_id)
         row = get_item(conn, item_id)
         assert row is not None
@@ -251,14 +252,14 @@ class TestDeleteItem:
 
     def test_deleting_a_done_task_is_allowed(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "finished then deleted", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "finished then deleted", fitness_id, source=Source.SCRIPT)
         complete_task(conn, item_id)
         delete_item(conn, item_id)
         assert get_item(conn, item_id)["status"] == "Deleted"
 
     def test_deleting_a_promoted_item_is_allowed(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.IDEA, "promoted then deleted", fitness_id)
+        item_id = create_item(conn, Kind.IDEA, "promoted then deleted", fitness_id, source=Source.SCRIPT)
         promote(conn, item_id, PromotedToKind.GOAL, 7)
         delete_item(conn, item_id)
         row = get_item(conn, item_id)
@@ -270,7 +271,7 @@ class TestDeleteItem:
 
     def test_rejects_deleting_an_already_deleted_item(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "double delete", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "double delete", fitness_id, source=Source.SCRIPT)
         delete_item(conn, item_id)
         with pytest.raises(ValueError):
             delete_item(conn, item_id)
@@ -283,7 +284,7 @@ class TestDeleteItem:
         """Proves nothing is hard-deleted: the raw `item` table's row
         count only ever grows."""
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, Kind.TASK, "count me", fitness_id)
+        item_id = create_item(conn, Kind.TASK, "count me", fitness_id, source=Source.SCRIPT)
         before = conn.execute("SELECT COUNT(*) FROM item").fetchone()[0]
         delete_item(conn, item_id)
         after = conn.execute("SELECT COUNT(*) FROM item").fetchone()[0]
@@ -308,12 +309,12 @@ class TestDeleteItem:
 class TestPromote:
     def test_idea_to_task_preserves_and_links_source(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "learn to swim", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "learn to swim", fitness_id, source=Source.SCRIPT)
         before = get_item(conn, idea_id)
 
         # The web form creates the real target Task first (phase 8's
         # mechanism); promote() only performs the link.
-        task_id = create_item(conn, Kind.TASK, "learn to swim", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "learn to swim", fitness_id, source=Source.SCRIPT)
 
         promote(conn, idea_id, PromotedToKind.TASK, task_id)
 
@@ -330,7 +331,7 @@ class TestPromote:
 
     def test_idea_to_goal_preserves_and_links_source(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "run a marathon", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "run a marathon", fitness_id, source=Source.SCRIPT)
         before = get_item(conn, idea_id)
 
         # Goal table does not exist yet (phase 3) — the target id is a
@@ -349,7 +350,7 @@ class TestPromote:
 
     def test_idea_to_habit_preserves_and_links_source(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "stretch daily", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "stretch daily", fitness_id, source=Source.SCRIPT)
         before = get_item(conn, idea_id)
 
         synthetic_habit_id = 202
@@ -366,7 +367,7 @@ class TestPromote:
 
     def test_task_to_habit_preserves_and_links_source(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "gym", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "gym", fitness_id, source=Source.SCRIPT)
         before = get_item(conn, task_id)
 
         synthetic_habit_id = 303
@@ -394,20 +395,20 @@ class TestPromote:
         self, conn: sqlite3.Connection, source_kind: Kind, target_kind: PromotedToKind
     ):
         fitness_id = _area_id(conn, "Fitness")
-        item_id = create_item(conn, source_kind, "source item", fitness_id)
+        item_id = create_item(conn, source_kind, "source item", fitness_id, source=Source.SCRIPT)
         with pytest.raises(ValueError):
             promote(conn, item_id, target_kind, 1)
 
     def test_rejects_promoting_an_already_promoted_item(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "already promoted", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "already promoted", fitness_id, source=Source.SCRIPT)
         promote(conn, idea_id, PromotedToKind.GOAL, 1)
         with pytest.raises(ValueError):
             promote(conn, idea_id, PromotedToKind.GOAL, 2)
 
     def test_rejects_promoting_a_deleted_item(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "deleted then promoted", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "deleted then promoted", fitness_id, source=Source.SCRIPT)
         delete_item(conn, idea_id)
         with pytest.raises(ValueError):
             promote(conn, idea_id, PromotedToKind.GOAL, 1)
@@ -418,15 +419,15 @@ class TestPromote:
 
     def test_task_target_must_be_a_real_task(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "wants a task target", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "wants a task target", fitness_id, source=Source.SCRIPT)
         # A Note is not a legal Promote target for anything.
-        note_id = create_item(conn, Kind.NOTE, "not a task", fitness_id)
+        note_id = create_item(conn, Kind.NOTE, "not a task", fitness_id, source=Source.SCRIPT)
         with pytest.raises(ValueError):
             promote(conn, idea_id, PromotedToKind.TASK, note_id)
 
     def test_task_target_must_exist(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "wants a task target", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "wants a task target", fitness_id, source=Source.SCRIPT)
         with pytest.raises(ValueError):
             promote(conn, idea_id, PromotedToKind.TASK, 999_999)
 
@@ -435,8 +436,8 @@ class TestPromote:
         the destination of a fresh Promote link — it is no longer a
         fresh, unclaimed target."""
         fitness_id = _area_id(conn, "Fitness")
-        idea_id = create_item(conn, Kind.IDEA, "wants a task target", fitness_id)
-        done_task_id = create_item(conn, Kind.TASK, "already done", fitness_id)
+        idea_id = create_item(conn, Kind.IDEA, "wants a task target", fitness_id, source=Source.SCRIPT)
+        done_task_id = create_item(conn, Kind.TASK, "already done", fitness_id, source=Source.SCRIPT)
         complete_task(conn, done_task_id)
         with pytest.raises(ValueError):
             promote(conn, idea_id, PromotedToKind.TASK, done_task_id)
@@ -445,9 +446,9 @@ class TestPromote:
         """Two different sources cannot both promote onto the same Task
         — a target can only be what one source became."""
         fitness_id = _area_id(conn, "Fitness")
-        idea_one = create_item(conn, Kind.IDEA, "first idea", fitness_id)
-        idea_two = create_item(conn, Kind.IDEA, "second idea", fitness_id)
-        shared_task_id = create_item(conn, Kind.TASK, "shared target", fitness_id)
+        idea_one = create_item(conn, Kind.IDEA, "first idea", fitness_id, source=Source.SCRIPT)
+        idea_two = create_item(conn, Kind.IDEA, "second idea", fitness_id, source=Source.SCRIPT)
+        shared_task_id = create_item(conn, Kind.TASK, "shared target", fitness_id, source=Source.SCRIPT)
 
         promote(conn, idea_one, PromotedToKind.TASK, shared_task_id)
         with pytest.raises(ValueError):
@@ -462,9 +463,9 @@ class TestPromote:
 class TestOpenLoop:
     def test_returns_only_dateless_open_tasks(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        dateless_id = create_item(conn, Kind.TASK, "long standing", fitness_id)
-        create_item(conn, Kind.TASK, "has a date", fitness_id, due_date="2026-12-25")
-        create_item(conn, Kind.IDEA, "an idea, not a task", fitness_id)
+        dateless_id = create_item(conn, Kind.TASK, "long standing", fitness_id, source=Source.SCRIPT)
+        create_item(conn, Kind.TASK, "has a date", fitness_id, due_date="2026-12-25", source=Source.SCRIPT)
+        create_item(conn, Kind.IDEA, "an idea, not a task", fitness_id, source=Source.SCRIPT)
 
         loop = list_open_loop(conn)
         ids = [row["id"] for row in loop]
@@ -472,13 +473,13 @@ class TestOpenLoop:
 
     def test_excludes_done_promoted_and_deleted_tasks(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        done_id = create_item(conn, Kind.TASK, "done", fitness_id)
+        done_id = create_item(conn, Kind.TASK, "done", fitness_id, source=Source.SCRIPT)
         complete_task(conn, done_id)
 
-        promoted_id = create_item(conn, Kind.TASK, "promoted", fitness_id)
+        promoted_id = create_item(conn, Kind.TASK, "promoted", fitness_id, source=Source.SCRIPT)
         promote(conn, promoted_id, PromotedToKind.HABIT, 1)
 
-        deleted_id = create_item(conn, Kind.TASK, "deleted", fitness_id)
+        deleted_id = create_item(conn, Kind.TASK, "deleted", fitness_id, source=Source.SCRIPT)
         delete_item(conn, deleted_id)
 
         loop = list_open_loop(conn)
@@ -488,7 +489,7 @@ class TestOpenLoop:
         self, conn: sqlite3.Connection
     ):
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "will get a date", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "will get a date", fitness_id, source=Source.SCRIPT)
 
         assert task_id in [row["id"] for row in list_open_loop(conn)]
 
@@ -500,7 +501,7 @@ class TestOpenLoop:
     ):
         fitness_id = _area_id(conn, "Fitness")
         task_id = create_item(
-            conn, Kind.TASK, "starts dated", fitness_id, due_date="2026-10-01"
+            conn, Kind.TASK, "starts dated", fitness_id, due_date="2026-10-01", source=Source.SCRIPT
         )
         assert task_id not in [row["id"] for row in list_open_loop(conn)]
 
@@ -509,7 +510,7 @@ class TestOpenLoop:
 
     def test_setting_due_date_touches_no_other_column(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "unchanged elsewhere", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "unchanged elsewhere", fitness_id, source=Source.SCRIPT)
         before = get_item(conn, task_id)
 
         set_due_date(conn, task_id, date(2026, 10, 1), date(2026, 8, 1))
@@ -525,8 +526,8 @@ class TestOpenLoop:
         self, conn: sqlite3.Connection
     ):
         fitness_id = _area_id(conn, "Fitness")
-        first_created_id = create_item(conn, Kind.TASK, "first", fitness_id)
-        second_created_id = create_item(conn, Kind.TASK, "second", fitness_id)
+        first_created_id = create_item(conn, Kind.TASK, "first", fitness_id, source=Source.SCRIPT)
+        second_created_id = create_item(conn, Kind.TASK, "second", fitness_id, source=Source.SCRIPT)
 
         # Force the second-created row to have an earlier `created_at`
         # than the first, proving the ORDER BY is on created_at (not
@@ -561,7 +562,7 @@ class TestUnsortedCount:
         unsorted_id = get_unsorted_area(conn)["id"]
         fitness_id = _area_id(conn, "Fitness")
         create_item_from_classifier(conn, Kind.NOTE, "unsorted one", unsorted_id)
-        create_item(conn, Kind.NOTE, "filed correctly", fitness_id)
+        create_item(conn, Kind.NOTE, "filed correctly", fitness_id, source=Source.SCRIPT)
         assert count_unsorted_items(conn) == 1
 
     def test_drops_once_the_unsorted_item_is_deleted(self, conn: sqlite3.Connection):

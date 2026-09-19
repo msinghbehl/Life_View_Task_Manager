@@ -39,6 +39,7 @@ from core.goals import GoalKind, create_goal
 from core.habits import ScheduleKind, create_habit
 from core.items import Kind, create_item
 from core.promote import PromotedToKind, promote, validate_promotable_source
+from core.sources import Source
 from core.units import Unit
 
 router = APIRouter(prefix="/entities", tags=["entities"])
@@ -103,7 +104,7 @@ def _create_goal(conn: sqlite3.Connection, body: CreateEntityRequest) -> int:
 
 
 def _create_task(conn: sqlite3.Connection, body: CreateEntityRequest) -> int:
-    return create_item(conn, Kind.TASK, body.name, body.area_id)
+    return create_item(conn, Kind.TASK, body.name, body.area_id, source=Source.WEB)
 
 
 @router.post("", status_code=201)

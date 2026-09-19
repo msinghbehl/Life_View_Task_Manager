@@ -25,6 +25,7 @@ from datetime import date
 from fractions import Fraction
 
 from core.goals import MeasureKind, get_goal_or_raise, get_live_goal_or_raise
+from core.sources import Source
 
 # ---------------------------------------------------------------------------
 # Readings -- append-only, voidable, goal-lifetime-scoped
@@ -38,6 +39,8 @@ def add_reading(
     occurred_on: date,
     today: date,
     note: str | None = None,
+    *,
+    source: Source,
 ) -> int:
     """Record a Reading against a Measured Goal -- never against an
     unmeasured one, and never written to `entry`/`entry_allowance`
@@ -51,8 +54,9 @@ def add_reading(
         raise ValueError("cannot log a Reading for a future date")
 
     cursor = conn.execute(
-        "INSERT INTO goal_reading (goal_id, amount, occurred_on, note) VALUES (?, ?, ?, ?)",
-        (goal_id, amount, occurred_on.isoformat(), note),
+        "INSERT INTO goal_reading (goal_id, amount, occurred_on, note, source) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (goal_id, amount, occurred_on.isoformat(), note, source.value),
     )
     reading_id = cursor.lastrowid
     if reading_id is None:

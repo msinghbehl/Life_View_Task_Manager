@@ -29,6 +29,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from core.sources import Source
+
 
 def _parse(day: str | date) -> date:
     return day if isinstance(day, date) else date.fromisoformat(day)
@@ -39,6 +41,8 @@ def freeze_day(
     day: date,
     today: date,
     reason: str | None = None,
+    *,
+    source: Source,
 ) -> int:
     """Declare `day` off. Returns the new freeze's id.
 
@@ -65,8 +69,8 @@ def freeze_day(
 
     cleaned = (reason or "").strip() or None
     cursor = conn.execute(
-        "INSERT INTO day_freeze (day, reason) VALUES (?, ?)",
-        (day.isoformat(), cleaned),
+        "INSERT INTO day_freeze (day, reason, source) VALUES (?, ?, ?)",
+        (day.isoformat(), cleaned, source.value),
     )
     conn.commit()
     return int(cursor.lastrowid)

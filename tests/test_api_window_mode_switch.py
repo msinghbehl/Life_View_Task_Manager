@@ -23,6 +23,7 @@ from core.allowance_log import period_outcomes_for
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.entries import create_entry
 from core.units import Unit
+from core.sources import Source
 
 TODAY = date(2024, 6, 15)
 
@@ -37,7 +38,7 @@ def _make_allowance(conn: sqlite3.Connection) -> int:
         conn, area_id, "Dining out", Direction.CAP, AllowancePeriod.DAY,
         Unit.USD, 2000, date(2024, 1, 1),
     )
-    create_entry(conn, 500, Unit.USD, date(2024, 1, 1), [allowance_id], today=date(2024, 1, 1))
+    create_entry(conn, 500, Unit.USD, date(2024, 1, 1), [allowance_id], today=date(2024, 1, 1), source=Source.SCRIPT)
     return allowance_id
 
 

@@ -30,6 +30,7 @@ from pydantic import BaseModel
 from api_routes.deps import get_conn, get_today
 from core.allowances import get_live_allowance_or_raise
 from core.entries import create_entry, list_entries_on, nutrition_logged_on, void_entry
+from core.sources import Source
 from core.units import Unit
 
 router = APIRouter(prefix="/entries", tags=["entries"])
@@ -87,7 +88,8 @@ def create_entry_route(
 
     try:
         entry_id = create_entry(
-            conn, amount, unit, occurred_on, body.allowance_ids, today, note=body.note
+            conn, amount, unit, occurred_on, body.allowance_ids, today,
+            note=body.note, source=Source.WEB,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

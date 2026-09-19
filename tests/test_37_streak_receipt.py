@@ -14,6 +14,7 @@ from core.habits import create_habit, ScheduleKind
 from core.entries import create_entry
 from core.allowances import create_allowance
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -49,7 +50,7 @@ class TestStreakReceiptFix:
         assert current_streak(conn, habit_id, start) == 0
 
         # Log first completion on day of creation
-        log_completion(conn, habit_id, start, today=start)
+        log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
         # Should be streak 1, not 0
         assert current_streak(conn, habit_id, start) == 1
@@ -65,7 +66,7 @@ class TestStreakReceiptFix:
         # Log 7 consecutive days
         for offset in range(7):
             day = start + timedelta(days=offset)
-            log_completion(conn, habit_id, day, today=day)
+            log_completion(conn, habit_id, day, today=day, source=Source.SCRIPT)
 
         # On day 7, should be streak 7
         assert current_streak(conn, habit_id, start + timedelta(days=6)) == 7
@@ -81,7 +82,7 @@ class TestStreakReceiptFix:
         # Log 5 days, but don't log today
         for offset in range(5):
             day = start + timedelta(days=offset)
-            log_completion(conn, habit_id, day, today=day)
+            log_completion(conn, habit_id, day, today=day, source=Source.SCRIPT)
 
         # Query on day 6 (not logged) -> should still be 5
         assert current_streak(conn, habit_id, start + timedelta(days=5)) == 5
@@ -101,14 +102,14 @@ class TestStreakReceiptFix:
         habit_id = _n_per_week_habit(conn, start, n=3)
 
         # Log 2 completions in the first week - NOT enough to meet requirement
-        log_completion(conn, habit_id, start, today=start)
-        log_completion(conn, habit_id, start + timedelta(days=1), today=start + timedelta(days=1))
+        log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
+        log_completion(conn, habit_id, start + timedelta(days=1), today=start + timedelta(days=1), source=Source.SCRIPT)
 
         # On day 2, the week is still open and we haven't reached 3, so don't count it
         assert current_streak(conn, habit_id, start + timedelta(days=1)) == 0
 
         # Log the 3rd completion - NOW the week is met
-        log_completion(conn, habit_id, start + timedelta(days=2), today=start + timedelta(days=2))
+        log_completion(conn, habit_id, start + timedelta(days=2), today=start + timedelta(days=2), source=Source.SCRIPT)
 
         # Now the open week should count because 3/3 is met
         assert current_streak(conn, habit_id, start + timedelta(days=2)) == 1
@@ -137,7 +138,7 @@ class TestStreakReceiptFix:
         assert allowance_current_streak(conn, allowance_id, today) == 0
 
         # Add an entry, but day is not closed yet (it's open and we're under bound)
-        create_entry(conn, amount=50, unit=Unit.USD, occurred_on=today, allowance_ids=[allowance_id], today=today)
+        create_entry(conn, amount=50, unit=Unit.USD, occurred_on=today, allowance_ids=[allowance_id], today=today, source=Source.SCRIPT)
 
         # Allowance still shouldn't count the open day
         # (This is unchanged behavior - we leave allowances alone per D1)
@@ -159,7 +160,7 @@ class TestStreakReceiptFix:
         habit_id = _weekday_habit(conn, start, {0, 1, 2, 3, 4, 5, 6})  # daily
 
         # Log a completion today
-        log_completion(conn, habit_id, start, today=start)
+        log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
         # The period_outcomes_for should still NOT include today
         # (today is still open from period_outcomes_for's perspective)
@@ -182,7 +183,7 @@ class TestStreakReceiptFix:
         habit_id = _weekday_habit(conn, start, {0, 1, 2, 3, 4, 5, 6})  # daily
 
         # Log first completion on day of creation
-        log_completion(conn, habit_id, start, today=start)
+        log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
         # The STORED column should still be 0 (no closed periods)
         habit = conn.execute("SELECT best_streak FROM habit WHERE id = ?", (habit_id,)).fetchone()
@@ -192,7 +193,7 @@ class TestStreakReceiptFix:
         assert best_streak(conn, habit_id, start) == 1
 
         # Next day (closing the first period), log another completion
-        log_completion(conn, habit_id, start + timedelta(days=1), today=start + timedelta(days=1))
+        log_completion(conn, habit_id, start + timedelta(days=1), today=start + timedelta(days=1), source=Source.SCRIPT)
 
         # Now the STORED column should be 1
         habit = conn.execute("SELECT best_streak FROM habit WHERE id = ?", (habit_id,)).fetchone()
@@ -229,7 +230,7 @@ class TestOpenPeriodHonoursTheSharedRule:
             start, weekdays=frozenset(range(7)),
         )
         add_pause(conn, habit_id, start, start, start)
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
 
         # Closed-period control: asked the next day, the pause loses to the
         # completion and the period reads MET.

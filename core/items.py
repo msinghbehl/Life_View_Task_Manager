@@ -50,6 +50,7 @@ from enum import Enum
 
 from core.areas import get_area, validate_area_id
 from core.repair_hooks import on_backfill
+from core.sources import Source
 
 # No import-time registration needed here: `retire_area`/`merge_areas`
 # discover `item` as an area-bearing table directly from the schema
@@ -124,6 +125,7 @@ def create_item(
     area_id: int | None,
     due_date: date | str | None = None,
     *,
+    source: Source,
     allow_unsorted: bool = False,
     due_date_set_at: date | None = None,
 ) -> int:
@@ -158,21 +160,22 @@ def create_item(
 
     if due_date_str is None:
         cursor = conn.execute(
-            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at) "
-            "VALUES (?, ?, ?, ?, ?, NULL)",
-            (kind.value, body, area_id, Status.OPEN.value, due_date_str),
+            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at, source) "
+            "VALUES (?, ?, ?, ?, ?, NULL, ?)",
+            (kind.value, body, area_id, Status.OPEN.value, due_date_str, source.value),
         )
     elif due_date_set_at is not None:
         cursor = conn.execute(
-            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (kind.value, body, area_id, Status.OPEN.value, due_date_str, due_date_set_at.isoformat()),
+            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at, source) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (kind.value, body, area_id, Status.OPEN.value, due_date_str,
+             due_date_set_at.isoformat(), source.value),
         )
     else:
         cursor = conn.execute(
-            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at) "
-            "VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%d', 'now'))",
-            (kind.value, body, area_id, Status.OPEN.value, due_date_str),
+            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at, source) "
+            "VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%d', 'now'), ?)",
+            (kind.value, body, area_id, Status.OPEN.value, due_date_str, source.value),
         )
     if cursor.lastrowid is None:
         raise RuntimeError("INSERT into item did not produce a row id")
@@ -200,8 +203,16 @@ def create_item_from_classifier(
 ) -> int:
     """The one machine write path allowed to land an Item on Unsorted
     (phase 8's classifier). Everything else — every hand-facing create
-    or edit path — must go through `create_item`'s strict default."""
-    return create_item(conn, kind, body, area_id, due_date, allow_unsorted=True)
+    or edit path — must go through `create_item`'s strict default.
+
+    Hard-codes `source=Source.BOT` rather than taking it as a parameter:
+    the classifier is the only thing that calls this, so a `source`
+    argument here could only ever be passed the same value or a wrong
+    one (ticket 58)."""
+    return create_item(
+        conn, kind, body, area_id, due_date,
+        source=Source.BOT, allow_unsorted=True,
+    )
 
 
 def get_item(conn: sqlite3.Connection, item_id: int) -> sqlite3.Row | None:

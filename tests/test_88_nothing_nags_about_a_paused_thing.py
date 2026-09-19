@@ -31,6 +31,7 @@ from core.habits import create_habit
 from core.units import Unit
 from notifier_ops.facts import allowance_pace_warnings
 from notifier_ops.last_call import build_last_call
+from core.sources import Source
 
 # A Sunday -- the end of a week period, so weekly things are at risk too.
 TODAY = date(2026, 9, 20)
@@ -142,12 +143,12 @@ class TestTheStructuralGuard:
 
     def test_a_frozen_day_produces_no_last_call_at_all(self, conn):
         self._populate(conn)
-        freeze_day(conn, TODAY, TODAY)
+        freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)
         assert build_last_call(conn, TODAY) is None
 
     def test_a_frozen_day_produces_no_pace_warnings(self, conn):
         self._populate(conn)
-        freeze_day(conn, TODAY, TODAY)
+        freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)
         assert allowance_pace_warnings(conn, TODAY) == []
 
     def test_a_frozen_day_does_not_change_what_the_checkin_can_ask(self, conn):
@@ -178,7 +179,7 @@ class TestTheStructuralGuard:
 
         self._populate(conn)
         before = [(c.entity_table, c.entity_id, c.question_text) for c in backfill_candidates(conn, TODAY)]
-        freeze_day(conn, TODAY, TODAY)
+        freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)
         after = [(c.entity_table, c.entity_id, c.question_text) for c in backfill_candidates(conn, TODAY)]
         assert before == after
         assert before, "the fixture must actually produce candidates, or this proves nothing"

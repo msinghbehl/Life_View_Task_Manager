@@ -26,6 +26,7 @@ from core.items import Kind, create_item
 from core.periods import PACIFIC
 from core.units import Unit
 from datetime import datetime
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -67,7 +68,7 @@ class TestHeatmapMarkAfterDeletion:
         # Complete it every day for a week.
         for i in range(7):
             d = start + timedelta(days=i)
-            log_completion(conn, habit_id, d, d)
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
 
         # On day 0, it should be ALL_SATISFIED.
         assert mark_for_day(conn, start) == MarkState.ALL_SATISFIED
@@ -102,7 +103,7 @@ class TestHistoryPreserved:
         # Complete it for a week.
         for i in range(7):
             d = start + timedelta(days=i)
-            log_completion(conn, habit_id, d, d)
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
 
         # Get the mark for day 0 before deletion.
         mark_before = mark_for_day(conn, start)
@@ -130,7 +131,7 @@ class TestDeletionDayBoundary:
         habit_id = _daily_habit(conn, start)
 
         # Complete it on day 0.
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         assert mark_for_day(conn, start) == MarkState.ALL_SATISFIED
 
         # Soft-delete it ON day 0 itself (later in the day).
@@ -161,8 +162,8 @@ class TestPacificConversion:
         # Complete the habit on multiple days before deletion.
         day_before_before = date(2026, 9, 4)
         day_before = date(2026, 9, 5)
-        log_completion(conn, habit_id, day_before_before, day_before_before)
-        log_completion(conn, habit_id, day_before, day_before)
+        log_completion(conn, habit_id, day_before_before, day_before_before, source=Source.SCRIPT)
+        log_completion(conn, habit_id, day_before, day_before, source=Source.SCRIPT)
 
         mark_before_before = mark_for_day(conn, day_before_before)
         mark_before = mark_for_day(conn, day_before)
@@ -222,8 +223,8 @@ class TestEconomyForgoneStops:
         habit_id = _daily_habit(conn, start)
 
         # Complete the habit on day 0 and day 1.
-        log_completion(conn, habit_id, start, start)
-        log_completion(conn, habit_id, start + timedelta(days=1), start + timedelta(days=1))
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
+        log_completion(conn, habit_id, start + timedelta(days=1), start + timedelta(days=1), source=Source.SCRIPT)
 
         # Measure growth before deletion.
         growth_before = growth(conn, start, start + timedelta(days=1), start + timedelta(days=1))
@@ -258,9 +259,9 @@ class TestDeletedDatetask:
         deleted_at = "2026-09-05T12:00:00.000Z"  # midday Pacific on 09-05
 
         # Due AFTER the deletion -- must not be counted.
-        create_item(conn, Kind.TASK, "task due later", _area_id(conn), due_date=date(2026, 9, 10))
+        create_item(conn, Kind.TASK, "task due later", _area_id(conn), due_date=date(2026, 9, 10), source=Source.SCRIPT)
         # Due BEFORE the deletion -- history must be preserved.
-        create_item(conn, Kind.TASK, "task due earlier", _area_id(conn), due_date=date(2026, 9, 2))
+        create_item(conn, Kind.TASK, "task due earlier", _area_id(conn), due_date=date(2026, 9, 2), source=Source.SCRIPT)
         conn.execute("UPDATE item SET deleted_at = ?", (deleted_at,))
         conn.commit()
 
@@ -285,7 +286,7 @@ class TestAllowanceLiveness:
 
         for i in range(7):
             d = start + timedelta(days=i)
-            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d)  # under the cap: met
+            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d, source=Source.SCRIPT)  # under the cap: met
 
         assert mark_for_day(conn, start) == MarkState.ALL_SATISFIED
 
@@ -305,7 +306,7 @@ class TestAllowanceLiveness:
 
         for i in range(7):
             d = start + timedelta(days=i)
-            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d)
+            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d, source=Source.SCRIPT)
 
         mark_before = mark_for_day(conn, start)
 
@@ -385,7 +386,7 @@ class TestBreaksLiveness:
         # dated at that period's end (day 4).
         for i in range(4):
             d = start + timedelta(days=i)
-            log_completion(conn, habit_id, d, d)
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
         first_break_day = start + timedelta(days=4)
 
         today = start + timedelta(days=60)
@@ -396,7 +397,7 @@ class TestBreaksLiveness:
         # independent break -- this is the one that must be filtered.
         for i in range(5, 9):
             d = start + timedelta(days=i)
-            log_completion(conn, habit_id, d, d)
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
         second_break_day = start + timedelta(days=9)
 
         # Soft-delete the Habit ON the second break's own day.

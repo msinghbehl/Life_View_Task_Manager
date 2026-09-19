@@ -1,6 +1,6 @@
 # 58 — Gap: no event row knows which surface wrote it
 
-Status: **ready-for-agent** — triaged 2026-09-19, scope narrowed to Gap 1
+Status: **shipped** — implemented 2026-09-19 (migration `0023`, `core/sources.py`)
 Raised by: the user asking to confirm everything is being logged
 Split: the verbatim-capture half moved to
 [93](./93-design-a-verbatim-capture-log.md), which is **not** agent-ready
@@ -80,20 +80,53 @@ is honest and no worse than today's nothing.
 
 ## Acceptance
 
-- [ ] Migration `0023` adds nullable `source TEXT CHECK (source IN
+- [x] Migration `0023` adds nullable `source TEXT CHECK (source IN
       ('bot','web','script'))` to `habit_completion`, `entry`,
-      `goal_reading`, `item`, `day_freeze`.
-- [ ] The five `core` writers take a required `source` argument — required,
-      not defaulted, so a new call site cannot silently write `NULL`.
-      Pre-migration rows keep `NULL`; new ones never do.
-- [ ] All 16 call sites pass their surface.
-- [ ] A test proves the value actually reaches the row **through the
-      wiring**, not by being handed in. CONTEXT.md names this exact trap:
-      [33](../shipped/33-confirm-every-voice-write.md)'s `from_voice` tests
-      all passed while the wiring was mutated, because every test supplied
-      the flag by hand. Exercise `bot_ops`/`api_routes`/`scripts` entry
-      points, not the `core` function directly.
-- [ ] Nothing folds over `source`. It is queryable metadata only.
+      `goal_reading`, `item`, `day_freeze`, plus an index on the two
+      tables large enough for a scan to matter (`entry`, `item`).
+- [x] The five `core` writers take `source` as a **keyword-only argument
+      with no default**, so a call site that forgets it raises `TypeError`
+      at the call rather than quietly writing `NULL`.
+      `create_item_from_classifier` hard-codes `Source.BOT` instead of
+      taking the parameter — it has exactly one caller, so an argument
+      there could only ever be passed the same value or a wrong one.
+- [x] All 16 call sites pass their surface (verified by AST walk, not
+      grep: 16 with `source`, 0 without).
+- [x] Tests drive real entry points — FastAPI routes via `TestClient`,
+      `handle_inbound_text` with a stubbed model, `scripts/` commands —
+      and read `source` back out of the row.
+- [x] Nothing folds over `source`.
+- [x] The five `_live` views are all `SELECT *`, which SQLite re-expands
+      against the current schema, so they pick the column up with no
+      recreation. Verified rather than assumed.
+- [x] The **upgrade path** works on a database that already holds rows:
+      staged a DB at `0022`, inserted rows, applied `0023`. Pre-existing
+      rows read `NULL`; the next write records its surface.
+
+`tests/test_58_event_source.py` — 27 tests. Full suite: **3150 passed**.
+
+## What the mutation testing changed
+
+CONTEXT.md requires proving a regression test can fail. Doing that
+rewrote the most important test in this ticket twice:
+
+- **Three surface mutants** (bot writing `web`, web writing `bot`, script
+  writing `web`) were each caught by exactly one test, and a fourth — giving
+  `source` a default — was caught by the required-argument test.
+- ⚠️ **The "nothing folds over `source`" tripwire passed against a real
+  mutant.** Its first draft compared a `Level` that was `0` on both sides
+  and a heatmap range that missed the week-closing day, so there was
+  nothing at stake to move. This is precisely the trap CONTEXT.md names.
+  It now asserts every figure is non-trivial *before* rewriting the
+  column, and covers the live windowed XP fold (`growth`) as well as the
+  Level — the Level is a **stored** high-water mark (LVTM-0027), so it
+  does not re-derive and cannot catch a fold that starts reading `source`.
+- ⚠️ **It also missed two whole tables.** A fold reading `source` in
+  `goal_reading` or `day_freeze` went undetected until those were added
+  to the snapshot. The final sweep mutates every module that reads an
+  event table; all eight real read paths now fail the test.
+  (`core/habit_log.py`'s two matching queries are write-side duplicate
+  guards, not folds, so they are correctly not covered by this invariant.)
 
 ## What it buys
 

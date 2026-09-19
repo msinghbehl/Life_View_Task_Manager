@@ -23,6 +23,7 @@ from core.goal_readings import (
 )
 from core.goals import GoalKind, MeasureKind, create_goal
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -73,7 +74,7 @@ class TestThe1975Regression:
         assert (start, target, reading) == (2000, 1800, 1975)
 
         goal_id = _measured_goal(conn, start=start, target=target, measure_kind=MeasureKind.LEVEL)
-        add_reading(conn, goal_id, reading, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, reading, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
 
         result = progress(conn, goal_id)
 
@@ -92,20 +93,20 @@ class TestThe1975Regression:
 class TestAscendingAndDescending:
     def test_ascending_savings_goal(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=5000, measure_kind=MeasureKind.SUM, unit=Unit.USD)
-        add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
         assert current_value(conn, goal_id) == 2000
         assert progress(conn, goal_id) == Fraction(2000, 5000) == Fraction(2, 5)
 
     def test_descending_weight_goal(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=2000, target=1800, measure_kind=MeasureKind.LEVEL)
-        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
         assert current_value(conn, goal_id) == 1900
         # (1900 - 2000) / (1800 - 2000) = -100 / -200 = 1/2
         assert progress(conn, goal_id) == Fraction(1, 2)
 
     def test_progress_may_exceed_one(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
-        add_reading(conn, goal_id, 150, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 150, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
         assert progress(conn, goal_id) == Fraction(3, 2)
 
     def test_no_readings_yet_progress_is_zero(self, conn: sqlite3.Connection):
@@ -122,16 +123,16 @@ class TestAscendingAndDescending:
 class TestSumFold:
     def test_sum_adds_every_live_reading_to_start_value(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=300, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
-        add_reading(conn, goal_id, 5, date(2026, 9, 1), date(2026, 9, 3))
-        add_reading(conn, goal_id, 10, date(2026, 9, 2), date(2026, 9, 3))
-        add_reading(conn, goal_id, 15, date(2026, 9, 3), date(2026, 9, 3))
+        add_reading(conn, goal_id, 5, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
+        add_reading(conn, goal_id, 10, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
+        add_reading(conn, goal_id, 15, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
         assert current_value(conn, goal_id) == 30
 
     def test_voiding_a_middle_reading_changes_the_sum_total(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=300, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
-        add_reading(conn, goal_id, 5, date(2026, 9, 1), date(2026, 9, 3))
-        middle_id = add_reading(conn, goal_id, 10, date(2026, 9, 2), date(2026, 9, 3))
-        add_reading(conn, goal_id, 15, date(2026, 9, 3), date(2026, 9, 3))
+        add_reading(conn, goal_id, 5, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
+        middle_id = add_reading(conn, goal_id, 10, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
+        add_reading(conn, goal_id, 15, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
         assert current_value(conn, goal_id) == 30
 
         void_reading(conn, middle_id)
@@ -141,9 +142,9 @@ class TestSumFold:
 class TestLevelFold:
     def test_level_reads_only_the_latest_live_reading(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=2000, target=1800, measure_kind=MeasureKind.LEVEL)
-        add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3))
-        add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3))
-        add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3))
+        add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
+        add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
+        add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
         assert current_value(conn, goal_id) == 1975
 
     def test_voiding_the_latest_reading_falls_back_to_the_previous_live_one(
@@ -152,9 +153,9 @@ class TestLevelFold:
         """Validation gate: voiding the LATEST reading on a `level` Goal
         falls back to the previous live one."""
         goal_id = _measured_goal(conn, start=2000, target=1800, measure_kind=MeasureKind.LEVEL)
-        add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3))
-        middle_id = add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3))
-        latest_id = add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3))
+        add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
+        middle_id = add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
+        latest_id = add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
         assert current_value(conn, goal_id) == 1975
 
         void_reading(conn, latest_id)
@@ -167,9 +168,9 @@ class TestLevelFold:
         """Validation gate: voiding a MIDDLE reading on a `level` Goal
         changes NOTHING -- only the latest live reading matters."""
         goal_id = _measured_goal(conn, start=2000, target=1800, measure_kind=MeasureKind.LEVEL)
-        add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3))
-        middle_id = add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3))
-        add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3))
+        add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
+        middle_id = add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
+        add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
         assert current_value(conn, goal_id) == 1975
 
         void_reading(conn, middle_id)
@@ -185,7 +186,7 @@ class TestReadingGuardrails:
     def test_cannot_log_a_reading_against_an_unmeasured_goal(self, conn: sqlite3.Connection):
         goal_id = _qualitative_goal(conn)
         with pytest.raises(ValueError, match="not measured"):
-            add_reading(conn, goal_id, 10, date(2026, 9, 1), date(2026, 9, 1))
+            add_reading(conn, goal_id, 10, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
 
     def test_current_value_raises_for_an_unmeasured_goal(self, conn: sqlite3.Connection):
         goal_id = _qualitative_goal(conn)
@@ -200,12 +201,12 @@ class TestReadingGuardrails:
     def test_cannot_log_a_reading_for_a_future_date(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
         with pytest.raises(ValueError, match="future"):
-            add_reading(conn, goal_id, 5, date(2026, 9, 5), date(2026, 9, 1))
+            add_reading(conn, goal_id, 5, date(2026, 9, 5), date(2026, 9, 1), source=Source.SCRIPT)
 
     def test_amount_must_be_int(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
         with pytest.raises(TypeError):
-            add_reading(conn, goal_id, 5.5, date(2026, 9, 1), date(2026, 9, 1))  # type: ignore[arg-type]
+            add_reading(conn, goal_id, 5.5, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)  # type: ignore[arg-type]
 
     def test_void_a_nonexistent_reading_raises(self, conn: sqlite3.Connection):
         with pytest.raises(ValueError, match="no live reading"):
@@ -213,8 +214,8 @@ class TestReadingGuardrails:
 
     def test_list_live_readings_excludes_voided(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
-        first_id = add_reading(conn, goal_id, 5, date(2026, 9, 1), date(2026, 9, 2))
-        add_reading(conn, goal_id, 10, date(2026, 9, 2), date(2026, 9, 2))
+        first_id = add_reading(conn, goal_id, 5, date(2026, 9, 1), date(2026, 9, 2), source=Source.SCRIPT)
+        add_reading(conn, goal_id, 10, date(2026, 9, 2), date(2026, 9, 2), source=Source.SCRIPT)
         void_reading(conn, first_id)
         live = list_live_readings(conn, goal_id)
         assert [r["amount"] for r in live] == [10]
@@ -229,7 +230,7 @@ class TestReadingIsNotAnEntry:
     def test_logging_a_reading_writes_no_entry_row(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
         before = conn.execute("SELECT COUNT(*) AS n FROM entry").fetchone()["n"]
-        add_reading(conn, goal_id, 10, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 10, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
         after = conn.execute("SELECT COUNT(*) AS n FROM entry").fetchone()["n"]
         assert before == after == 0
 
@@ -252,7 +253,7 @@ class TestReadingIsNotAnEntry:
         before = remaining(conn, allowance_id, date(2026, 9, 1))
 
         goal_id = _measured_goal(conn, start=0, target=5000, measure_kind=MeasureKind.SUM, unit=Unit.USD)
-        add_reading(conn, goal_id, 500, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 500, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
 
         after = remaining(conn, allowance_id, date(2026, 9, 1))
         assert before == after == 2000

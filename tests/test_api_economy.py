@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from core.habit_log import log_completion, void_completion
 from core.habits import ScheduleKind, create_habit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -59,7 +60,7 @@ def test_breaking_a_streak_shows_up_as_lost_and_is_never_summed_with_forgone(
         conn, _area_id(conn), "Gym", ScheduleKind.WEEKDAY_SET, start, weekdays=frozenset({0})
     )
     today = start + date.resolution * 1
-    log_completion(conn, habit_id, start, today)
+    log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
     void_completion(conn, habit_id, start, today)  # a Correction: "it never happened"
 
     client: TestClient = client_factory(today=today)

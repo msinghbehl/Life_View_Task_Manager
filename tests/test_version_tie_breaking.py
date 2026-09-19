@@ -22,6 +22,7 @@ from core.task_due_dates import establish_or_supersede_due_date, resolve_due_dat
 from core.units import Unit
 from core.versions import resolve_as_of
 from core.xp_rates import XpEvent, set_xp_rate, xp_rate_as_of
+from core.sources import Source
 
 TODAY = date(2026, 1, 10)
 TOMORROW = date(2026, 1, 11)
@@ -72,7 +73,7 @@ def test_re_dating_a_task_twice_in_one_day_keeps_the_second_date(conn: sqlite3.C
         "File the return",
         area_id,
         due_date=date(2026, 3, 1),
-        due_date_set_at=date(2026, 1, 1),
+        due_date_set_at=date(2026, 1, 1), source=Source.SCRIPT,
     )
     establish_or_supersede_due_date(conn, item_id, date(2026, 4, 1), today=TODAY)
     establish_or_supersede_due_date(conn, item_id, date(2026, 5, 1), today=TODAY)

@@ -25,6 +25,7 @@ from core.units import Unit
 from notifier_ops.checkin import build_checkin
 from notifier_ops.facts import STREAK_BROKE_KIND, broken_streak_lines
 from notifier_ops.sent import was_sent
+from core.sources import Source
 
 
 def _weekly_cap(conn: sqlite3.Connection) -> int:
@@ -42,7 +43,7 @@ def _weekly_cap(conn: sqlite3.Connection) -> int:
 
 def _breach_the_week(conn: sqlite3.Connection, aid: int) -> None:
     """Two against a cap of one, inside the week 2026-09-06..12."""
-    create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+    create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
 
 
 def _checkin_text(conn: sqlite3.Connection, day: date) -> str:
@@ -127,7 +128,7 @@ class TestTheCheckinSendsItOnce:
         _checkin_text(conn, date(2026, 9, 14))
 
         # Breach the following week too (2026-09-13..19).
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 16), [aid], date(2026, 9, 16))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 16), [aid], date(2026, 9, 16), source=Source.SCRIPT)
         later = "\n".join(
             _checkin_text(conn, date(2026, 9, 20) + timedelta(days=o)) for o in range(0, 3)
         )

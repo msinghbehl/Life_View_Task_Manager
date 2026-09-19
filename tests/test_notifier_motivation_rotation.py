@@ -9,6 +9,7 @@ from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.motivation import add_quote
 from notifier_ops.motivation_rotation import pick_and_record_quote
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -22,7 +23,7 @@ class TestDerivedHistoryFirst:
             conn, _area_id(conn), "Gym", ScheduleKind.WEEKDAY_SET, date(2026, 8, 1),
             weekdays=frozenset(range(7)),
         )
-        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2))
+        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2), source=Source.SCRIPT)
 
         line = pick_and_record_quote(conn, "checkin", date(2026, 8, 2))
         assert line is not None

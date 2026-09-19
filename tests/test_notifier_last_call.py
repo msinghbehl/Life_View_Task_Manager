@@ -10,6 +10,7 @@ from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.units import Unit
 from notifier_ops.last_call import MAX_QUESTIONS, build_last_call
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -25,7 +26,7 @@ def _daily_habit(conn: sqlite3.Connection, name: str, start: date) -> int:
 class TestEmptiness:
     def test_nothing_at_risk_produces_no_last_call(self, conn: sqlite3.Connection):
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
-        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 1))
+        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 1), source=Source.SCRIPT)
         assert build_last_call(conn, date(2026, 8, 1)) is None
 
     def test_a_not_yet_logged_scheduled_habit_is_at_risk(self, conn: sqlite3.Connection):

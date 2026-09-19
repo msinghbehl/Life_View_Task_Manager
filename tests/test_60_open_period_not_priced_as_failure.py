@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from core.economy_fold import forgone, growth, lost
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection) -> int:
@@ -37,7 +38,7 @@ class TestTodayIsNotYetAFailure:
         start = date(2026, 9, 1)
         habit_id = _daily(conn, "Read 5+ pages", start)
         for i in range(6):  # 09-01 .. 09-06, a real streak
-            log_completion(conn, habit_id, start + timedelta(days=i), start + timedelta(days=i))
+            log_completion(conn, habit_id, start + timedelta(days=i), start + timedelta(days=i), source=Source.SCRIPT)
 
         today = date(2026, 9, 7)  # not completed, and not over
         assert lost(conn, start, today, today) == 0, "today is not a failure yet"
@@ -50,7 +51,7 @@ class TestTodayIsNotYetAFailure:
         start = date(2026, 9, 1)
         habit_id = _daily(conn, "Read 5+ pages", start)
         for i in range(6):
-            log_completion(conn, habit_id, start + timedelta(days=i), start + timedelta(days=i))
+            log_completion(conn, habit_id, start + timedelta(days=i), start + timedelta(days=i), source=Source.SCRIPT)
 
         # 09-07 was missed; ask on 09-08, once 09-07 has actually closed.
         tomorrow = date(2026, 9, 8)
@@ -63,5 +64,5 @@ class TestTodayIsNotYetAFailure:
         today = date(2026, 9, 7)
         habit_id = _daily(conn, "Meditate", today)
         before = growth(conn, today, today, today)
-        log_completion(conn, habit_id, today, today)
+        log_completion(conn, habit_id, today, today, source=Source.SCRIPT)
         assert growth(conn, today, today, today) > before

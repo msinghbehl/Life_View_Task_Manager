@@ -8,6 +8,7 @@ from datetime import date, datetime
 from core.items import Kind, Status, create_item, get_item
 from notifier_ops.reminder import build_reminders, handle_done, handle_snooze
 from notifier_ops.sent import was_sent
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -15,7 +16,7 @@ def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
 
 
 def _timed_task(conn: sqlite3.Connection, body: str, due: date, time_str: str, lead: int | None = None) -> int:
-    item_id = create_item(conn, Kind.TASK, body, _area_id(conn), due_date=due)
+    item_id = create_item(conn, Kind.TASK, body, _area_id(conn), due_date=due, source=Source.SCRIPT)
     conn.execute("UPDATE item SET due_time = ?, reminder_lead_minutes = ? WHERE id = ?", (time_str, lead, item_id))
     conn.commit()
     return item_id
@@ -34,7 +35,7 @@ class TestFiring:
         assert pushes == []
 
     def test_a_dated_but_timeless_task_produces_no_reminder(self, conn: sqlite3.Connection):
-        create_item(conn, Kind.TASK, "Water the plants", _area_id(conn), due_date=date(2026, 8, 5))
+        create_item(conn, Kind.TASK, "Water the plants", _area_id(conn), due_date=date(2026, 8, 5), source=Source.SCRIPT)
         pushes = build_reminders(conn, datetime(2026, 8, 5, 23, 59))
         assert pushes == []
 

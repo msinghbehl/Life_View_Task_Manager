@@ -10,6 +10,7 @@ from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.economy_allowance_units import fold_allowance_economy
 from core.entries import create_entry
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Financial") -> int:
@@ -26,7 +27,7 @@ class TestAllowancePricing:
     def test_a_met_day_earns_one_unit(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         allowance_id = _daily_cap(conn, start)
-        create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], start)
+        create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], start, source=Source.SCRIPT)
 
         fold = fold_allowance_economy(conn, allowance_id, start + timedelta(days=1))
         assert len(fold.earned) == 1
@@ -37,7 +38,7 @@ class TestAllowancePricing:
     def test_a_breached_day_forgoes_one_unit(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         allowance_id = _daily_cap(conn, start)
-        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start)  # over the 2000 cap
+        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start, source=Source.SCRIPT)  # over the 2000 cap
 
         fold = fold_allowance_economy(conn, allowance_id, start + timedelta(days=1))
         assert fold.earned == ()
@@ -61,7 +62,7 @@ class TestAllowanceShieldAndPause:
         start = date(2026, 8, 3)
         allowance_id = _daily_cap(conn, start)
         add_pause(conn, allowance_id, start, start, start)
-        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start)  # would breach
+        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start, source=Source.SCRIPT)  # would breach
 
         fold = fold_allowance_economy(conn, allowance_id, start + timedelta(days=1))
         assert fold.earned == ()
@@ -72,10 +73,10 @@ class TestAllowanceShieldAndPause:
         allowance_id = _daily_cap(conn, start)
         d = start
         for _ in range(10):
-            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d)  # met
+            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d, source=Source.SCRIPT)  # met
             d += timedelta(days=1)
         # d is now the 11th day -- breach it, a shield should absorb it.
-        create_entry(conn, 2500, Unit.CALORIES, d, [allowance_id], d)
+        create_entry(conn, 2500, Unit.CALORIES, d, [allowance_id], d, source=Source.SCRIPT)
 
         fold = fold_allowance_economy(conn, allowance_id, d + timedelta(days=1))
         events_on_breach_day = [e for e in fold.earned + fold.forgone if e.on == d]
@@ -88,7 +89,7 @@ class TestAllowanceMilestoneBonus:
         allowance_id = _daily_cap(conn, start)
         d = start
         for _ in range(10):
-            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d)
+            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_id], d, source=Source.SCRIPT)
             d += timedelta(days=1)
         last = d - timedelta(days=1)
 

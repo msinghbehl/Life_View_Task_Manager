@@ -11,6 +11,7 @@ import sqlite3
 from datetime import date
 
 from core.items import Kind, create_item
+from core.sources import Source
 
 
 def _area(conn: sqlite3.Connection) -> int:
@@ -19,7 +20,7 @@ def _area(conn: sqlite3.Connection) -> int:
 
 class TestCompleteTask:
     def test_a_due_task_closes_and_is_stamped(self, conn, client_factory):
-        item_id = create_item(conn, Kind.TASK, "Buy a walking pad", _area(conn), date(2026, 9, 7))
+        item_id = create_item(conn, Kind.TASK, "Buy a walking pad", _area(conn), date(2026, 9, 7), source=Source.SCRIPT)
         r = client_factory(today=date(2026, 9, 7)).post(f"/items/{item_id}/complete")
         assert r.status_code == 200, r.text
         row = conn.execute("SELECT status, completed_on FROM item WHERE id = ?", (item_id,)).fetchone()
@@ -30,7 +31,7 @@ class TestCompleteTask:
         """⚠️ A second completion must not answer `{"ok": true}` having
         written nothing — CLAUDE.md's own rule that a false success is
         worse than a refusal."""
-        item_id = create_item(conn, Kind.TASK, "Buy a walking pad", _area(conn), date(2026, 9, 7))
+        item_id = create_item(conn, Kind.TASK, "Buy a walking pad", _area(conn), date(2026, 9, 7), source=Source.SCRIPT)
         client = client_factory(today=date(2026, 9, 7))
         assert client.post(f"/items/{item_id}/complete").status_code == 200
         assert client.post(f"/items/{item_id}/complete").status_code == 400
@@ -40,7 +41,7 @@ class TestCompleteTask:
         deleted. The route lets `core`'s refusal through rather than
         softening it: a Note carrying a status nothing reads would be a
         lie in the data."""
-        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn))
+        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn), source=Source.SCRIPT)
         r = client_factory(today=date(2026, 9, 7)).post(f"/items/{item_id}/complete")
         assert r.status_code == 400
         assert conn.execute("SELECT status FROM item WHERE id = ?", (item_id,)).fetchone()["status"] == "Open"
@@ -51,6 +52,6 @@ class TestCompleteTask:
     def test_a_dateless_task_still_completes(self, conn, client_factory):
         """It earns no XP and marks no heatmap day (LVTM-0013), but it is
         still a Task you finished and must be closable."""
-        item_id = create_item(conn, Kind.TASK, "Someday thing", _area(conn))
+        item_id = create_item(conn, Kind.TASK, "Someday thing", _area(conn), source=Source.SCRIPT)
         assert client_factory(today=date(2026, 9, 7)).post(f"/items/{item_id}/complete").status_code == 200
         assert conn.execute("SELECT status FROM item WHERE id = ?", (item_id,)).fetchone()["status"] == "Done"

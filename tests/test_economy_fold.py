@@ -23,6 +23,7 @@ from core.habits import (
 )
 from core.items import Kind, create_item
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -56,7 +57,7 @@ class TestTheDisagreementTest:
         assert growth(conn, start, start, today) == 0
 
         # Backfill last night's completion.
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
 
         # After the backfill: both the streak fold and the XP window
         # must agree the night was met.
@@ -68,7 +69,7 @@ class TestTheDisagreementTest:
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         today = start + timedelta(days=8)
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
 
         assert habit_current_streak(conn, habit_id, today) == 0  # only Mondays scheduled; next Monday not yet met
         assert growth(conn, start, start, today) == 5 * 2
@@ -90,7 +91,7 @@ class TestTheDisagreementTest:
         assert allowance_current_streak(conn, allowance_id, today) == 1  # no entry = met for a Cap
         assert growth(conn, start, start, today) == 5 * 2
 
-        entry_id = create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], today)  # breach it
+        entry_id = create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], today, source=Source.SCRIPT)  # breach it
         assert allowance_current_streak(conn, allowance_id, today) == 0
         assert growth(conn, start, start, today) == 0
         assert forgone(conn, start, start, today) == 5 * 2
@@ -107,7 +108,7 @@ class TestTheDisagreementTest:
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0, 1}))  # Mon+Tue
         today = start + timedelta(days=2)
-        log_completion(conn, habit_id, start, start)  # Monday met; Tuesday missed
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)  # Monday met; Tuesday missed
 
         # Monday earns 10; Tuesday's break destroys the freshly-banked
         # streak of 1, costing 25% of it (2) -- growth nets the two.
@@ -129,7 +130,7 @@ class TestRetuningNeverMovesHistory:
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         today = start + timedelta(days=1)
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
 
         before = growth(conn, start, start, today)
         set_xp_rate(conn, XpEvent.HABIT_COMPLETION, 999, date(2026, 12, 1))
@@ -158,7 +159,7 @@ class TestRetuningNeverMovesHistory:
         set_xp_rate(conn, XpEvent.HABIT_COMPLETION, 100, date(2026, 8, 10))
 
         next_monday = start + timedelta(days=7)
-        log_completion(conn, habit_id, next_monday, next_monday)
+        log_completion(conn, habit_id, next_monday, next_monday, source=Source.SCRIPT)
         today = next_monday + timedelta(days=1)
 
         assert growth(conn, next_monday, next_monday, today) == 100 * 2
@@ -168,7 +169,7 @@ class TestRetuningNeverMovesHistory:
 
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))
-        log_completion(conn, habit_id, start, start)  # bank a streak of 1
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)  # bank a streak of 1
         break_day = start + timedelta(days=7)  # miss the next Monday
         today = break_day + timedelta(days=1)
 
@@ -206,7 +207,7 @@ class TestZeroPriceCases:
     def test_a_missed_task_registers_only_in_forgone_never_lost(self, conn: sqlite3.Connection):
         create_item(
             conn, Kind.TASK, "renew passport", _area_id(conn),
-            due_date=date(2026, 1, 1), due_date_set_at=date(2025, 12, 1),
+            due_date=date(2026, 1, 1), due_date_set_at=date(2025, 12, 1), source=Source.SCRIPT,
         )
         today = date(2026, 2, 1)
         assert forgone(conn, date(2025, 12, 1), today, today) == 5 * 2
@@ -224,7 +225,7 @@ class TestShieldAndPauseCostNothingInEitherFold:
         # it, since "met wins over paused" only applies when it *is*
         # met (core.allowance_log's own rule); a breach covered by a
         # pause reads PAUSED, not FAILED.
-        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start)
+        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start, source=Source.SCRIPT)
         today = start + timedelta(days=1)
         assert growth(conn, start, start, today) == 0
         assert forgone(conn, start, start, today) == 0
@@ -238,7 +239,7 @@ class TestLost:
         d = start
         # Bank 3 met Mondays (below the 10-streak shield milestone).
         for _ in range(3):
-            log_completion(conn, habit_id, d, d)
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
             d += timedelta(days=7)
         break_day = d  # the 4th Monday: miss it, no shield yet.
         today = break_day + timedelta(days=1)
@@ -251,7 +252,7 @@ class TestLost:
     def test_no_break_means_zero_loss(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         today = start + timedelta(days=1)
         assert lost(conn, start, today, today) == 0
 

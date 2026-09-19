@@ -24,6 +24,7 @@ from bot_ops.operations import ActionOperation, ActionVerb
 from core.allowance_log import AllowancePeriod, Direction
 from core.allowances import create_allowance
 from core.units import Unit
+from core.sources import Source
 
 TODAY = date(2026, 9, 18)
 
@@ -108,7 +109,7 @@ class TestTheOtherVerbsAreUnchanged:
         from core.items import Kind, create_item
 
         iid = create_item(
-            conn, Kind.NOTE, "A note", conn.execute("SELECT id FROM area LIMIT 1").fetchone()["id"]
+            conn, Kind.NOTE, "A note", conn.execute("SELECT id FROM area LIMIT 1").fetchone()["id"], source=Source.SCRIPT
         )
         op = ActionOperation(
             verb=ActionVerb.DELETE, ref=EntityRef(EntityTable.ITEM, iid), argument=None, reason=None

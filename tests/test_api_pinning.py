@@ -11,6 +11,7 @@ from core.allowance_log import check_breach
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.entries import create_entry
 from core.units import Unit
+from core.sources import Source
 
 TODAY = date(2024, 6, 15)
 
@@ -28,7 +29,7 @@ def test_pinning_an_allowance_moves_it_first_in_remaining_gauge(
     breached_id = create_allowance(
         conn, area_id, "Takeout", Direction.CAP, AllowancePeriod.DAY, Unit.USD, 1000, date(2024, 1, 1)
     )
-    create_entry(conn, 5000, Unit.USD, TODAY, [breached_id], today=TODAY)
+    create_entry(conn, 5000, Unit.USD, TODAY, [breached_id], today=TODAY, source=Source.SCRIPT)
     assert check_breach(conn, breached_id, TODAY) is True
 
     other_id = create_allowance(

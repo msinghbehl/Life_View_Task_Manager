@@ -65,6 +65,7 @@ from core.items import (  # noqa: E402
     set_due_date,
 )
 from core.items_edit import edit_item  # noqa: E402
+from core.sources import Source
 from core.task_due_dates import correct_due_date, due_date_versions_for  # noqa: E402
 from core.versions import resolve_as_of  # noqa: E402
 
@@ -108,7 +109,7 @@ def cmd_add(conn, args) -> None:  # type: ignore[no-untyped-def]
         )
     area_id = resolve_area(conn, args.area)
     due_date = date.fromisoformat(args.due) if args.due else None
-    item_id = create_item(conn, Kind.TASK, args.body, area_id, due_date)
+    item_id = create_item(conn, Kind.TASK, args.body, area_id, due_date, source=Source.SCRIPT)
     due_note = f", due {args.due}" if args.due else ""
     print(f"  added #{item_id}  {args.body} ({args.area}{due_note})")
 

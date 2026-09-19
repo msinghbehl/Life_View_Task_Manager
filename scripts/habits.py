@@ -65,6 +65,7 @@ from core.habits import (  # noqa: E402
 )
 from core.habits import correct_schedule as _correct_schedule  # noqa: E402
 from core.habits_edit import edit_habit  # noqa: E402
+from core.sources import Source
 from core.versions import resolve_as_of  # noqa: E402
 
 _WEEKDAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -215,7 +216,7 @@ def cmd_rm(conn, args) -> None:  # type: ignore[no-untyped-def]
 def cmd_done(conn, args) -> None:  # type: ignore[no-untyped-def]
     today = today_from(args)
     completed_on = date.fromisoformat(args.on) if args.on else today
-    completion_id = log_completion(conn, args.id, completed_on, today)
+    completion_id = log_completion(conn, args.id, completed_on, today, source=Source.SCRIPT)
     note = "" if completed_on == today else " (backfilled)"
     print(f"  #{args.id}: completion #{completion_id} logged for {completed_on}{note}")
 

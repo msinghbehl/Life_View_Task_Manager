@@ -23,6 +23,7 @@ from datetime import date
 from bot_ops.operations import FreezeOperation
 from bot_ops.receipts import PendingConfirmation, Question, Receipt
 from core.day_freeze import freeze_day, is_frozen, unfreeze_day
+from core.sources import Source
 
 
 def build_freeze_confirmation(
@@ -80,7 +81,7 @@ def confirm_freeze(conn: sqlite3.Connection, op: FreezeOperation, today: date) -
     moved underneath it."""
     day = date.fromisoformat(op.day)
     if op.freeze:
-        freeze_day(conn, day, today, op.reason)
+        freeze_day(conn, day, today, op.reason, source=Source.BOT)
         return Receipt(
             f"🧊 {op.day} is frozen. Nothing is due — log whatever you like, it still counts.",
             "day_freeze",

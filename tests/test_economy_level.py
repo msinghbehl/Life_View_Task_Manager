@@ -15,6 +15,7 @@ from core.economy_level import (
 )
 from core.habit_log import log_completion, void_completion
 from core.habits import ScheduleKind, create_habit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -60,7 +61,7 @@ class TestAdvanceNeverLowers:
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         today = start + timedelta(days=1)
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
 
         advance_xp_high_water(conn, today)
         assert xp_high_water(conn) == 5 * 2
@@ -75,7 +76,7 @@ class TestAdvanceNeverLowers:
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         today = start + timedelta(days=1)
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
         advance_xp_high_water(conn, today)
         peak = xp_high_water(conn)
 
@@ -90,7 +91,7 @@ class TestCorrectionMayFall:
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         today = start + timedelta(days=1)
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
         advance_xp_high_water(conn, today)
         assert xp_high_water(conn) == 5 * 2
 
@@ -103,7 +104,7 @@ class TestCorrectionMayFall:
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         today = start + timedelta(days=1)
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
 
         apply_correction_xp_high_water(conn, today)
         assert xp_high_water(conn) == 5 * 2
@@ -168,7 +169,7 @@ class TestLogCompletionWiresAdvance:
         today = start + timedelta(days=1)
 
         assert xp_high_water(conn) == 0
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
         assert xp_high_water(conn) == 5 * 2
 
     def test_void_completion_applies_correction_automatically_and_may_lower(
@@ -181,7 +182,7 @@ class TestLogCompletionWiresAdvance:
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         today = start + timedelta(days=1)
 
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
         assert xp_high_water(conn) == 5 * 2
 
         void_completion(conn, habit_id, start, today)
@@ -208,12 +209,12 @@ class TestLogCompletionWiresAdvance:
         # Bank a high peak on the first Habit, "today" advanced well past it.
         for offset in range(5):
             log_completion(
-                conn, big_habit_id, early_start + timedelta(days=offset), date(2026, 8, 20)
+                conn, big_habit_id, early_start + timedelta(days=offset), date(2026, 8, 20), source=Source.SCRIPT
             )
         peak_after_big_habit = xp_high_water(conn)
         assert peak_after_big_habit > 0
 
         # A late Backfill on the small Habit's already-closed first period.
-        log_completion(conn, small_habit_id, late_start, date(2026, 8, 20))
+        log_completion(conn, small_habit_id, late_start, date(2026, 8, 20), source=Source.SCRIPT)
 
         assert xp_high_water(conn) >= peak_after_big_habit

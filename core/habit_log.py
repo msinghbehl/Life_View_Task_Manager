@@ -48,6 +48,7 @@ from core.habit_streak import (
 from core.period_outcomes import RawOutcome, fold_period_outcomes
 from core.periods import anchored_week_period, weekday_period
 from core.repair_hooks import on_backfill, on_correction, on_pause_change
+from core.sources import Source
 from core.versions import resolve_as_of
 
 # ---------------------------------------------------------------------------
@@ -55,7 +56,14 @@ from core.versions import resolve_as_of
 # ---------------------------------------------------------------------------
 
 
-def log_completion(conn: sqlite3.Connection, habit_id: int, completed_on: date, today: date) -> int:
+def log_completion(
+    conn: sqlite3.Connection,
+    habit_id: int,
+    completed_on: date,
+    today: date,
+    *,
+    source: Source,
+) -> int:
     """Record a Completion for `completed_on` -- domain truth and (phase
     5) the economy's only record of that night.
 
@@ -77,8 +85,8 @@ def log_completion(conn: sqlite3.Connection, habit_id: int, completed_on: date, 
         raise ValueError(f"habit {habit_id} already has a live completion on {completed_on}")
 
     cursor = conn.execute(
-        "INSERT INTO habit_completion (habit_id, completed_on) VALUES (?, ?)",
-        (habit_id, completed_on.isoformat()),
+        "INSERT INTO habit_completion (habit_id, completed_on, source) VALUES (?, ?, ?)",
+        (habit_id, completed_on.isoformat(), source.value),
     )
     completion_id = cursor.lastrowid
     if completion_id is None:

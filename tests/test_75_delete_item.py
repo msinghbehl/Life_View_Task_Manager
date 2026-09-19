@@ -13,6 +13,7 @@ import sqlite3
 from datetime import date
 
 from core.items import Kind, create_item
+from core.sources import Source
 
 
 def _area(conn: sqlite3.Connection) -> int:
@@ -23,7 +24,7 @@ class TestDeleteItem:
     def test_a_note_can_be_deleted(self, conn, client_factory):
         """The case that motivated the ticket: a Note the user could see
         and could not act on from any web surface."""
-        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn))
+        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn), source=Source.SCRIPT)
         r = client_factory().delete(f"/items/{item_id}")
         assert r.status_code == 204, r.text
         row = conn.execute(
@@ -38,7 +39,7 @@ class TestDeleteItem:
         checks, so this pins the row's continued existence separately —
         and that it leaves the `_live` view, which is what every read
         goes through."""
-        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn))
+        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn), source=Source.SCRIPT)
         assert client_factory().delete(f"/items/{item_id}").status_code == 204
         assert conn.execute("SELECT COUNT(*) c FROM item WHERE id = ?", (item_id,)).fetchone()["c"] == 1
         assert (
@@ -47,7 +48,7 @@ class TestDeleteItem:
         )
 
     def test_an_idea_can_be_deleted(self, conn, client_factory):
-        item_id = create_item(conn, Kind.IDEA, "Maybe learn Spanish", _area(conn))
+        item_id = create_item(conn, Kind.IDEA, "Maybe learn Spanish", _area(conn), source=Source.SCRIPT)
         assert client_factory().delete(f"/items/{item_id}").status_code == 204
 
     def test_a_task_can_be_deleted_too(self, conn, client_factory):
@@ -55,7 +56,7 @@ class TestDeleteItem:
         "Captured by mistake" is not "finished", and completing a junk
         Task to clear it would book a heatmap Mark and XP for work never
         done (LVTM-0022)."""
-        item_id = create_item(conn, Kind.TASK, "Typo task", _area(conn), date(2026, 9, 7))
+        item_id = create_item(conn, Kind.TASK, "Typo task", _area(conn), date(2026, 9, 7), source=Source.SCRIPT)
         assert client_factory().delete(f"/items/{item_id}").status_code == 204
         assert (
             conn.execute("SELECT status FROM item WHERE id = ?", (item_id,)).fetchone()["status"]
@@ -65,7 +66,7 @@ class TestDeleteItem:
     def test_a_done_task_can_be_deleted(self, conn, client_factory):
         """`delete_item` accepts any status. A finished Task that should
         never have existed is still removable."""
-        item_id = create_item(conn, Kind.TASK, "Done thing", _area(conn), date(2026, 9, 7))
+        item_id = create_item(conn, Kind.TASK, "Done thing", _area(conn), date(2026, 9, 7), source=Source.SCRIPT)
         client = client_factory(today=date(2026, 9, 7))
         assert client.post(f"/items/{item_id}/complete").status_code == 200
         assert client.delete(f"/items/{item_id}").status_code == 204
@@ -76,7 +77,7 @@ class TestDeleteItem:
         This is reachable in normal use: two taps on a slow Tailscale
         link, or a row the bot already deleted while the page held a
         stale list."""
-        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn))
+        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn), source=Source.SCRIPT)
         client = client_factory()
         assert client.delete(f"/items/{item_id}").status_code == 204
         assert client.delete(f"/items/{item_id}").status_code == 400
@@ -90,7 +91,7 @@ class TestDeleteItem:
         assert "does not exist" in r.json()["detail"]
 
     def test_an_already_deleted_item_says_so(self, conn, client_factory):
-        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn))
+        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn), source=Source.SCRIPT)
         client = client_factory()
         client.delete(f"/items/{item_id}")
         assert "already Deleted" in client.delete(f"/items/{item_id}").json()["detail"]
@@ -99,7 +100,7 @@ class TestDeleteItem:
         """The point of the whole feature, asserted end to end: the row
         the user was looking at in `Anytime` is gone from the widget that
         put it there."""
-        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn))
+        item_id = create_item(conn, Kind.NOTE, "Bought a walking pad.", _area(conn), source=Source.SCRIPT)
         client = client_factory(today=date(2026, 9, 7))
         before = client.get("/widgets/filtered-list?all_areas=true&status=Open&window=dateless")
         assert item_id in [i["id"] for i in before.json()["items"]]

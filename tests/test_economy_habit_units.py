@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from core.economy_habit_units import fold_habit_economy
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -26,7 +27,7 @@ class TestWeekdaySetPricing:
     def test_a_met_day_earns_one_unit_priced_at_the_base_rate(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))  # Monday only
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
 
         fold = fold_habit_economy(conn, habit_id, start + timedelta(days=1))
         assert len(fold.earned) == 1
@@ -56,9 +57,9 @@ class TestNPerWeekPricing:
     def test_partial_week_earns_actual_and_forgoes_the_shortfall(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)  # Monday, anchors the week [Mon..Sun]
         habit_id = _n_per_week_habit(conn, start, n=5)
-        log_completion(conn, habit_id, start, start)  # Mon
-        log_completion(conn, habit_id, start + timedelta(days=2), start + timedelta(days=2))  # Wed
-        log_completion(conn, habit_id, start + timedelta(days=4), start + timedelta(days=4))  # Fri
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)  # Mon
+        log_completion(conn, habit_id, start + timedelta(days=2), start + timedelta(days=2), source=Source.SCRIPT)  # Wed
+        log_completion(conn, habit_id, start + timedelta(days=4), start + timedelta(days=4), source=Source.SCRIPT)  # Fri
 
         fold = fold_habit_economy(conn, habit_id, start + timedelta(days=8))
         assert len(fold.earned) == 3  # 3 actual completions, each earns individually
@@ -71,7 +72,7 @@ class TestNPerWeekPricing:
         start = date(2026, 8, 3)
         habit_id = _n_per_week_habit(conn, start, n=2)
         for offset in range(5):  # 5 completions, only 2 required
-            log_completion(conn, habit_id, start + timedelta(days=offset), start + timedelta(days=offset))
+            log_completion(conn, habit_id, start + timedelta(days=offset), start + timedelta(days=offset), source=Source.SCRIPT)
 
         fold = fold_habit_economy(conn, habit_id, start + timedelta(days=8))
         assert len(fold.earned) == 2  # capped at target, not 5
@@ -106,8 +107,8 @@ class TestPerRequiredCompletionParity:
         for offset in range(7):
             d = start + timedelta(days=offset)
             if d.weekday() in weekdays:
-                log_completion(conn, weekday_habit_id, d, d)
-                log_completion(conn, n_per_week_habit_id, d, d)
+                log_completion(conn, weekday_habit_id, d, d, source=Source.SCRIPT)
+                log_completion(conn, n_per_week_habit_id, d, d, source=Source.SCRIPT)
 
         as_of = start + timedelta(days=7)  # up to but not including the next Monday
         weekday_fold = fold_habit_economy(conn, weekday_habit_id, as_of)
@@ -133,7 +134,7 @@ class TestPerRequiredCompletionParity:
         for offset in range(7):
             d = start + timedelta(days=offset)
             if d.weekday() in weekdays:
-                log_completion(conn, n_per_week_habit_id, d, d)
+                log_completion(conn, n_per_week_habit_id, d, d, source=Source.SCRIPT)
 
         fold = fold_habit_economy(conn, n_per_week_habit_id, start + timedelta(days=8))
         # Per-required-completion pricing: 5 earned units, not 1.
@@ -150,7 +151,7 @@ class TestShieldAndPauseCostNothing:
         met_days = []
         while len(met_days) < 10:
             if d.weekday() == 0:
-                log_completion(conn, habit_id, d, d)
+                log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
                 met_days.append(d)
             d += timedelta(days=1)
         # The 11th Monday: miss it -- a shield should absorb it.
@@ -186,7 +187,7 @@ class TestMilestoneBonus:
         count = 0
         while count < 10:
             if d.weekday() == 0:
-                log_completion(conn, habit_id, d, d)
+                log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
                 count += 1
                 last = d
             d += timedelta(days=1)

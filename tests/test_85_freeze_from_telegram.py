@@ -21,6 +21,7 @@ from bot_ops.execute_freeze import build_freeze_confirmation
 from bot_ops.operations import FreezeOperation
 from bot_ops.receipts import PendingConfirmation, Question
 from core.day_freeze import freeze_day, is_frozen
+from core.sources import Source
 
 TODAY = date(2026, 9, 18)
 TOMORROW = date(2026, 9, 19)
@@ -126,7 +127,7 @@ class TestRefusalsAreSpokenNeverSilent:
         assert len(result.questions) == 1
 
     def test_freezing_an_already_frozen_day_is_a_question(self, conn):
-        freeze_day(conn, TODAY, TODAY)
+        freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)
         out = build_freeze_confirmation(
             conn, FreezeOperation(day="2026-09-18", freeze=True), TODAY
         )
@@ -150,7 +151,7 @@ class TestTomorrowAndUndo:
         assert "2026-09-19" in out.prompt_text
 
     def test_unfreeze_round_trips(self, conn):
-        freeze_day(conn, TODAY, TODAY)
+        freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)
         result = execute_operations(
             conn, [FreezeOperation(day="2026-09-18", freeze=False)], TODAY
         )
@@ -164,7 +165,7 @@ class TestTomorrowAndUndo:
         result = execute_operations(
             conn, [FreezeOperation(day="2026-09-18", freeze=True)], TODAY
         )
-        freeze_day(conn, TODAY, TODAY)  # frozen by some other route meanwhile
+        freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)  # frozen by some other route meanwhile
         with pytest.raises(ValueError, match="already frozen"):
             confirm_operation(conn, result.pending[0].operation, TODAY)
 

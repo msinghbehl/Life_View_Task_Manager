@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.entries import create_entry
 from core.units import Unit
+from core.sources import Source
 
 TODAY = date(2024, 6, 15)
 
@@ -44,7 +45,7 @@ def test_bound_reflects_consumption_within_the_period(conn: sqlite3.Connection, 
     allowance_id = create_allowance(
         conn, area_id, "Calories", Direction.CAP, AllowancePeriod.DAY, Unit.CALORIES, 2600, TODAY
     )
-    create_entry(conn, 1300, Unit.CALORIES, TODAY, [allowance_id], today=TODAY)
+    create_entry(conn, 1300, Unit.CALORIES, TODAY, [allowance_id], today=TODAY, source=Source.SCRIPT)
 
     client: TestClient = client_factory(today=TODAY)
     item = client.get("/widgets/remaining-gauge", params={"area_id": area_id}).json()["items"][0]

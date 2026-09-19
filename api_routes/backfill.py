@@ -46,6 +46,7 @@ from pydantic import BaseModel
 
 from api_routes.deps import get_conn, get_today
 from core.habit_log import log_completion, void_completion
+from core.sources import Source
 
 router = APIRouter(prefix="/habits", tags=["habits"])
 
@@ -74,7 +75,9 @@ def habit_backfill_completion_route(
         ) from exc
 
     try:
-        completion_id = log_completion(conn, habit_id, occurred_on, today)
+        completion_id = log_completion(
+            conn, habit_id, occurred_on, today, source=Source.WEB
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

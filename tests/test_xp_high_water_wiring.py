@@ -28,6 +28,7 @@ from core.habit_log import void_pause as void_habit_pause
 from core.habits import ScheduleKind, correct_schedule, create_habit
 from core.items import Kind, complete_task, create_item
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -55,7 +56,7 @@ class TestAllowanceEntryWiring:
         today = date(2026, 8, 2)  # the day-1 period is now closed
 
         assert xp_high_water(conn) == 0
-        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today)
+        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today, source=Source.SCRIPT)
         assert xp_high_water(conn) > 0
 
     def test_void_entry_applies_correction_and_may_lower(self, conn: sqlite3.Connection):
@@ -73,7 +74,7 @@ class TestAllowanceEntryWiring:
         )
         today = date(2026, 8, 2)
 
-        entry_id = create_entry(conn, 1000, Unit.CALORIES, start, [allowance_id], today)
+        entry_id = create_entry(conn, 1000, Unit.CALORIES, start, [allowance_id], today, source=Source.SCRIPT)
         peak = xp_high_water(conn)
         assert peak > 0
 
@@ -92,7 +93,7 @@ class TestAllowanceBoundCorrectionWiring:
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=1000)
         today = date(2026, 8, 2)
-        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today)
+        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today, source=Source.SCRIPT)
         peak = xp_high_water(conn)
         assert peak > 0
 
@@ -120,7 +121,7 @@ class TestHabitScheduleCorrectionWiring:
         start = date(2026, 8, 3)  # a Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))  # Monday only
         today = start + timedelta_days(1)
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
         peak = xp_high_water(conn)
         assert peak > 0
 
@@ -142,7 +143,7 @@ class TestTaskCompletionWiring:
     def test_complete_task_advances_xp_high_water(self, conn: sqlite3.Connection):
         task_id = create_item(
             conn, Kind.TASK, "renew passport", _area_id(conn),
-            due_date=date(2026, 8, 15), due_date_set_at=date(2026, 8, 1),
+            due_date=date(2026, 8, 15), due_date_set_at=date(2026, 8, 1), source=Source.SCRIPT,
         )
         assert xp_high_water(conn) == 0
         complete_task(conn, task_id, completed_on=date(2026, 8, 10))
@@ -154,7 +155,7 @@ class TestTaskCompletionWiring:
         no new earned event, so the stored peak correctly stays put."""
         task_id = create_item(
             conn, Kind.TASK, "call dentist", _area_id(conn),
-            due_date=date(2026, 8, 10), due_date_set_at=date(2026, 8, 10),
+            due_date=date(2026, 8, 10), due_date_set_at=date(2026, 8, 10), source=Source.SCRIPT,
         )
         complete_task(conn, task_id, completed_on=date(2026, 8, 10))
         assert xp_high_water(conn) == 0
@@ -202,7 +203,7 @@ class TestPauseNeverMovesXpHighWater:
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         today = start + timedelta_days(8)
-        log_completion(conn, habit_id, start, today)
+        log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
         peak = xp_high_water(conn)
 
         pause_id = add_habit_pause(conn, habit_id, start + timedelta_days(7), None, today)
@@ -215,7 +216,7 @@ class TestPauseNeverMovesXpHighWater:
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=1000)
         today = date(2026, 8, 5)
-        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today)
+        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today, source=Source.SCRIPT)
         peak = xp_high_water(conn)
 
         pause_id = add_allowance_pause(conn, allowance_id, date(2026, 8, 3), None, today)

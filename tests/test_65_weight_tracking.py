@@ -17,6 +17,7 @@ from core.goal_readings import add_reading, measured_goals_awaiting_reading
 from core.goals import GoalKind, MeasureKind, create_goal
 from core.habits import ScheduleKind, create_habit
 from core.units import Unit
+from core.sources import Source
 
 DAY = date(2026, 9, 10)
 
@@ -65,7 +66,7 @@ class TestTheReceiptAsks:
         """"weighed in, 213 lbs" writes the Reading first, so the receipt
         must not then ask for a number it already has."""
         habit_id, goal_id = _setup(conn)
-        add_reading(conn, goal_id, 2130, DAY, DAY)
+        add_reading(conn, goal_id, 2130, DAY, DAY, source=Source.SCRIPT)
         out = _execute_completion(
             conn, CompletionOperation(habit_id=habit_id, habit_name="Weigh in",
                                       completed_on=DAY.isoformat()), DAY,
@@ -76,7 +77,7 @@ class TestTheReceiptAsks:
         """⚠️ The check is per-day. A reading on the 9th must not silence
         the 10th, or the series quietly stops growing."""
         habit_id, goal_id = _setup(conn)
-        add_reading(conn, goal_id, 2130, DAY - timedelta(days=1), DAY)
+        add_reading(conn, goal_id, 2130, DAY - timedelta(days=1), DAY, source=Source.SCRIPT)
         assert len(measured_goals_awaiting_reading(conn, habit_id, DAY)) == 1
 
     def test_a_voided_reading_reopens_the_ask(self, conn):
@@ -85,7 +86,7 @@ class TestTheReceiptAsks:
         from core.goal_readings import void_reading
 
         habit_id, goal_id = _setup(conn)
-        reading_id = add_reading(conn, goal_id, 9999, DAY, DAY)
+        reading_id = add_reading(conn, goal_id, 9999, DAY, DAY, source=Source.SCRIPT)
         assert measured_goals_awaiting_reading(conn, habit_id, DAY) == []
         void_reading(conn, reading_id)
         assert len(measured_goals_awaiting_reading(conn, habit_id, DAY)) == 1

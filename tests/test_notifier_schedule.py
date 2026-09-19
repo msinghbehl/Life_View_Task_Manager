@@ -8,6 +8,7 @@ from datetime import datetime
 from notifier_ops.reminder import build_reminders
 from notifier_ops.schedule import due_check_in, due_last_call, due_reminders
 from notifier_ops.sent import NO_ENTITY, record_sent
+from core.sources import Source
 
 
 class TestCheckInWindow:
@@ -47,7 +48,7 @@ class TestReminderHasNoWindow:
         from core.items import Kind, create_item
 
         area_id = conn.execute("SELECT id FROM area WHERE label = 'Fitness'").fetchone()["id"]
-        item_id = create_item(conn, Kind.TASK, "Call the dentist", area_id, due_date=date(2026, 8, 5))
+        item_id = create_item(conn, Kind.TASK, "Call the dentist", area_id, due_date=date(2026, 8, 5), source=Source.SCRIPT)
         conn.execute("UPDATE item SET due_time = '14:00' WHERE id = ?", (item_id,))
         conn.commit()
 
@@ -62,7 +63,7 @@ class TestIdempotence:
         from core.items import Kind, create_item
 
         area_id = conn.execute("SELECT id FROM area WHERE label = 'Fitness'").fetchone()["id"]
-        item_id = create_item(conn, Kind.TASK, "Call the dentist", area_id, due_date=date(2026, 8, 5))
+        item_id = create_item(conn, Kind.TASK, "Call the dentist", area_id, due_date=date(2026, 8, 5), source=Source.SCRIPT)
         conn.execute("UPDATE item SET due_time = '14:00' WHERE id = ?", (item_id,))
         conn.commit()
 

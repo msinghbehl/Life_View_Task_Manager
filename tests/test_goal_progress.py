@@ -25,6 +25,7 @@ from core.goals import GoalKind, MeasureKind, create_goal
 from core.habits import ScheduleKind, create_habit
 from core.items import Kind, complete_task, create_item
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -52,7 +53,7 @@ def _measured_goal(
 
 
 def _task(conn: sqlite3.Connection, body: str = "Negotiate a raise") -> int:
-    return create_item(conn, Kind.TASK, body, _area_id(conn))
+    return create_item(conn, Kind.TASK, body, _area_id(conn), source=Source.SCRIPT)
 
 
 def _habit(conn: sqlite3.Connection) -> int:
@@ -122,7 +123,7 @@ class TestLinks:
 class TestProgressLadder:
     def test_measured_goal_resolves_to_the_measure_rung(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn)
-        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
         result = progress_ladder(conn, goal_id)
         assert result.rung is ProgressRung.MEASURE
         assert result.fraction == Fraction(1, 2)
@@ -132,7 +133,7 @@ class TestProgressLadder:
         linked Task's completion status has zero effect on its
         percentage."""
         goal_id = _measured_goal(conn)
-        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
         task_id = _task(conn)
         link_to_goal(conn, goal_id, LinkedKind.TASK, task_id)
 
@@ -183,8 +184,8 @@ class TestProgressLadder:
         # Drive the Habit to a real streak and breach the Allowance --
         # both now have non-trivial, very different period-outcome
         # states, and the Goal's ladder result must not move at all.
-        log_completion(conn, habit_id, date(2026, 8, 3), date(2026, 8, 4))
-        create_entry(conn, 5000, Unit.CALORIES, date(2026, 8, 3), [allowance_id], date(2026, 8, 4))
+        log_completion(conn, habit_id, date(2026, 8, 3), date(2026, 8, 4), source=Source.SCRIPT)
+        create_entry(conn, 5000, Unit.CALORIES, date(2026, 8, 3), [allowance_id], date(2026, 8, 4), source=Source.SCRIPT)
 
         assert habit_streak(conn, habit_id, date(2026, 8, 4)) >= 0  # sanity: fold runs
         assert allowance_streak(conn, allowance_id, date(2026, 8, 4)) >= 0  # sanity: fold runs
@@ -260,7 +261,7 @@ class TestPace:
         (LVTM-0011). Its *magnitude* still steepens as you fall behind,
         the same as the ascending case above."""
         goal_id = _measured_goal(conn, start=2000, target=1800, target_date=date(2026, 11, 10))
-        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1))  # 10 lbs (100 scaled) left
+        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)  # 10 lbs (100 scaled) left
 
         early_pace = pace(conn, goal_id, date(2026, 9, 1))  # ~70 days left
         late_pace = pace(conn, goal_id, date(2026, 10, 31))  # ~10 days left, same 100 left
@@ -273,7 +274,7 @@ class TestPace:
         """Zero runway left -- there is no "per week" left to compute,
         matching an overdue Goal's `None` rather than raising."""
         goal_id = _measured_goal(conn, start=2000, target=1800, target_date=date(2026, 9, 1))
-        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
         assert pace(conn, goal_id, date(2026, 9, 1)) is None
 
     def test_pace_is_none_for_an_overdue_goal_rather_than_a_sign_flipped_number(
@@ -287,5 +288,5 @@ class TestPace:
         case (100 units still needed, 14 days past target) returned a
         positive `Fraction(50)` that read as ordinary progress."""
         goal_id = _measured_goal(conn, start=2000, target=1800, target_date=date(2026, 9, 1))
-        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1))
+        add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
         assert pace(conn, goal_id, date(2026, 9, 15)) is None  # 14 days overdue

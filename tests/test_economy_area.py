@@ -11,6 +11,7 @@ from core.areas import create_area
 from core.economy_area import area_share
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str) -> int:
@@ -26,7 +27,7 @@ class TestAreaShare:
         start = date(2026, 8, 3)
         fitness_id = _area_id(conn, "Fitness")
         habit_id = _weekday_habit(conn, fitness_id, start, frozenset({0}))
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         today = start + timedelta(days=1)
 
         result = area_share(conn, fitness_id, start, start, today)
@@ -40,9 +41,9 @@ class TestAreaShare:
         career_id = _area_id(conn, "Career")
         fitness_habit = _weekday_habit(conn, fitness_id, start, frozenset({0}))
         career_habit = _weekday_habit(conn, career_id, start, frozenset({0, 1}))
-        log_completion(conn, fitness_habit, start, start)
-        log_completion(conn, career_habit, start, start)
-        log_completion(conn, career_habit, start + timedelta(days=1), start + timedelta(days=1))
+        log_completion(conn, fitness_habit, start, start, source=Source.SCRIPT)
+        log_completion(conn, career_habit, start, start, source=Source.SCRIPT)
+        log_completion(conn, career_habit, start + timedelta(days=1), start + timedelta(days=1), source=Source.SCRIPT)
         today = start + timedelta(days=2)
 
         fitness_result = area_share(conn, fitness_id, start, start + timedelta(days=1), today)
@@ -64,7 +65,7 @@ class TestAreaShare:
         fitness_id = _area_id(conn, "Fitness")
         career_id = _area_id(conn, "Career")
         habit_id = _weekday_habit(conn, fitness_id, start, frozenset({0}))
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         today = start + timedelta(days=1)
 
         before = area_share(conn, fitness_id, start, start, today)
@@ -84,8 +85,8 @@ class TestAreaShare:
         start = date(2026, 8, 3)
         fitness_habit = _weekday_habit(conn, fitness_id, start, frozenset({0}))
         new_area_habit = _weekday_habit(conn, new_area_id, start, frozenset({0}))
-        log_completion(conn, fitness_habit, start, start)
-        log_completion(conn, new_area_habit, start, start)
+        log_completion(conn, fitness_habit, start, start, source=Source.SCRIPT)
+        log_completion(conn, new_area_habit, start, start, source=Source.SCRIPT)
         today = start + timedelta(days=1)
 
         result = area_share(conn, fitness_id, start, start, today)

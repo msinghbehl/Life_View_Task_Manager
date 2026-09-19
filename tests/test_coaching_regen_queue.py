@@ -17,6 +17,7 @@ from core.coaching_regen_queue import (
 from core.habit_log import log_completion, void_completion
 from core.habits import ScheduleKind, create_habit
 from notifier_ops.coaching import pending_regenerations, process_due_regenerations
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -115,7 +116,7 @@ class TestRealCorrectionQueuesEndToEnd:
         start = date(2026, 6, 1)
         habit_id = _weekday_habit(conn, start, frozenset({0, 1, 2, 3, 4, 5, 6}))  # every day
         completed_on = date(2026, 6, 10)
-        log_completion(conn, habit_id, completed_on, date(2026, 7, 15))
+        log_completion(conn, habit_id, completed_on, date(2026, 7, 15), source=Source.SCRIPT)
 
         # The month already has a generated coaching note (as it would,
         # in production, once July 1st's scheduled generation had run).
@@ -133,13 +134,13 @@ class TestRealCorrectionQueuesEndToEnd:
         start = date(2026, 6, 1)
         habit_id = _weekday_habit(conn, start, frozenset({0, 1, 2, 3, 4, 5, 6}))
         completed_on = date(2026, 6, 10)
-        log_completion(conn, habit_id, completed_on, date(2026, 7, 15))
+        log_completion(conn, habit_id, completed_on, date(2026, 7, 15), source=Source.SCRIPT)
         store_coaching_note(conn, "2026-06", "June: solid month.")
 
         void_completion(conn, habit_id, completed_on, date(2026, 7, 15))
         # Re-log then re-void the same day again -- a second, identical
         # repair to the same closed month.
-        log_completion(conn, habit_id, completed_on, date(2026, 7, 16))
+        log_completion(conn, habit_id, completed_on, date(2026, 7, 16), source=Source.SCRIPT)
         void_completion(conn, habit_id, completed_on, date(2026, 7, 16))
 
         assert len(pending_regenerations(conn)) == 1
@@ -153,7 +154,7 @@ class TestRealCorrectionQueuesEndToEnd:
         Backfill/Correction branch, is what filters ordinary writes."""
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         assert pending_regenerations(conn) == []
 
     def test_drain_actually_regenerates_and_appends_rather_than_overwrites(
@@ -162,7 +163,7 @@ class TestRealCorrectionQueuesEndToEnd:
         start = date(2026, 6, 1)
         habit_id = _weekday_habit(conn, start, frozenset({0, 1, 2, 3, 4, 5, 6}))
         completed_on = date(2026, 6, 10)
-        log_completion(conn, habit_id, completed_on, date(2026, 7, 15))
+        log_completion(conn, habit_id, completed_on, date(2026, 7, 15), source=Source.SCRIPT)
         store_coaching_note(conn, "2026-06", "June: solid month.")
 
         void_completion(conn, habit_id, completed_on, date(2026, 7, 15))

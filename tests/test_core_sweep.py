@@ -15,6 +15,7 @@ from core.habits import ScheduleKind, create_habit
 from core.items import Kind, create_item
 from core.sweep import preview_sweep
 from core.sweep_apply import apply_sweep, undo_sweep
+from core.sources import Source
 
 TODAY = date(2026, 8, 20)
 
@@ -46,11 +47,11 @@ class TestPreview:
         personal_id = _area_id(conn, "Personal")
         leisure_id = _area_id(conn, "Leisure")
 
-        create_item(conn, Kind.NOTE, "Finish reading Sapiens", personal_id)
-        create_item(conn, Kind.IDEA, "Start a reading log", personal_id)
-        create_item(conn, Kind.NOTE, "Weekly reading list", leisure_id)
+        create_item(conn, Kind.NOTE, "Finish reading Sapiens", personal_id, source=Source.SCRIPT)
+        create_item(conn, Kind.IDEA, "Start a reading log", personal_id, source=Source.SCRIPT)
+        create_item(conn, Kind.NOTE, "Weekly reading list", leisure_id, source=Source.SCRIPT)
         # A non-matching Item stays put -- it must never appear as a candidate.
-        create_item(conn, Kind.NOTE, "Buy groceries", personal_id)
+        create_item(conn, Kind.NOTE, "Buy groceries", personal_id, source=Source.SCRIPT)
 
         result = preview_sweep(conn, reading_id, TODAY)
 
@@ -69,7 +70,7 @@ class TestPreview:
         reading_id = _reading_area(conn)
         unsorted_id = get_unsorted_area(conn)["id"]
         create_item(
-            conn, Kind.NOTE, "Reading pile", unsorted_id, allow_unsorted=True
+            conn, Kind.NOTE, "Reading pile", unsorted_id, allow_unsorted=True, source=Source.SCRIPT
         )
 
         result = preview_sweep(conn, reading_id, TODAY)
@@ -102,7 +103,7 @@ class TestPreview:
             conn, personal_id, "Daily reading", ScheduleKind.WEEKDAY_SET, start,
             weekdays=frozenset({0}),
         )
-        log_completion(conn, habit_id, start, start + timedelta(days=1))
+        log_completion(conn, habit_id, start, start + timedelta(days=1), source=Source.SCRIPT)
 
         result = preview_sweep(conn, reading_id, start + timedelta(days=1))
         assert result.total_items == 1
@@ -117,8 +118,8 @@ class TestApply:
         reading_id = _reading_area(conn)
         personal_id = _area_id(conn, "Personal")
         leisure_id = _area_id(conn, "Leisure")
-        personal_item = create_item(conn, Kind.NOTE, "Reading list", personal_id)
-        leisure_item = create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id)
+        personal_item = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
+        leisure_item = create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id, source=Source.SCRIPT)
 
         preview = preview_sweep(conn, reading_id, TODAY)
         ticked = [
@@ -136,7 +137,7 @@ class TestApply:
     def test_applying_twice_does_not_double_move(self, conn: sqlite3.Connection):
         reading_id = _reading_area(conn)
         personal_id = _area_id(conn, "Personal")
-        create_item(conn, Kind.NOTE, "Reading list", personal_id)
+        create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
 
         preview = preview_sweep(conn, reading_id, TODAY)
         first = apply_sweep(conn, preview.batch_id, _all_ids(preview))
@@ -152,7 +153,7 @@ class TestApply:
         reading_id = _reading_area(conn)
         personal_id = _area_id(conn, "Personal")
         leisure_id = _area_id(conn, "Leisure")
-        item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id)
+        item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
 
         preview = preview_sweep(conn, reading_id, TODAY)
         # The human hand-corrects it to Leisure before ever clicking Apply.
@@ -174,8 +175,8 @@ class TestUndo:
         reading_id = _reading_area(conn)
         personal_id = _area_id(conn, "Personal")
         leisure_id = _area_id(conn, "Leisure")
-        personal_item = create_item(conn, Kind.NOTE, "Reading list", personal_id)
-        leisure_item = create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id)
+        personal_item = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
+        leisure_item = create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id, source=Source.SCRIPT)
 
         preview = preview_sweep(conn, reading_id, TODAY)
         apply_sweep(conn, preview.batch_id, _all_ids(preview))
@@ -190,7 +191,7 @@ class TestUndo:
     def test_undoing_twice_is_safe(self, conn: sqlite3.Connection):
         reading_id = _reading_area(conn)
         personal_id = _area_id(conn, "Personal")
-        item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id)
+        item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
 
         preview = preview_sweep(conn, reading_id, TODAY)
         apply_sweep(conn, preview.batch_id, _all_ids(preview))
@@ -203,7 +204,7 @@ class TestUndo:
     def test_undo_without_apply_is_a_safe_no_op(self, conn: sqlite3.Connection):
         reading_id = _reading_area(conn)
         personal_id = _area_id(conn, "Personal")
-        item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id)
+        item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
 
         preview = preview_sweep(conn, reading_id, TODAY)
         undo_sweep(conn, preview.batch_id)  # never applied -- nothing to reverse
@@ -234,7 +235,7 @@ class TestFalsePositiveProtection:
     def test_the_noise_is_proposed_but_nothing_moves_unticked(self, conn: sqlite3.Connection):
         work_id = _area_id(conn, "Work")
         personal_id = _area_id(conn, "Personal")
-        items = [create_item(conn, Kind.NOTE, body, personal_id) for body in self.NOISY]
+        items = [create_item(conn, Kind.NOTE, body, personal_id, source=Source.SCRIPT) for body in self.NOISY]
 
         preview = preview_sweep(conn, work_id, TODAY)
         proposed = {item.name for group in preview.groups for item in group.items}
@@ -250,7 +251,7 @@ class TestFalsePositiveProtection:
     def test_ticking_one_moves_exactly_that_one(self, conn: sqlite3.Connection):
         work_id = _area_id(conn, "Work")
         personal_id = _area_id(conn, "Personal")
-        items = [create_item(conn, Kind.NOTE, body, personal_id) for body in self.NOISY]
+        items = [create_item(conn, Kind.NOTE, body, personal_id, source=Source.SCRIPT) for body in self.NOISY]
 
         preview = preview_sweep(conn, work_id, TODAY)
         coworker = next(

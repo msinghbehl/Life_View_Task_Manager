@@ -1,8 +1,8 @@
 # 93 — Design: only *failed* messages keep their words
 
 Status: needs-decision — **documented only, deliberately not implemented**
-Split from: [58](./58-gap-logs-have-no-provenance-and-no-verbatim-record.md),
-triaged 2026-09-19
+Split from: [58](../shipped/58-event-rows-record-their-surface.md),
+triaged 2026-09-19 — **58 has since shipped**
 Raised by: the user asking to confirm everything is being logged
 
 ## The gap, re-verified
@@ -25,7 +25,7 @@ saying *what* was written and nothing saying *what was typed*.
 
 ## Why this is not agent-ready
 
-Its sibling ([58](./58-gap-logs-have-no-provenance-and-no-verbatim-record.md))
+Its sibling ([58](../shipped/58-event-rows-record-their-surface.md))
 is one nullable column with an obvious value at every call site. This is
 not. Four things are undecided, and each changes the schema:
 
@@ -88,7 +88,11 @@ is wrong.
 
 ## Sequencing
 
-Build [58](./58-gap-logs-have-no-provenance-and-no-verbatim-record.md)
-first regardless of what D1 decides. `source` is useful alone, and if D1
-lands on the `capture_id` FK, both columns should arrive in one migration
-touching those five tables rather than two.
+⚠️ **58 shipped on 2026-09-19**, so the "one migration, not two" option
+is gone: `source` is already on all five tables via `0023`. If D1 lands
+on the `capture_id` FK, it is now a second `ALTER` pass over the same
+tables. That is a cost, not a blocker — but it is the reason to settle D1
+before writing any of this, rather than discovering it mid-build.
+
+`core/sources.py` is the precedent to follow for D3's enum question: the
+`Source` enum deliberately has no member without a call site.

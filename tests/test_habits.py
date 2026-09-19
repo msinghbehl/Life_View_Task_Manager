@@ -28,6 +28,7 @@ from core.habits import (
     supersede_schedule,
 )
 from core.period_outcomes import RawOutcome
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -153,9 +154,9 @@ class TestWeekdaySetOutcomes:
         # Mon(0)/Wed(2)/Fri(4) only. Week of 2026-08-03 (Mon) .. 08-09 (Sun).
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0, 2, 4})
-        log_completion(conn, habit_id, date(2026, 8, 3), today=date(2026, 8, 11))
-        log_completion(conn, habit_id, date(2026, 8, 5), today=date(2026, 8, 11))
-        log_completion(conn, habit_id, date(2026, 8, 7), today=date(2026, 8, 11))
+        log_completion(conn, habit_id, date(2026, 8, 3), today=date(2026, 8, 11), source=Source.SCRIPT)
+        log_completion(conn, habit_id, date(2026, 8, 5), today=date(2026, 8, 11), source=Source.SCRIPT)
+        log_completion(conn, habit_id, date(2026, 8, 7), today=date(2026, 8, 11), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 10))
         # Exactly 3 scheduled days in this window (Mon/Wed/Fri), all met.
         assert raw == [RawOutcome.MET, RawOutcome.MET, RawOutcome.MET]
@@ -163,9 +164,9 @@ class TestWeekdaySetOutcomes:
     def test_missed_scheduled_day_fails(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0, 2, 4})
-        log_completion(conn, habit_id, date(2026, 8, 3), today=date(2026, 8, 8))
+        log_completion(conn, habit_id, date(2026, 8, 3), today=date(2026, 8, 8), source=Source.SCRIPT)
         # Wed 08-05 missed.
-        log_completion(conn, habit_id, date(2026, 8, 7), today=date(2026, 8, 8))
+        log_completion(conn, habit_id, date(2026, 8, 7), today=date(2026, 8, 8), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 8))
         assert raw == [RawOutcome.MET, RawOutcome.FAILED, RawOutcome.MET]
 
@@ -180,7 +181,7 @@ class TestWeekdaySetOutcomes:
     ):
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, {0})
-        log_completion(conn, habit_id, start, today=date(2026, 8, 4))
+        log_completion(conn, habit_id, start, today=date(2026, 8, 4), source=Source.SCRIPT)
         add_pause(conn, habit_id, start, start, today=date(2026, 8, 4))
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 4))
         assert raw == [RawOutcome.MET]
@@ -199,8 +200,8 @@ class TestWeekdaySetOutcomes:
         habit_id = _weekday_habit(conn, start, {0})
         # Supersede on the 3rd -> effective the 4th: add Tuesday(1) too.
         supersede_schedule(conn, habit_id, today=start, weekdays={0, 1})
-        log_completion(conn, habit_id, date(2026, 8, 3), today=date(2026, 8, 12))
-        log_completion(conn, habit_id, date(2026, 8, 4), today=date(2026, 8, 12))
+        log_completion(conn, habit_id, date(2026, 8, 3), today=date(2026, 8, 12), source=Source.SCRIPT)
+        log_completion(conn, habit_id, date(2026, 8, 4), today=date(2026, 8, 12), source=Source.SCRIPT)
         # 08-10 is next Monday, 08-11 next Tuesday -- both scheduled under
         # the new version and both left un-logged.
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 12))
@@ -221,16 +222,16 @@ class TestNPerWeekOutcomes:
     def test_meeting_quota_closes_met(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _n_per_week_habit(conn, start, n=3)
-        log_completion(conn, habit_id, start, today=date(2026, 8, 11))
-        log_completion(conn, habit_id, start + timedelta(days=2), today=date(2026, 8, 11))
-        log_completion(conn, habit_id, start + timedelta(days=4), today=date(2026, 8, 11))
+        log_completion(conn, habit_id, start, today=date(2026, 8, 11), source=Source.SCRIPT)
+        log_completion(conn, habit_id, start + timedelta(days=2), today=date(2026, 8, 11), source=Source.SCRIPT)
+        log_completion(conn, habit_id, start + timedelta(days=4), today=date(2026, 8, 11), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 10))
         assert raw == [RawOutcome.MET]
 
     def test_missing_quota_fails(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _n_per_week_habit(conn, start, n=3)
-        log_completion(conn, habit_id, start, today=date(2026, 8, 11))
+        log_completion(conn, habit_id, start, today=date(2026, 8, 11), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 10))
         assert raw == [RawOutcome.FAILED]
 
@@ -239,7 +240,7 @@ class TestNPerWeekOutcomes:
         (LVTM-0008)."""
         start = date(2026, 8, 5)  # Wednesday
         habit_id = _n_per_week_habit(conn, start, n=1)
-        log_completion(conn, habit_id, start, today=date(2026, 8, 12))
+        log_completion(conn, habit_id, start, today=date(2026, 8, 12), source=Source.SCRIPT)
         # First anchored period is 08-05..08-11 (7 days), closed by 08-12.
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 12))
         assert raw == [RawOutcome.MET]
@@ -249,9 +250,9 @@ class TestNPerWeekOutcomes:
     ):
         start = date(2026, 8, 3)
         habit_id = _n_per_week_habit(conn, start, n=3)
-        log_completion(conn, habit_id, start, today=date(2026, 8, 11))
-        log_completion(conn, habit_id, start + timedelta(days=2), today=date(2026, 8, 11))
-        log_completion(conn, habit_id, start + timedelta(days=4), today=date(2026, 8, 11))
+        log_completion(conn, habit_id, start, today=date(2026, 8, 11), source=Source.SCRIPT)
+        log_completion(conn, habit_id, start + timedelta(days=2), today=date(2026, 8, 11), source=Source.SCRIPT)
+        log_completion(conn, habit_id, start + timedelta(days=4), today=date(2026, 8, 11), source=Source.SCRIPT)
         add_pause(
             conn, habit_id, start + timedelta(days=5), start + timedelta(days=6),
             today=date(2026, 8, 11),
@@ -272,7 +273,7 @@ class TestNPerWeekOutcomes:
         start = date(2026, 8, 3)  # anchored week: 08-03..08-09
         habit_id = _n_per_week_habit(conn, start, n=1)
         supersede_schedule(conn, habit_id, today=start, n_per_week=5)
-        log_completion(conn, habit_id, start, today=date(2026, 8, 18))
+        log_completion(conn, habit_id, start, today=date(2026, 8, 18), source=Source.SCRIPT)
         # First week still judged at the OLD target of 1, since the
         # Supersede lands at the start of the *next* anchored week.
         second_week_start = start + timedelta(days=7)
@@ -290,23 +291,23 @@ class TestLogCompletion:
     def test_rejects_a_second_live_completion_same_day(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0})
-        log_completion(conn, habit_id, start, today=start)
+        log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
         with pytest.raises(ValueError):
-            log_completion(conn, habit_id, start, today=start)
+            log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
     def test_rejects_a_future_completion(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0})
         with pytest.raises(ValueError):
-            log_completion(conn, habit_id, date(2026, 8, 10), today=start)
+            log_completion(conn, habit_id, date(2026, 8, 10), today=start, source=Source.SCRIPT)
 
     def test_void_then_relog_is_allowed(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0})
-        log_completion(conn, habit_id, start, today=start)
+        log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
         void_completion(conn, habit_id, start, today=start)
         # A second live completion is allowed once the first is void.
-        log_completion(conn, habit_id, start, today=start)
+        log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
     def test_void_unknown_completion_raises(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
@@ -327,14 +328,14 @@ class TestStreakAndShields:
         start = date(2026, 8, 3)  # Mon-Fri schedule
         habit_id = _weekday_habit(conn, start)
         for offset in range(5):
-            log_completion(conn, habit_id, start + timedelta(days=offset), today=date(2026, 8, 10))
+            log_completion(conn, habit_id, start + timedelta(days=offset), today=date(2026, 8, 10), source=Source.SCRIPT)
         assert current_streak(conn, habit_id, date(2026, 8, 10)) == 5
 
     def test_shields_held_reflects_the_fold(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0, 1, 2, 3, 4, 5, 6})  # daily
         for offset in range(10):
-            log_completion(conn, habit_id, start + timedelta(days=offset), today=start + timedelta(days=10))
+            log_completion(conn, habit_id, start + timedelta(days=offset), today=start + timedelta(days=10), source=Source.SCRIPT)
         # 10 closed MET periods (day0..day9), as-of day10 -- the shield
         # earned at streak 10 is still held, since day10 itself has not
         # closed yet and nothing has failed to spend it.
@@ -354,20 +355,20 @@ class TestCorrectionVsBackfillBestStreak:
         start = date(2026, 8, 3)  # daily habit for simplicity
         habit_id = _weekday_habit(conn, start, set(range(7)))
         for offset in range(20):
-            log_completion(conn, habit_id, start + timedelta(days=offset), today=start + timedelta(days=25))
+            log_completion(conn, habit_id, start + timedelta(days=offset), today=start + timedelta(days=25), source=Source.SCRIPT)
         best_before_gap = best_streak(conn, habit_id, start + timedelta(days=25))
         assert best_before_gap == 20
 
         # A gap at day 25 (un-logged, real failure -- no shield left after
         # streak 20 already spent its milestone shields) then more days.
         for offset in range(26, 30):
-            log_completion(conn, habit_id, start + timedelta(days=offset), today=start + timedelta(days=32))
+            log_completion(conn, habit_id, start + timedelta(days=offset), today=start + timedelta(days=32), source=Source.SCRIPT)
 
         best_after_gap = best_streak(conn, habit_id, start + timedelta(days=32))
         assert best_after_gap == 20  # unchanged: new run is shorter so far
 
         # Backfill the missed day (day 25) late.
-        log_completion(conn, habit_id, start + timedelta(days=25), today=start + timedelta(days=32))
+        log_completion(conn, habit_id, start + timedelta(days=25), today=start + timedelta(days=32), source=Source.SCRIPT)
         best_after_backfill = best_streak(conn, habit_id, start + timedelta(days=32))
 
         # The backfill reconnects the whole run: 20 (pre-gap) + day25 +
@@ -382,7 +383,7 @@ class TestCorrectionVsBackfillBestStreak:
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, set(range(7)))
         for offset in range(15):
-            log_completion(conn, habit_id, start + timedelta(days=offset), today=start + timedelta(days=16))
+            log_completion(conn, habit_id, start + timedelta(days=offset), today=start + timedelta(days=16), source=Source.SCRIPT)
         assert best_streak(conn, habit_id, start + timedelta(days=16)) == 15
 
         # Two real failures reset the streak hard (15 has already spent
@@ -396,7 +397,7 @@ class TestCorrectionVsBackfillBestStreak:
         # Backfill a much later, unrelated single day -- current streak
         # stays short, but best_streak must still never have fallen
         # below 15.
-        log_completion(conn, habit_id, start + timedelta(days=40), today=start + timedelta(days=41))
+        log_completion(conn, habit_id, start + timedelta(days=40), today=start + timedelta(days=41), source=Source.SCRIPT)
         assert best_streak(conn, habit_id, start + timedelta(days=41)) >= 15
 
     def test_correction_may_lower_best_streak(self, conn: sqlite3.Connection):
@@ -409,7 +410,7 @@ class TestCorrectionVsBackfillBestStreak:
         # One completion is enough to meet an n=1 target for 3 weeks.
         for week in range(3):
             log_completion(
-                conn, habit_id, start + timedelta(days=7 * week), today=start + timedelta(days=28)
+                conn, habit_id, start + timedelta(days=7 * week), today=start + timedelta(days=28), source=Source.SCRIPT
             )
         assert best_streak(conn, habit_id, start + timedelta(days=28)) == 3
 
@@ -433,16 +434,16 @@ class TestCorrectionVsBackfillBestStreak:
 
         for week in range(3):
             log_completion(
-                conn, habit_a, start + timedelta(days=7 * week), today=start + timedelta(days=28)
+                conn, habit_a, start + timedelta(days=7 * week), today=start + timedelta(days=28), source=Source.SCRIPT
             )
             log_completion(
-                conn, habit_b, start + timedelta(days=7 * week), today=start + timedelta(days=28)
+                conn, habit_b, start + timedelta(days=7 * week), today=start + timedelta(days=28), source=Source.SCRIPT
             )
         assert best_streak(conn, habit_a, start + timedelta(days=28)) == 3
         assert best_streak(conn, habit_b, start + timedelta(days=28)) == 3
 
         # habit_a: Backfill a 4th week's completion, logged late.
-        log_completion(conn, habit_a, start + timedelta(days=21), today=start + timedelta(days=35))
+        log_completion(conn, habit_a, start + timedelta(days=21), today=start + timedelta(days=35), source=Source.SCRIPT)
         assert best_streak(conn, habit_a, start + timedelta(days=35)) == 4  # rose -- never fell
 
         # habit_b: Correction widens the target on the first version,
@@ -472,7 +473,7 @@ class TestBestStreakBugFixes:
         habit_id = _weekday_habit(conn, start, set(range(7)))
         as_of = start + timedelta(days=10)
         for offset in range(10):
-            log_completion(conn, habit_id, start + timedelta(days=offset), today=as_of)
+            log_completion(conn, habit_id, start + timedelta(days=offset), today=as_of, source=Source.SCRIPT)
         assert best_streak(conn, habit_id, as_of) == 10
 
         # Void the middle day: this splits the run of 10 into a 5-day
@@ -498,7 +499,7 @@ class TestBestStreakBugFixes:
         habit_id = _n_per_week_habit(conn, start, n=1)
         # Completes the week's quota the same day it is logged -- the
         # anchored week [Mon..Sun] has not closed as of `today=start`.
-        log_completion(conn, habit_id, start, today=start)
+        log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
         row = get_habit(conn, habit_id)
         assert row["best_streak"] == 0  # the stored column truly never advanced
@@ -518,13 +519,13 @@ class TestBestStreakBugFixes:
         start = date(2026, 8, 3)  # Monday, scheduled every day
         habit_id = _weekday_habit(conn, start, set(range(7)))
         as_of = start + timedelta(days=6)
-        log_completion(conn, habit_id, start, today=as_of)  # day 0: met, streak 1
+        log_completion(conn, habit_id, start, today=as_of, source=Source.SCRIPT)  # day 0: met, streak 1
         # Days 1-4 paused (never due) -- the streak holds unchanged
         # through a pause, and day 5's completion advances it to 2.
         pause_id = add_pause(
             conn, habit_id, start + timedelta(days=1), start + timedelta(days=4), today=as_of
         )
-        log_completion(conn, habit_id, start + timedelta(days=5), today=as_of)
+        log_completion(conn, habit_id, start + timedelta(days=5), today=as_of, source=Source.SCRIPT)
         assert current_streak(conn, habit_id, as_of) == 2
         assert best_streak(conn, habit_id, as_of) == 2
 
@@ -548,7 +549,7 @@ class TestSoftDeletedHabitRejectsWrites:
         habit_id = _weekday_habit(conn, start, {0})
         delete_habit(conn, habit_id)
         with pytest.raises(ValueError, match="(?i)soft-deleted"):
-            log_completion(conn, habit_id, start, today=start)
+            log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
     def test_add_pause_after_delete_raises(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)

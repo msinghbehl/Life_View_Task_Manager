@@ -14,6 +14,7 @@ from bot_ops.receipts import Receipt
 from core.allowance_log import remaining
 from core.allowances import get_allowance_or_raise, started_by
 from core.entries import create_entry
+from core.sources import Source
 from core.units import Unit
 
 
@@ -57,7 +58,10 @@ def write_food_entries(
         allowance_ids = _live_allowance_ids_for_unit(conn, unit, occurred_on)
         if not allowance_ids:
             continue
-        entry_id = create_entry(conn, amount, unit, occurred_on, allowance_ids, today, note=note)
+        entry_id = create_entry(
+            conn, amount, unit, occurred_on, allowance_ids, today,
+            note=note, source=Source.BOT,
+        )
         names = []
         lines = []
         for allowance_id in allowance_ids:

@@ -26,6 +26,7 @@ from core.habit_log import period_outcomes_for as habit_period_outcomes_for
 from core.habits import ScheduleKind, create_habit
 from core.period_outcomes import RawOutcome, fold_period_outcomes
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection) -> int:
@@ -64,7 +65,7 @@ class HabitBuilder:
         for offset, raw in enumerate(sequence):
             d = start + timedelta(days=offset)
             if raw is RawOutcome.MET:
-                log_completion(conn, habit_id, d, today=as_of)
+                log_completion(conn, habit_id, d, today=as_of, source=Source.SCRIPT)
             elif raw is RawOutcome.PAUSED:
                 add_pause(conn, habit_id, d, d, today=as_of)
             # FAILED: leave the day untouched.
@@ -99,12 +100,12 @@ class AllowanceBuilder:
             if raw is RawOutcome.MET:
                 pass  # nothing consumed -- trivially under bound
             elif raw is RawOutcome.FAILED:
-                create_entry(conn, self.BOUND + 1, Unit.COUNT, d, [allowance_id], today=as_of)
+                create_entry(conn, self.BOUND + 1, Unit.COUNT, d, [allowance_id], today=as_of, source=Source.SCRIPT)
             elif raw is RawOutcome.PAUSED:
                 # Over bound (would fail without the pause) *and*
                 # paused -- proves "met wins, else paused" the same way
                 # a Habit's un-logged-but-paused day does.
-                create_entry(conn, self.BOUND + 1, Unit.COUNT, d, [allowance_id], today=as_of)
+                create_entry(conn, self.BOUND + 1, Unit.COUNT, d, [allowance_id], today=as_of, source=Source.SCRIPT)
                 add_pause(conn, allowance_id, d, d, today=as_of)
         return allowance_id, as_of
 

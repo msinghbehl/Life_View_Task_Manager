@@ -10,6 +10,7 @@ from core.habits import ScheduleKind, create_habit
 from core.items import Kind, create_item, get_item
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str) -> int:
@@ -77,8 +78,8 @@ class TestPatchEntitiesHabit:
             conn, fitness_id, "Test Habit", ScheduleKind.WEEKDAY_SET, window_start, weekdays=[0, 2, 4]
         )
         # Wed Sept 2 and Fri Sept 4 are both required days for this schedule.
-        log_completion(conn, habit_id, date(2026, 9, 2), today)
-        log_completion(conn, habit_id, date(2026, 9, 4), today)
+        log_completion(conn, habit_id, date(2026, 9, 2), today, source=Source.SCRIPT)
+        log_completion(conn, habit_id, date(2026, 9, 4), today, source=Source.SCRIPT)
 
         before_fitness = area_share(conn, fitness_id, window_start, today, today).share
         before_leisure = area_share(conn, leisure_id, window_start, today, today).share
@@ -249,7 +250,7 @@ class TestBucket1Refusals:
     def test_refuses_task_due_date_edit_with_version_route_message(self, conn: sqlite3.Connection, client_factory):
         """Bucket 1: due_date is versioned and must be edited through version routes."""
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, due_date=date(2026, 9, 5))
+        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, due_date=date(2026, 9, 5), source=Source.SCRIPT)
         client = client_factory(date(2026, 9, 5))
 
         response = client.patch(
@@ -576,7 +577,7 @@ class TestPatchEntitiesTask:
     def test_edits_task_body(self, conn: sqlite3.Connection, client_factory):
         """Bucket 4: body is editable."""
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "Original Task", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "Original Task", fitness_id, source=Source.SCRIPT)
         client = client_factory(date(2026, 9, 5))
 
         response = client.patch(f"/entities/task/{task_id}", json={"body": "Updated Task"})
@@ -589,7 +590,7 @@ class TestPatchEntitiesTask:
         """Bucket 4: area_id is editable."""
         fitness_id = _area_id(conn, "Fitness")
         leisure_id = _area_id(conn, "Leisure")
-        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, source=Source.SCRIPT)
         client = client_factory(date(2026, 9, 5))
 
         response = client.patch(f"/entities/task/{task_id}", json={"area_id": leisure_id})
@@ -601,7 +602,7 @@ class TestPatchEntitiesTask:
     def test_refuses_task_status_edit(self, conn: sqlite3.Connection, client_factory):
         """Bucket 3: status is refused."""
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, source=Source.SCRIPT)
         client = client_factory(date(2026, 9, 5))
 
         response = client.patch(
@@ -619,7 +620,7 @@ class TestTaskDueDateRoutes:
     def test_task_supersede_due_date_lands_next_day(self, conn: sqlite3.Connection, client_factory):
         """POST /tasks/{id}/due-dates (Supersede) lands at next-day boundary."""
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, due_date=date(2026, 9, 5))
+        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, due_date=date(2026, 9, 5), source=Source.SCRIPT)
         client = client_factory(date(2026, 9, 5))
 
         # Supersede (append) the due date for tomorrow
@@ -637,7 +638,7 @@ class TestTaskDueDateRoutes:
     def test_task_correct_due_date_edits_in_place(self, conn: sqlite3.Connection, client_factory):
         """PATCH /tasks/{id}/due-dates/{version_id} (Correct) edits in place."""
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, due_date=date(2026, 9, 5))
+        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, due_date=date(2026, 9, 5), source=Source.SCRIPT)
         client = client_factory(date(2026, 9, 5))
 
         # Get the first version
@@ -658,7 +659,7 @@ class TestTaskDueDateRoutes:
     ):
         """Prove Supersede and Correct are two separate routes (LVTM-0025)."""
         fitness_id = _area_id(conn, "Fitness")
-        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "Test Task", fitness_id, source=Source.SCRIPT)
         client = client_factory(date(2026, 9, 5))
 
         # First, establish a due date via Supersede (POST)

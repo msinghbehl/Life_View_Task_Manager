@@ -50,6 +50,7 @@ from pydantic import BaseModel
 from api_routes.deps import get_conn
 from core.areas import get_unsorted_area
 from core.items import Kind, create_item
+from core.sources import Source
 from core.unclassified import get_unclassified_or_raise, list_live_unclassified, mark_resolved
 
 router = APIRouter(prefix="/unclassified", tags=["unclassified"])
@@ -133,7 +134,9 @@ def keep_unclassified_route(
     # know Unsorted's id.
     area_id = payload.area_id if payload.area_id is not None else get_unsorted_area(conn)["id"]
     try:
-        item_id = create_item(conn, kind, body, area_id, allow_unsorted=True)
+        item_id = create_item(
+            conn, kind, body, area_id, source=Source.WEB, allow_unsorted=True
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

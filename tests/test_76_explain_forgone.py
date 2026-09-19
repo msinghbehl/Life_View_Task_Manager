@@ -17,6 +17,7 @@ from core.economy_explain import explain_forgone
 from core.economy_fold import forgone, forgone_events
 from core.entries import create_entry
 from core.units import Unit
+from core.sources import Source
 
 
 def _area(conn: sqlite3.Connection) -> int:
@@ -43,7 +44,7 @@ class TestRowsAlwaysReconcile:
 
     def test_rows_sum_to_the_headline_figure(self, conn):
         aid = _weekly_cap(conn, "Cap", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         since, until, today = date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21)
 
         rows = explain_forgone(conn, since, until, today)
@@ -61,7 +62,7 @@ class TestRowsAlwaysReconcile:
         pinning the window edge exactly there is what makes an off-by-one
         in either filter visible."""
         aid = _weekly_cap(conn, "Cap", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         edge, today = date(2026, 9, 12), date(2026, 9, 21)
         since, until = (edge, today) if boundary == "since" else (date(2026, 9, 1), edge)
 
@@ -73,13 +74,13 @@ class TestRowsAlwaysReconcile:
 
     def test_no_forgone_means_no_rows(self, conn):
         aid = _weekly_cap(conn, "Cap", 5, date(2026, 9, 7))
-        create_entry(conn, 1, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 1, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         rows = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
         assert rows == []
 
     def test_the_window_is_respected(self, conn):
         aid = _weekly_cap(conn, "Cap", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         # A window ending before the failing period closed sees nothing.
         rows = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 8), date(2026, 9, 21))
         assert rows == []
@@ -88,7 +89,7 @@ class TestRowsAlwaysReconcile:
 class TestAllowanceExplanation:
     def test_it_names_the_entity_the_day_and_the_arithmetic(self, conn):
         aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         (row,) = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
 
         assert row.name == "Coffee"
@@ -102,7 +103,7 @@ class TestAllowanceExplanation:
 
     def test_an_unchanged_bound_carries_no_mid_period_note(self, conn):
         aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         (row,) = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
         assert row.note is None
 
@@ -110,7 +111,7 @@ class TestAllowanceExplanation:
         """`cap of 1` reads as a fact; `cap of 1.00` implies a precision
         that isn't there and invites "why is it a decimal?"."""
         aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         (row,) = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
         assert "1.00" not in row.headline
 
@@ -125,8 +126,8 @@ class TestTheMidPeriodBoundChange:
     def _setup(self, conn) -> int:
         aid = _weekly_cap(conn, "Cap", 1, date(2026, 9, 7))
         supersede_bound(conn, aid, 2, date(2026, 9, 11))  # lands 2026-09-12
-        create_entry(conn, 1, Unit.COUNT, date(2026, 9, 10), [aid], date(2026, 9, 10))
-        create_entry(conn, 1, Unit.COUNT, date(2026, 9, 12), [aid], date(2026, 9, 12))
+        create_entry(conn, 1, Unit.COUNT, date(2026, 9, 10), [aid], date(2026, 9, 10), source=Source.SCRIPT)
+        create_entry(conn, 1, Unit.COUNT, date(2026, 9, 12), [aid], date(2026, 9, 12), source=Source.SCRIPT)
         return aid
 
     def test_the_blend_is_explained_rather_than_left_mysterious(self, conn):
@@ -161,7 +162,7 @@ class TestGrouping:
         for one period; three identical rows would read as three separate
         failures on three separate days."""
         aid = _weekly_cap(conn, "Cap", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         rows = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
         assert [r.units for r in rows] == [1]
 
@@ -169,8 +170,8 @@ class TestGrouping:
         big = _weekly_cap(conn, "Big", 1, date(2026, 9, 7))
         small = _weekly_cap(conn, "Small", 1, date(2026, 9, 7))
         conn.execute("UPDATE entity_weight SET weight = 3 WHERE entity_id = ? AND entity_kind = 'allowance'", (big,))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [big], date(2026, 9, 9))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [small], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [big], date(2026, 9, 9), source=Source.SCRIPT)
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [small], date(2026, 9, 9), source=Source.SCRIPT)
         rows = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
         assert [r.xp for r in rows] == sorted((r.xp for r in rows), reverse=True)
 
@@ -184,7 +185,7 @@ class TestWindowValidation:
 class TestForgoneDetailRoute:
     def test_it_returns_rows_and_a_total_that_agree(self, conn, client_factory):
         aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         r = client_factory(today=date(2026, 9, 21)).get(
             "/economy/forgone-detail?since=2026-09-01&until=2026-09-21"
         )
@@ -202,7 +203,7 @@ class TestForgoneDetailRoute:
         disagree, expanding the card would contradict the number the user
         just read on it."""
         aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
-        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9))
+        create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         client = client_factory(today=date(2026, 9, 21))
         q = "since=2026-09-01&until=2026-09-21"
         assert (

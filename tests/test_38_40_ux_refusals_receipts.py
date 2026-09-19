@@ -25,6 +25,7 @@ from bot_ops.operations import CompletionOperation, EntryOperation
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.habits import ScheduleKind, create_habit
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -279,7 +280,7 @@ class TestFoundInReview:
         with pytest.raises(ValueError, match="future date"):
             create_entry(
                 conn, 1200, Unit.USD, today + timedelta(days=10),
-                [allowance_id], today=today,
+                [allowance_id], today=today, source=Source.SCRIPT,
             )
         assert conn.execute("SELECT COUNT(*) c FROM entry").fetchone()["c"] == 0
 

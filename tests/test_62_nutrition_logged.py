@@ -13,6 +13,7 @@ from datetime import date
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.entries import create_entry, nutrition_logged_on
 from core.units import Unit
+from core.sources import Source
 
 DAY = date(2026, 9, 8)
 
@@ -29,8 +30,8 @@ def _allowances(conn: sqlite3.Connection) -> tuple[int, int]:
 
 
 def _eat(conn, cal_id, pro_id, note, calories, protein):
-    create_entry(conn, calories, Unit.CALORIES, DAY, [cal_id], DAY, note=note)
-    create_entry(conn, protein, Unit.GRAMS, DAY, [pro_id], DAY, note=note)
+    create_entry(conn, calories, Unit.CALORIES, DAY, [cal_id], DAY, note=note, source=Source.SCRIPT)
+    create_entry(conn, protein, Unit.GRAMS, DAY, [pro_id], DAY, note=note, source=Source.SCRIPT)
 
 
 class TestNutritionGrouping:
@@ -57,12 +58,12 @@ class TestNutritionGrouping:
             Unit.FLUID_OUNCES, 100, DAY,
         )
         _eat(conn, cal, pro, "1 x Banana", 121, 1)
-        create_entry(conn, 22, Unit.FLUID_OUNCES, DAY, [fluids], DAY)
+        create_entry(conn, 22, Unit.FLUID_OUNCES, DAY, [fluids], DAY, source=Source.SCRIPT)
         # ⚠️ This one carries a FOOD-SHAPED note on a non-nutrition unit.
         # Without it the test passed with the unit filter removed
         # entirely, because the note pattern alone rejected every other
         # non-food row -- the filter under test was doing no work.
-        create_entry(conn, 12, Unit.FLUID_OUNCES, DAY, [fluids], DAY, note="1 x Water")
+        create_entry(conn, 12, Unit.FLUID_OUNCES, DAY, [fluids], DAY, note="1 x Water", source=Source.SCRIPT)
 
         rows = nutrition_logged_on(conn, DAY)
         assert [r["food"] for r in rows] == ["Banana"], "a drink is not nutrition"
@@ -73,7 +74,7 @@ class TestNutritionGrouping:
         cannot be attributed to a food, so it is left out rather than
         guessed at."""
         cal, pro = _allowances(conn)
-        create_entry(conn, 300, Unit.CALORIES, DAY, [cal], DAY, note="lunch out, guessed")
+        create_entry(conn, 300, Unit.CALORIES, DAY, [cal], DAY, note="lunch out, guessed", source=Source.SCRIPT)
         assert nutrition_logged_on(conn, DAY) == []
 
     def test_quantity_counts_once_per_capture_not_once_per_unit(self, conn):
@@ -90,7 +91,7 @@ class TestNutritionGrouping:
         from core.entries import void_entry
 
         cal, pro = _allowances(conn)
-        create_entry(conn, 110, Unit.CALORIES, DAY, [cal], DAY, note="1 x Wrong Chicken")
+        create_entry(conn, 110, Unit.CALORIES, DAY, [cal], DAY, note="1 x Wrong Chicken", source=Source.SCRIPT)
         entry_id = conn.execute("SELECT MAX(id) m FROM entry").fetchone()["m"]
         void_entry(conn, entry_id, DAY)
         assert nutrition_logged_on(conn, DAY) == []

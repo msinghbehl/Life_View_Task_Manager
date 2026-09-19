@@ -16,6 +16,7 @@ from core.food import (
     resolve_food_to_entries,
 )
 from core.units import Unit
+from core.sources import Source
 
 
 @pytest.fixture
@@ -321,7 +322,7 @@ class TestFoodVsEntries:
             date(2026, 9, 1),
             (cal_allowance,),
             date(2026, 9, 1),
-            note="2 eggs",
+            note="2 eggs", source=Source.SCRIPT,
         )
 
         # Get the entry value before food correction

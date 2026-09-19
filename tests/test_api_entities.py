@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from core.goals import GoalKind, get_goal_or_raise
 from core.habits import ScheduleKind, get_habit_or_raise, schedule_versions_for
 from core.items import Kind, Status, create_item, delete_item, get_item_or_raise
+from core.sources import Source
 
 TODAY = date(2024, 6, 15)
 
@@ -144,7 +145,7 @@ def test_create_with_unknown_area_is_400(conn: sqlite3.Connection, client_factor
 
 def test_promote_idea_to_habit_links_the_source_item(conn: sqlite3.Connection, client_factory):
     area_id = _area_id(conn, "Fitness")
-    idea_id = create_item(conn, Kind.IDEA, "start running", area_id)
+    idea_id = create_item(conn, Kind.IDEA, "start running", area_id, source=Source.SCRIPT)
     client: TestClient = client_factory(today=TODAY)
 
     response = client.post(
@@ -168,7 +169,7 @@ def test_promote_idea_to_habit_links_the_source_item(conn: sqlite3.Connection, c
 
 def test_promote_into_allowance_is_rejected(conn: sqlite3.Connection, client_factory):
     area_id = _area_id(conn, "Financial")
-    idea_id = create_item(conn, Kind.IDEA, "budget takeout", area_id)
+    idea_id = create_item(conn, Kind.IDEA, "budget takeout", area_id, source=Source.SCRIPT)
     client: TestClient = client_factory(today=TODAY)
 
     response = client.post(
@@ -197,7 +198,7 @@ def test_a_failed_promote_leaves_no_orphaned_entity(conn: sqlite3.Connection, cl
     returned 400 while leaving a fully-committed Habit behind forever. Only
     the Allowance case was pre-checked; every other rejection leaked."""
     area_id = _area_id(conn, "Fitness")
-    idea_id = create_item(conn, Kind.IDEA, "start running", area_id)
+    idea_id = create_item(conn, Kind.IDEA, "start running", area_id, source=Source.SCRIPT)
     delete_item(conn, idea_id)  # soft-deleted: no longer a legal Promote source
 
     client: TestClient = client_factory(today=TODAY)

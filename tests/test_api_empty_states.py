@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from core.areas import create_area
 from core.items import Kind, complete_task, create_item
+from core.sources import Source
 
 TODAY = date(2024, 6, 15)
 
@@ -44,7 +45,7 @@ def test_empty_and_complete_for_a_drained_queue(conn: sqlite3.Connection, client
     now Done -- is a WIN, never `empty-and-correct` (the ticket's own
     named highest-risk conflation)."""
     area_id = _area_id(conn, "Personal")
-    item_id = create_item(conn, Kind.TASK, "Renew passport", area_id)
+    item_id = create_item(conn, Kind.TASK, "Renew passport", area_id, source=Source.SCRIPT)
     complete_task(conn, item_id, completed_on=TODAY)
 
     client: TestClient = client_factory(today=TODAY)
@@ -60,7 +61,7 @@ def test_empty_and_correct_when_status_filter_is_not_open(
     """A non-Open status filter matching nothing is neutral, never framed
     as a win -- there is no "queue" reading of `status=Done`."""
     area_id = _area_id(conn, "Work")
-    create_item(conn, Kind.TASK, "Ship the report", area_id)  # stays Open
+    create_item(conn, Kind.TASK, "Ship the report", area_id, source=Source.SCRIPT)  # stays Open
 
     client: TestClient = client_factory(today=TODAY)
     response = client.get("/widgets/filtered-list", params={"area_id": area_id, "status": "Done"})
@@ -116,7 +117,7 @@ def test_the_three_reasons_are_distinguishable_string_values(
         "reason"
     ]
     queue_id = _area_id(conn, "Leisure")
-    item_id = create_item(conn, Kind.TASK, "Read a book", queue_id)
+    item_id = create_item(conn, Kind.TASK, "Read a book", queue_id, source=Source.SCRIPT)
     complete_task(conn, item_id, completed_on=TODAY)
     complete = client.get(
         "/widgets/filtered-list", params={"area_id": queue_id, "status": "Open"}

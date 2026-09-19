@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from core.areas import create_area, get_unsorted_area
 from core.items import Kind, create_item
+from core.sources import Source
 
 TODAY = date(2026, 8, 20)
 
@@ -38,9 +39,9 @@ def test_preview_groups_by_source_area_matching_ui_contract(
     reading_id = _reading_area(conn)
     personal_id = _area_id(conn, "Personal")
     leisure_id = _area_id(conn, "Leisure")
-    create_item(conn, Kind.NOTE, "Reading list one", personal_id)
-    create_item(conn, Kind.NOTE, "Reading list two", personal_id)
-    create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id)
+    create_item(conn, Kind.NOTE, "Reading list one", personal_id, source=Source.SCRIPT)
+    create_item(conn, Kind.NOTE, "Reading list two", personal_id, source=Source.SCRIPT)
+    create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id, source=Source.SCRIPT)
 
     client: TestClient = client_factory(today=TODAY)
     response = client.post("/sweep/preview", json={"to_area_id": reading_id})
@@ -76,8 +77,8 @@ def test_apply_moves_only_the_ticked_items(conn: sqlite3.Connection, client_fact
     reading_id = _reading_area(conn)
     personal_id = _area_id(conn, "Personal")
     leisure_id = _area_id(conn, "Leisure")
-    personal_item = create_item(conn, Kind.NOTE, "Reading list", personal_id)
-    leisure_item = create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id)
+    personal_item = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
+    leisure_item = create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id, source=Source.SCRIPT)
 
     client: TestClient = client_factory(today=TODAY)
     preview = client.post("/sweep/preview", json={"to_area_id": reading_id}).json()
@@ -103,7 +104,7 @@ def test_apply_moves_only_the_ticked_items(conn: sqlite3.Connection, client_fact
 def test_applying_twice_does_not_double_move(conn: sqlite3.Connection, client_factory):
     reading_id = _reading_area(conn)
     personal_id = _area_id(conn, "Personal")
-    create_item(conn, Kind.NOTE, "Reading list", personal_id)
+    create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
 
     client: TestClient = client_factory(today=TODAY)
     preview = client.post("/sweep/preview", json={"to_area_id": reading_id}).json()
@@ -125,8 +126,8 @@ def test_undo_returns_every_item_to_its_own_original_area(
     reading_id = _reading_area(conn)
     personal_id = _area_id(conn, "Personal")
     leisure_id = _area_id(conn, "Leisure")
-    personal_item = create_item(conn, Kind.NOTE, "Reading list", personal_id)
-    leisure_item = create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id)
+    personal_item = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
+    leisure_item = create_item(conn, Kind.NOTE, "Reading nook ideas", leisure_id, source=Source.SCRIPT)
 
     client: TestClient = client_factory(today=TODAY)
     preview = client.post("/sweep/preview", json={"to_area_id": reading_id}).json()
@@ -149,7 +150,7 @@ def test_undo_returns_every_item_to_its_own_original_area(
 def test_undoing_twice_is_safe(conn: sqlite3.Connection, client_factory):
     reading_id = _reading_area(conn)
     personal_id = _area_id(conn, "Personal")
-    item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id)
+    item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
 
     client: TestClient = client_factory(today=TODAY)
     preview = client.post("/sweep/preview", json={"to_area_id": reading_id}).json()
@@ -174,7 +175,7 @@ def test_preview_change_since_shown_is_not_force_moved_on_apply(
     reading_id = _reading_area(conn)
     personal_id = _area_id(conn, "Personal")
     leisure_id = _area_id(conn, "Leisure")
-    item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id)
+    item_id = create_item(conn, Kind.NOTE, "Reading list", personal_id, source=Source.SCRIPT)
 
     client: TestClient = client_factory(today=TODAY)
     preview = client.post("/sweep/preview", json={"to_area_id": reading_id}).json()

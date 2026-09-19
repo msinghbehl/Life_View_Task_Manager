@@ -38,6 +38,7 @@ from core.goals import get_goal_or_raise
 from core.habit_log import current_streak, log_completion
 from core.habits import get_habit_or_raise
 from core.items import Kind, create_item_from_classifier
+from core.sources import Source
 from core.units import Unit
 
 
@@ -161,7 +162,7 @@ def _execute_entry(conn: sqlite3.Connection, op: EntryOperation, today: date) ->
     # ticket 26/30 wiring) -- no separate call needed here.
     entry_id = create_entry(
         conn, op.amount, Unit(op.unit), occurred_on,
-        allowance_ids, today, note=op.note,
+        allowance_ids, today, note=op.note, source=Source.BOT,
     )
 
     names = []
@@ -208,7 +209,7 @@ def _execute_completion(conn: sqlite3.Connection, op: CompletionOperation, today
     completed_on = date.fromisoformat(op.completed_on)
     # `log_completion` itself calls `core.repair_hooks.on_backfill` -- no
     # separate call needed here (see `_execute_entry`'s identical note).
-    completion_id = log_completion(conn, op.habit_id, completed_on, today)
+    completion_id = log_completion(conn, op.habit_id, completed_on, today, source=Source.BOT)
 
     habit = get_habit_or_raise(conn, op.habit_id)
     streak = current_streak(conn, op.habit_id, today)
@@ -260,7 +261,8 @@ def _execute_reading(conn: sqlite3.Connection, op: ReadingOperation, today: date
     unit = Unit(goal["unit"])
 
     reading_id = add_reading(
-        conn, op.goal_id, op.amount, date.fromisoformat(op.occurred_on), today, note=op.note
+        conn, op.goal_id, op.amount, date.fromisoformat(op.occurred_on), today,
+        note=op.note, source=Source.BOT,
     )
     current = current_value(conn, op.goal_id)
     pct = _percent(progress(conn, op.goal_id))

@@ -14,6 +14,7 @@ from core.period_outcomes import FoldedOutcome
 from core.units import Unit
 from notifier_ops.backfill_candidates import backfill_candidates
 from notifier_ops.stake import Tier
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -29,7 +30,7 @@ def _daily_habit(conn: sqlite3.Connection, name: str, start: date) -> int:
 class TestHabitBackfillCandidates:
     def test_a_broken_unshielded_streak_is_a_repair_candidate(self, conn: sqlite3.Connection):
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
-        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2))
+        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2), source=Source.SCRIPT)
         # 8/2 is never logged -- the streak breaks.
         today = date(2026, 8, 3)
 
@@ -48,7 +49,7 @@ class TestHabitBackfillCandidates:
 
     def test_a_met_streak_is_not_a_candidate(self, conn: sqlite3.Connection):
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
-        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2))
+        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2), source=Source.SCRIPT)
         candidates = backfill_candidates(conn, date(2026, 8, 2))
         assert candidates == []
 
@@ -58,7 +59,7 @@ class TestHabitBackfillCandidates:
         shielded break produces no candidate."""
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
         for offset in range(10):
-            log_completion(conn, habit_id, date(2026, 8, 1 + offset), date(2026, 8, 11))
+            log_completion(conn, habit_id, date(2026, 8, 1 + offset), date(2026, 8, 11), source=Source.SCRIPT)
         # day 11 (8/11) is never logged -- shield absorbs it.
         today = date(2026, 8, 12)
 
@@ -125,7 +126,7 @@ class TestCompoundBreakSurvivesAMissedWindow:
         appear as independently dedupeable candidates on 8/4, not just
         the more recent one."""
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
-        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 4))
+        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 4), source=Source.SCRIPT)
         # 8/2 AND 8/3 are both never logged -- two consecutive breaks,
         # as if the Check-in window that would normally have caught 8/2's
         # break on the morning of 8/3 was missed entirely.

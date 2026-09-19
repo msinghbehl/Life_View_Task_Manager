@@ -15,6 +15,7 @@ from core.habits import ScheduleKind, create_habit
 from core.heatmap import MarkState, mark_for_day
 from core.items import Kind, complete_task, create_item
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -52,28 +53,28 @@ class TestAllSatisfiedAndPartial:
     def test_a_fully_met_day_is_all_satisfied(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
-        log_completion(conn, habit_id, start, start)
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         assert mark_for_day(conn, start) == MarkState.ALL_SATISFIED
 
     def test_one_met_one_missed_is_partial(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         allowance_id = _daily_cap(conn, start)
-        log_completion(conn, habit_id, start, start)  # met
-        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start)  # breached
+        log_completion(conn, habit_id, start, start, source=Source.SCRIPT)  # met
+        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start, source=Source.SCRIPT)  # breached
 
         assert mark_for_day(conn, start) == MarkState.PARTIAL
 
     def test_a_dated_task_due_today_counts_toward_required(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
-        task_id = create_item(conn, Kind.TASK, "renew passport", _area_id(conn), due_date=start)
+        task_id = create_item(conn, Kind.TASK, "renew passport", _area_id(conn), due_date=start, source=Source.SCRIPT)
         assert mark_for_day(conn, start) == MarkState.NONE_MET
         complete_task(conn, task_id, completed_on=start)
         assert mark_for_day(conn, start) == MarkState.ALL_SATISFIED
 
     def test_a_dateless_task_completion_never_produces_a_mark(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
-        task_id = create_item(conn, Kind.TASK, "no due date", _area_id(conn))
+        task_id = create_item(conn, Kind.TASK, "no due date", _area_id(conn), source=Source.SCRIPT)
         complete_task(conn, task_id, completed_on=start)
         assert mark_for_day(conn, start) == MarkState.NOTHING_DUE
 
@@ -86,7 +87,7 @@ class TestShieldedAndPausedMarks:
         met = 0
         while met < 10:
             if d.weekday() == 0:
-                log_completion(conn, habit_id, d, d)
+                log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
                 met += 1
                 last = d
             d += timedelta(days=1)
@@ -105,7 +106,7 @@ class TestShieldedAndPausedMarks:
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         allowance_id = _daily_cap(conn, start)
         add_habit_pause(conn, habit_id, start, start, start)
-        create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], start)  # met, not paused
+        create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], start, source=Source.SCRIPT)  # met, not paused
 
         assert mark_for_day(conn, start) == MarkState.ALL_SATISFIED  # only the non-paused item counts
 
@@ -123,7 +124,7 @@ class TestAllSixStatesAreReachable:
         met = 0
         while met < 10:
             if d.weekday() == 0:
-                log_completion(conn, habit_id, d, d)
+                log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
                 met += 1
                 last_met_monday = d
             d += timedelta(days=1)
@@ -135,8 +136,8 @@ class TestAllSixStatesAreReachable:
         # not also close (and so contribute a second required item) on
         # any of the earlier Habit-only days above.
         allowance_id = _daily_cap(conn, all_satisfied_monday)
-        log_completion(conn, habit_id, all_satisfied_monday, all_satisfied_monday)
-        create_entry(conn, 1500, Unit.CALORIES, all_satisfied_monday, [allowance_id], all_satisfied_monday)
+        log_completion(conn, habit_id, all_satisfied_monday, all_satisfied_monday, source=Source.SCRIPT)
+        create_entry(conn, 1500, Unit.CALORIES, all_satisfied_monday, [allowance_id], all_satisfied_monday, source=Source.SCRIPT)
 
         paused_tuesday = all_satisfied_monday + timedelta(days=1)
         # Tuesday is not scheduled for this Habit at all (Mondays only),
@@ -145,11 +146,11 @@ class TestAllSixStatesAreReachable:
         # over paused, always") -- so a breaching entry is needed to make
         # the pause the deciding factor.
         add_allowance_pause(conn, allowance_id, paused_tuesday, paused_tuesday, paused_tuesday)
-        create_entry(conn, 2500, Unit.CALORIES, paused_tuesday, [allowance_id], paused_tuesday)
+        create_entry(conn, 2500, Unit.CALORIES, paused_tuesday, [allowance_id], paused_tuesday, source=Source.SCRIPT)
 
         partial_wednesday = paused_tuesday + timedelta(days=1)
-        create_entry(conn, 1500, Unit.CALORIES, partial_wednesday, [allowance_id], partial_wednesday)
-        create_item(conn, Kind.TASK, "overdue thing", _area_id(conn), due_date=partial_wednesday)
+        create_entry(conn, 1500, Unit.CALORIES, partial_wednesday, [allowance_id], partial_wednesday, source=Source.SCRIPT)
+        create_item(conn, Kind.TASK, "overdue thing", _area_id(conn), due_date=partial_wednesday, source=Source.SCRIPT)
         # Task left incomplete -> Allowance met + Task unmet = PARTIAL.
 
         # Archive the Allowance so it stops being due at all beyond this

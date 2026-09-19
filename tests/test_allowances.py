@@ -37,6 +37,7 @@ from core.db import connect
 from core.entries import create_entry, void_entry
 from core.period_outcomes import RawOutcome, fold_period_outcomes
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -167,7 +168,7 @@ class TestRefusedEdits:
 class TestCreateEntry:
     def test_rejects_zero_allowances(self, conn: sqlite3.Connection):
         with pytest.raises(ValueError):
-            create_entry(conn, 1200, Unit.USD, date(2026, 8, 1), [], today=date(2026, 8, 1))
+            create_entry(conn, 1200, Unit.USD, date(2026, 8, 1), [], today=date(2026, 8, 1), source=Source.SCRIPT)
 
     def test_one_entry_moves_two_allowances_fully_not_fractionally(
         self, conn: sqlite3.Connection
@@ -181,7 +182,7 @@ class TestCreateEntry:
             conn, _area_id(conn), "Takeaways", Direction.CAP, AllowancePeriod.MONTH,
             Unit.USD, 5000, start,
         )
-        create_entry(conn, 1200, Unit.USD, start, [frivolous, takeaways], today=start)
+        create_entry(conn, 1200, Unit.USD, start, [frivolous, takeaways], today=start, source=Source.SCRIPT)
 
         assert remaining(conn, frivolous, start) == 20000 - 1200
         assert remaining(conn, takeaways, start) == 5000 - 1200
@@ -196,7 +197,7 @@ class TestCreateEntry:
             conn, _area_id(conn), "Takeaways", Direction.CAP, AllowancePeriod.MONTH,
             Unit.USD, 5000, start,
         )
-        entry_id = create_entry(conn, 1200, Unit.USD, start, [frivolous, takeaways], today=start)
+        entry_id = create_entry(conn, 1200, Unit.USD, start, [frivolous, takeaways], today=start, source=Source.SCRIPT)
         void_entry(conn, entry_id, today=start)
 
         assert remaining(conn, frivolous, start) == 20000
@@ -206,19 +207,19 @@ class TestCreateEntry:
         allowance_id = _cap(conn, date(2026, 8, 1), unit=Unit.CALORIES)
         with pytest.raises(ValueError):
             create_entry(
-                conn, 1200, Unit.USD, date(2026, 8, 1), [allowance_id], today=date(2026, 8, 1)
+                conn, 1200, Unit.USD, date(2026, 8, 1), [allowance_id], today=date(2026, 8, 1), source=Source.SCRIPT
             )
 
     def test_rejects_unknown_allowance_id(self, conn: sqlite3.Connection):
         with pytest.raises(ValueError):
-            create_entry(conn, 500, Unit.CALORIES, date(2026, 8, 1), [999_999], today=date(2026, 8, 1))
+            create_entry(conn, 500, Unit.CALORIES, date(2026, 8, 1), [999_999], today=date(2026, 8, 1), source=Source.SCRIPT)
 
     def test_rejects_a_non_int_amount(self, conn: sqlite3.Connection):
         allowance_id = _cap(conn, date(2026, 8, 1))
         with pytest.raises(TypeError):
             create_entry(
                 conn, 12.5, Unit.CALORIES, date(2026, 8, 1),  # type: ignore[arg-type]
-                [allowance_id], today=date(2026, 8, 1),
+                [allowance_id], today=date(2026, 8, 1), source=Source.SCRIPT,
             )
 
     def test_void_entry_rejects_unknown_id(self, conn: sqlite3.Connection):
@@ -235,13 +236,13 @@ class TestRemaining:
     def test_remaining_is_bound_minus_consumed_for_a_cap(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
-        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         assert remaining(conn, allowance_id, start) == 1500
 
     def test_remaining_reads_correctly_for_a_floor_too(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=100)
-        create_entry(conn, 40, Unit.GRAMS, start, [allowance_id], today=start)
+        create_entry(conn, 40, Unit.GRAMS, start, [allowance_id], today=start, source=Source.SCRIPT)
         assert remaining(conn, allowance_id, start) == 60  # still need 60g
 
     def test_remaining_goes_negative_and_keeps_counting_past_a_breach(
@@ -249,17 +250,17 @@ class TestRemaining:
     ):
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
-        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         assert remaining(conn, allowance_id, start) == -500
-        create_entry(conn, 1000, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 1000, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         assert remaining(conn, allowance_id, start) == -1500
 
     def test_only_entries_within_the_period_count(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
-        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         next_day = start + timedelta(days=1)
-        create_entry(conn, 500, Unit.CALORIES, next_day, [allowance_id], today=next_day)
+        create_entry(conn, 500, Unit.CALORIES, next_day, [allowance_id], today=next_day, source=Source.SCRIPT)
         assert remaining(conn, allowance_id, start) == 1500
         assert remaining(conn, allowance_id, next_day) == 1500
 
@@ -288,7 +289,7 @@ class TestPace:
             conn, _area_id(conn), "Frivolous", Direction.CAP, AllowancePeriod.MONTH,
             Unit.USD, 100, start,
         )
-        create_entry(conn, 50, Unit.USD, start, [allowance_id], today=start)
+        create_entry(conn, 50, Unit.USD, start, [allowance_id], today=start, source=Source.SCRIPT)
         # Pace is deep negative-looking-fine territory is irrelevant --
         # only remaining < 0 triggers a breach, and it hasn't yet.
         assert pace(conn, allowance_id, start) is not None
@@ -299,9 +300,9 @@ class TestCheckBreach:
     def test_cap_breaches_the_moment_it_is_crossed(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
-        create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         assert check_breach(conn, allowance_id, start) is False
-        create_entry(conn, 600, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 600, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         assert check_breach(conn, allowance_id, start) is True
 
     def test_a_floor_never_breaches_mid_period(self, conn: sqlite3.Connection):
@@ -322,28 +323,28 @@ class TestPeriodOutcomes:
     def test_cap_under_bound_closes_met(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
-        create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=1))
         assert raw == [RawOutcome.MET]
 
     def test_cap_over_bound_closes_failed(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
-        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=1))
         assert raw == [RawOutcome.FAILED]
 
     def test_floor_reached_closes_met(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=100)
-        create_entry(conn, 120, Unit.GRAMS, start, [allowance_id], today=start)
+        create_entry(conn, 120, Unit.GRAMS, start, [allowance_id], today=start, source=Source.SCRIPT)
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=1))
         assert raw == [RawOutcome.MET]
 
     def test_floor_unmet_closes_failed(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=100)
-        create_entry(conn, 40, Unit.GRAMS, start, [allowance_id], today=start)
+        create_entry(conn, 40, Unit.GRAMS, start, [allowance_id], today=start, source=Source.SCRIPT)
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=1))
         assert raw == [RawOutcome.FAILED]
 
@@ -365,7 +366,7 @@ class TestPeriodOutcomes:
         assert period_outcomes_for(conn, allowance_id, as_of) == [RawOutcome.MET]
 
         # Backfill: forgot to log a large lunch from that closed day.
-        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], today=as_of)
+        create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], today=as_of, source=Source.SCRIPT)
         assert period_outcomes_for(conn, allowance_id, as_of) == [RawOutcome.FAILED]
 
     def test_todays_period_is_never_included(self, conn: sqlite3.Connection):
@@ -395,7 +396,7 @@ class TestPeriodOutcomes:
     def test_paused_but_met_period_closes_met(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=100)
-        create_entry(conn, 150, Unit.GRAMS, start, [allowance_id], today=start)
+        create_entry(conn, 150, Unit.GRAMS, start, [allowance_id], today=start, source=Source.SCRIPT)
         add_pause(conn, allowance_id, start, start, today=start + timedelta(days=1))
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=1))
         assert raw == [RawOutcome.MET]
@@ -435,7 +436,7 @@ class TestWeekPeriodAllowance:
         # is the weekly fold, which is unaffected.
         create_entry(
             conn, 3000, Unit.USD, start + timedelta(days=2), [allowance_id],
-            today=start + timedelta(days=2),
+            today=start + timedelta(days=2), source=Source.SCRIPT,
         )
         assert remaining(conn, allowance_id, start + timedelta(days=3)) == 2000
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=8))
@@ -455,7 +456,7 @@ class TestSupersedeAndBlend:
     ):
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2400, period=AllowancePeriod.MONTH)
-        create_entry(conn, 2200, Unit.CALORIES, date(2026, 8, 14), [allowance_id], today=date(2026, 8, 14))
+        create_entry(conn, 2200, Unit.CALORIES, date(2026, 8, 14), [allowance_id], today=date(2026, 8, 14), source=Source.SCRIPT)
         supersede_bound(conn, allowance_id, 2100, today=date(2026, 8, 14))
         # As-of the edit day itself, the OLD bound (2400) still applies.
         assert check_breach(conn, allowance_id, date(2026, 8, 14)) is False
@@ -474,7 +475,7 @@ class TestSupersedeAndBlend:
         # close MET as a single verdict, not FAILED against 2100 nor
         # trivially MET against 2400.
         create_entry(
-            conn, 2240, Unit.CALORIES, date(2026, 4, 1), [allowance_id], today=date(2026, 5, 1)
+            conn, 2240, Unit.CALORIES, date(2026, 4, 1), [allowance_id], today=date(2026, 5, 1), source=Source.SCRIPT
         )
         raw = period_outcomes_for(conn, allowance_id, date(2026, 5, 1))
         assert raw == [RawOutcome.MET]
@@ -484,7 +485,7 @@ class TestSupersedeAndBlend:
         allowance_id_2 = _cap(conn, start, bound=2400, period=AllowancePeriod.MONTH)
         supersede_bound(conn, allowance_id_2, 2100, today=date(2026, 4, 14))
         create_entry(
-            conn, 2241, Unit.CALORIES, date(2026, 4, 1), [allowance_id_2], today=date(2026, 5, 1)
+            conn, 2241, Unit.CALORIES, date(2026, 4, 1), [allowance_id_2], today=date(2026, 5, 1), source=Source.SCRIPT
         )
         raw_2 = period_outcomes_for(conn, allowance_id_2, date(2026, 5, 1))
         assert raw_2 == [RawOutcome.FAILED]
@@ -504,14 +505,14 @@ class TestCorrectionVsBackfillBestStreak:
         allowance_id = _floor(conn, start, bound=50)
         for offset in range(5):
             d = start + timedelta(days=offset)
-            create_entry(conn, 60, Unit.GRAMS, d, [allowance_id], today=d + timedelta(days=1))
+            create_entry(conn, 60, Unit.GRAMS, d, [allowance_id], today=d + timedelta(days=1), source=Source.SCRIPT)
         assert best_streak(conn, allowance_id, start + timedelta(days=5)) == 5
 
         # Day 5 left un-logged -- a real failure, resetting the streak
         # (no shield yet: the first milestone is 10). Days 6-9 clean.
         for offset in range(6, 10):
             d = start + timedelta(days=offset)
-            create_entry(conn, 60, Unit.GRAMS, d, [allowance_id], today=d + timedelta(days=1))
+            create_entry(conn, 60, Unit.GRAMS, d, [allowance_id], today=d + timedelta(days=1), source=Source.SCRIPT)
 
         best_mid = best_streak(conn, allowance_id, start + timedelta(days=10))
         assert best_mid == 5  # never fell below the earlier peak
@@ -519,7 +520,7 @@ class TestCorrectionVsBackfillBestStreak:
         # Backfill day 5 -- logging late reconnects the whole run and
         # must never lower best_streak, only ever hold or raise it.
         d5 = start + timedelta(days=5)
-        create_entry(conn, 60, Unit.GRAMS, d5, [allowance_id], today=start + timedelta(days=10))
+        create_entry(conn, 60, Unit.GRAMS, d5, [allowance_id], today=start + timedelta(days=10), source=Source.SCRIPT)
         best_after_backfill = best_streak(conn, allowance_id, start + timedelta(days=10))
         assert best_after_backfill == 10  # rose -- never fell
         assert best_after_backfill >= best_mid
@@ -529,7 +530,7 @@ class TestCorrectionVsBackfillBestStreak:
         allowance_id = _cap(conn, start, bound=2000)
         for offset in range(5):
             d = start + timedelta(days=offset)
-            create_entry(conn, 1900, Unit.CALORIES, d, [allowance_id], today=d + timedelta(days=1))
+            create_entry(conn, 1900, Unit.CALORIES, d, [allowance_id], today=d + timedelta(days=1), source=Source.SCRIPT)
         assert best_streak(conn, allowance_id, start + timedelta(days=5)) == 5
 
         [version] = bound_versions_for(conn, allowance_id)
@@ -546,8 +547,8 @@ class TestCorrectionVsBackfillBestStreak:
 
         for offset in range(3):
             d = start + timedelta(days=offset)
-            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_a], today=d + timedelta(days=1))
-            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_b], today=d + timedelta(days=1))
+            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_a], today=d + timedelta(days=1), source=Source.SCRIPT)
+            create_entry(conn, 1500, Unit.CALORIES, d, [allowance_b], today=d + timedelta(days=1), source=Source.SCRIPT)
         assert best_streak(conn, allowance_a, start + timedelta(days=3)) == 3
         assert best_streak(conn, allowance_b, start + timedelta(days=3)) == 3
 
@@ -559,7 +560,7 @@ class TestCorrectionVsBackfillBestStreak:
         # scenario) -- `as_of_date` below matches that same boundary for
         # the same reason.
         d3 = start + timedelta(days=3)
-        create_entry(conn, 1500, Unit.CALORIES, d3, [allowance_a], today=start + timedelta(days=4))
+        create_entry(conn, 1500, Unit.CALORIES, d3, [allowance_a], today=start + timedelta(days=4), source=Source.SCRIPT)
         assert best_streak(conn, allowance_a, start + timedelta(days=4)) == 4  # rose, never fell
 
         # allowance_b: Correction lowers the bound below what was
@@ -589,7 +590,7 @@ class TestBestStreakBugFixes:
         allowance_id = _floor(conn, start, bound=50)
         as_of = start + timedelta(days=10)
         entry_ids = [
-            create_entry(conn, 60, Unit.GRAMS, start + timedelta(days=offset), [allowance_id], today=as_of)
+            create_entry(conn, 60, Unit.GRAMS, start + timedelta(days=offset), [allowance_id], today=as_of, source=Source.SCRIPT)
             for offset in range(10)
         ]
         assert best_streak(conn, allowance_id, as_of) == 10
@@ -632,7 +633,7 @@ class TestBestStreakBugFixes:
         an empty sequence and the stored column never advances."""
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=50)
-        create_entry(conn, 60, Unit.GRAMS, start, [allowance_id], today=start)
+        create_entry(conn, 60, Unit.GRAMS, start, [allowance_id], today=start, source=Source.SCRIPT)
 
         row = get_allowance(conn, allowance_id)
         assert row["best_streak"] == 0  # the stored column truly never advanced
@@ -652,12 +653,12 @@ class TestBestStreakBugFixes:
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=50)
         as_of = start + timedelta(days=6)
-        create_entry(conn, 60, Unit.GRAMS, start, [allowance_id], today=as_of)  # day 0: met
+        create_entry(conn, 60, Unit.GRAMS, start, [allowance_id], today=as_of, source=Source.SCRIPT)  # day 0: met
         pause_id = add_pause(
             conn, allowance_id, start + timedelta(days=1), start + timedelta(days=4), today=as_of
         )
         create_entry(
-            conn, 60, Unit.GRAMS, start + timedelta(days=5), [allowance_id], today=as_of
+            conn, 60, Unit.GRAMS, start + timedelta(days=5), [allowance_id], today=as_of, source=Source.SCRIPT
         )  # day 5: met
         assert current_streak(conn, allowance_id, as_of) == 2
         assert best_streak(conn, allowance_id, as_of) == 2
@@ -684,7 +685,7 @@ class TestPartialFirstPeriod:
             conn, _area_id(conn), "Mid-month Cap", Direction.CAP, AllowancePeriod.MONTH,
             Unit.USD, 1000, start,
         )
-        create_entry(conn, 200, Unit.USD, start, [allowance_id], today=start)
+        create_entry(conn, 200, Unit.USD, start, [allowance_id], today=start, source=Source.SCRIPT)
 
         # Before this fix, any `as_of_date` past August's close raised
         # `ValueError: no version in force as of ...` from
@@ -707,7 +708,7 @@ class TestPartialFirstPeriod:
             conn, _area_id(conn), "Mid-week Cap", Direction.CAP, AllowancePeriod.WEEK,
             Unit.USD, 500, start,
         )
-        create_entry(conn, 100, Unit.USD, start, [allowance_id], today=start)
+        create_entry(conn, 100, Unit.USD, start, [allowance_id], today=start, source=Source.SCRIPT)
 
         as_of = start + timedelta(days=10)  # past the calendar week's close
         raw = period_outcomes_for(conn, allowance_id, as_of)
@@ -722,7 +723,7 @@ class TestPartialFirstPeriod:
         the trim is a no-op. Never raised before this fix either."""
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
-        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today=start)
+        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today=start, source=Source.SCRIPT)
         as_of = start + timedelta(days=1)
         raw = period_outcomes_for(conn, allowance_id, as_of)
         assert raw == [RawOutcome.MET]
@@ -739,7 +740,7 @@ class TestSoftDeletedAllowanceRejectsWrites:
         delete_allowance(conn, allowance_id)
         with pytest.raises(ValueError, match="(?i)soft-deleted"):
             create_entry(
-                conn, 500, Unit.CALORIES, date(2026, 8, 1), [allowance_id], today=date(2026, 8, 1)
+                conn, 500, Unit.CALORIES, date(2026, 8, 1), [allowance_id], today=date(2026, 8, 1), source=Source.SCRIPT
             )
 
     def test_add_pause_after_delete_raises(self, conn: sqlite3.Connection):
@@ -811,7 +812,7 @@ class TestAllowanceCurrentStreak:
         allowance_id = _cap(conn, start, bound=2000)
         for offset in range(4):
             d = start + timedelta(days=offset)
-            create_entry(conn, 500, Unit.CALORIES, d, [allowance_id], today=start + timedelta(days=4))
+            create_entry(conn, 500, Unit.CALORIES, d, [allowance_id], today=start + timedelta(days=4), source=Source.SCRIPT)
         assert current_streak(conn, allowance_id, start + timedelta(days=4)) == 4
 
 
@@ -835,12 +836,12 @@ def test_allowance_shield_pool_is_independent_of_a_habit_failure(conn: sqlite3.C
     )
     for offset in range(10):
         d = start + timedelta(days=offset)
-        log_completion(conn, habit_id, d, today=start + timedelta(days=10))
+        log_completion(conn, habit_id, d, today=start + timedelta(days=10), source=Source.SCRIPT)
     assert habit_shields_held(conn, habit_id, start + timedelta(days=10)) == 1
 
     allowance_id = _cap(conn, start, bound=2000)
     over_day = start + timedelta(days=1)
-    create_entry(conn, 3000, Unit.CALORIES, over_day, [allowance_id], today=over_day + timedelta(days=1))
+    create_entry(conn, 3000, Unit.CALORIES, over_day, [allowance_id], today=over_day + timedelta(days=1), source=Source.SCRIPT)
     assert shields_held(conn, allowance_id, over_day + timedelta(days=1)) == 0
     # The Habit's shield is completely untouched by the Allowance's
     # failure.
@@ -864,7 +865,7 @@ class TestCreateEntryAtomicity:
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
         entry_id = create_entry(
-            conn, 500, Unit.CALORIES, start, [allowance_id, allowance_id], today=start
+            conn, 500, Unit.CALORIES, start, [allowance_id, allowance_id], today=start, source=Source.SCRIPT
         )
         links = conn.execute(
             "SELECT allowance_id FROM entry_allowance WHERE entry_id = ?", (entry_id,)
@@ -886,7 +887,7 @@ class TestCreateEntryAtomicity:
         was ever actually caught, so this test does the same."""
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
-        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id, allowance_id], today=start)
+        create_entry(conn, 500, Unit.CALORIES, start, [allowance_id, allowance_id], today=start, source=Source.SCRIPT)
 
         # A later, wholly unrelated commit on this same connection --
         # exactly what made the phantom durable before this fix.
@@ -914,7 +915,7 @@ class TestCreateEntryAtomicity:
 
         with pytest.raises(ValueError):
             create_entry(
-                conn, 500, Unit.CALORIES, start, [allowance_id, nonexistent_id], today=start
+                conn, 500, Unit.CALORIES, start, [allowance_id, nonexistent_id], today=start, source=Source.SCRIPT
             )
 
         assert not conn.in_transaction
@@ -959,7 +960,7 @@ class TestBestStreakTodayConvention:
         current date."""
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=50)
-        create_entry(conn, 60, Unit.GRAMS, start, [allowance_id], today=start)
+        create_entry(conn, 60, Unit.GRAMS, start, [allowance_id], today=start, source=Source.SCRIPT)
         live_today = start + timedelta(days=1)
         assert best_streak(conn, allowance_id, today=live_today) == 1
 
@@ -978,7 +979,7 @@ class TestBestStreakTodayConvention:
         allowance_id = _floor(conn, start, bound=50)
         for offset in range(59):
             d = start + timedelta(days=offset)
-            create_entry(conn, 60, Unit.GRAMS, d, [allowance_id], today=d + timedelta(days=1))
+            create_entry(conn, 60, Unit.GRAMS, d, [allowance_id], today=d + timedelta(days=1), source=Source.SCRIPT)
 
         real_today = start + timedelta(days=59)
         past_date = start + timedelta(days=4)  # only 4 periods had closed by here

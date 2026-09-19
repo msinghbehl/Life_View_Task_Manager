@@ -20,6 +20,7 @@ from core.habit_log import ScheduleKind
 from core.habit_streak import is_paused_on as habit_is_paused_on
 from core.habits import create_habit
 from core.units import Unit
+from core.sources import Source
 
 TODAY = date(2026, 9, 18)
 
@@ -64,7 +65,7 @@ class TestThePredicate:
         one rule covers both and they cannot disagree (ticket 83)."""
         aid = _daily_floor(conn)
         hid = _daily_habit(conn)
-        freeze_day(conn, TODAY, TODAY)
+        freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)
         assert is_paused_on(conn, aid, TODAY) is True
         assert habit_is_paused_on(conn, hid, TODAY) is True
 
@@ -85,7 +86,7 @@ class TestThePredicate:
 
         aid = _daily_floor(conn)
         add_pause(conn, aid, TODAY, TODAY, TODAY)
-        create_entry(conn, 200, Unit.GRAMS, TODAY, [aid], TODAY)
+        create_entry(conn, 200, Unit.GRAMS, TODAY, [aid], TODAY, source=Source.SCRIPT)
         assert is_paused_on(conn, aid, TODAY) is True
 
 

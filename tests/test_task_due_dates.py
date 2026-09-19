@@ -24,6 +24,7 @@ from core.task_due_dates import (
     establish_or_supersede_due_date,
     resolve_due_date_as_of,
 )
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -42,7 +43,7 @@ class TestReproducedBugIsFixed:
     ):
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
 
         # Aug-1 is overdue by Aug-20 -- forgoes, priced at Aug-1.
@@ -64,7 +65,7 @@ class TestReproducedBugIsFixed:
     ):
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
 
         assert mark_for_day(conn, date(2026, 8, 1)) == MarkState.NONE_MET
@@ -83,7 +84,7 @@ class TestReproducedBugIsFixed:
         to NULL."""
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         assert len(fold_task_economy(conn, task_id, date(2026, 8, 20)).forgone) == 1
 
@@ -99,7 +100,7 @@ class TestReproducedBugIsFixed:
     ):
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         assert mark_for_day(conn, date(2026, 8, 1)) == MarkState.NONE_MET
 
@@ -113,7 +114,7 @@ class TestReproducedBugIsFixed:
         ordinary way and never also carries a leftover Forgone."""
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "overdue thing", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         set_due_date(conn, task_id, date(2026, 9, 10), date(2026, 8, 20))
 
@@ -132,7 +133,7 @@ class TestSupersedeBoundary:
     def test_supersede_lands_the_day_after_today_never_today(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "will be rescheduled", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "will be rescheduled", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         set_due_date(conn, task_id, date(2026, 12, 25), date(2026, 8, 14))
 
@@ -148,7 +149,7 @@ class TestSupersedeBoundary:
         closed-period history does not take effect until tomorrow."""
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "will be rescheduled", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "will be rescheduled", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         set_due_date(conn, task_id, date(2026, 12, 25), date(2026, 8, 14))
 
@@ -172,6 +173,7 @@ class TestSupersedeBoundary:
             fitness_id,
             due_date=date(2026, 8, 1),
             due_date_set_at=date(2026, 8, 10),  # captured 9 days late
+            source=Source.SCRIPT,
         )
         fold = fold_task_economy(conn, task_id, date(2026, 8, 10))
         assert len(fold.forgone) == 1
@@ -185,7 +187,7 @@ class TestSupersedeBoundary:
         due_date)`), not at `next_day_boundary` -- there is no
         previously-in-force value for a same-day due date to erase."""
         fitness_id = _area_id(conn)
-        task_id = create_item(conn, Kind.TASK, "dateless, then dated", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "dateless, then dated", fitness_id, source=Source.SCRIPT)
         set_due_date(conn, task_id, date(2026, 8, 1), date(2026, 8, 10))
 
         versions = due_date_versions_for(conn, task_id)
@@ -206,7 +208,7 @@ class TestCorrection:
     def test_correction_edits_the_version_in_place(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "mis-dated", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "mis-dated", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         version_id = due_date_versions_for(conn, task_id)[0]["id"]
 
@@ -224,7 +226,7 @@ class TestCorrection:
         recorded fact was wrong, not merely retuned."""
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "mis-dated", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "mis-dated", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         assert len(fold_task_economy(conn, task_id, date(2026, 8, 20)).forgone) == 1
 
@@ -241,7 +243,7 @@ class TestCorrection:
     ):
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "under-dated", fitness_id, due_date=date(2026, 12, 25)
+            conn, Kind.TASK, "under-dated", fitness_id, due_date=date(2026, 12, 25), source=Source.SCRIPT
         )
         assert fold_task_economy(conn, task_id, date(2026, 8, 20)).forgone == ()
 
@@ -257,7 +259,7 @@ class TestCorrection:
     ):
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "twice re-dated", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "twice re-dated", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         set_due_date(conn, task_id, date(2026, 9, 1), date(2026, 8, 20))
         assert get_item(conn, task_id)["due_date"] == "2026-09-01"
@@ -272,7 +274,7 @@ class TestCorrection:
     def test_correction_requires_a_real_version_id(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "no versions here", fitness_id
+            conn, Kind.TASK, "no versions here", fitness_id, source=Source.SCRIPT
         )
         with pytest.raises(ValueError):
             correct_due_date(conn, task_id, 999_999, "2026-08-01", date(2026, 8, 20))
@@ -284,7 +286,7 @@ class TestCorrection:
         neither of which requires the parent entity to still be live."""
         fitness_id = _area_id(conn)
         task_id = create_item(
-            conn, Kind.TASK, "will be deleted", fitness_id, due_date=date(2026, 8, 1)
+            conn, Kind.TASK, "will be deleted", fitness_id, due_date=date(2026, 8, 1), source=Source.SCRIPT
         )
         delete_item(conn, task_id)
         version_id = due_date_versions_for(conn, task_id)[0]["id"]
@@ -304,13 +306,13 @@ class TestEstablishOrSupersedeDirectly:
         self, conn: sqlite3.Connection
     ):
         fitness_id = _area_id(conn)
-        task_id = create_item(conn, Kind.TASK, "always dateless", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "always dateless", fitness_id, source=Source.SCRIPT)
         establish_or_supersede_due_date(conn, task_id, None, date(2026, 8, 1))
         assert due_date_versions_for(conn, task_id) == []
 
     def test_rejects_a_non_open_item(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn)
-        task_id = create_item(conn, Kind.TASK, "will be done", fitness_id)
+        task_id = create_item(conn, Kind.TASK, "will be done", fitness_id, source=Source.SCRIPT)
         complete_task(conn, task_id, completed_on=date(2026, 8, 1))
         with pytest.raises(ValueError):
             establish_or_supersede_due_date(conn, task_id, "2026-08-02", date(2026, 8, 1))

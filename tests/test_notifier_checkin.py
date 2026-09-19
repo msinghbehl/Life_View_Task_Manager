@@ -11,6 +11,7 @@ from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from notifier_ops.checkin import MAX_CHECKIN_CHARS, MAX_QUESTIONS, build_checkin
 from notifier_ops.messages import render_checkin_text
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -25,7 +26,7 @@ def _daily_habit(conn: sqlite3.Connection, name: str, start: date) -> int:
 
 def _broken_habit(conn: sqlite3.Connection, name: str, start: date, today: date) -> int:
     habit_id = _daily_habit(conn, name, start)
-    log_completion(conn, habit_id, start, today)
+    log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
     return habit_id
 
 
@@ -88,7 +89,7 @@ class TestOneScreenSizeProxy:
     def test_a_realistic_worst_case_check_in_fits_the_budget(self, conn: sqlite3.Connection):
         for i in range(3):
             habit_id = _daily_habit(conn, f"Habit {i}", date(2026, 8, 1))
-            log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 3))
+            log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 3), source=Source.SCRIPT)
         for i in range(2):
             _overdue_goal(conn, f"Overdue {i}", date(2026, 7, 1 + i))
 

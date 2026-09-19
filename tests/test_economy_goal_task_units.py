@@ -10,6 +10,7 @@ from core.goal_extensions import extend_goal
 from core.goals import GoalKind, create_goal, mark_achieved, mark_missed
 from core.items import Kind, complete_task, create_item
 from core.xp_rates import EconomyEntityKind, set_entity_weight
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -94,7 +95,7 @@ class TestGoalEconomy:
 
 class TestTaskEconomy:
     def test_dateless_task_never_earns_or_forgoes(self, conn: sqlite3.Connection):
-        task_id = create_item(conn, Kind.TASK, "no due date", _area_id(conn))
+        task_id = create_item(conn, Kind.TASK, "no due date", _area_id(conn), source=Source.SCRIPT)
         complete_task(conn, task_id, completed_on=date(2026, 8, 10))
 
         fold = fold_task_economy(conn, task_id, date(2026, 8, 20))
@@ -104,7 +105,7 @@ class TestTaskEconomy:
     def test_due_date_set_before_completion_earns(self, conn: sqlite3.Connection):
         task_id = create_item(
             conn, Kind.TASK, "renew passport", _area_id(conn),
-            due_date=date(2026, 8, 15), due_date_set_at=date(2026, 8, 1),
+            due_date=date(2026, 8, 15), due_date_set_at=date(2026, 8, 1), source=Source.SCRIPT,
         )
         complete_task(conn, task_id, completed_on=date(2026, 8, 10))
 
@@ -117,7 +118,7 @@ class TestTaskEconomy:
     def test_same_day_set_and_complete_earns_nothing(self, conn: sqlite3.Connection):
         task_id = create_item(
             conn, Kind.TASK, "call dentist", _area_id(conn),
-            due_date=date(2026, 8, 10), due_date_set_at=date(2026, 8, 10),
+            due_date=date(2026, 8, 10), due_date_set_at=date(2026, 8, 10), source=Source.SCRIPT,
         )
         complete_task(conn, task_id, completed_on=date(2026, 8, 10))
 
@@ -128,7 +129,7 @@ class TestTaskEconomy:
     def test_late_completion_still_earns_per_the_earn_rule(self, conn: sqlite3.Connection):
         task_id = create_item(
             conn, Kind.TASK, "renew passport", _area_id(conn),
-            due_date=date(2026, 8, 5), due_date_set_at=date(2026, 8, 1),
+            due_date=date(2026, 8, 5), due_date_set_at=date(2026, 8, 1), source=Source.SCRIPT,
         )
         complete_task(conn, task_id, completed_on=date(2026, 8, 20))  # 15 days late
 
@@ -139,7 +140,7 @@ class TestTaskEconomy:
     def test_open_task_past_due_forgoes(self, conn: sqlite3.Connection):
         task_id = create_item(
             conn, Kind.TASK, "renew passport", _area_id(conn),
-            due_date=date(2026, 8, 5), due_date_set_at=date(2026, 8, 1),
+            due_date=date(2026, 8, 5), due_date_set_at=date(2026, 8, 1), source=Source.SCRIPT,
         )
         fold = fold_task_economy(conn, task_id, date(2026, 8, 10))
         assert fold.earned == ()
@@ -149,14 +150,14 @@ class TestTaskEconomy:
     def test_open_task_not_yet_due_prices_zero(self, conn: sqlite3.Connection):
         task_id = create_item(
             conn, Kind.TASK, "renew passport", _area_id(conn),
-            due_date=date(2026, 12, 25), due_date_set_at=date(2026, 8, 1),
+            due_date=date(2026, 12, 25), due_date_set_at=date(2026, 8, 1), source=Source.SCRIPT,
         )
         fold = fold_task_economy(conn, task_id, date(2026, 8, 10))
         assert fold.earned == ()
         assert fold.forgone == ()
 
     def test_idea_and_note_never_price(self, conn: sqlite3.Connection):
-        idea_id = create_item(conn, Kind.IDEA, "an idea", _area_id(conn))
+        idea_id = create_item(conn, Kind.IDEA, "an idea", _area_id(conn), source=Source.SCRIPT)
         fold = fold_task_economy(conn, idea_id, date(2026, 8, 10))
         assert fold.earned == ()
         assert fold.forgone == ()

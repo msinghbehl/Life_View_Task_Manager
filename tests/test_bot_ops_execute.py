@@ -28,6 +28,7 @@ from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.items import Kind, Status, get_item_or_raise
 from core.units import Unit
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -197,8 +198,8 @@ class TestExecuteCompletion:
         completion crosses it. The level-up line rides this write's own
         receipt list rather than a separate push (04's own rule)."""
         habit_id = _habit(conn, start=date(2026, 8, 3))
-        log_completion(conn, habit_id, date(2026, 8, 3), date(2026, 8, 4))
-        log_completion(conn, habit_id, date(2026, 8, 4), date(2026, 8, 5))
+        log_completion(conn, habit_id, date(2026, 8, 3), date(2026, 8, 4), source=Source.SCRIPT)
+        log_completion(conn, habit_id, date(2026, 8, 4), date(2026, 8, 5), source=Source.SCRIPT)
 
         op = CompletionOperation(habit_id=habit_id, habit_name="Gym", completed_on="2026-08-05")
         result = execute_operations(conn, [op], date(2026, 8, 6))
@@ -259,7 +260,7 @@ class TestActionOperationsWaitForConfirmation:
     def test_done_on_item_writes_nothing_until_confirmed(self, conn: sqlite3.Connection):
         from core.items import create_item
 
-        item_id = create_item(conn, Kind.TASK, "water the plants", _area_id(conn, "Personal"))
+        item_id = create_item(conn, Kind.TASK, "water the plants", _area_id(conn, "Personal"), source=Source.SCRIPT)
         op = ActionOperation(verb=ActionVerb.DONE, ref=EntityRef(EntityTable.ITEM, item_id))
 
         result = execute_operations(conn, [op], date(2026, 8, 10))
@@ -274,7 +275,7 @@ class TestActionOperationsWaitForConfirmation:
     def test_declined_confirmation_writes_nothing_at_all(self, conn: sqlite3.Connection):
         from core.items import create_item
 
-        item_id = create_item(conn, Kind.TASK, "water the plants", _area_id(conn, "Personal"))
+        item_id = create_item(conn, Kind.TASK, "water the plants", _area_id(conn, "Personal"), source=Source.SCRIPT)
         op = ActionOperation(verb=ActionVerb.DONE, ref=EntityRef(EntityTable.ITEM, item_id))
 
         decline_operation(op)
@@ -283,7 +284,7 @@ class TestActionOperationsWaitForConfirmation:
     def test_void_entry_waits_then_updates_remaining_on_confirm(self, conn: sqlite3.Connection):
         allowance_id = _allowance(conn, "Takeaways")
         entry_id = create_entry(
-            conn, 1200, Unit.USD, date(2026, 8, 10), [allowance_id], date(2026, 8, 10)
+            conn, 1200, Unit.USD, date(2026, 8, 10), [allowance_id], date(2026, 8, 10), source=Source.SCRIPT
         )
         op = ActionOperation(verb=ActionVerb.VOID, ref=EntityRef(EntityTable.ENTRY, entry_id))
 
@@ -300,7 +301,7 @@ class TestPromoteCreatesNothing:
     def test_promote_returns_a_link_and_creates_nothing(self, conn: sqlite3.Connection):
         from core.items import create_item
 
-        item_id = create_item(conn, Kind.IDEA, "start running", _area_id(conn))
+        item_id = create_item(conn, Kind.IDEA, "start running", _area_id(conn), source=Source.SCRIPT)
         op = ActionOperation(
             verb=ActionVerb.PROMOTE, ref=EntityRef(EntityTable.ITEM, item_id), argument="habit",
         )
@@ -325,7 +326,7 @@ class TestPromoteCreatesNothing:
         # Task -> Goal is not one of the four legal Promote transitions
         # (only Idea->Task/Goal/Habit and Task->Habit are) -- a live Task
         # is enough to prove the refusal without needing a Done one.
-        item_id = create_item(conn, Kind.TASK, "already a task", _area_id(conn))
+        item_id = create_item(conn, Kind.TASK, "already a task", _area_id(conn), source=Source.SCRIPT)
         op = ActionOperation(
             verb=ActionVerb.PROMOTE, ref=EntityRef(EntityTable.ITEM, item_id), argument="goal",
         )

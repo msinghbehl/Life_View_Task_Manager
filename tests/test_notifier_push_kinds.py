@@ -16,6 +16,7 @@ from core.units import Unit
 from notifier_ops.checkin import build_checkin
 from notifier_ops.last_call import build_last_call
 from notifier_ops.messages import CheckinPush, LastCallPush, PushKind, ReminderPush
+from core.sources import Source
 
 
 class TestExactlyThreePushKinds:
@@ -71,7 +72,7 @@ class TestFactsNeverPush:
         # not itself a candidate for either push -- it is MET, not a
         # repair/prevent/exit question, and Last Call only fires on
         # something genuinely at risk.
-        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 1))
+        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 1), source=Source.SCRIPT)
         assert build_last_call(conn, date(2026, 8, 1)) is None
         assert build_checkin(conn, date(2026, 8, 1)) is None
 
@@ -80,7 +81,7 @@ class TestFactsNeverPush:
         allowance_id = create_allowance(
             conn, area_id, "Groceries", Direction.CAP, AllowancePeriod.DAY, Unit.USD, 100, date(2026, 8, 1)
         )
-        create_entry(conn, 100000, Unit.USD, date(2026, 8, 1), [allowance_id], date(2026, 8, 1))
+        create_entry(conn, 100000, Unit.USD, date(2026, 8, 1), [allowance_id], date(2026, 8, 1), source=Source.SCRIPT)
         # The breach is announced on the write's own receipt (04 D7),
         # never re-announced by either push: a Cap breach is not a
         # backfill/review/overdue candidate (an unlogged Cap period closes

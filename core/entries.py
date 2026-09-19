@@ -40,6 +40,7 @@ from datetime import date
 
 from core.allowances import get_live_allowance_or_raise
 from core.repair_hooks import on_backfill, on_correction
+from core.sources import Source
 from core.units import Unit
 
 
@@ -51,6 +52,8 @@ def create_entry(
     allowance_ids: Sequence[int],
     today: date,
     note: str | None = None,
+    *,
+    source: Source,
 ) -> int:
     """Record an Entry against one or more Allowances -- never an Item,
     and never against zero Allowances (CONTEXT.md "Entry"): there is no
@@ -139,8 +142,9 @@ def create_entry(
 
     with conn:
         cursor = conn.execute(
-            "INSERT INTO entry (amount, unit, occurred_on, note) VALUES (?, ?, ?, ?)",
-            (amount, unit.value, occurred_on.isoformat(), note),
+            "INSERT INTO entry (amount, unit, occurred_on, note, source) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (amount, unit.value, occurred_on.isoformat(), note, source.value),
         )
         entry_id = cursor.lastrowid
         if entry_id is None:

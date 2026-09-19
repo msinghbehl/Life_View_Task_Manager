@@ -19,6 +19,7 @@ from core.allowances import create_allowance
 from core.habit_log import ScheduleKind, best_streak, current_streak, log_completion
 from core.habits import create_habit
 from core.units import Unit
+from core.sources import Source
 
 TODAY = date(2026, 9, 19)
 
@@ -63,7 +64,7 @@ class TestTickingAHabit:
         the peak back, `best_streak` would become a record of mis-taps."""
         hid = _habit(conn)
         for d in (17, 18, 19):
-            log_completion(conn, hid, date(2026, 9, d), TODAY)
+            log_completion(conn, hid, date(2026, 9, d), TODAY, source=Source.SCRIPT)
         peak = best_streak(conn, hid, TODAY)
         assert peak >= 3
         client_factory(today=TODAY).delete(f"/habits/{hid}/completions/{TODAY}")

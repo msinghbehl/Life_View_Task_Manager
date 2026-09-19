@@ -42,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import add_yes_flag, base_parser, confirm, print_rows, run, today_from  # noqa: E402
 from core.allowances import get_allowance_or_raise, started_by  # noqa: E402
 from core.entries import create_entry, void_entry  # noqa: E402
+from core.sources import Source
 from core.units import Unit  # noqa: E402
 
 
@@ -94,7 +95,10 @@ def cmd_log(conn, args) -> None:  # type: ignore[no-untyped-def]
             "nothing to log this Entry against"
         )
 
-    entry_id = create_entry(conn, amount, unit, occurred_on, allowance_ids, today, note=args.note)
+    entry_id = create_entry(
+        conn, amount, unit, occurred_on, allowance_ids, today,
+        note=args.note, source=Source.SCRIPT,
+    )
     names = ", ".join(get_allowance_or_raise(conn, a)["name"] for a in allowance_ids)
     print(f"  logged entry #{entry_id}: {unit.format(amount)} {unit.value} on {occurred_on} against {names}")
 

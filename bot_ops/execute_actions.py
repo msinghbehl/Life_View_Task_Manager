@@ -37,6 +37,7 @@ from core.items import Kind, Status, complete_task, delete_item, get_item_or_rai
 # helper across a file split (e.g. `core.habits.correct_schedule`
 # importing `core.habit_log._apply_correction_best_streak`).
 from core.promote import _LEGAL_PROMOTIONS, PromotedToKind
+from core.sources import Source
 
 
 def build_pending_confirmation(conn: sqlite3.Connection, op: ActionOperation, proposed_date: date | None = None) -> PendingConfirmation:
@@ -121,7 +122,7 @@ def _confirm_done_habit(conn: sqlite3.Connection, op: ActionOperation, today: da
 
     # `log_completion` itself calls `core.repair_hooks.on_backfill` --
     # see this module's note in `_confirm_done_item` above.
-    completion_id = log_completion(conn, op.ref.id, today, today)
+    completion_id = log_completion(conn, op.ref.id, today, today, source=Source.BOT)
     habit = get_habit_or_raise(conn, op.ref.id)
     streak = current_streak(conn, op.ref.id, today)
     # ⚠️ One builder, not a second copy of the wording. This path pins both

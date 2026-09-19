@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from api_routes.deps import get_conn, get_today
 from core.day_freeze import freeze_day, freeze_reason, is_frozen, unfreeze_day
+from core.sources import Source
 
 router = APIRouter(prefix="/days", tags=["days"])
 
@@ -63,7 +64,9 @@ def freeze_route(
 ) -> dict[str, object]:
     parsed = _parse_day(day)
     try:
-        freeze_id = freeze_day(conn, parsed, today, body.reason if body else None)
+        freeze_id = freeze_day(
+            conn, parsed, today, body.reason if body else None, source=Source.WEB
+        )
     except ValueError as exc:
         # ⚠️ 400, not 409. Both refusals here ("already closed", "already
         # frozen") are the caller asking for something the domain forbids,

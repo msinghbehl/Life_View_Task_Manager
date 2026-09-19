@@ -17,6 +17,7 @@ from notifier_ops.facts import (
     queue_count_lines,
     spent_shield_lines,
 )
+from core.sources import Source
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -33,7 +34,7 @@ class TestSpentShield:
     def test_a_shielded_miss_produces_a_fact_line(self, conn: sqlite3.Connection):
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
         for offset in range(10):
-            log_completion(conn, habit_id, date(2026, 8, 1 + offset), date(2026, 8, 11))
+            log_completion(conn, habit_id, date(2026, 8, 1 + offset), date(2026, 8, 11), source=Source.SCRIPT)
         today = date(2026, 8, 12)  # 8/11 never logged -- shielded
 
         lines = spent_shield_lines(conn, today)
@@ -53,7 +54,7 @@ class TestSpentShield:
 class TestBrokenStreak:
     def test_a_break_not_asked_about_becomes_a_fact_line(self, conn: sqlite3.Connection):
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
-        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2))
+        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2), source=Source.SCRIPT)
         today = date(2026, 8, 3)  # 8/2 never logged -- breaks
 
         lines = broken_streak_lines(conn, today, asked_today=set())
@@ -67,7 +68,7 @@ class TestBrokenStreak:
 
     def test_a_break_already_asked_about_today_is_excluded(self, conn: sqlite3.Connection):
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
-        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2))
+        log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 2), source=Source.SCRIPT)
         today = date(2026, 8, 3)
 
         lines = broken_streak_lines(conn, today, asked_today={("habit", habit_id)})
@@ -84,7 +85,7 @@ class TestPace:
         # Spend $2000 on day 2 of a 31-day month -- run rate wildly over bound.
         from core.entries import create_entry
 
-        create_entry(conn, 200000, Unit.USD, date(2026, 8, 2), [allowance_id], date(2026, 8, 2))
+        create_entry(conn, 200000, Unit.USD, date(2026, 8, 2), [allowance_id], date(2026, 8, 2), source=Source.SCRIPT)
 
         warnings = allowance_pace_warnings(conn, date(2026, 8, 2))
 
@@ -99,7 +100,7 @@ class TestPace:
         )
         from core.entries import create_entry
 
-        create_entry(conn, 100000, Unit.USD, date(2026, 8, 1), [allowance_id], date(2026, 8, 1))
+        create_entry(conn, 100000, Unit.USD, date(2026, 8, 1), [allowance_id], date(2026, 8, 1), source=Source.SCRIPT)
         assert allowance_pace_warnings(conn, date(2026, 8, 1)) == []
 
     def test_on_track_produces_no_warning(self, conn: sqlite3.Connection):
@@ -109,7 +110,7 @@ class TestPace:
         )
         from core.entries import create_entry
 
-        create_entry(conn, 5000, Unit.USD, date(2026, 8, 1), [allowance_id], date(2026, 8, 1))
+        create_entry(conn, 5000, Unit.USD, date(2026, 8, 1), [allowance_id], date(2026, 8, 1), source=Source.SCRIPT)
         assert allowance_pace_warnings(conn, date(2026, 8, 1)) == []
 
 
@@ -119,7 +120,7 @@ class TestQueueCounts:
 
     def test_unsorted_items_produce_a_line(self, conn: sqlite3.Connection):
         unsorted_row = conn.execute("SELECT id FROM area WHERE is_unsorted = 1").fetchone()
-        create_item(conn, Kind.NOTE, "some thought", unsorted_row["id"], allow_unsorted=True)
+        create_item(conn, Kind.NOTE, "some thought", unsorted_row["id"], allow_unsorted=True, source=Source.SCRIPT)
 
         lines = queue_count_lines(conn)
         assert len(lines) == 1
@@ -128,7 +129,7 @@ class TestQueueCounts:
 
 class TestDayAhead:
     def test_a_task_due_today_produces_a_line(self, conn: sqlite3.Connection):
-        create_item(conn, Kind.TASK, "File taxes", _area_id(conn), due_date=date(2026, 8, 5))
+        create_item(conn, Kind.TASK, "File taxes", _area_id(conn), due_date=date(2026, 8, 5), source=Source.SCRIPT)
         line = day_ahead_line(conn, date(2026, 8, 5))
         assert line is not None
         assert "File taxes" in line
