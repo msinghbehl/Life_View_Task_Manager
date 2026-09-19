@@ -268,6 +268,27 @@ Each element has a "type" field, one of "item", "entry", "completion",
   two different Allowances in two different units, and logging one is not
   logging the other.
 
+- freeze: {{"type": "freeze", "day": "YYYY-MM-DD", "freeze": true|false,
+  "reason": str or null}}
+  Declaring a whole day off -- "freeze today", "freeze tomorrow", "I'm
+  taking Saturday off", "rest day today". Every Habit and Allowance stops
+  being due for that day; nothing is missed and no streak breaks.
+  "freeze": false is the undo -- "unfreeze today", "cancel the freeze",
+  "actually today is back on".
+  ⚠️ This is the ONLY operation that names a DATE instead of an id.
+  ⚠️ Emit it ONLY for the whole day. Pausing one specific Habit or
+  Allowance is an `action` with verb "pause" and that thing's id --
+  "pause H3" is not a freeze, and "freeze today" is not a pause.
+  ⚠️ A day that is merely being *described* is not a freeze: "today was a
+  rest day and I still walked" is a capture, not a declaration. Emit it
+  when the user is ASKING for the day to stop counting.
+  ⚠️ **Emit it for whatever day was named, even a past one.** Resolve
+  "yesterday"/"last Tuesday" to its real date and send it; do NOT decide
+  for yourself that it is disallowed and emit nothing. Whether a day may
+  be frozen is the system\'s decision, and it answers with the actual
+  reason. Dropping the operation instead turns a specific request into a
+  generic "nothing logged for that", which tells the user nothing.
+
 - action: {{"type": "action", "verb": one of
   {[v.value for v in ActionVerb]}, "ref": a bare number for an Item or a
   G/H/A/E-prefixed id (e.g. "H3", "E19"), "argument": str or null,

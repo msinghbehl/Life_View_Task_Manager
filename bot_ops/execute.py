@@ -28,6 +28,7 @@ from bot_ops.execute_creates import build_create_confirmation, confirm_create
 # API change, and callers should not have to know where it moved.
 from bot_ops.execute_decline import decline_operation as decline_operation
 from bot_ops.execute_food import confirm_food_lookup, confirm_known_food, execute_food_operation
+from bot_ops.execute_freeze import build_freeze_confirmation, confirm_freeze
 from bot_ops.execute_writes import (
     _execute_completion,
     _execute_entry,
@@ -49,6 +50,7 @@ from bot_ops.operations import (
     EntryOperation,
     FoodLookupProposal,
     FoodOperation,
+    FreezeOperation,
     ItemOperation,
     Operation,
     ReadingOperation,
@@ -179,8 +181,26 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
         result.pending.append(build_create_confirmation(conn, op, proposed_date=today))
     elif isinstance(op, ActionOperation):
         result.pending.append(build_pending_confirmation(conn, op, proposed_date=today))
+    elif isinstance(op, FreezeOperation):
+        # ⚠️ Proposed, never inline -- `pause` on ONE entity already waits
+        # for a tap (04 D10), and this pauses every Habit and Allowance for
+        # a day. A refusal comes back as a Question, not an exception: a
+        # raise reaches the user as silence, and silence after "freeze
+        # today" reads exactly like success.
+        _dispatch_pending(result, build_freeze_confirmation(conn, op, proposed_date=today))
     else:  # pragma: no cover - defensive, the Union above is exhaustive
         raise TypeError(f"unknown operation type {type(op).__name__}")
+
+
+def _dispatch_pending(
+    result: ExecutionResult, outcome: PendingConfirmation | Question
+) -> None:
+    """A proposal that turned out to be impossible comes back as a
+    Question and must be voiced, never queued as something tappable."""
+    if isinstance(outcome, Question):
+        result.questions.append(outcome)
+    else:
+        result.pending.append(outcome)
 
 
 def _dispatch(result: ExecutionResult, outcome: Receipt | Question) -> None:
@@ -198,6 +218,7 @@ def confirm_operation(
     | CompletionOperation
     | ReadingOperation
     | ItemOperation
+    | FreezeOperation
     | FoodOperation
     | FoodLookupProposal,
     today: date,
@@ -251,6 +272,8 @@ def confirm_operation(
         if isinstance(outcome, Question):
             raise ValueError(f"confirmed Reading has an ambiguous Goal: {operation}")
         receipt = outcome
+    elif isinstance(operation, FreezeOperation):
+        receipt = confirm_freeze(conn, operation, today)
     else:  # pragma: no cover - defensive, the Union above is exhaustive
         raise TypeError(f"unknown operation type {type(operation).__name__}")
 

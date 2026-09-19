@@ -20,6 +20,7 @@ from fractions import Fraction
 from bot_ops.classifier_prompt import ClassifierContext
 from bot_ops.ids import parse_ref
 from bot_ops.operations import (
+    FreezeOperation,
     ActionOperation,
     ActionVerb,
     CommitmentKind,
@@ -78,7 +79,29 @@ def _parse_one(
         return _parse_create(op, area_ids)
     if op_type == "food":
         return _parse_food(op)
+    if op_type == "freeze":
+        return _parse_freeze(op)
     raise ValueError(f"unknown operation type {op_type!r}")
+
+
+def _parse_freeze(op: dict) -> FreezeOperation:
+    """⚠️ Validates the date HERE and refuses anything else, rather than
+    letting a malformed day reach `core.day_freeze`. The classifier is a
+    boundary, and CLAUDE.md's rule is that an off-list value never reaches
+    storage.
+
+    ⚠️ `freeze` must be a real bool, not truthy. The difference between
+    freezing a day and un-freezing one is this single field, and a string
+    "false" is truthy in Python -- which would silently invert the act.
+    """
+    day = str(op["day"]).strip()
+    date.fromisoformat(day)  # raises ValueError on anything malformed
+    freeze = op.get("freeze", True)
+    if not isinstance(freeze, bool):
+        raise ValueError(f"freeze must be a boolean, got {freeze!r}")
+    reason = op.get("reason")
+    reason = str(reason).strip() if reason else None
+    return FreezeOperation(day=day, freeze=freeze, reason=reason or None)
 
 
 def _parse_item(op: dict, area_ids: set[int]) -> ItemOperation:

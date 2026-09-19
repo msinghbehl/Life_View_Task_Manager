@@ -36,6 +36,7 @@ class OperationKind(Enum):
     CREATE = "create"
     FOOD = "food"
     FOOD_LOOKUP = "food_lookup"
+    FREEZE = "freeze"
 
 
 @dataclass(frozen=True)
@@ -226,6 +227,28 @@ class FoodLookupProposal:
     kind: OperationKind = field(default=OperationKind.FOOD_LOOKUP, init=False)
 
 
+@dataclass(frozen=True)
+class FreezeOperation:
+    """Declare a whole day off, or take that declaration back
+    (ticket 85; `core.day_freeze`).
+
+    ⚠️ The **only** operation that names a DATE instead of an entity id.
+    Every `ActionVerb` shape assumes an `EntityRef`, which is why freezing
+    is not simply a seventh verb there: there is no row to point at, and
+    bending `ref` into carrying a date would make the id convention mean
+    two things.
+
+    `freeze=False` is the undo, so "unfreeze today" needs no second
+    operation type -- one shape, one confirmation path, and the prompt
+    says which way it is going.
+    """
+
+    day: str  # ISO date
+    freeze: bool
+    reason: str | None = None
+    kind: OperationKind = field(default=OperationKind.FREEZE, init=False)
+
+
 Operation = (
     ItemOperation
     | EntryOperation
@@ -234,4 +257,5 @@ Operation = (
     | ActionOperation
     | CreateOperation
     | FoodOperation
+    | FreezeOperation
 )

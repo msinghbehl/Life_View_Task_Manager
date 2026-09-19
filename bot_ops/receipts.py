@@ -25,6 +25,7 @@ from bot_ops.operations import (
     EntryOperation,
     FoodLookupProposal,
     FoodOperation,
+    FreezeOperation,
     ItemOperation,
     ReadingOperation,
 )
@@ -49,7 +50,12 @@ class Question:
     against."""
 
     text: str
-    operation: EntryOperation | CompletionOperation
+    # ⚠️ Widened for `FreezeOperation` (ticket 85): a freeze that cannot
+    # happen — a past day, an already-frozen one — must come back as a
+    # Question rather than an exception, because `bot.py`'s poller turns a
+    # raise into complete silence, and silence after "freeze today" reads
+    # exactly like success.
+    operation: EntryOperation | CompletionOperation | FreezeOperation
 
 
 @dataclass(frozen=True)
