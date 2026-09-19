@@ -49,6 +49,10 @@ export interface RemainingGaugeItem {
   bound: number;
   pace: Fraction | null;
   breached: boolean;
+  /** Not owed for the current period — this entity's own pause, or a
+   * whole-day freeze (ticket 87). ⚠️ Independent of `breached`/met: a
+   * paused period satisfied anyway still folds to MET. */
+  paused: boolean;
   pinned: boolean;
 }
 
@@ -95,6 +99,10 @@ export interface StreakPanelItem {
   area_id: number;
   pinned: boolean;
   breached: boolean;
+  /** Not owed for the current period — this entity's own pause, or a
+   * whole-day freeze (ticket 87). ⚠️ Independent of `breached`/met: a
+   * paused period satisfied anyway still folds to MET. */
+  paused: boolean;
   current_streak?: number;
   shields_held?: number;
   best_streak?: number;

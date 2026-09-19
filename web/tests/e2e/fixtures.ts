@@ -58,6 +58,7 @@ const DEFAULT_GAUGE_ITEM = {
   bound: 10000,
   pace: { numerator: 3, denominator: 7 },
   breached: false,
+  paused: false,
   pinned: false,
 };
 
@@ -117,7 +118,7 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
     route.fulfill({
       json: scenario.habitsToday ?? {
         items: [
-          { entity_kind: 'habit', entity_id: 1, name: 'Gym', area_id: 1, pinned: false, breached: false, current_streak: 12, shields_held: 1 },
+          { entity_kind: 'habit', entity_id: 1, name: 'Gym', area_id: 1, pinned: false, breached: false, paused: false, current_streak: 12, shields_held: 1 },
         ],
         empty: null,
       },

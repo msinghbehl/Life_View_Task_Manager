@@ -431,3 +431,37 @@
   min-height: 28px;
   padding: 0 10px;
 }
+
+
+/* "Not due today" — a paused Habit/Allowance, or one covered by a whole-day
+   freeze (ticket 87).
+   ⚠️ A WORD, not a colour or an icon alone. The six heatmap states are
+   encoded by shape precisely because colour alone does not survive a
+   re-skin or a colour-blind reader (LVTM-0022/LVTM-0028); a row deserves
+   the same treatment.
+   ⚠️ Neither `--bad` nor `--good`. Setting something aside is a
+   deliberate act, not a breach and not a win. */
+.row-paused,
+.gauge-row__paused {
+  flex: none;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  padding: 1px 6px;
+}
+
+/* The row recedes, so a glance down the list separates "still owed" from
+   "set aside" without reading every chip. Opacity only -- the text stays
+   at its own contrast, so nothing drops below AA (the mistake ticket 78
+   found in `.cal__out`). */
+.rows > li[data-paused='yes'] .row-name,
+.gauge-row[data-paused='yes'] .gauge-row__name {
+  color: var(--ink3);
+}
+
+.gauge-row[data-paused='yes'] .gauge-row__bar i {
+  background: var(--rule);
+}

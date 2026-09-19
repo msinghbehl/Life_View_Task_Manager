@@ -146,13 +146,26 @@ export function CommitmentsByPeriod() {
         // reached its minimum (`remaining <= 0`). Same comparison,
         // opposite sign, because the bound means opposite things.
         const habitsDone = groupHabits.filter(
-          (h) => (h.period_required ?? 0) > 0 && (h.period_done ?? 0) >= (h.period_required ?? 0),
+          (h) =>
+            (h.period_required ?? 0) > 0 &&
+            !h.paused &&
+            (h.period_done ?? 0) >= (h.period_required ?? 0),
         ).length;
-        const habitsDue = groupHabits.filter((h) => (h.period_required ?? 0) > 0).length;
+        // ⚠️ A paused Habit is not DUE, so it leaves the denominator —
+        // otherwise "8/11 done" would keep counting something the user
+        // has explicitly set aside, and the count would never reach its
+        // total however much they did.
+        const habitsDue = groupHabits.filter(
+          (h) => (h.period_required ?? 0) > 0 && !h.paused,
+        ).length;
         const tasksDone = groupTasks.filter((i) => i.status === 'Done').length;
-        const gaugesOk = groupGauges.filter((g) =>
-          g.direction === 'cap' ? g.remaining >= 0 : g.remaining <= 0,
+        const gaugesOk = groupGauges.filter(
+          (g) => !g.paused && (g.direction === 'cap' ? g.remaining >= 0 : g.remaining <= 0),
         ).length;
+        // ⚠️ Paused gauges leave the denominator for the same reason
+        // paused Habits do: a counter that includes what you have set
+        // aside can never reach its own total.
+        const gaugesDue = groupGauges.filter((g) => !g.paused).length;
         const over = groupGauges.filter((g) => g.direction === 'cap' && g.remaining < 0).length;
 
         const isOpen = open[key] ?? false;
@@ -172,7 +185,7 @@ export function CommitmentsByPeriod() {
               </button>
               <span className="n">
                 {habitsDone + tasksDone + gaugesOk}/
-                {habitsDue + groupTasks.length + groupGauges.length} done
+                {habitsDue + groupTasks.length + gaugesDue} done
               </span>
             </h2>
 
@@ -194,8 +207,19 @@ export function CommitmentsByPeriod() {
                   const notDue = required === 0;
                   const complete = !notDue && done >= required;
                   return (
-                    <li key={h.entity_id} data-done={complete ? 'yes' : 'no'}>
+                    <li
+                      key={h.entity_id}
+                      data-done={complete ? 'yes' : 'no'}
+                      data-paused={h.paused ? 'yes' : undefined}
+                    >
                       <span className="row-name">{h.name}</span>
+                      {/* ⚠️ A word, not a colour alone — the same reason
+                          the heatmap encodes by shape (LVTM-0022). */}
+                      {h.paused && (
+                        <span className="row-paused" title="Not due today — paused">
+                          paused
+                        </span>
+                      )}
                       {(h.shields_held ?? 0) > 0 && (
                         <span className="row-badge" title="Shields held">
                           🛡 <span className="num">{h.shields_held}</span>
@@ -230,7 +254,7 @@ export function CommitmentsByPeriod() {
                     {/* Every Allowance is now countable, so the ratio
                         covers the whole list and needs no qualifier —
                         the mismatch that forced "floors met" is gone. */}
-                    {gaugesOk}/{groupGauges.length} ok
+                    {gaugesOk}/{gaugesDue} ok
                     {over > 0 && ` · ${over} over`}
                   </span>
                 </p>
@@ -243,6 +267,7 @@ export function CommitmentsByPeriod() {
                     unit={g.unit}
                     period={g.period}
                     breached={g.breached}
+                    paused={g.paused}
                     pace={g.pace}
                     fillFraction={loggedFillFraction(g)}
                     logged={loggedAmount(g)}

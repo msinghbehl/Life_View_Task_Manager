@@ -303,8 +303,11 @@ test.describe('freezing a day (ticket 83)', () => {
     await page.goto('/');
     const banner = page.locator('.freeze-banner');
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText(/nothing is due/i);
+    await expect(banner).toContainText(/stops being due/i);
     await expect(banner).toContainText(/still counts and still earns/i);
+    // ⚠️ The one thing a user would reasonably assume and be wrong about,
+    // and the question they actually asked of the button (ticket 87).
+    await expect(banner).toContainText(/tasks are not affected/i);
     await expect(banner).toContainText('flying all day');
     await expect(page.getByRole('button', { name: /freeze today/i })).toHaveCount(0);
   });
@@ -329,5 +332,52 @@ test.describe('freezing a day (ticket 83)', () => {
     await page.goto('/');
     await expect(page.locator('.freeze-banner')).toHaveAttribute('role', 'status');
     await expect(page.getByTestId('alert-zone')).toHaveCount(0);
+  });
+});
+
+test.describe('a paused commitment says so (ticket 87)', () => {
+  const pausedGauge = {
+    items: [
+      { allowance_id: 13, name: 'Protein', area_id: 1, direction: 'floor', period: 'day',
+        unit: 'GRAMS', remaining: 0, bound: 150, pace: null, breached: false, paused: true, pinned: false },
+      { allowance_id: 1, name: 'Calories', area_id: 1, direction: 'cap', period: 'day',
+        unit: 'CALORIES', remaining: 400, bound: 2500, pace: null, breached: false, paused: false, pinned: false },
+    ],
+    empty: null,
+  };
+
+  test('the paused row is labelled and the others are not', async ({ page }) => {
+    await mockApi(page, { gauges: pausedGauge });
+    await page.goto('/');
+    const protein = page.locator('.gauge-row', { hasText: 'Protein' });
+    const calories = page.locator('.gauge-row', { hasText: 'Calories' });
+    await expect(protein.locator('.gauge-row__paused')).toHaveText(/paused/i);
+    await expect(calories.locator('.gauge-row__paused')).toHaveCount(0);
+  });
+
+  test('it is a word, not colour alone', async ({ page }) => {
+    // ⚠️ The six heatmap states are encoded by SHAPE because colour alone
+    // does not survive a re-skin or a colour-blind reader (LVTM-0022);
+    // a row deserves the same, so the state must be readable as text.
+    await mockApi(page, { gauges: pausedGauge });
+    await page.goto('/');
+    await expect(page.locator('.gauge-row[data-paused="yes"]')).toContainText(/paused/i);
+  });
+
+  test('a paused row leaves the "ok" denominator', async ({ page }) => {
+    // ⚠️ A counter that still includes what you have explicitly set aside
+    // can never reach its own total, so the page would read as permanently
+    // unfinished on a day you chose to rest.
+    await mockApi(page, { gauges: pausedGauge });
+    await page.goto('/');
+    const allowances = page.locator('.subhead', { hasText: 'Allowances' });
+    await expect(allowances).toContainText('1/1 ok');
+  });
+
+  test('nothing is labelled when nothing is paused', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    await expect(page.locator('.gauge-row__paused')).toHaveCount(0);
+    await expect(page.locator('.row-paused')).toHaveCount(0);
   });
 });

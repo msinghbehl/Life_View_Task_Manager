@@ -152,6 +152,25 @@ def _period_for(allowance: sqlite3.Row, d: date) -> Period:
     return calendar_month_period(d)
 
 
+def is_paused_on(conn: sqlite3.Connection, allowance_id: int, day: date) -> bool:
+    """Whether the period containing `day` is covered by a pause — this
+    Allowance's own, or a whole-day freeze (ticket 87).
+
+    ⚠️ Asks about the **period**, not the day, because that is what the
+    fold asks. A one-day pause inside a *weekly* Allowance pauses the
+    whole week (`any_pause_covers` tests overlap), so reporting "paused
+    today" for the day alone would describe a different rule from the one
+    actually applied.
+
+    ⚠️ Says nothing about whether the thing was *met*. A paused period
+    that was satisfied anyway still folds to MET (LVTM-0024, "met wins
+    over paused") — the two facts are independent, and the UI shows both:
+    the bar says what you did, this says whether it was owed.
+    """
+    allowance = get_allowance_or_raise(conn, allowance_id)
+    return any_pause_covers(_period_for(allowance, day), _live_pauses(conn, allowance_id))
+
+
 def _consumed_in_period(conn: sqlite3.Connection, allowance_id: int, period: Period) -> int:
     row = conn.execute(
         "SELECT COALESCE(SUM(e.amount), 0) AS total FROM entry e "

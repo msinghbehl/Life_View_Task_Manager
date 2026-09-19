@@ -51,6 +51,7 @@ from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowances import has_started_by
 from core.habit_streak import current_period_progress
+from core.habit_streak import is_paused_on as habit_is_paused_on
 from core.periods import format_day
 from core.allowance_log import best_streak as allowance_best_streak
 from core.allowance_log import check_breach
@@ -58,6 +59,7 @@ from core.allowance_log import current_bound as allowance_current_bound
 from core.allowance_log import current_streak as allowance_current_streak
 from core.allowance_log import pace as allowance_pace
 from core.allowance_log import period_outcomes_for as allowance_period_outcomes_for
+from core.allowance_log import is_paused_on as allowance_is_paused_on
 from core.allowance_log import remaining as allowance_remaining
 from core.allowance_log import shields_held as allowance_shields_held
 from core.habit_log import best_streak as habit_best_streak
@@ -155,6 +157,11 @@ def remaining_gauge(
                 "bound": allowance_current_bound(conn, row["id"], today),
                 "pace": _fraction_to_json(allowance_pace(conn, row["id"], today)),
                 "breached": breached,
+                # ⚠️ Whether it is OWED today, independent of whether it was
+                # met — a paused period that was satisfied anyway still
+                # folds to MET (LVTM-0024). The bar says what you did;
+                # this says whether it counted (ticket 87).
+                "paused": allowance_is_paused_on(conn, row["id"], today),
                 "pinned": bool(row["pinned"]),
             }
         )
@@ -256,6 +263,11 @@ def streak_panel(
             "area_id": row["area_id"],
             "pinned": bool(row["pinned"]),
             "breached": breached,
+            "paused": (
+                habit_is_paused_on(conn, entity_id, today)
+                if entity_kind == "habit"
+                else allowance_is_paused_on(conn, entity_id, today)
+            ),
         }
         if window == "today":
             if entity_kind == "habit":

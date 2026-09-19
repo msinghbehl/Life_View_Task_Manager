@@ -99,6 +99,32 @@ def has_started_by(schedule_versions: list[sqlite3.Row], as_of_date: date) -> bo
     return date.fromisoformat(schedule_versions[0]["effective_from"]) <= as_of_date
 
 
+def is_paused_on(conn: sqlite3.Connection, habit_id: int, day: date) -> bool:
+    """Whether the period containing `day` is covered by a pause — this
+    Habit's own, or a whole-day freeze (ticket 87). See
+    `core.allowance_log.is_paused_on` for why this asks about the period
+    rather than the day, and why it is independent of "met".
+
+    ⚠️ A `weekday_set` Habit on a day it is not scheduled has no period at
+    all, and that is **not** paused — it is *nothing due*, which
+    LVTM-0022 keeps deliberately distinct. Reporting it as paused would
+    claim a rest day the user never declared.
+    """
+    habit = get_habit_or_raise(conn, habit_id)
+    versions = schedule_versions_for(conn, habit_id)
+    if not has_started_by(versions, day):
+        return False
+
+    if ScheduleKind(versions[0]["schedule_kind"]) is ScheduleKind.WEEKDAY_SET:
+        weekdays = parse_weekdays(resolve_as_of(versions, day)["weekdays"])
+        period = weekday_period(day, weekdays)
+        if period is None:
+            return False
+    else:
+        period = anchored_week_period(day, date.fromisoformat(habit["anchor_date"]))
+    return any_pause_covers(period, live_pauses(conn, habit_id))
+
+
 def is_open_period_settled(
     conn: sqlite3.Connection,
     habit_id: int,

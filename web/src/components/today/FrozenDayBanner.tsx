@@ -32,10 +32,15 @@ export function FrozenDayBanner() {
     if (!state.can_change) return null;
     return (
       <div className="freeze-row">
+        {/* ⚠️ The label alone left "does that freeze everything?"
+          * unanswered — the user asked exactly that. The bot's own
+          * confirmation spells the scope out (ticket 85); the web control
+          * said less about the identical act, so it says it here. */}
         <button
           type="button"
           className="freeze-row__set"
           disabled={freeze.isPending}
+          title="Every Habit and Allowance stops being due today. Tasks are not affected."
           onClick={() => freeze.mutate()}
         >
           {freeze.isPending ? 'Freezing…' : 'Freeze today'}
@@ -47,8 +52,9 @@ export function FrozenDayBanner() {
   return (
     <div className="freeze-banner" role="status">
       <span className="freeze-banner__text">
-        <strong>Today is frozen.</strong> Nothing is due and nothing is forgone — anything you
-        log still counts and still earns.
+        <strong>Today is frozen.</strong> Every Habit and Allowance stops being due — nothing
+        is missed and no streak breaks. Anything you log still counts and still earns.{' '}
+        <em>Tasks are not affected.</em>
         {state.reason ? ` (${state.reason})` : ''}
       </span>
       {state.can_change && (

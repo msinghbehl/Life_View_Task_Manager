@@ -8,6 +8,13 @@ interface GaugeRowProps {
   unit: string;
   period: string;
   breached: boolean;
+  /** Not owed today — this Allowance's own pause, or a whole-day freeze.
+   *
+   * ⚠️ Independent of whether it was *met*. A paused period satisfied
+   * anyway still folds to MET ("met wins over paused"), so a row can be
+   * both full and paused: the bar says what you did, this says whether it
+   * counted (ticket 87). */
+  paused?: boolean;
   pace: Fraction | null;
   /** How much of the bound has been **logged** — `1 − remaining/bound`,
    * already clamped to [0, 1] by `loggedFillFraction`. The caller
@@ -36,6 +43,7 @@ export function GaugeRow({
   unit,
   period,
   breached,
+  paused = false,
   pace,
   fillFraction,
   logged,
@@ -65,6 +73,7 @@ export function GaugeRow({
     <li
       className="gauge-row"
       data-direction={direction}
+      data-paused={paused ? 'yes' : undefined}
       data-state={over && direction === 'cap' ? 'breach' : achieved ? 'met' : 'ok'}
     >
       <span className="gauge-row__flag" aria-hidden="true">
@@ -73,6 +82,16 @@ export function GaugeRow({
       <span className="gauge-row__name" title={name}>
         {name}
       </span>
+      {/* ⚠️ A word, not a colour or an icon alone. The six heatmap states
+          are encoded by shape because colour alone does not survive a
+          re-skin or a colour-blind reader (LVTM-0022/LVTM-0028), and the
+          same reasoning applies to a row: "paused" has to be legible as
+          text. */}
+      {paused && (
+        <span className="gauge-row__paused" title="Not due today — paused">
+          paused
+        </span>
+      )}
       <span className="gauge-row__bar">
         <i style={{ width: `${Math.min(1, Math.max(0, fillFraction)) * 100}%` }} />
         {paceNum != null && (
