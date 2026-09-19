@@ -66,6 +66,18 @@ def build_pending_confirmation(conn: sqlite3.Connection, op: ActionOperation, pr
         label = f"Entry #{ref.id}"
 
     prompt = f"{verb.capitalize()} {label}?"
+    if op.verb is ActionVerb.PAUSE:
+        # ⚠️ The duration MUST be on the prompt, not just the receipt.
+        # "Pause Protein?" reads identically whether it means today or
+        # forever, and `pause A13 2026-09-18` used to silently drop the
+        # date and pause indefinitely (ticket 86) -- a ✅ that cannot tell
+        # the two apart is not a gate. `indefinitely` is spelled out for
+        # the same reason: it is the far more consequential of the two and
+        # must never be the quiet default.
+        if op.argument:
+            prompt = f"{prompt[:-1]} until {op.argument} (inclusive)?"
+        else:
+            prompt = f"{prompt[:-1]} INDEFINITELY, with no end date?"
     if op.verb is ActionVerb.PROMOTE:
         prompt = f"Promote {label} to {op.argument}? Opens a form; nothing is created yet."
     elif op.verb is ActionVerb.EXTEND:

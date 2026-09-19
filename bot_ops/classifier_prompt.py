@@ -293,7 +293,29 @@ Each element has a "type" field, one of "item", "entry", "completion",
   {[v.value for v in ActionVerb]}, "ref": a bare number for an Item or a
   G/H/A/E-prefixed id (e.g. "H3", "E19"), "argument": str or null,
   "reason": str or null}}
-  Use this only when the message explicitly references an EXISTING id.
+  Use this for an act on something that already exists.
+
+  ⚠️ **For `pause`, "argument" is the LAST DAY of the pause, as
+  YYYY-MM-DD** -- and `null` means *pause indefinitely*, which is a very
+  different thing from a day off:
+
+    "pause protein today"            -> argument = today's date
+    "pause A13 2026-09-18"           -> argument = "2026-09-18"
+    "pause gym until the 25th"       -> argument = that date
+    "pause dining out"  (no end)     -> argument = null (indefinite)
+
+  Never drop a named end date. "pause X today" with argument null pauses
+  X forever, which is not what was asked.
+
+  ⚠️ **`pause` may also name its target by NAME, not just by id.** Resolve
+  it against the live Habit and Allowance lists below and emit that row's
+  real id -- "pause protein and fruit servings today" is two pause
+  operations, A13 and A2. The name must match exactly one entry in those
+  lists; if it is ambiguous or matches nothing, emit NOTHING for it rather
+  than guessing, and the user will be asked.
+  ⚠️ Pausing ONE named Habit/Allowance is an `action`. Stopping the WHOLE
+  day is a `freeze` -- "pause protein today" is not a freeze, and "freeze
+  today" is not a pause.
 
 - create: a NEW Habit, Allowance or Goal. Only when the message clearly
   asks to start tracking something new ("add a ... habit", "track my ...",
