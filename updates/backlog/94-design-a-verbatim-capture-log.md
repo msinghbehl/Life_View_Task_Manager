@@ -1,4 +1,4 @@
-# 93 — Design: only *failed* messages keep their words
+# 94 — Design: only *failed* messages keep their words
 
 Status: needs-decision — **documented only, deliberately not implemented**
 Split from: [58](../shipped/58-event-rows-record-their-surface.md),

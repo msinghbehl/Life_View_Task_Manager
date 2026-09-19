@@ -3,7 +3,7 @@
 Status: **shipped** — implemented 2026-09-19 (migration `0023`, `core/sources.py`)
 Raised by: the user asking to confirm everything is being logged
 Split: the verbatim-capture half moved to
-[93](./93-design-a-verbatim-capture-log.md), which is **not** agent-ready
+[94](../backlog/94-design-a-verbatim-capture-log.md), which is **not** agent-ready
 
 ## Triage summary
 
@@ -12,7 +12,7 @@ The original ticket bundled two gaps. They are not the same size:
 | | shape | verdict |
 |---|---|---|
 | **Gap 1** — no `source` column | additive migration + 5 signatures + 16 call sites | **ready-for-agent**, below |
-| **Gap 2** — no verbatim record | new table, unresolved link shape, privacy scope | **needs-decision** → [93](./93-design-a-verbatim-capture-log.md) |
+| **Gap 2** — no verbatim record | new table, unresolved link shape, privacy scope | **needs-decision** → [94](../backlog/94-design-a-verbatim-capture-log.md) |
 
 The premise re-checked and **holds**: there is still no `source` column on
 any event table. The "yes, nothing is lost" answer also holds — every write
