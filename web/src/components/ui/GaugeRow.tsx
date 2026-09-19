@@ -33,6 +33,12 @@ interface GaugeRowProps {
    * progress. Branched in CSS, never in this component's logic. */
   direction: 'cap' | 'floor' | string;
   onLog?: () => void;
+  /** Whether the logged-entries drawer is open for this row. */
+  expanded?: boolean;
+  onToggleEntries?: () => void;
+  /** The drawer's contents, rendered only while open so a closed row
+   * costs no request. */
+  entries?: React.ReactNode;
 }
 
 /** 12 D8 / LVTM-0028: a gauge is a dense row, never a card. Name column
@@ -49,6 +55,9 @@ export function GaugeRow({
   logged,
   direction,
   onLog,
+  expanded = false,
+  onToggleEntries,
+  entries,
 }: GaugeRowProps) {
   const paceNum = fractionToNumber(pace);
   // ⚠️ `core.allowance_log.remaining` is `bound - consumed`, deliberately
@@ -113,6 +122,21 @@ export function GaugeRow({
             to say which. */}
         <span className="gauge-row__dir">{direction === 'cap' ? 'max' : 'min'}</span>
       </span>
+      {onToggleEntries && (
+        /* ⚠️ Separate from `+`, not a long-press or a swipe on it. Adding
+           and removing are opposite acts and must not share one gesture —
+           and a hidden gesture is undiscoverable, which is how the row
+           came to look add-only in the first place. */
+        <button
+          type="button"
+          className="gauge-row__entries"
+          aria-label={`${expanded ? 'Hide' : 'Show'} what was logged against ${name}`}
+          aria-expanded={expanded}
+          onClick={onToggleEntries}
+        >
+          {expanded ? '▾' : '▸'}
+        </button>
+      )}
       {onLog && (
         <button
           type="button"
@@ -123,6 +147,7 @@ export function GaugeRow({
           +
         </button>
       )}
+      {expanded && entries && <div className="gauge-row__drawer">{entries}</div>}
     </li>
   );
 }

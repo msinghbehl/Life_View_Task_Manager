@@ -4,6 +4,9 @@ import { GaugeRow } from '../ui/GaugeRow';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
 import { useFilteredList, useRemainingGauge, useStreakPanel } from '../../hooks/useWidgets';
 import { TaskRow } from './TaskRow';
+import { HabitTick } from './HabitTick';
+import { EntriesForAllowance } from './EntriesForAllowance';
+import { todayIso } from '../../lib/dates';
 import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
 import { loggedAmount, loggedFillFraction } from '../../lib/types';
 
@@ -55,6 +58,10 @@ export function CommitmentsByPeriod() {
   const [logTarget, setLogTarget] = useState<{ id: number; name: string; unit: string } | null>(
     null,
   );
+  // ⚠️ One open row at a time. Today is already a long page (ticket 53);
+  // letting every gauge expand at once would bury the thing being looked
+  // for under the rows either side of it.
+  const [openEntries, setOpenEntries] = useState<number | null>(null);
   // ⚠️ Only the day group opens. `Today` grew to ~32 rows once week and
   // month joined it, which is the "too busy" the user hit.
   //
@@ -209,9 +216,24 @@ export function CommitmentsByPeriod() {
                   return (
                     <li
                       key={h.entity_id}
+                      className="habit-row"
                       data-done={complete ? 'yes' : 'no'}
                       data-paused={h.paused ? 'yes' : undefined}
                     >
+                      {/* ⚠️ The tick leads the row, exactly as a Task's
+                          does (ticket 50), so the two kinds of "done"
+                          share one column and the page scans down a
+                          single line of checkboxes rather than two. A
+                          paused or unscheduled period gets the blank
+                          slot, never a control that would log against a
+                          period nothing is counting. */}
+                      <HabitTick
+                        habitId={h.entity_id}
+                        day={todayIso()}
+                        done={complete}
+                        name={h.name}
+                        notDue={notDue || !!h.paused}
+                      />
                       <span className="row-name">{h.name}</span>
                       {/* ⚠️ A word, not a colour alone — the same reason
                           the heatmap encodes by shape (LVTM-0022). */}
@@ -262,6 +284,19 @@ export function CommitmentsByPeriod() {
                 {groupGauges.map((g) => (
                   <GaugeRow
                     key={g.allowance_id}
+                    /* ⚠️ Expanding shows what was LOGGED, with the
+                       control that takes a row back. The row had `+` and
+                       nothing else, so its only affordance could make the
+                       number bigger and never smaller (ticket 90). */
+                    expanded={openEntries === g.allowance_id}
+                    onToggleEntries={() =>
+                      setOpenEntries((cur) => (cur === g.allowance_id ? null : g.allowance_id))
+                    }
+                    entries={
+                      openEntries === g.allowance_id ? (
+                        <EntriesForAllowance allowanceId={g.allowance_id} day={todayIso()} />
+                      ) : null
+                    }
                     name={g.name}
                     remaining={g.remaining}
                     unit={g.unit}

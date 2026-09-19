@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi } from './fixtures';
+import { mockApi, DAY_USD_GAUGE } from './fixtures';
 
 /**
  * Today's invariants (ticket 28's own testing decisions): fixed section
@@ -379,5 +379,115 @@ test.describe('a paused commitment says so (ticket 87)', () => {
     await page.goto('/');
     await expect(page.locator('.gauge-row__paused')).toHaveCount(0);
     await expect(page.locator('.row-paused')).toHaveCount(0);
+  });
+});
+
+test.describe('ticking a Habit and taking back an Entry (ticket 90)', () => {
+  const habitsWithOneDone = {
+    items: [
+      { entity_kind: 'habit', entity_id: 1, name: 'Bath', area_id: 1, pinned: false,
+        breached: false, paused: false, cadence: 'day', period_done: 0, period_required: 1,
+        current_streak: 3, shields_held: 0 },
+      { entity_kind: 'habit', entity_id: 2, name: 'Read', area_id: 1, pinned: false,
+        breached: false, paused: false, cadence: 'day', period_done: 1, period_required: 1,
+        current_streak: 9, shields_held: 0 },
+    ],
+    empty: null,
+  };
+
+  test('an unfinished Habit offers a tick, a finished one offers an un-tick', async ({ page }) => {
+    await mockApi(page, { habitsToday: habitsWithOneDone });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /^Mark "Bath" done$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Un-mark "Read" done$/ })).toBeVisible();
+  });
+
+  test('ticking posts a completion for today', async ({ page }) => {
+    // ⚠️ Asserted on the REQUEST. A mocked response accepts anything, so
+    // only the outgoing call proves the right habit and day were sent.
+    let body: Record<string, unknown> | null = null;
+    await mockApi(page, { habitsToday: habitsWithOneDone });
+    await page.route('**/habits/1/completions', (route) => {
+      body = JSON.parse(route.request().postData() ?? '{}');
+      route.fulfill({ status: 201, json: { id: 1 } });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Mark "Bath" done$/ }).click();
+    await expect.poll(() => body).not.toBeNull();
+    expect(Object.keys(body ?? {})).toContain('occurred_on');
+  });
+
+  test('un-ticking DELETEs that day rather than posting again', async ({ page }) => {
+    // ⚠️ The whole "or unmark if pressed by mistake" half of the request.
+    let method: string | null = null;
+    await mockApi(page, { habitsToday: habitsWithOneDone });
+    await page.route('**/habits/2/completions/**', (route) => {
+      method = route.request().method();
+      route.fulfill({ status: 204, body: '' });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Un-mark "Read" done$/ }).click();
+    await expect.poll(() => method).toBe('DELETE');
+  });
+
+  test('a paused Habit gets no control at all', async ({ page }) => {
+    // Never a control that would log against a period nothing is counting.
+    await mockApi(page, {
+      habitsToday: {
+        items: [{ ...habitsWithOneDone.items[0], paused: true }],
+        empty: null,
+      },
+    });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /Bath/ })).toHaveCount(0);
+  });
+
+  test('a gauge row can show what was logged, and remove one', async ({ page }) => {
+    let voided: string | null = null;
+    await mockApi(page, {
+      gauges: {
+        items: [
+          { allowance_id: 12, name: 'Coffee', area_id: 1, direction: 'cap', period: 'day',
+            unit: 'COUNT', remaining: 1, bound: 2, pace: null, breached: false, paused: false,
+            pinned: false },
+        ],
+        empty: null,
+      },
+      dayEntries: [
+        { id: 501, amount: 1, unit: 'COUNT', note: 'morning', created_at: '2026-09-19T08:00:00Z',
+          allowance_id: 12, allowance_name: 'Coffee' },
+      ],
+    });
+    await page.route('**/entries/501', (route) => {
+      voided = route.request().method();
+      route.fulfill({ status: 204, body: '' });
+    });
+    await page.goto('/');
+
+    // ⚠️ Closed by default — a drawer open on every row would cost a
+    // request per gauge and bury the page.
+    await expect(page.locator('.entries-list')).toHaveCount(0);
+
+    await page.getByRole('button', { name: /Show what was logged against Coffee/ }).click();
+    await expect(page.locator('.entries-list')).toBeVisible();
+    await expect(page.locator('.entries-list')).toContainText('morning');
+
+    await page.getByRole('button', { name: /Remove this .* entry/ }).click();
+    await expect.poll(() => voided).toBe('DELETE');
+  });
+
+  test('the remove control is separate from the + control', async ({ page }) => {
+    // ⚠️ Adding and removing are opposite acts and must not share one
+    // gesture — and a hidden long-press would be undiscoverable, which is
+    // how the row came to look add-only in the first place.
+    //
+    // ⚠️ `DAY_USD_GAUGE`, not the default: `DEFAULT_GAUGE_ITEM` is
+    // `period: 'week'` and sits inside the collapsed group, so `.gauge-row`
+    // matches nothing at all (the trap ticket 73 documented).
+    await mockApi(page, { gauges: DAY_USD_GAUGE });
+    await page.goto('/');
+    const row = page.locator('.gauge-row').first();
+    await expect(row.locator('.gauge-row__add')).toHaveCount(1);
+    await expect(row.locator('.gauge-row__entries')).toHaveCount(1);
   });
 });

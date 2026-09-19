@@ -133,6 +133,38 @@ export const backfillApi = {
     api.post<{ id: number }>(`/habits/${habitId}/completions`, payload),
 };
 
+export const habitsApi = {
+  /** Tick a Habit for a day. ⚠️ The same call serves today's ordinary
+   * completion and a past day's Backfill — `core` treats both identically
+   * and neither can lower a high-water mark. */
+  complete: (habitId: number, day: string) =>
+    api.post<{ id: number }>(`/habits/${habitId}/completions`, { occurred_on: day }),
+  /** Un-tick it. ⚠️ NOT the inverse: this is a Correction ("that never
+   * happened") and *may lower* `best_streak`, where completing never can
+   * (LVTM-0027). Un-ticking a mis-tap has to be able to take the streak
+   * back, or the stored peak becomes a record of mis-taps. */
+  uncomplete: (habitId: number, day: string) =>
+    api.delete<void>(`/habits/${habitId}/completions/${day}`),
+};
+
+export interface EntryRowOnDay {
+  id: number;
+  amount: number;
+  unit: string;
+  note: string | null;
+  created_at: string;
+  allowance_id: number;
+  allowance_name: string;
+}
+
+export const entriesEditApi = {
+  onDay: (day: string) => api.get<EntryRowOnDay[]>(`/entries?on=${day}`),
+  /** ⚠️ Void, not delete (LVTM-0002). `Remaining`, the Breach verdict,
+   * the Mark and the XP are all folds over the Entry log, so this
+   * re-folds every figure it touched immediately, with no repair step. */
+  void: (entryId: number) => api.delete<void>(`/entries/${entryId}`),
+};
+
 export interface SweepGroup {
   from_area_id: number;
   from_area_name: string;

@@ -465,3 +465,112 @@
 .gauge-row[data-paused='yes'] .gauge-row__bar i {
   background: var(--rule);
 }
+
+
+/* Ticking a Habit, and taking back a logged Entry (ticket 90).
+   ⚠️ The Habit row now leads with the same `.task-check` a Task uses, so
+   both kinds of "done" share one column and the page scans down a single
+   line of checkboxes rather than two. */
+.habit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The drawer control sits beside `+`, never replacing or overloading it:
+   adding and removing are opposite acts and must not share a gesture. */
+.gauge-row__entries {
+  flex: none;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink3);
+  font-size: 11px;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 6px;
+}
+
+.gauge-row__entries:hover,
+.gauge-row__entries:focus-visible {
+  color: var(--accent);
+  border-color: var(--rule);
+}
+
+/* ⚠️ `flex-basis: 100%` needs the row to wrap, and `.gauge-row` is a
+   non-wrapping flex line. Scoped with `:has()` so a closed row's layout
+   is untouched -- the same targeting `.row-error` uses (ticket 75). */
+.gauge-row:has(.gauge-row__drawer) {
+  flex-wrap: wrap;
+}
+
+.gauge-row__drawer {
+  flex-basis: 100%;
+  margin: 6px 0 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+}
+
+.entries-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entries-list > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.entries-list > li + li {
+  border-top: 1px solid var(--rule-faint);
+}
+
+.entries-list__amount {
+  flex: none;
+  min-width: 68px;
+}
+
+.entries-list__note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink3);
+}
+
+/* ⚠️ Neutral at rest, `--bad` only on hover. LVTM-0028 reserves `--bad`
+   for breaches and the alert zone -- a row is not in a bad state merely
+   for offering an undo. */
+.entries-list__void {
+  flex: none;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink3);
+  font-size: 14px;
+  line-height: 1;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 6px;
+}
+
+.entries-list__void:hover,
+.entries-list__void:focus-visible {
+  color: var(--bad);
+  border-color: var(--rule);
+}
+
+.entries-note {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.entries-note--bad {
+  color: var(--bad);
+}

@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from api_routes.deps import get_conn, get_today
 from core.allowances import get_live_allowance_or_raise
-from core.entries import create_entry, list_entries_on, nutrition_logged_on
+from core.entries import create_entry, list_entries_on, nutrition_logged_on, void_entry
 from core.units import Unit
 
 router = APIRouter(prefix="/entries", tags=["entries"])
@@ -127,3 +127,27 @@ def nutrition_route(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"invalid date: {exc}") from exc
     return nutrition_logged_on(conn, day)
+
+
+@router.delete("/{entry_id}", status_code=204)
+def void_entry_route(
+    entry_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> None:
+    """Void one Entry -- the undo for a mis-logged amount (ticket 90).
+
+    ⚠️ **Void, not delete.** `Remaining`, the Breach verdict, the heatmap
+    Mark and the XP are all folds over the Entry log, so voiding one
+    re-folds every figure it ever touched, immediately and without a
+    repair step (LVTM-0026). The row itself stays (LVTM-0002).
+
+    ⚠️ This is the counterpart the gauge row never had: `+` could add but
+    nothing could take back, so a mis-tap or a wrong quantity could only
+    be fixed from a terminal. An affordance that can only ever increase a
+    number is not an affordance for logging, it is one for regret.
+    """
+    try:
+        void_entry(conn, entry_id, today)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
