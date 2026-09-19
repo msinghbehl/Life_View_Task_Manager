@@ -24,6 +24,8 @@ name OR any alias, and returns a single food row or None (core.food.lookup_by_na
 """
 from __future__ import annotations
 
+import re
+
 import sqlite3
 from fractions import Fraction
 
@@ -126,6 +128,43 @@ def list_live_foods(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute("SELECT * FROM food_live ORDER BY id").fetchall()
 
 
+_BARE_COUNT_PORTION = re.compile(r"^\d+(?:\.\d+)?$")
+
+
+def _reject_bare_count_portion(portion: str) -> None:
+    """A portion may describe ONE unit, never several (ticket 91).
+
+    ⚠️ `Egg Whites` was stored with the portion `"5"` and 125 cal — the
+    figures for *five* whites. Logging "egg whites 5" then multiplied by
+    the quantity a second time and recorded **625 cal / 125 g protein**:
+    five whites logged as twenty-five.
+
+    ⚠️ This is the row ticket 81's own audit looked straight at and waved
+    through. That audit asked "does the portion lead with a number other
+    than 1?" and then excused every hit as a mass or volume — `240 ml`,
+    `150 g`, `86 g` and, wrongly, `5`. The distinction it missed is that
+    a mass or volume *is* one serving ("one 240 ml serving"), while a
+    bare number is a COUNT of servings, which is exactly the defect.
+
+    So the rule is narrow and structural: a portion that is **nothing but
+    a number** carries no unit for the quantity to multiply, and is
+    refused. Every legitimate portion in the table survives it, because
+    each names what one of it is.
+
+    ⚠️ Enforced in `core`, not in a route or the bot, because the food
+    table is written from three places (the classifier's lookup, the
+    `scripts/foods.py` terminal tool, and a CSV import) and a guard on
+    one of them guards nothing.
+    """
+    if _BARE_COUNT_PORTION.match(portion):
+        raise ValueError(
+            f"portion {portion!r} is a bare count, not a serving -- it names how "
+            "MANY, and the logged quantity already does that, so the numbers "
+            'would be multiplied twice. Describe one unit instead, e.g. "1 egg '
+            'white (33g)" or "5 egg whites (165g)" with the figures for that.'
+        )
+
+
 def create_food(
     conn: sqlite3.Connection,
     name: str,
@@ -143,6 +182,7 @@ def create_food(
     portion = portion.strip()
     if not portion:
         raise ValueError("portion description must not be empty")
+    _reject_bare_count_portion(portion)
     if calories < 0:
         raise ValueError("calories must not be negative")
     if protein_mg < 0:
@@ -212,6 +252,7 @@ def edit_food(
         portion = portion.strip()
         if not portion:
             raise ValueError("portion description must not be empty")
+        _reject_bare_count_portion(portion)
         updates.append("portion = ?")
         params.append(portion)
 
