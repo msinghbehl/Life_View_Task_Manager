@@ -6,6 +6,7 @@ import { NutritionTodaySection } from './NutritionTodaySection';
 import { OpenLoopsSection } from './OpenLoopsSection';
 import { InboxRowSection } from './InboxRowSection';
 import { StaleDataBanner } from '../shell/StaleDataBanner';
+import { FrozenDayBanner } from './FrozenDayBanner';
 
 /**
  * `Today` — where you act (LVTM-0020). Fixed at `window=today`, so there
@@ -30,6 +31,10 @@ export function TodayPage() {
           * property of the whole page's data, so it sits above
           * everything that data feeds. */}
         <StaleDataBanner />
+        {/* ⚠️ Above the commitments it changes the meaning of, and above
+          * the alert zone rather than inside it: a rest day is a chosen
+          * state, not a decaying obligation (LVTM-0021). */}
+        <FrozenDayBanner />
         <AlertZone />
         <CommitmentsByPeriod />
         <NutritionTodaySection />

@@ -42,6 +42,7 @@ from core.periods import (
     calendar_week_period,
 )
 from core.repair_hooks import on_pause_change
+from core.day_freeze import frozen_day_intervals
 from core.versions import any_pause_covers, blended_value_for_period
 
 # ---------------------------------------------------------------------------
@@ -112,18 +113,29 @@ def void_pause(conn: sqlite3.Connection, allowance_id: int, pause_id: int, today
 
 
 def _live_pauses(conn: sqlite3.Connection, allowance_id: int) -> list[tuple[date, date | None]]:
+    """Every live pause interval covering this entity -- its own pauses,
+    plus every frozen day (ticket 83).
+
+    ⚠️ A day freeze is folded in HERE, at the one place pauses are
+    loaded, rather than taught to every consumer. A frozen day *is* a
+    one-day pause covering everything, so the streak fold, the economy
+    fold and the heatmap's six Mark states all inherit it unchanged, and
+    `core.versions.any_pause_covers` -- the single interval-overlap test
+    both entity kinds already share -- did not need touching at all.
+    """
     rows = conn.execute(
         "SELECT paused_from, paused_until FROM allowance_pause "
         "WHERE allowance_id = ? AND voided_at IS NULL",
         (allowance_id,),
     ).fetchall()
-    return [
+    own = [
         (
             date.fromisoformat(r["paused_from"]),
             date.fromisoformat(r["paused_until"]) if r["paused_until"] else None,
         )
         for r in rows
     ]
+    return own + frozen_day_intervals(conn)
 
 
 # ---------------------------------------------------------------------------

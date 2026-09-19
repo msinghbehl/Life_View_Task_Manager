@@ -373,3 +373,61 @@
   color: var(--bad);
   font-size: 11px;
 }
+
+
+/* A day declared off (ticket 83).
+   ⚠️ Neither `--bad` nor `--good`. A rest day is a deliberate act, not a
+   breach and not a win -- LVTM-0028 reserves `--bad` for breaches and the
+   alert zone, and `--good` for the empty-and-complete wins. This borrows
+   the calm neutral zone, with the accent only on the control. */
+.freeze-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 8px;
+}
+
+.freeze-row__set {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: none;
+  color: var(--ink3);
+  font-size: 11px;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+.freeze-row__set:hover,
+.freeze-row__set:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.freeze-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.freeze-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.freeze-banner__undo {
+  flex: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  min-height: 28px;
+  padding: 0 10px;
+}

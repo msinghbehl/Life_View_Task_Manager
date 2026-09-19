@@ -1,0 +1,66 @@
+import { useDayFreeze } from '../../hooks/useDayFreeze';
+import { todayIso } from '../../lib/dates';
+
+/**
+ * Declares today off, and says so when it is (ticket 83).
+ *
+ * ⚠️ A frozen day looks almost identical to a normal one — the gauges
+ * still read, the habits still list, the numbers still move when you log.
+ * The single difference is that nothing is *owed*, and that is invisible
+ * until the day closes and no Forgone appears. So the state has to be
+ * stated on the page, not inferred from an absence.
+ *
+ * ⚠️ Not `--bad`, and not in the alert zone. A rest day is a deliberate,
+ * healthy act, not a failure or an outstanding obligation —
+ * [LVTM-0021](../../../../docs/adr/0021-the-alert-zone-admits-what-nothing-re-announces.md)
+ * admits only "a persistent, decaying condition that nothing will
+ * re-announce", and this is a state the user chose and can see.
+ *
+ * ⚠️ The control is hidden, never disabled, on a day that cannot change.
+ * `Today` is always today, so `can_change` is only false in the edge case
+ * where the page is open across midnight — a vanishing control there is
+ * right, because the day genuinely closed and freezing it retroactively
+ * is a different act (LVTM-0025), not a greyed-out version of this one.
+ */
+export function FrozenDayBanner() {
+  const day = todayIso();
+  const { state, freeze, unfreeze } = useDayFreeze(day);
+
+  if (!state) return null;
+
+  if (!state.frozen) {
+    if (!state.can_change) return null;
+    return (
+      <div className="freeze-row">
+        <button
+          type="button"
+          className="freeze-row__set"
+          disabled={freeze.isPending}
+          onClick={() => freeze.mutate()}
+        >
+          {freeze.isPending ? 'Freezing…' : 'Freeze today'}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="freeze-banner" role="status">
+      <span className="freeze-banner__text">
+        <strong>Today is frozen.</strong> Nothing is due and nothing is forgone — anything you
+        log still counts and still earns.
+        {state.reason ? ` (${state.reason})` : ''}
+      </span>
+      {state.can_change && (
+        <button
+          type="button"
+          className="freeze-banner__undo"
+          disabled={unfreeze.isPending}
+          onClick={() => unfreeze.mutate()}
+        >
+          {unfreeze.isPending ? 'Unfreezing…' : 'Unfreeze'}
+        </button>
+      )}
+    </div>
+  );
+}

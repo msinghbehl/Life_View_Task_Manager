@@ -287,6 +287,23 @@ export interface ForgoneDetail {
   items: ForgoneRow[];
 }
 
+export interface DayFreeze {
+  day: string;
+  frozen: boolean;
+  reason: string | null;
+  /** ⚠️ Whether this day may still be frozen or un-frozen — a past day
+   * may not, because that would rewrite a settled verdict. Comes from the
+   * server so the UI never keeps its own copy of the rule. */
+  can_change: boolean;
+}
+
+export const daysApi = {
+  freezeState: (day: string) => api.get<DayFreeze>(`/days/${day}/freeze`),
+  freeze: (day: string, reason?: string) =>
+    api.post<{ id: number }>(`/days/${day}/freeze`, reason ? { reason } : {}),
+  unfreeze: (day: string) => api.delete<void>(`/days/${day}/freeze`),
+};
+
 export const economyApi = {
   lostForgone: (since: string, until: string) =>
     api.get<LostForgoneSummary>(`/economy/lost-forgone?since=${since}&until=${until}`),

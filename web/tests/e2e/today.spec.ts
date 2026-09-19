@@ -284,3 +284,50 @@ test.describe('the cached-data banner (ticket 80)', () => {
     expect(role).toBe('status'); // not "alert"
   });
 });
+
+test.describe('freezing a day (ticket 83)', () => {
+  test('an ordinary day offers the control and no banner', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /freeze today/i })).toBeVisible();
+    await expect(page.locator('.freeze-banner')).toHaveCount(0);
+  });
+
+  test('a frozen day says so, and says logging still earns', async ({ page }) => {
+    // ⚠️ The banner exists because a frozen day otherwise looks almost
+    // identical to a normal one -- the single difference is that nothing
+    // is OWED, which is invisible until the day closes.
+    await mockApi(page, {
+      dayFreeze: { day: '2026-09-18', frozen: true, reason: 'flying all day', can_change: true },
+    });
+    await page.goto('/');
+    const banner = page.locator('.freeze-banner');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText(/nothing is due/i);
+    await expect(banner).toContainText(/still counts and still earns/i);
+    await expect(banner).toContainText('flying all day');
+    await expect(page.getByRole('button', { name: /freeze today/i })).toHaveCount(0);
+  });
+
+  test('a day that can no longer change offers nothing', async ({ page }) => {
+    // Freezing a closed day is a Correction (LVTM-0025), not a greyed-out
+    // version of this control -- so it vanishes rather than disabling.
+    await mockApi(page, {
+      dayFreeze: { day: '2026-09-17', frozen: false, reason: null, can_change: false },
+    });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /freeze today/i })).toHaveCount(0);
+    await expect(page.locator('.freeze-banner')).toHaveCount(0);
+  });
+
+  test('it is not styled as an alert', async ({ page }) => {
+    // A rest day is a chosen state, not a failure or an outstanding
+    // obligation (LVTM-0021/LVTM-0028).
+    await mockApi(page, {
+      dayFreeze: { day: '2026-09-18', frozen: true, reason: null, can_change: true },
+    });
+    await page.goto('/');
+    await expect(page.locator('.freeze-banner')).toHaveAttribute('role', 'status');
+    await expect(page.getByTestId('alert-zone')).toHaveCount(0);
+  });
+});

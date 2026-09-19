@@ -39,6 +39,7 @@ export interface MockScenario {
   progressionBadge?: unknown;
   lostForgone?: unknown;
   forgoneDetail?: unknown;
+  dayFreeze?: unknown;
   coachingNotes?: unknown[];
   areas?: unknown[];
 }
@@ -192,6 +193,14 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
   // ⚠️ Registered BEFORE lost-forgone: `**/economy/lost-forgone*` would
   // not match this path, but keeping the more specific route first makes
   // the pairing obvious to the next reader.
+  await page.route('**/days/*/freeze', (route) =>
+    route.fulfill({
+      json: scenario.dayFreeze ?? {
+        day: '2026-09-18', frozen: false, reason: null, can_change: true,
+      },
+    }),
+  );
+
   await page.route('**/economy/forgone-detail*', (route) =>
     route.fulfill({
       json: scenario.forgoneDetail ?? {

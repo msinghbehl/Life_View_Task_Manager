@@ -40,6 +40,7 @@ from api_routes.deps import run_startup_migrations
 from api_routes.economy import router as economy_router
 from api_routes.edit import router as edit_router
 from api_routes.entities import router as entities_router
+from api_routes.days import router as days_router
 from api_routes.entries import router as entries_router
 from api_routes.goals_overdue import router as goals_overdue_router
 from api_routes.inbox import router as inbox_router
@@ -121,6 +122,7 @@ app.include_router(backfill_router)
 app.include_router(motivation_router)
 app.include_router(inbox_router)
 app.include_router(items_router)
+app.include_router(days_router)
 app.include_router(coaching_router)
 app.include_router(economy_router)
 app.include_router(goals_overdue_router)
