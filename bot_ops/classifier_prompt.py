@@ -223,7 +223,25 @@ Each element has a "type" field, one of "item", "entry", "completion",
     "half a plain bagel"    -> "plain bagel", quantity "0.5"
 
   Drop a size or style word only when the food list below already
-  names the food exactly without it. "quantity" is how many of that food/portion, as a decimal
+  names the food exactly without it.
+
+  ⚠️ **A stated MEASUREMENT is the strongest qualifier of all -- carry it
+  into "food_name" verbatim.** A weight, volume or size the person
+  actually said is the single most decisive fact about the item, and it
+  is the one thing nothing downstream can recover once dropped:
+
+    "fried chicken around 50g per piece, 3 pieces"
+        -> food_name "fried chicken piece (50g)", quantity "3"
+           (NOT "fried chicken" x3 -- a 100g piece is DOUBLE a 50g one,
+            and nothing later knows which was eaten)
+    "8oz steak"            -> "steak (8oz)"
+    "a 500ml smoothie"     -> "smoothie (500ml)"
+    "two 30g protein bars" -> "protein bar (30g)", quantity "2"
+
+  ⚠️ **Never invent a qualifier that was not said.** "fried chicken"
+  is not "fried chicken boneless" -- adding a word narrows the food to
+  something the person did not describe, and it is looked up as though
+  they had. Keep every word they used; add none. "quantity" is how many of that food/portion, as a decimal
   string ("0.5" for half). ⚠️ NEVER estimate or invent calories/protein
   yourself -- you cannot see the food table, and resolving nutrition is
   done at write time, not here. Emit one food operation per distinct
