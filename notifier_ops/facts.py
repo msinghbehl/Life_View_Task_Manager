@@ -54,6 +54,8 @@ from notifier_ops.period_close import all_last_closes
 
 PACE_ALLOWANCE_KIND = "pace_allowance"
 PACE_GOAL_KIND = "pace_goal"
+STREAK_BROKE_KIND = "streak_broke"
+SHIELD_SPENT_KIND = "shield_spent"
 
 
 # ---------------------------------------------------------------------------
@@ -61,31 +63,74 @@ PACE_GOAL_KIND = "pace_goal"
 # ---------------------------------------------------------------------------
 
 
-def spent_shield_lines(conn: sqlite3.Connection, today: date) -> list[str]:
-    closes = all_last_closes(conn, today)
+@dataclass(frozen=True)
+class CloseFact:
+    """One "this is what happened when that period closed" line, carrying
+    the dedupe key that stops it repeating (ticket 89).
+
+    ⚠️ These lines used to be bare strings, and both repeated **daily**.
+    `all_last_closes` returns each entity's *most recently closed* period,
+    which for a weekly Allowance is the same period for seven days
+    running -- so "💔 Masturbation's streak broke on 2026-09-12" was sent
+    every morning from the 13th to the 19th.
+
+    A fact repeated after it stops being news is worse than one never
+    sent: it reads as a system that has lost track, and it trains the
+    reader to skim past the bubble that matters.
+
+    The fix is the mechanism CLAUDE.md already specifies and `PaceWarning`
+    already uses -- `notifications_sent` keyed
+    `(kind, entity, period_start)`, which *structurally* cannot repeat
+    within its period, with no threshold to tune. Keyed on
+    `period_start`, never on `today`: keying on the send date would let
+    the same broken period announce itself again tomorrow, which is the
+    bug.
+    """
+
+    entity_table: str
+    entity_id: int
+    text: str
+    dedupe_kind: str
+    dedupe_period_start: str
+
+
+def spent_shield_lines(conn: sqlite3.Connection, today: date) -> list[CloseFact]:
     return [
-        f"🛡 {c.name}'s streak held -- a Shield absorbed last night's miss."
-        for c in closes
+        CloseFact(
+            entity_table=c.entity_table,
+            entity_id=c.entity_id,
+            text=f"🛡 {c.name}'s streak held -- a Shield absorbed last night's miss.",
+            dedupe_kind=SHIELD_SPENT_KIND,
+            dedupe_period_start=c.period_start.isoformat(),
+        )
+        for c in all_last_closes(conn, today)
         if c.outcome is FoldedOutcome.SHIELDED
     ]
 
 
 def broken_streak_lines(
     conn: sqlite3.Connection, today: date, asked_today: set[tuple[str, int]]
-) -> list[str]:
+) -> list[CloseFact]:
     """`asked_today` is `{(entity_table, entity_id), ...}` for every
     Backfill question actually chosen for today's Check-in -- see this
     module's own docstring for why every other `FAILED` close becomes a
     fact line instead."""
-    closes = all_last_closes(conn, today)
-    lines = []
-    for c in closes:
+    facts = []
+    for c in all_last_closes(conn, today):
         if c.outcome is not FoldedOutcome.FAILED:
             continue
         if (c.entity_table, c.entity_id) in asked_today:
             continue
-        lines.append(f"💔 {c.name}'s streak broke on {c.period_end.isoformat()}.")
-    return lines
+        facts.append(
+            CloseFact(
+                entity_table=c.entity_table,
+                entity_id=c.entity_id,
+                text=f"💔 {c.name}'s streak broke on {c.period_end.isoformat()}.",
+                dedupe_kind=STREAK_BROKE_KIND,
+                dedupe_period_start=c.period_start.isoformat(),
+            )
+        )
+    return facts
 
 
 # ---------------------------------------------------------------------------

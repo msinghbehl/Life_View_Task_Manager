@@ -39,7 +39,11 @@ class TestSpentShield:
         lines = spent_shield_lines(conn, today)
 
         assert len(lines) == 1
-        assert "Gym" in lines[0]
+        assert "Gym" in lines[0].text
+        # ⚠️ The key that stops it repeating: the closed period's START,
+        # never today. Keyed on today it would announce itself again
+        # tomorrow, which is the bug ticket 89 fixed.
+        assert lines[0].dedupe_period_start != today.isoformat()
 
     def test_no_shield_spent_is_an_empty_list(self, conn: sqlite3.Connection):
         _daily_habit(conn, "Gym", date(2026, 8, 1))
@@ -55,7 +59,11 @@ class TestBrokenStreak:
         lines = broken_streak_lines(conn, today, asked_today=set())
 
         assert len(lines) == 1
-        assert "Gym" in lines[0]
+        assert "Gym" in lines[0].text
+        # ⚠️ The key that stops it repeating: the closed period's START,
+        # never today. Keyed on today it would announce itself again
+        # tomorrow, which is the bug ticket 89 fixed.
+        assert lines[0].dedupe_period_start != today.isoformat()
 
     def test_a_break_already_asked_about_today_is_excluded(self, conn: sqlite3.Connection):
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))

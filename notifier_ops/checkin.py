@@ -91,8 +91,27 @@ def build_checkin(conn: sqlite3.Connection, today: date) -> CheckinPush | None:
     }
 
     fact_lines: list[str] = []
-    fact_lines.extend(spent_shield_lines(conn, today))
-    fact_lines.extend(broken_streak_lines(conn, today, asked_today))
+
+    # ⚠️ Close facts go through the SAME dedupe as Pace, and for the same
+    # reason: `all_last_closes` reports the most recently closed period,
+    # which for a weekly entity is unchanged for seven days -- so an
+    # un-deduped line repeated every morning for a week (ticket 89).
+    for close_fact in [
+        *spent_shield_lines(conn, today),
+        *broken_streak_lines(conn, today, asked_today),
+    ]:
+        if was_sent(
+            conn, close_fact.dedupe_kind, close_fact.entity_id, close_fact.dedupe_period_start
+        ):
+            continue
+        fact_lines.append(close_fact.text)
+        record_sent(
+            conn,
+            close_fact.dedupe_kind,
+            close_fact.entity_id,
+            close_fact.dedupe_period_start,
+            sent_at,
+        )
 
     for warning in [*allowance_pace_warnings(conn, today), *goal_pace_warnings(conn, today)]:
         if was_sent(conn, warning.dedupe_kind, warning.entity_id, warning.dedupe_period_start):
