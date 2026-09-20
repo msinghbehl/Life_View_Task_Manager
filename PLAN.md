@@ -1,16 +1,53 @@
 # PLAN
 
-## ⏩ RESUME HERE — the backlog loop (2026-09-06, evening)
+## ⏩ RESUME HERE (2026-09-19)
 
 **If you are a new session picking this up, read this section first and
 nothing else until you have.**
 
 ### What is happening
 
+**Nothing is in flight.** `updates/in-progress/` is empty and the tree is
+clean. The app is running and being dogfooded daily; work now arrives as
+tickets from real use rather than from a simulation batch.
+
+Most recently shipped: **58 — every event row records which surface wrote
+it** (`8417033`). Migration `0023` put a nullable, CHECK-constrained
+`source` column on `habit_completion`, `entry`, `goal_reading`, `item` and
+`day_freeze`; the five `core` writers take it as a keyword-only argument
+with no default, so a new call site raises `TypeError` rather than quietly
+writing `NULL`. Suite: **3150 passing**.
+
+⚠️ **That ticket's mutation testing is worth reading before writing any
+tripwire test.** The "nothing folds over `source`" test *passed against a
+real mutant* in its first draft — it compared a `Level` that was `0` on
+both sides (the Level is a stored high-water, LVTM-0027, so it does not
+re-derive and cannot catch a fold that starts reading a column) and a
+heatmap range that missed the week-closing day, and it missed two of the
+five tables outright. See `updates/shipped/58-event-rows-record-their-surface.md`.
+
+### The backlog, right now
+
+Eight tickets, **none of them queued work** — each is a spec awaiting a
+decision, gated on data, or observe-only. See "Next" below for the table
+and the gates. There is no active loop; the next thing to build is
+whatever the user picks.
+
+⚠️ **94 is the other half of 58** and is deliberately *not* agent-ready:
+the verbatim-capture log has four unresolved design questions (the
+one-message-to-many-rows link shape, the fact that typed text never
+reaches the write layer while voice transcripts already do, whether
+non-bot surfaces belong in the table at all, and retention). Since 58
+shipped, a `capture_id` FK would be a **second** `ALTER` pass over the
+same five tables — a cost, not a blocker, but the reason to settle the
+design before writing any of it.
+
+### Historical: the 35–44 backlog loop (2026-09-06)
+
 A three-week synthetic user simulation (2026-09-07 → 2026-09-27) was run
 against an isolated copy of the database. It produced **ten backlog
-tickets, 35–44**. We are now working them one at a time through a fixed
-loop. This is the active task; nothing else is in flight.
+tickets, 35–44**, worked one at a time through the fixed loop below. That
+loop is kept because it worked and is the shape to reuse.
 
 ### Ticket state
 
@@ -268,18 +305,28 @@ small, scoped follow-up.
 
 ### Documented-only, awaiting a decision (do not implement unprompted)
 
-Six tickets in `updates/backlog/` are **specs, not queued work** — each was
-raised by the user with an explicit "document it, don't build it", or is
-gated on data that does not exist yet.
+Eight tickets in `updates/backlog/` are **specs, not queued work** — each
+was raised by the user with an explicit "document it, don't build it", or
+is gated on data that does not exist yet.
 
 | # | Ticket | Gate |
 |---|---|---|
 | 46 | the same phrase classifies two ways | observe-only |
-| 58 | logs have no provenance or verbatim record | needs a decision |
 | 59 | sustained consistency earns no more than day one | four ADRs bear on it |
 | 69 | a daily calorie buffer for what never gets logged | user wants it **week of 2026-09-20** |
 | 70 | a fitness coach over food, weight and workouts | **data**, not date — see below |
 | 71 | ingesting a workout log kept elsewhere | a few weeks out; feeds 70 |
+| 74 | the classifier cannot see your open Tasks | needs a decision |
+| 84 | freezing a day that has already closed | needs a decision; LVTM-0025 bears on it |
+| 94 | a verbatim capture log | four open design questions (D1–D4) |
+
+⚠️ **69 is due this week** (the user asked for it the week of
+2026-09-20) and is the only date-gated item on the list.
+
+✅ **58 shipped 2026-09-19** and is no longer on this table. It was
+originally filed bundled with 94; triage split them because one was a
+nullable column with an obvious value at 16 call sites and the other is
+a new table with an unsettled shape.
 
 ⚠️ **69, 70 and 71 settle each other and should be read together.** 69's
 buffer size is a guess (150 cal) that 70 could *derive* from weight trend
@@ -328,10 +375,25 @@ have it refuse, out loud, below that.
   Label-substring matching is deliberately loose (see `core/sweep.py`'s own
   docstring) — per-item opt-in selection is what makes that safe today, but
   if it proves too noisy in practice a sharper matcher is worth revisiting.
-- **Split the five files still over the 300-line convention** — `bot.py`,
-  `core/items.py`, `core/allowance_log.py`, `core/habit_log.py`,
-  `core/sweep.py` — next time any of them is touched for an unrelated
-  reason, rather than as a standalone refactor. (Tickets 32/33 followed
+- **Split the files still over the 300-line convention.** Now **seven**,
+  not five: `bot.py` (457), `core/items.py` (383),
+  `core/allowance_log.py` (364), `core/habit_log.py` (332),
+  `core/entries.py` (315), `core/sweep.py` (301) and `scripts/goals.py`
+  (301) — the last three crossed the line since this item was written.
+  The rule is: next time one is touched for an unrelated reason, rather
+  than as a standalone refactor.
+
+  ⚠️ **Ticket 58 touched four of them and did not split any**, so the
+  rule was not applied and this is the deliberate reason. 58's edit was
+  one import, one signature and one INSERT column list per file — a
+  mechanical change that conveys none of the understanding a good split
+  of correctness-critical fold code needs, and CLAUDE.md's own note
+  already says these are "flagged, not split" because "the
+  correctness-critical code in them is not obviously improved by a
+  forced split right now." Treat "touched" as meaning *worked in*, not
+  *edited by one line*; a split of `core/habit_log.py` or
+  `core/items.py` deserves its own ticket and its own adversarial
+  review, not a ride-along on an unrelated change. (Tickets 32/33 followed
   exactly that rule for the files they *did* touch: `bot_ops/execute.py`
   314→211, `core/goals.py` 327→246, `api_routes/versions.py` 372→276,
   splitting into modules that follow the existing `*_edit.py` /
