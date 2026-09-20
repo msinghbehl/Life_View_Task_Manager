@@ -222,6 +222,19 @@ Each element has a "type" field, one of "item", "entry", "completion",
     "large latte"           -> "large latte"
     "half a plain bagel"    -> "plain bagel", quantity "0.5"
 
+  ⚠️ **A size word attached to the UNIT counts too** -- "small slices",
+  "medium pieces", "large bowl". It is describing how big each one is,
+  which is exactly what the lookup needs, and it is dropped far too
+  easily because it reads like packaging:
+
+    "3 small to medium sized slices of chili chicken bread toast"
+        -> food_name "small-to-medium slice of chili chicken bread
+           toast", quantity "3"     (NOT "chili chicken bread toast":
+           dropping it had the lookup assume a large slice with 80g of
+           chicken, 320 cal, where the person said small)
+    "3 small slices of garlic bread" -> "small slice of garlic bread" x3
+    "a large bowl of dal"            -> "large bowl of dal" x1
+
   Drop a size or style word only when the food list below already
   names the food exactly without it.
 
