@@ -1,0 +1,125 @@
+import { useState } from 'react';
+import { useFreezeCommitment } from '../../hooks/useCommitmentEdits';
+
+interface FreezeButtonProps {
+  kind: 'habit' | 'allowance';
+  entityId: number;
+  day: string;
+  name: string;
+  /** Already frozen for this day — the control says so and stops
+   * offering, rather than silently writing a second overlapping pause. */
+  paused: boolean;
+  /** Days frozen in the last 30. ⚠️ Rendered on the control itself once
+   * it stops being rare (ticket 98) — see the component doc. */
+  frozenDays30d?: number;
+}
+
+/** Above this many frozen days in 30, the count renders on the button
+ * itself instead of only in the confirm step. Not a penalty and not a
+ * limit — you can still freeze. It just stops being invisible.
+ *
+ * ⚠️ Deliberately NOT a tuned urgency threshold of the kind LVTM-0021
+ * forbids: it gates *disclosure*, never an alert or a refusal, and the
+ * number it reveals was always true. */
+const VISIBLE_AT = 3;
+
+/**
+ * Freeze one Habit or Allowance for today (ticket 98).
+ *
+ * > *"I think that keeps it honest otherwise it can become a save from
+ * > slip up button."*
+ *
+ * The worry is right; the note is not what answers it. A reason is
+ * self-reported justification, written by the only reader, at the moment
+ * of maximum motivation to justify — LVTM-0014 already refuses to let a
+ * self-reported magnitude price anything, and a self-reported reason is
+ * the same class of input.
+ *
+ * Two things do the work instead:
+ *
+ * 1. **The clock.** The server refuses any day before today, so this is
+ *    always a *prediction* ("I won't get to this"), never a verdict
+ *    edit. Freezing a closed day is a Correction and lives elsewhere
+ *    (ticket 84). This component never re-derives that rule — it is not
+ *    rendered for a past day, and the server refuses anyway.
+ * 2. **The count.** `frozenDays30d` surfaces how often this has been
+ *    pressed, right next to the streak it protected.
+ *
+ * ⚠️ The reason is asked for, but not *required*. A mandatory field
+ * guarantees a sentence, not an honest one — and it would train the
+ * habit of typing something to get past the dialog, which is worse than
+ * an honest blank.
+ */
+export function FreezeButton({
+  kind,
+  entityId,
+  day,
+  name,
+  paused,
+  frozenDays30d,
+}: FreezeButtonProps) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const freeze = useFreezeCommitment(kind, entityId);
+
+  if (paused) {
+    return (
+      <span className="freeze freeze--on" title={`"${name}" is frozen for ${day}`}>
+        frozen
+      </span>
+    );
+  }
+
+  const often = (frozenDays30d ?? 0) >= VISIBLE_AT;
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className={`freeze${often ? ' freeze--often' : ''}`}
+        aria-label={`Freeze "${name}" for ${day}`}
+        onClick={() => setOpen(true)}
+      >
+        freeze{often ? ` · ${frozenDays30d}/30d` : ''}
+      </button>
+    );
+  }
+
+  return (
+    <span className="freeze-confirm">
+      <input
+        type="text"
+        className="freeze-confirm__reason"
+        placeholder="why? (optional)"
+        value={reason}
+        autoFocus
+        maxLength={120}
+        onChange={(e) => setReason(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setOpen(false);
+          if (e.key === 'Enter') freeze.mutate({ day, reason: reason.trim() || undefined });
+        }}
+      />
+      {/* ⚠️ Shown at the moment of the decision, not buried in a history
+          screen. "You have frozen this 6 times in 30 days" is only
+          useful while you can still change your mind. */}
+      {(frozenDays30d ?? 0) > 0 && (
+        <span className="freeze-confirm__count">
+          {frozenDays30d} already frozen in 30d
+        </span>
+      )}
+      <button
+        type="button"
+        className="freeze freeze--go"
+        disabled={freeze.isPending}
+        onClick={() => freeze.mutate({ day, reason: reason.trim() || undefined })}
+      >
+        {freeze.isPending ? '…' : 'confirm'}
+      </button>
+      <button type="button" className="freeze" onClick={() => setOpen(false)}>
+        cancel
+      </button>
+      {freeze.isError && <span className="freeze-confirm__error">couldn't freeze that</span>}
+    </span>
+  );
+}

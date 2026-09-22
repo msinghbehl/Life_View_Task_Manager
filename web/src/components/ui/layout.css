@@ -574,3 +574,88 @@
 .entries-note--bad {
   color: var(--bad);
 }
+
+/* ── Freeze control (ticket 98) ─────────────────────────────────────
+   ⚠️ Deliberately quiet. A freeze is an ordinary, legitimate act — a
+   prediction that today is not winnable — so the control must not read
+   as an alarm or as a reward. It is a low-contrast text button in the
+   same register as `paused`, never `--bad` (LVTM-0028 reserves that for
+   breaches and the alert zone) and never `--good`.
+
+   The ONE place it raises its voice is `--often`, which surfaces the
+   30-day count once freezing stops being rare. That is disclosure, not
+   a penalty: nothing is blocked and the number was always true. */
+.freeze {
+  flex: none;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-family: var(--font-num);
+  color: var(--ink3);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  padding: 1px 6px;
+  cursor: pointer;
+  transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.freeze:hover,
+.freeze:focus-visible {
+  color: var(--ink);
+  border-color: var(--rule);
+}
+
+/* Already frozen: a statement, not a control. */
+.freeze--on {
+  color: var(--ink3);
+  border-color: var(--rule);
+  cursor: default;
+}
+
+/* ⚠️ The count rides the button itself once it crosses the disclosure
+   threshold. `--accent` is this system's single signal for *your own
+   activity* (LVTM-0028) — which is exactly what a freeze streak is. It
+   is not a warning colour here and must not be read as one. */
+.freeze--often {
+  color: var(--accent);
+  border-color: color-mix(in oklch, var(--accent) 35%, transparent);
+}
+
+.freeze--go {
+  color: var(--ink);
+  border-color: var(--rule);
+}
+
+.freeze-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.freeze-confirm__reason {
+  font-size: 11px;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  min-width: 132px;
+}
+
+/* ⚠️ Shown at the moment of the decision, never only in a history
+   screen — "6 already frozen in 30d" is only useful while you can still
+   change your mind. */
+.freeze-confirm__count {
+  font-size: 9.5px;
+  font-family: var(--font-num);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.freeze-confirm__error {
+  font-size: 9.5px;
+  color: var(--bad);
+}

@@ -170,7 +170,7 @@ class TestShieldAndPauseCostNothing:
 
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))
-        add_pause(conn, habit_id, start, start, start)  # pause exactly that Monday
+        add_pause(conn, habit_id, start, start, start, source=Source.SCRIPT)  # pause exactly that Monday
 
         fold = fold_habit_economy(conn, habit_id, start + timedelta(days=1))
         assert fold.earned == ()

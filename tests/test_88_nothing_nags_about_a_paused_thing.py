@@ -83,7 +83,7 @@ class TestLastCall:
 
     def test_a_paused_floor_is_left_alone(self, conn):
         aid = _floor(conn, "Protein", AllowancePeriod.DAY)
-        add_pause(conn, aid, TODAY, TODAY, TODAY)
+        add_pause(conn, aid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         assert not any("Protein" in n for n in _names_in_last_call(conn, TODAY))
 
     def test_a_paused_habit_is_left_alone(self, conn):
@@ -91,7 +91,7 @@ class TestLastCall:
 
         hid = _daily_habit(conn, "Bath")
         assert any("Bath" in n for n in _names_in_last_call(conn, TODAY))
-        add_habit_pause(conn, hid, TODAY, TODAY, TODAY)
+        add_habit_pause(conn, hid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         assert not any("Bath" in n for n in _names_in_last_call(conn, TODAY))
 
     def test_an_unpaused_neighbour_is_still_nagged(self, conn):
@@ -100,14 +100,14 @@ class TestLastCall:
         original nagging."""
         paused = _floor(conn, "Protein", AllowancePeriod.DAY)
         _floor(conn, "Fluids", AllowancePeriod.DAY)
-        add_pause(conn, paused, TODAY, TODAY, TODAY)
+        add_pause(conn, paused, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         names = _names_in_last_call(conn, TODAY)
         assert not any("Protein" in n for n in names)
         assert any("Fluids" in n for n in names)
 
     def test_the_pause_does_not_silence_tomorrow(self, conn):
         aid = _floor(conn, "Protein", AllowancePeriod.DAY)
-        add_pause(conn, aid, TODAY, TODAY, TODAY)
+        add_pause(conn, aid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         assert any("Protein" in n for n in _names_in_last_call(conn, date(2026, 9, 21)))
 
 
@@ -116,7 +116,7 @@ class TestPaceWarnings:
         """There is nothing to miss. `facts` re-derived due-ness the same
         way `last_call` did, and was wrong the same way."""
         aid = _floor(conn, "Weekly protein", AllowancePeriod.WEEK)
-        add_pause(conn, aid, TODAY, TODAY, TODAY)
+        add_pause(conn, aid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         assert not any(
             w.entity_id == aid for w in allowance_pace_warnings(conn, TODAY)
         )

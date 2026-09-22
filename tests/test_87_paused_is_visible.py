@@ -50,14 +50,14 @@ class TestThePredicate:
 
     def test_its_own_pause_counts(self, conn):
         aid = _daily_floor(conn)
-        add_pause(conn, aid, TODAY, TODAY, TODAY)
+        add_pause(conn, aid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         assert is_paused_on(conn, aid, TODAY) is True
 
     def test_the_pause_does_not_leak_to_the_next_day(self, conn):
         """⚠️ The over-correction guard. A one-day pause reported as
         permanent would be worse than reporting nothing."""
         aid = _daily_floor(conn)
-        add_pause(conn, aid, TODAY, TODAY, TODAY)
+        add_pause(conn, aid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         assert is_paused_on(conn, aid, date(2026, 9, 19)) is False
 
     def test_a_whole_day_freeze_pauses_everything(self, conn):
@@ -85,7 +85,7 @@ class TestThePredicate:
         from core.entries import create_entry
 
         aid = _daily_floor(conn)
-        add_pause(conn, aid, TODAY, TODAY, TODAY)
+        add_pause(conn, aid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         create_entry(conn, 200, Unit.GRAMS, TODAY, [aid], TODAY, source=Source.SCRIPT)
         assert is_paused_on(conn, aid, TODAY) is True
 
@@ -93,7 +93,7 @@ class TestThePredicate:
 class TestTheWidgetsCarryIt:
     def test_the_gauge_reports_paused(self, conn, client_factory):
         aid = _daily_floor(conn)
-        add_pause(conn, aid, TODAY, TODAY, TODAY)
+        add_pause(conn, aid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         r = client_factory(today=TODAY).get("/widgets/remaining-gauge?all_areas=true")
         row = next(i for i in r.json()["items"] if i["allowance_id"] == aid)
         assert row["paused"] is True
@@ -110,7 +110,7 @@ class TestTheWidgetsCarryIt:
         hid = _daily_habit(conn)
         from core.habit_log import add_pause as add_habit_pause
 
-        add_habit_pause(conn, hid, TODAY, TODAY, TODAY)
+        add_habit_pause(conn, hid, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         r = client_factory(today=TODAY).get(
             "/widgets/streak-panel?all_areas=true&entity_kind=habit&window=today"
         )

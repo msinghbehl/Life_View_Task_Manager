@@ -229,7 +229,7 @@ class TestOpenPeriodHonoursTheSharedRule:
             conn, _area_id(conn), "Stretch", ScheduleKind.WEEKDAY_SET,
             start, weekdays=frozenset(range(7)),
         )
-        add_pause(conn, habit_id, start, start, start)
+        add_pause(conn, habit_id, start, start, start, source=Source.SCRIPT)
         log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
 
         # Closed-period control: asked the next day, the pause loses to the

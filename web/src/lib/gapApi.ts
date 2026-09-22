@@ -147,6 +147,41 @@ export const habitsApi = {
     api.delete<void>(`/habits/${habitId}/completions/${day}`),
 };
 
+export interface FreezePayload {
+  day: string;
+  until?: string;
+  reason?: string;
+}
+
+export interface PauseHistory {
+  frozen_days: number;
+  window_days: number;
+  reasons: string[];
+}
+
+/**
+ * Freezing ONE commitment for a day (ticket 98).
+ *
+ * ⚠️ The server refuses a day before today, and that refusal — not the
+ * `reason` field — is what stops this becoming a save-from-slip-up
+ * button. A freeze of a still-winnable day is a prediction; one taken
+ * after the day closed is a Correction (LVTM-0025) and belongs on its
+ * own surface. The UI must never re-derive that rule locally; it asks
+ * and renders what comes back.
+ */
+export const pauseApi = {
+  freezeHabit: (habitId: number, payload: FreezePayload) =>
+    api.post<{ id: number; frozen: true }>(`/habits/${habitId}/pause`, payload),
+  unfreezeHabit: (habitId: number, pauseId: number) =>
+    api.delete<void>(`/habits/${habitId}/pause/${pauseId}`),
+  freezeAllowance: (allowanceId: number, payload: FreezePayload) =>
+    api.post<{ id: number; frozen: true }>(`/allowances/${allowanceId}/pause`, payload),
+  unfreezeAllowance: (allowanceId: number, pauseId: number) =>
+    api.delete<void>(`/allowances/${allowanceId}/pause/${pauseId}`),
+  history: (kind: 'habit' | 'allowance', id: number, days = 30) =>
+    api.get<PauseHistory>(`/${kind}/${id}/pause-history?days=${days}`),
+};
+
 export interface EntryRowOnDay {
   id: number;
   amount: number;

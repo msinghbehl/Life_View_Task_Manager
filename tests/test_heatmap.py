@@ -98,14 +98,14 @@ class TestShieldedAndPausedMarks:
     def test_a_fully_paused_day_is_its_own_mark(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
-        add_habit_pause(conn, habit_id, start, start, start)
+        add_habit_pause(conn, habit_id, start, start, start, source=Source.SCRIPT)
         assert mark_for_day(conn, start) == MarkState.PAUSED
 
     def test_a_partly_paused_day_reads_by_the_non_paused_remainder(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         allowance_id = _daily_cap(conn, start)
-        add_habit_pause(conn, habit_id, start, start, start)
+        add_habit_pause(conn, habit_id, start, start, start, source=Source.SCRIPT)
         create_entry(conn, 1500, Unit.CALORIES, start, [allowance_id], start, source=Source.SCRIPT)  # met, not paused
 
         assert mark_for_day(conn, start) == MarkState.ALL_SATISFIED  # only the non-paused item counts
@@ -145,7 +145,7 @@ class TestAllSixStatesAreReachable:
         # with nothing logged reads MET regardless of a pause ("met wins
         # over paused, always") -- so a breaching entry is needed to make
         # the pause the deciding factor.
-        add_allowance_pause(conn, allowance_id, paused_tuesday, paused_tuesday, paused_tuesday)
+        add_allowance_pause(conn, allowance_id, paused_tuesday, paused_tuesday, paused_tuesday, source=Source.SCRIPT)
         create_entry(conn, 2500, Unit.CALORIES, paused_tuesday, [allowance_id], paused_tuesday, source=Source.SCRIPT)
 
         partial_wednesday = paused_tuesday + timedelta(days=1)

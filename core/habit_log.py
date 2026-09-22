@@ -140,17 +140,39 @@ def add_pause(
     paused_from: date,
     paused_until: date | None,
     today: date,
+    reason: str | None = None,
+    *,
+    source: Source,
 ) -> int:
     """Append a Pause interval (CONTEXT.md "Pause") -- never a column,
     so a second holiday never erases the first. `paused_until is None`
-    pauses indefinitely."""
+    pauses indefinitely.
+
+    ⚠️ `reason` is recorded and displayed, NEVER folded (ticket 98). It
+    is self-reported justification written by the only reader, so
+    LVTM-0014's refusal to price a self-reported magnitude applies to it
+    unchanged. What keeps a freeze honest is the clock (`paused_from`
+    must not be in the past -- enforced at the route, mirroring
+    `core.day_freeze`) and the visible count (`pause_days_in_window`),
+    not the sentence typed into it.
+
+    `source` is keyword-only with no default, ticket 58's convention: a
+    caller that has not thought about which surface it is must not be
+    able to write one by omission."""
     get_live_habit_or_raise(conn, habit_id)
     if paused_until is not None and paused_until < paused_from:
         raise ValueError("paused_until must not precede paused_from")
 
     cursor = conn.execute(
-        "INSERT INTO habit_pause (habit_id, paused_from, paused_until) VALUES (?, ?, ?)",
-        (habit_id, paused_from.isoformat(), paused_until.isoformat() if paused_until else None),
+        "INSERT INTO habit_pause (habit_id, paused_from, paused_until, reason, source) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (
+            habit_id,
+            paused_from.isoformat(),
+            paused_until.isoformat() if paused_until else None,
+            reason.strip() if reason and reason.strip() else None,
+            source.value,
+        ),
     )
     pause_id = cursor.lastrowid
     if pause_id is None:

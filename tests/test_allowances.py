@@ -389,7 +389,7 @@ class TestPeriodOutcomes:
     def test_paused_unmet_period_closes_paused_not_failed(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=100)
-        add_pause(conn, allowance_id, start, start, today=start + timedelta(days=1))
+        add_pause(conn, allowance_id, start, start, today=start + timedelta(days=1), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=1))
         assert raw == [RawOutcome.PAUSED]
 
@@ -397,7 +397,7 @@ class TestPeriodOutcomes:
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=100)
         create_entry(conn, 150, Unit.GRAMS, start, [allowance_id], today=start, source=Source.SCRIPT)
-        add_pause(conn, allowance_id, start, start, today=start + timedelta(days=1))
+        add_pause(conn, allowance_id, start, start, today=start + timedelta(days=1), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=1))
         assert raw == [RawOutcome.MET]
 
@@ -655,8 +655,7 @@ class TestBestStreakBugFixes:
         as_of = start + timedelta(days=6)
         create_entry(conn, 60, Unit.GRAMS, start, [allowance_id], today=as_of, source=Source.SCRIPT)  # day 0: met
         pause_id = add_pause(
-            conn, allowance_id, start + timedelta(days=1), start + timedelta(days=4), today=as_of
-        )
+            conn, allowance_id, start + timedelta(days=1), start + timedelta(days=4), today=as_of, source=Source.SCRIPT)
         create_entry(
             conn, 60, Unit.GRAMS, start + timedelta(days=5), [allowance_id], today=as_of, source=Source.SCRIPT
         )  # day 5: met
@@ -748,7 +747,7 @@ class TestSoftDeletedAllowanceRejectsWrites:
         allowance_id = _floor(conn, start)
         delete_allowance(conn, allowance_id)
         with pytest.raises(ValueError, match="(?i)soft-deleted"):
-            add_pause(conn, allowance_id, start, start, today=start)
+            add_pause(conn, allowance_id, start, start, today=start, source=Source.SCRIPT)
 
     def test_supersede_bound_after_delete_raises(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
@@ -767,9 +766,9 @@ class TestAllowancePauses:
     def test_a_second_holiday_does_not_erase_the_first(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=100)
-        first = add_pause(conn, allowance_id, start, start, today=start + timedelta(days=3))
+        first = add_pause(conn, allowance_id, start, start, today=start + timedelta(days=3), source=Source.SCRIPT)
         second_day = start + timedelta(days=2)
-        add_pause(conn, allowance_id, second_day, second_day, today=start + timedelta(days=3))
+        add_pause(conn, allowance_id, second_day, second_day, today=start + timedelta(days=3), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=3))
         assert raw == [RawOutcome.PAUSED, RawOutcome.FAILED, RawOutcome.PAUSED]
         void_pause(conn, allowance_id, first, today=start + timedelta(days=3))
@@ -781,7 +780,7 @@ class TestAllowancePauses:
     ):
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=100)
-        add_pause(conn, allowance_id, start, None, today=start + timedelta(days=5))
+        add_pause(conn, allowance_id, start, None, today=start + timedelta(days=5), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, allowance_id, start + timedelta(days=5))
         assert all(o is RawOutcome.PAUSED for o in raw)
 
@@ -789,7 +788,7 @@ class TestAllowancePauses:
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start)
         with pytest.raises(ValueError):
-            add_pause(conn, allowance_id, start, start - timedelta(days=1), today=start)
+            add_pause(conn, allowance_id, start, start - timedelta(days=1), today=start, source=Source.SCRIPT)
 
     def test_void_pause_rejects_unknown_pause_id(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
@@ -800,7 +799,7 @@ class TestAllowancePauses:
     def test_void_pause_rejects_double_void(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start)
-        pause_id = add_pause(conn, allowance_id, start, start, today=start)
+        pause_id = add_pause(conn, allowance_id, start, start, today=start, source=Source.SCRIPT)
         void_pause(conn, allowance_id, pause_id, today=start)
         with pytest.raises(ValueError):
             void_pause(conn, allowance_id, pause_id, today=start)

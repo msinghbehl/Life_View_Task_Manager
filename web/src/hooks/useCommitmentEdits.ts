@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { entriesEditApi, habitsApi } from '../lib/gapApi';
+import { entriesEditApi, habitsApi, pauseApi } from '../lib/gapApi';
+import type { FreezePayload } from '../lib/gapApi';
 
 /**
  * ⚠️ One invalidation list for every act that changes what a day looks
@@ -18,6 +19,7 @@ function refreshEverythingADayTouches(queryClient: ReturnType<typeof useQueryCli
     ['gap'],
     ['widget', 'nutrition'],
     ['day-entries'],
+    ['pause-history'],
   ]) {
     queryClient.invalidateQueries({ queryKey: key });
   }
@@ -34,6 +36,24 @@ export function useHabitTick(habitId: number, day: string) {
     onSuccess: onSettled,
   });
   return { tick, untick };
+}
+
+/**
+ * Freeze one Habit or Allowance for a day (ticket 98).
+ *
+ * ⚠️ Invalidates the same full list every other day-touching act does.
+ * A freeze moves the streak, the Mark, the gauge AND the frozen-day
+ * count, so a partial refresh would leave the page showing a streak it
+ * had just stopped being owed.
+ */
+export function useFreezeCommitment(kind: 'habit' | 'allowance', id: number) {
+  const queryClient = useQueryClient();
+  const onSuccess = () => refreshEverythingADayTouches(queryClient);
+  return useMutation({
+    mutationFn: (payload: FreezePayload) =>
+      kind === 'habit' ? pauseApi.freezeHabit(id, payload) : pauseApi.freezeAllowance(id, payload),
+    onSuccess,
+  });
 }
 
 /** Void one logged Entry. */

@@ -41,6 +41,7 @@ from api_routes.economy import router as economy_router
 from api_routes.edit import router as edit_router
 from api_routes.entities import router as entities_router
 from api_routes.days import router as days_router
+from api_routes.pauses import router as pauses_router
 from api_routes.entries import router as entries_router
 from api_routes.goals_overdue import router as goals_overdue_router
 from api_routes.inbox import router as inbox_router
@@ -126,6 +127,7 @@ app.include_router(days_router)
 app.include_router(coaching_router)
 app.include_router(economy_router)
 app.include_router(goals_overdue_router)
+app.include_router(pauses_router)
 app.include_router(sweep_router)
 app.include_router(lists_widgets_router)
 app.include_router(gauges_widgets_router)

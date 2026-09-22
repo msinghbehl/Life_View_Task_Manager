@@ -61,7 +61,7 @@ class TestAllowanceShieldAndPause:
     def test_a_paused_day_earns_and_forgoes_nothing(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         allowance_id = _daily_cap(conn, start)
-        add_pause(conn, allowance_id, start, start, start)
+        add_pause(conn, allowance_id, start, start, start, source=Source.SCRIPT)
         create_entry(conn, 2500, Unit.CALORIES, start, [allowance_id], start, source=Source.SCRIPT)  # would breach
 
         fold = fold_allowance_economy(conn, allowance_id, start + timedelta(days=1))

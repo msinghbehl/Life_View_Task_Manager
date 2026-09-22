@@ -4,6 +4,7 @@ import { GaugeRow } from '../ui/GaugeRow';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
 import { useFilteredList, useRemainingGauge, useStreakPanel } from '../../hooks/useWidgets';
 import { TaskRow } from './TaskRow';
+import { FreezeButton } from './FreezeButton';
 import { HabitTick } from './HabitTick';
 import { EntriesForAllowance } from './EntriesForAllowance';
 import { todayIso } from '../../lib/dates';
@@ -247,6 +248,17 @@ export function CommitmentsByPeriod() {
                           🛡 <span className="num">{h.shields_held}</span>
                         </span>
                       )}
+                      {/* ⚠️ Ticket 98. Sits beside the streak on
+                          purpose: the freeze count is only honest where
+                          it can be read against the number it protected. */}
+                      <FreezeButton
+                        kind="habit"
+                        entityId={h.entity_id}
+                        day={todayIso()}
+                        name={h.name}
+                        paused={!!h.paused}
+                        frozenDays30d={h.frozen_days_30d}
+                      />
                       <span className="row-age num">
                         {notDue
                           ? '—'
@@ -309,6 +321,16 @@ export function CommitmentsByPeriod() {
                     direction={g.direction}
                     onLog={() =>
                       setLogTarget({ id: g.allowance_id, name: g.name, unit: g.unit })
+                    }
+                    freeze={
+                      <FreezeButton
+                        kind="allowance"
+                        entityId={g.allowance_id}
+                        day={todayIso()}
+                        name={g.name}
+                        paused={!!g.paused}
+                        frozenDays30d={g.frozen_days_30d}
+                      />
                     }
                   />
                 ))}

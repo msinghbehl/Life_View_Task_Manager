@@ -53,6 +53,8 @@ export interface RemainingGaugeItem {
    * whole-day freeze (ticket 87). ⚠️ Independent of `breached`/met: a
    * paused period satisfied anyway still folds to MET. */
   paused: boolean;
+  /** Days frozen in the last 30 (ticket 98) — see `StreakPanelItem`. */
+  frozen_days_30d?: number;
   pinned: boolean;
 }
 
@@ -103,6 +105,12 @@ export interface StreakPanelItem {
    * whole-day freeze (ticket 87). ⚠️ Independent of `breached`/met: a
    * paused period satisfied anyway still folds to MET. */
   paused: boolean;
+  /** Days frozen in the last 30 (ticket 98). ⚠️ Rendered beside the
+   * streak on purpose: a 13-day streak with 6 frozen days in it is not a
+   * 13-day streak, and the count is the only thing that says so. A
+   * freeze button whose use is invisible IS the save-from-slip-up button
+   * it was meant not to be. */
+  frozen_days_30d?: number;
   current_streak?: number;
   shields_held?: number;
   best_streak?: number;

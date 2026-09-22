@@ -220,7 +220,7 @@ class TestShieldAndPauseCostNothingInEitherFold:
 
         start = date(2026, 8, 3)
         allowance_id = _daily_cap(conn, start)
-        add_allowance_pause(conn, allowance_id, start, start, start)
+        add_allowance_pause(conn, allowance_id, start, start, start, source=Source.SCRIPT)
         # A breach that would otherwise forgo -- but the pause exempts
         # it, since "met wins over paused" only applies when it *is*
         # met (core.allowance_log's own rule); a breach covered by a

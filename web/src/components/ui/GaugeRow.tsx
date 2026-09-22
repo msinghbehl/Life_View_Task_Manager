@@ -39,6 +39,9 @@ interface GaugeRowProps {
   /** The drawer's contents, rendered only while open so a closed row
    * costs no request. */
   entries?: React.ReactNode;
+  /** The freeze control (ticket 98), passed in rather than built here so
+   * `GaugeRow` stays presentational and does not learn to mutate. */
+  freeze?: React.ReactNode;
 }
 
 /** 12 D8 / LVTM-0028: a gauge is a dense row, never a card. Name column
@@ -57,6 +60,7 @@ export function GaugeRow({
   onLog,
   expanded = false,
   onToggleEntries,
+  freeze,
   entries,
 }: GaugeRowProps) {
   const paceNum = fractionToNumber(pace);
@@ -137,6 +141,7 @@ export function GaugeRow({
           {expanded ? '▾' : '▸'}
         </button>
       )}
+      {freeze}
       {onLog && (
         <button
           type="button"

@@ -67,7 +67,7 @@ class HabitBuilder:
             if raw is RawOutcome.MET:
                 log_completion(conn, habit_id, d, today=as_of, source=Source.SCRIPT)
             elif raw is RawOutcome.PAUSED:
-                add_pause(conn, habit_id, d, d, today=as_of)
+                add_pause(conn, habit_id, d, d, today=as_of, source=Source.SCRIPT)
             # FAILED: leave the day untouched.
         return habit_id, as_of
 
@@ -106,7 +106,7 @@ class AllowanceBuilder:
                 # paused -- proves "met wins, else paused" the same way
                 # a Habit's un-logged-but-paused day does.
                 create_entry(conn, self.BOUND + 1, Unit.COUNT, d, [allowance_id], today=as_of, source=Source.SCRIPT)
-                add_pause(conn, allowance_id, d, d, today=as_of)
+                add_pause(conn, allowance_id, d, d, today=as_of, source=Source.SCRIPT)
         return allowance_id, as_of
 
     def period_outcomes_for(

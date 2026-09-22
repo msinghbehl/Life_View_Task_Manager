@@ -41,6 +41,7 @@ from core.periods import (
     calendar_month_period,
     calendar_week_period,
 )
+from core.sources import Source
 from core.repair_hooks import on_pause_change
 from core.day_freeze import frozen_day_intervals
 from core.versions import any_pause_covers, blended_value_for_period
@@ -56,17 +57,29 @@ def add_pause(
     paused_from: date,
     paused_until: date | None,
     today: date,
+    reason: str | None = None,
+    *,
+    source: Source,
 ) -> int:
     """Append a Pause interval -- never a column, so a second holiday
-    never erases the first. `paused_until is None` pauses indefinitely."""
+    never erases the first. `paused_until is None` pauses indefinitely.
+
+    ⚠️ See `core.habit_log.add_pause` for why `reason` is recorded but
+    never folded, and why `source` is keyword-only with no default."""
     get_live_allowance_or_raise(conn, allowance_id)
     if paused_until is not None and paused_until < paused_from:
         raise ValueError("paused_until must not precede paused_from")
 
     cursor = conn.execute(
-        "INSERT INTO allowance_pause (allowance_id, paused_from, paused_until) "
-        "VALUES (?, ?, ?)",
-        (allowance_id, paused_from.isoformat(), paused_until.isoformat() if paused_until else None),
+        "INSERT INTO allowance_pause (allowance_id, paused_from, paused_until, reason, source) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (
+            allowance_id,
+            paused_from.isoformat(),
+            paused_until.isoformat() if paused_until else None,
+            reason.strip() if reason and reason.strip() else None,
+            source.value,
+        ),
     )
     pause_id = cursor.lastrowid
     if pause_id is None:

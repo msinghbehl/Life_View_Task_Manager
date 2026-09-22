@@ -34,7 +34,7 @@ no Goal block anywhere, so nothing is ever excluded there.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 from fractions import Fraction
 from typing import Any
 
@@ -50,6 +50,7 @@ from api_routes.empty_state import (
 from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowances import has_started_by
+from core.pause_visibility import pause_days_in_window
 from core.habit_streak import current_period_progress
 from core.habit_streak import is_paused_on as habit_is_paused_on
 from core.periods import format_day
@@ -162,6 +163,11 @@ def remaining_gauge(
                 # folds to MET (LVTM-0024). The bar says what you did;
                 # this says whether it counted (ticket 87).
                 "paused": allowance_is_paused_on(conn, row["id"], today),
+                # ⚠️ Ticket 98 — see the streak panel's twin. A gauge
+                # that can be frozen must show how often it has been.
+                "frozen_days_30d": pause_days_in_window(
+                    conn, "allowance", row["id"], today - timedelta(days=29), today
+                ).days,
                 "pinned": bool(row["pinned"]),
             }
         )
@@ -268,6 +274,15 @@ def streak_panel(
                 if entity_kind == "habit"
                 else allowance_is_paused_on(conn, entity_id, today)
             ),
+            # ⚠️ Ticket 98 — the honesty half of the freeze button. A
+            # streak protected by freezes must SHOW them: 13 days with 6
+            # frozen is not a 13-day streak, and the only thing that makes
+            # that legible is the count sitting beside the number it
+            # protected. Folded on every read (LVTM-0006), so it cannot
+            # drift from the pauses it counts.
+            "frozen_days_30d": pause_days_in_window(
+                conn, entity_kind, entity_id, today - timedelta(days=29), today
+            ).days,
         }
         if window == "today":
             if entity_kind == "habit":

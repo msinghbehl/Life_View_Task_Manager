@@ -1,0 +1,109 @@
+"""How often a commitment was frozen, folded from the pause log (ticket 98).
+
+⚠️ **This module is the honesty mechanism.** A per-commitment freeze
+button is only corrosive when pressing it disappears -- a 40-day streak
+with 12 freezes in it is visibly not a 40-day streak, and the only thing
+that makes that visible is counting them next to the number they
+protected.
+
+The alternatives were both worse:
+
+  - **A note as the gate.** Self-reported justification, written by the
+    only reader, at the moment of maximum motivation to justify.
+    LVTM-0014 already refuses to let a self-reported magnitude price
+    anything; a self-reported reason is the same class of input.
+  - **A monthly freeze budget**, like shields. A hard cap blocks a
+    *legitimate* freeze, and LVTM-0025 is explicit that honest logging
+    must never be penalised ("a penalty there means honest late logging
+    costs you"). Visibility costs honesty nothing.
+
+⚠️ **Nothing here is stored** (LVTM-0006). This is a fold over
+`habit_pause` / `allowance_pause` on every read, so it cannot drift from
+the pauses it counts and cannot be gamed by editing a cached number.
+
+⚠️ **Nothing folds over `reason`.** It rides along for display only --
+six freezes reading "travelling" is a schedule problem, six reading "too
+tired" is a commitment problem, and that distinction is for a human to
+draw, never for the economy to price.
+"""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+_TABLE = {
+    "habit": ("habit_pause", "habit_id"),
+    "allowance": ("allowance_pause", "allowance_id"),
+}
+
+
+@dataclass(frozen=True)
+class PauseWindow:
+    """Frozen days inside one window, with the reasons given.
+
+    `days` counts distinct calendar DAYS, not pause rows -- two pauses
+    covering the same day are one frozen day, and one pause covering a
+    week is seven. Counting rows would let the same day read as two."""
+
+    days: int
+    window_days: int
+    reasons: tuple[str, ...]
+
+    @property
+    def any_frozen(self) -> bool:
+        return self.days > 0
+
+
+def pause_days_in_window(
+    conn: sqlite3.Connection,
+    entity_kind: str,
+    entity_id: int,
+    since: date,
+    until: date,
+) -> PauseWindow:
+    """Distinct days in `[since, until]` covered by a live (non-voided)
+    Pause, plus every reason recorded on the pauses that touched them.
+
+    An open-ended pause (`paused_until IS NULL`) is clipped to `until`
+    rather than counted as infinite -- it is "still paused", and a window
+    can only ever report on days inside itself."""
+    if since > until:
+        raise ValueError("since must not be after until")
+    try:
+        table, column = _TABLE[entity_kind]
+    except KeyError:
+        raise ValueError(
+            f"entity_kind must be one of {sorted(_TABLE)}, not {entity_kind!r}"
+        ) from None
+
+    rows = conn.execute(
+        f"""
+        SELECT paused_from, paused_until, reason
+        FROM {table}
+        WHERE {column} = ? AND voided_at IS NULL
+        ORDER BY id
+        """,
+        (entity_id,),
+    ).fetchall()
+
+    frozen: set[date] = set()
+    reasons: list[str] = []
+    for row in rows:
+        start = max(date.fromisoformat(row["paused_from"]), since)
+        raw_end = row["paused_until"]
+        end = min(date.fromisoformat(raw_end) if raw_end else until, until)
+        if start > end:
+            continue
+        day = start
+        while day <= end:
+            frozen.add(day)
+            day += timedelta(days=1)
+        if row["reason"]:
+            reasons.append(row["reason"])
+
+    return PauseWindow(
+        days=len(frozen),
+        window_days=(until - since).days + 1,
+        reasons=tuple(reasons),
+    )

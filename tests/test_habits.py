@@ -182,14 +182,14 @@ class TestWeekdaySetOutcomes:
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, {0})
         log_completion(conn, habit_id, start, today=date(2026, 8, 4), source=Source.SCRIPT)
-        add_pause(conn, habit_id, start, start, today=date(2026, 8, 4))
+        add_pause(conn, habit_id, start, start, today=date(2026, 8, 4), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 4))
         assert raw == [RawOutcome.MET]
 
     def test_an_unmet_paused_day_closes_paused_not_failed(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, {0})
-        add_pause(conn, habit_id, start, start, today=date(2026, 8, 4))
+        add_pause(conn, habit_id, start, start, today=date(2026, 8, 4), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 4))
         assert raw == [RawOutcome.PAUSED]
 
@@ -255,15 +255,14 @@ class TestNPerWeekOutcomes:
         log_completion(conn, habit_id, start + timedelta(days=4), today=date(2026, 8, 11), source=Source.SCRIPT)
         add_pause(
             conn, habit_id, start + timedelta(days=5), start + timedelta(days=6),
-            today=date(2026, 8, 11),
-        )
+            today=date(2026, 8, 11), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 10))
         assert raw == [RawOutcome.MET]
 
     def test_an_unmet_paused_week_closes_paused(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _n_per_week_habit(conn, start, n=3)
-        add_pause(conn, habit_id, start, start + timedelta(days=6), today=date(2026, 8, 11))
+        add_pause(conn, habit_id, start, start + timedelta(days=6), today=date(2026, 8, 11), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 10))
         assert raw == [RawOutcome.PAUSED]
 
@@ -523,8 +522,7 @@ class TestBestStreakBugFixes:
         # Days 1-4 paused (never due) -- the streak holds unchanged
         # through a pause, and day 5's completion advances it to 2.
         pause_id = add_pause(
-            conn, habit_id, start + timedelta(days=1), start + timedelta(days=4), today=as_of
-        )
+            conn, habit_id, start + timedelta(days=1), start + timedelta(days=4), today=as_of, source=Source.SCRIPT)
         log_completion(conn, habit_id, start + timedelta(days=5), today=as_of, source=Source.SCRIPT)
         assert current_streak(conn, habit_id, as_of) == 2
         assert best_streak(conn, habit_id, as_of) == 2
@@ -556,7 +554,7 @@ class TestSoftDeletedHabitRejectsWrites:
         habit_id = _weekday_habit(conn, start, {0})
         delete_habit(conn, habit_id)
         with pytest.raises(ValueError, match="(?i)soft-deleted"):
-            add_pause(conn, habit_id, start, start, today=start)
+            add_pause(conn, habit_id, start, start, today=start, source=Source.SCRIPT)
 
     def test_supersede_schedule_after_delete_raises(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
@@ -575,9 +573,9 @@ class TestPauses:
     def test_two_disjoint_pauses_both_take_effect(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)  # Monday, scheduled Mon-Fri
         habit_id = _weekday_habit(conn, start)
-        add_pause(conn, habit_id, start, start, today=date(2026, 8, 21))  # Mon 08-03
+        add_pause(conn, habit_id, start, start, today=date(2026, 8, 21), source=Source.SCRIPT)  # Mon 08-03
         second_monday = start + timedelta(days=7)
-        add_pause(conn, habit_id, second_monday, second_monday, today=date(2026, 8, 21))
+        add_pause(conn, habit_id, second_monday, second_monday, today=date(2026, 8, 21), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 12))
         # Both Mondays paused; everything else un-logged and un-paused
         # fails.
@@ -589,14 +587,14 @@ class TestPauses:
     ):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0})
-        add_pause(conn, habit_id, start, None, today=date(2026, 8, 20))
+        add_pause(conn, habit_id, start, None, today=date(2026, 8, 20), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 20))
         assert all(o is RawOutcome.PAUSED for o in raw)
 
     def test_voiding_a_pause_re_folds_the_period_as_failed(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0})
-        pause_id = add_pause(conn, habit_id, start, start, today=date(2026, 8, 4))
+        pause_id = add_pause(conn, habit_id, start, start, today=date(2026, 8, 4), source=Source.SCRIPT)
         assert period_outcomes_for(conn, habit_id, date(2026, 8, 4)) == [RawOutcome.PAUSED]
         void_pause(conn, habit_id, pause_id, today=date(2026, 8, 4))
         assert period_outcomes_for(conn, habit_id, date(2026, 8, 4)) == [RawOutcome.FAILED]
@@ -604,9 +602,9 @@ class TestPauses:
     def test_a_second_holiday_does_not_erase_the_first(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0})
-        first = add_pause(conn, habit_id, start, start, today=date(2026, 8, 11))
+        first = add_pause(conn, habit_id, start, start, today=date(2026, 8, 11), source=Source.SCRIPT)
         second_monday = start + timedelta(days=7)
-        add_pause(conn, habit_id, second_monday, second_monday, today=date(2026, 8, 11))
+        add_pause(conn, habit_id, second_monday, second_monday, today=date(2026, 8, 11), source=Source.SCRIPT)
         raw = period_outcomes_for(conn, habit_id, date(2026, 8, 11))
         assert raw == [RawOutcome.PAUSED, RawOutcome.PAUSED]
         void_pause(conn, habit_id, first, today=date(2026, 8, 11))
@@ -618,7 +616,7 @@ class TestPauses:
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0})
         with pytest.raises(ValueError):
-            add_pause(conn, habit_id, start, start - timedelta(days=1), today=start)
+            add_pause(conn, habit_id, start, start - timedelta(days=1), today=start, source=Source.SCRIPT)
 
     def test_void_pause_rejects_unknown_pause_id(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
@@ -629,7 +627,7 @@ class TestPauses:
     def test_void_pause_rejects_double_void(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, {0})
-        pause_id = add_pause(conn, habit_id, start, start, today=start)
+        pause_id = add_pause(conn, habit_id, start, start, today=start, source=Source.SCRIPT)
         void_pause(conn, habit_id, pause_id, today=start)
         with pytest.raises(ValueError):
             void_pause(conn, habit_id, pause_id, today=start)

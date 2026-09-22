@@ -206,7 +206,7 @@ class TestPauseNeverMovesXpHighWater:
         log_completion(conn, habit_id, start, today, source=Source.SCRIPT)
         peak = xp_high_water(conn)
 
-        pause_id = add_habit_pause(conn, habit_id, start + timedelta_days(7), None, today)
+        pause_id = add_habit_pause(conn, habit_id, start + timedelta_days(7), None, today, source=Source.SCRIPT)
         assert xp_high_water(conn) == peak
 
         void_habit_pause(conn, habit_id, pause_id, today)
@@ -219,7 +219,7 @@ class TestPauseNeverMovesXpHighWater:
         create_entry(conn, 500, Unit.CALORIES, start, [allowance_id], today, source=Source.SCRIPT)
         peak = xp_high_water(conn)
 
-        pause_id = add_allowance_pause(conn, allowance_id, date(2026, 8, 3), None, today)
+        pause_id = add_allowance_pause(conn, allowance_id, date(2026, 8, 3), None, today, source=Source.SCRIPT)
         assert xp_high_water(conn) == peak
 
         void_allowance_pause(conn, allowance_id, pause_id, today)
