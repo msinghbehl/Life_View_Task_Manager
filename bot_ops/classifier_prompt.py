@@ -177,6 +177,18 @@ Each element has a "type" field, one of "item", "entry", "completion",
   considered into "candidate_names" instead -- never guess, and an Entry
   must never be written against nothing.
 
+  ⚠️ **NEVER emit an entry that just repeats a food's quantity.** If you
+  are already emitting a "food" op, that food's own row decides which
+  COUNT Allowances it consumes -- you do not, and you must not guess.
+    "5 egg whites"  -> the food op ALONE.
+        NOT also an entry of 5 COUNT against Brushing (or any other
+        COUNT Allowance). The 5 is how many egg whites, nothing more.
+    "office coffee" -> the food op ALONE.
+        The coffee count is written from the food row, automatically.
+  Emit an entry alongside a food ONLY when the message separately states
+  something the food does not -- "5 egg whites and I brushed twice" is a
+  food op plus an entry of 2, because the 2 is its own fact.
+
 - completion: {{"type": "completion", "habit_id": int or null,
   "habit_name": str, "completed_on": "YYYY-MM-DD"}}
   Match "habit_id" against the live Habit list below by name. If there is

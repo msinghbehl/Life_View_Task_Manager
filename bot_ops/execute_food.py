@@ -104,7 +104,7 @@ def confirm_known_food(conn: sqlite3.Connection, op: FoodOperation, today: date)
     calories_amount, protein_amount = resolve_known_food(conn, food_row, op.quantity)
     receipts = write_food_entries(
         conn, food_row["name"], op.quantity, calories_amount, protein_amount,
-        date.fromisoformat(op.occurred_on), today,
+        date.fromisoformat(op.occurred_on), today, food_id=food_row["id"],
     )
     return combine_food_receipts(receipts)
 
@@ -144,6 +144,6 @@ def execute_food_operation(
 
     receipts = write_food_entries(
         conn, food_row["name"], op.quantity, calories_amount, protein_amount,
-        date.fromisoformat(op.occurred_on), today,
+        date.fromisoformat(op.occurred_on), today, food_id=food_row["id"],
     )
     return combine_food_receipts(receipts)

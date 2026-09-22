@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date
+from fractions import Fraction
 
 from bot_ops.receipts import Receipt
 from core.allowance_log import remaining
 from core.allowances import get_allowance_or_raise, started_by
 from core.entries import create_entry
+from core.food_allowances import allowance_units_for_food
 from core.sources import Source
 from core.units import Unit
 
@@ -45,16 +47,25 @@ def write_food_entries(
     protein_amount: int,
     occurred_on: date,
     today: date,
+    food_id: int | None = None,
 ) -> list[Receipt]:
-    """Write up to two Entries (D2) -- one CALORIES, one GRAMS -- each
-    resolved against the LIVE Allowances for its own unit independently.
-    A unit with no live Allowance is skipped silently: that is not a
-    partial failure, it is "that isn't tracked here" (D2), and an Entry is
-    never written against zero Allowances (04 D2)."""
+    """Write the Entries this food produces -- one CALORIES, one GRAMS,
+    each resolved against the LIVE Allowances for its own unit
+    independently, plus one per Allowance the food is explicitly LINKED
+    to (`core.food_allowances`, ticket 97). A unit with no live Allowance
+    is skipped silently: that is not a partial failure, it is "that isn't
+    tracked here" (D2), and an Entry is never written against zero
+    Allowances (04 D2).
+
+    ⚠️ `food_id` is optional only because the unknown-food path resolves
+    numbers before it has a row. A food that HAS a row always passes it;
+    omitting it silently skips every link the food declares, which is
+    precisely the omission ticket 97 exists to close."""
     receipts: list[Receipt] = []
     note = f"{quantity_text} x {food_label}"
 
-    for amount, unit in ((calories_amount, Unit.CALORIES), (protein_amount, Unit.GRAMS)):
+    nutrition = ((calories_amount, Unit.CALORIES), (protein_amount, Unit.GRAMS))
+    for amount, unit in nutrition:
         allowance_ids = _live_allowance_ids_for_unit(conn, unit, occurred_on)
         if not allowance_ids:
             continue
@@ -71,6 +82,48 @@ def write_food_entries(
             lines.append(f"{allowance['name']}  {unit.format(rem)} left")
         header = f"✅ Entry #{entry_id} {unit.format(amount)} {unit.value} → {', '.join(names)}"
         receipts.append(Receipt(header + "\n" + "\n".join(lines), "entry", entry_id))
+
+    # ⚠️ The links the FOOD declares, never a unit sweep. A COUNT
+    # Allowance cannot be resolved from its unit the way calories can --
+    # `Coffee` and `Brushing` are both COUNT/day -- so sweeping COUNT the
+    # way the loop above sweeps CALORIES would post every coffee against
+    # brushing too. Only an explicit link writes here.
+    receipts.extend(
+        _write_linked_entries(conn, food_id, quantity_text, note, occurred_on, today)
+    )
+    return receipts
+
+
+def _write_linked_entries(
+    conn: sqlite3.Connection,
+    food_id: int | None,
+    quantity_text: str,
+    note: str,
+    occurred_on: date,
+    today: date,
+) -> list[Receipt]:
+    """One Entry per Allowance this food declares a link to, scaled by
+    the logged quantity. Skips a link whose Allowance has not started by
+    `occurred_on`, for the identical reason
+    `_live_allowance_ids_for_unit` does."""
+    if food_id is None:
+        return []
+    receipts: list[Receipt] = []
+    for allowance_id, unit, amount in allowance_units_for_food(conn, food_id, Fraction(quantity_text)):
+        if not started_by(conn, [allowance_id], occurred_on):
+            continue
+        if amount == 0:
+            continue
+        entry_id = create_entry(
+            conn, amount, unit, occurred_on, (allowance_id,), today,
+            note=note, source=Source.BOT,
+        )
+        allowance = get_allowance_or_raise(conn, allowance_id)
+        rem = remaining(conn, allowance_id, today)
+        header = f"✅ Entry #{entry_id} {unit.format(amount)} {unit.value} → {allowance['name']}"
+        receipts.append(
+            Receipt(f"{header}\n{allowance['name']}  {unit.format(rem)} left", "entry", entry_id)
+        )
     return receipts
 
 

@@ -55,6 +55,7 @@ from bot_ops.operations import (
     Operation,
     ReadingOperation,
 )
+from bot_ops.food_entry_guard import partition_echoed_entries
 from bot_ops.receipts import ExecutionResult, PendingConfirmation, Question, Receipt
 from core.economy_level import level
 
@@ -84,6 +85,13 @@ def execute_operations(
     for any test or caller that never emits a `FoodOperation`."""
     result = ExecutionResult.empty()
     level_before = level(conn, today)
+
+    # ⚠️ Ticket 97. Run BEFORE anything is written, because the defect it
+    # removes is a *duplicate* of a write this same batch is about to
+    # make -- dropping it afterwards would mean voiding an Entry that had
+    # already moved a gauge and fired a receipt.
+    operations, echo_questions = partition_echoed_entries(conn, list(operations))
+    result.questions.extend(echo_questions)
 
     for op in operations:
         # ⚠️ A refusal from `core/` must reach the user as words, never as

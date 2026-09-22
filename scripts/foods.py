@@ -51,6 +51,12 @@ from core.food import (  # noqa: E402
     get_live_food_or_raise,
     list_live_foods,
 )
+from core.food_allowances import (  # noqa: E402
+    link_food_to_allowance,
+    links_for_food,
+    unlink_food_from_allowance,
+)
+from core.units import Unit  # noqa: E402
 
 DEFAULT_DB = str(Path(__file__).resolve().parent.parent / "lifeview.db")
 CSV_FIELDS = ("id", "name", "portion", "calories", "protein_g", "aliases")
@@ -160,6 +166,38 @@ def cmd_import(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
     print(f"  {added} added, {updated} updated (nothing deleted -- use `rm` for that)")
 
 
+def cmd_link(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
+    allowance = conn.execute(
+        "SELECT name, unit FROM allowance WHERE id = ?", (args.allowance_id,)
+    ).fetchone()
+    if allowance is None:
+        raise ValueError(f"allowance {args.allowance_id} does not exist")
+    scaled = Unit(allowance["unit"]).parse(args.units)
+    link_food_to_allowance(conn, args.food_id, args.allowance_id, scaled)
+    food = get_live_food_or_raise(conn, args.food_id)
+    print(
+        f"  linked  {food['name']} -> {allowance['name']}: "
+        f"{args.units} {allowance['unit']} per portion"
+    )
+
+
+def cmd_unlink(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
+    unlink_food_from_allowance(conn, args.food_id, args.allowance_id)
+    print(f"  unlinked food {args.food_id} from allowance {args.allowance_id}")
+
+
+def cmd_links(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
+    food = get_live_food_or_raise(conn, args.food_id)
+    rows = links_for_food(conn, args.food_id)
+    if not rows:
+        print(f"  {food['name']}: no Allowance links")
+        return
+    print(f"  {food['name']} ({food['portion']}) counts against:")
+    for r in rows:
+        unit = Unit(r["unit"])
+        print(f"    #{r['allowance_id']:<3} {r['name']:<24} {unit.format(r['units_per_portion'])} {unit.value} per portion")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--db", default=DEFAULT_DB, help=argparse.SUPPRESS)
@@ -182,6 +220,27 @@ def main() -> None:
     edit.add_argument("--portion")
     edit.add_argument("--alias", help="comma-separated, replaces the whole list")
     edit.set_defaults(func=cmd_edit)
+
+    link = sub.add_parser(
+        "link",
+        help="declare that one portion of a food counts against an Allowance",
+    )
+    link.add_argument("food_id", type=int)
+    link.add_argument("allowance_id", type=int)
+    link.add_argument(
+        "--units", default="1",
+        help="units of the Allowance per ONE portion (default 1, e.g. 1 cup of coffee)",
+    )
+    link.set_defaults(func=cmd_link)
+
+    unlink = sub.add_parser("unlink", help="remove a food's Allowance link")
+    unlink.add_argument("food_id", type=int)
+    unlink.add_argument("allowance_id", type=int)
+    unlink.set_defaults(func=cmd_unlink)
+
+    links = sub.add_parser("links", help="show a food's Allowance links")
+    links.add_argument("food_id", type=int)
+    links.set_defaults(func=cmd_links)
 
     rm = sub.add_parser("rm", help="retire a food (soft-delete)")
     rm.add_argument("id", type=int)

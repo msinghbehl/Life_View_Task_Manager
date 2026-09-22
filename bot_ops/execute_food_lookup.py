@@ -355,7 +355,12 @@ def confirm_food_lookup(conn: sqlite3.Connection, proposal: FoodLookupProposal, 
     the same name never triggers a second lookup (D4/D5's whole cost
     argument)."""
     calories_amount, protein_amount = _resolve_lookup_amounts(proposal)
-    create_food(
+    # ⚠️ The new row's id is threaded through rather than passing None.
+    # A food created this instant has no links, so this is a no-op TODAY --
+    # but reasoning "no links can exist yet, so skip it" is exactly the
+    # kind of cross-function assumption CLAUDE.md names as a tripwire: the
+    # day links are seeded at creation, the omission would be silent.
+    new_food_id = create_food(
         conn,
         name=proposal.food_name,
         portion=proposal.portion,
@@ -364,6 +369,6 @@ def confirm_food_lookup(conn: sqlite3.Connection, proposal: FoodLookupProposal, 
     )
     receipts = write_food_entries(
         conn, proposal.food_name, proposal.quantity, calories_amount, protein_amount,
-        date.fromisoformat(proposal.occurred_on), today,
+        date.fromisoformat(proposal.occurred_on), today, food_id=new_food_id,
     )
     return combine_food_receipts(receipts)
