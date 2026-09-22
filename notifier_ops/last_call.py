@@ -185,7 +185,7 @@ def build_last_call(conn: sqlite3.Connection, today: date) -> LastCallPush | Non
     question_bubbles = tuple(
         QuestionBubble(
             text=c.question_text,
-            keyboard=question_keyboard(c.kind, c.entity_table, c.entity_id),
+            keyboard=question_keyboard(c.kind, c.entity_table, c.entity_id, c.dedupe_period_start),
         )
         for c in candidates
     )

@@ -23,7 +23,7 @@ import os
 import sys
 import time
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
@@ -43,7 +43,9 @@ from core.db import connect, run_migrations
 from core.motivation import add_clip, add_quote
 from core.periods import today_pacific
 from core.units import Unit
+from notifier_ops.answers import answer_checkin, parse_checkin_callback
 from notifier_ops.messages import Keyboard, as_transport_payload
+from notifier_ops.reminder import handle_done, handle_snooze
 from notifier_ops.nightly import run_nightly_checks
 from telegram_client import (
     TelegramClient,
@@ -340,10 +342,30 @@ def _handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[s
     data = callback.get("data", "")
     chat_id = callback["message"]["chat"]["id"]
     _LAST_CHAT_ID = chat_id
+    # ⚠️ Ticket 99. THREE callback vocabularies reach this handler, and
+    # for a long time it understood only the first. The notifier's own
+    # buttons (`notifier_ops.messages`) fell straight through to the
+    # `_PENDING` miss below and answered "This confirmation has
+    # expired." -- blaming timing for wiring that never existed, and
+    # teaching the user their taps were too slow. Route by namespace
+    # BEFORE touching `_PENDING`, which owns only `confirm:`/`cancel:`.
+    if data.startswith("checkin:"):
+        _handle_checkin_callback(conn, telegram, callback, data, chat_id, today)
+        return
+    if data.startswith(("reminder_done:", "reminder_snooze:")):
+        _handle_reminder_callback(conn, telegram, callback, data, chat_id, today)
+        return
+
     action, _, key = data.partition(":")
     pending = _PENDING.pop(key, None)
     if pending is None:
-        telegram.answer_callback_query(callback["id"], "This confirmation has expired.")
+        # ⚠️ Now reachable ONLY for a genuine `confirm:`/`cancel:` miss,
+        # where "expired" is the truth: `_PENDING` is in-memory, so a
+        # restart really does drop an unconfirmed operation.
+        telegram.answer_callback_query(
+            callback["id"],
+            "That confirmation is gone — the bot restarted. Send it again.",
+        )
         return
 
     if action == "confirm":
@@ -362,6 +384,50 @@ def _handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[s
     else:
         telegram.send_message(chat_id, decline_operation(pending.operation))
         telegram.answer_callback_query(callback["id"], "Cancelled.")
+
+
+def _handle_checkin_callback(
+    conn: Any, telegram: TelegramClient, callback: dict[str, Any],
+    data: str, chat_id: int, today: date,
+) -> None:
+    """A Check-in / Last Call answer. The rules live in
+    `notifier_ops.answers`; this function is transport only."""
+    answer = parse_checkin_callback(data)
+    if answer is None:
+        telegram.answer_callback_query(
+            callback["id"], "That button is from an older version — ask again."
+        )
+        return
+    reply = answer_checkin(conn, answer, today)
+    telegram.send_message(chat_id, reply)
+    telegram.answer_callback_query(callback["id"], "Got it.")
+
+
+def _handle_reminder_callback(
+    conn: Any, telegram: TelegramClient, callback: dict[str, Any],
+    data: str, chat_id: int, today: date,
+) -> None:
+    """`[✅ Done]` / `[⏰ Snooze]` on a Reminder push. Both answer
+    functions already existed in `notifier_ops.reminder`; only the
+    routing was missing."""
+    action, _, raw_id = data.partition(":")
+    try:
+        item_id = int(raw_id)
+    except ValueError:
+        telegram.answer_callback_query(callback["id"], "That button is malformed.")
+        return
+    try:
+        if action == "reminder_done":
+            handle_done(conn, item_id, today)
+            telegram.send_message(chat_id, f"✅ Task #{item_id} done.")
+        else:
+            handle_snooze(conn, item_id, datetime.now(UTC))
+            telegram.send_message(chat_id, f"⏰ Task #{item_id} snoozed.")
+    except ValueError as exc:
+        # A refusal must be words: `run_forever` swallows exceptions, so
+        # a raise here would be delivered as silence.
+        telegram.send_message(chat_id, f"⚠️ {humanize_refusal(conn, str(exc))}")
+    telegram.answer_callback_query(callback["id"], "Got it.")
 
 
 def _dispatch_update(conn: Any, telegram: TelegramClient, update: dict[str, Any], model: ModelCaller) -> None:

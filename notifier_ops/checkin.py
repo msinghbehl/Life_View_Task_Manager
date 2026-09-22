@@ -143,7 +143,7 @@ def build_checkin(conn: sqlite3.Connection, today: date) -> CheckinPush | None:
     question_bubbles = tuple(
         QuestionBubble(
             text=c.question_text,
-            keyboard=question_keyboard(c.kind, c.entity_table, c.entity_id),
+            keyboard=question_keyboard(c.kind, c.entity_table, c.entity_id, c.dedupe_period_start),
         )
         for c in chosen
     )

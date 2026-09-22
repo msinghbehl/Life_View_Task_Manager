@@ -93,7 +93,9 @@ def done_snooze_keyboard(item_id: int) -> Keyboard:
     )
 
 
-def question_keyboard(kind: str, entity_table: str, entity_id: int) -> Keyboard:
+def question_keyboard(
+    kind: str, entity_table: str, entity_id: int, period_start: str
+) -> Keyboard:
     """The unambiguous per-question keyboard (CONTEXT.md: "each question
     in its own bubble with its own unambiguous keyboard") -- every legal
     answer for this question `kind` gets its own button:
@@ -103,12 +105,23 @@ def question_keyboard(kind: str, entity_table: str, entity_id: int) -> Keyboard:
     - `review` -> Progress / Set a date / Abandon.
     - `overdue_goal` -> Achieved / Extend / Missed.
 
-    Callback data is namespaced `checkin:<kind>:<entity_table>:<entity_id>:<argument>`
-    -- a stable, parseable convention a future inbound-callback dispatcher
-    can route on (see `notifier_ops.reminder`'s own docstring for why this
-    phase builds the convention and the pure answer functions, but not
-    the live Telegram inbound wiring itself)."""
-    prefix = f"checkin:{kind}:{entity_table}:{entity_id}"
+    Callback data is namespaced
+    `checkin:<kind>:<entity_table>:<entity_id>:<period_start>:<argument>`
+    and `bot._handle_callback_query` routes on it (ticket 99).
+
+    ⚠️ **`period_start` is in the payload, not re-derived on tap.** A
+    Backfill question names a specific past period; without the date a
+    "Yes" could only guess which one, and re-running the candidate fold
+    at tap time answers a *different* question than the one on screen if
+    anything changed in between (logged elsewhere, day rolled over, the
+    bot restarted). The period the user was actually looking at is the
+    only correct one, so it travels with the button.
+
+    ⚠️ Budget: Telegram caps `callback_data` at 64 bytes.
+    `checkin:backfill_allowance:allowance:14:2026-09-20:yes` is 54, and
+    `_assert_within_telegram_budget` below fails loudly rather than
+    letting Telegram silently reject the keyboard."""
+    prefix = f"checkin:{kind}:{entity_table}:{entity_id}:{period_start}"
     labels = {
         "yes": "✅ Yes",
         "no": "❌ No",
@@ -121,12 +134,31 @@ def question_keyboard(kind: str, entity_table: str, entity_id: int) -> Keyboard:
         "done": "✅ Done now",
         "skip": "⏭ Skip tonight",
     }
-    return Keyboard(
+    keyboard = Keyboard(
         buttons=tuple(
             KeyboardButton(text=labels[arg], callback_data=f"{prefix}:{arg}")
             for arg in _arguments_for(kind)
         )
     )
+    _assert_within_telegram_budget(keyboard)
+    return keyboard
+
+
+#: Telegram rejects a keyboard whose `callback_data` exceeds this, and it
+#: does so by failing the whole send -- so the push would simply not
+#: arrive rather than arriving unclickable.
+TELEGRAM_CALLBACK_DATA_LIMIT = 64
+
+
+def _assert_within_telegram_budget(keyboard: Keyboard) -> None:
+    for button in keyboard.buttons:
+        size = len(button.callback_data.encode("utf-8"))
+        if size > TELEGRAM_CALLBACK_DATA_LIMIT:
+            raise ValueError(
+                f"callback_data {button.callback_data!r} is {size} bytes, over "
+                f"Telegram's {TELEGRAM_CALLBACK_DATA_LIMIT}-byte cap -- the whole "
+                "push would fail to send rather than arrive unclickable"
+            )
 
 
 def _arguments_for(kind: str) -> tuple[str, ...]:
