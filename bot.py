@@ -71,6 +71,34 @@ _LAST_CHAT_ID: int | None = None
 # not tied to Telegram's own long-poll cadence.
 _NOTIFIER_CHECK_INTERVAL_SECONDS = 60
 
+#: Seconds between `getUpdates` retries while Telegram is unreachable.
+#: Deliberately short and NOT backed off -- recovery speed matters more
+#: than politeness for a single-user bot, and the failing call is a DNS
+#: lookup, not load on Telegram.
+_POLL_RETRY_SECONDS = 5
+
+#: Consecutive-failure counts that get a log line, so a long outage
+#: leaves a readable trail instead of one line every five seconds.
+#: Roughly: immediately, 30s, 1min, 5min, 15min, 1h, then hourly.
+_OUTAGE_LOG_AT = frozenset({1, 6, 12, 60, 180, 720})
+
+
+def should_log_outage(consecutive_failures: int) -> bool:
+    """Whether this failure count deserves a log line.
+
+    ⚠️ Pulled out of `run_forever` purely so it can be tested --
+    `run_forever` is an unbounded real-network loop and carries
+    `pragma: no cover`, so anything left inline is untestable by
+    construction. The 2026-09-24 outage was invisible for four hours
+    precisely because the only code that knew about it lived there.
+
+    ⚠️ The FIRST failure always logs. A rule that waited for a threshold
+    would leave a short outage as silent as the bug being fixed, and a
+    short outage that drops a voice note is still a dropped voice note."""
+    if consecutive_failures <= 0:
+        return False
+    return consecutive_failures in _OUTAGE_LOG_AT or consecutive_failures % 720 == 0
+
 DB_PATH_ENV_VAR = "LVTM_DB_PATH"
 DEFAULT_DB_PATH = "lifeview.db"
 TELEGRAM_TOKEN_ENV_VAR = "TELEGRAM_BOT_TOKEN"
@@ -478,12 +506,48 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
         # give the notifier a regular heartbeat.
         last_notifier_check = 0.0
 
+        # ⚠️ Ticket 100. `get_updates` failing used to `sleep(5); continue`
+        # in complete silence -- no log line, no counter, nothing. A
+        # four-hour outage (2026-09-24: the network dropped, macOS
+        # negative-cached `api.telegram.org`, and the cache outlived the
+        # outage) was therefore indistinguishable from a quiet afternoon.
+        # The bot looked alive in `ps`, wrote no errors, and dropped three
+        # voice notes on the floor -- recoverable only because Telegram
+        # holds unconfirmed updates for 24h.
+        #
+        # An outage must leave a trace. `consecutive_failures` is a plain
+        # local, not a stored number: it describes THIS process's current
+        # connectivity, not domain history, so LVTM-0006 has nothing to
+        # say about it.
+        consecutive_failures = 0
+
         while True:
             try:
                 updates = telegram.get_updates(offset)
-            except httpx.HTTPError:
-                time.sleep(5)
+            except httpx.HTTPError as exc:
+                consecutive_failures += 1
+                # Log the first failure, then back off logarithmically so
+                # a long outage leaves a readable trail rather than 720
+                # identical lines an hour.
+                if should_log_outage(consecutive_failures):
+                    _logger.warning(
+                        "bot.py: cannot reach Telegram (%s attempt%s, ~%d min): %s: %s",
+                        consecutive_failures,
+                        "" if consecutive_failures == 1 else "s",
+                        consecutive_failures * _POLL_RETRY_SECONDS // 60,
+                        type(exc).__name__,
+                        exc,
+                    )
+                time.sleep(_POLL_RETRY_SECONDS)
                 continue
+            if consecutive_failures:
+                _logger.warning(
+                    "bot.py: Telegram reachable again after %s failed attempt%s (~%d min)",
+                    consecutive_failures,
+                    "" if consecutive_failures == 1 else "s",
+                    consecutive_failures * _POLL_RETRY_SECONDS // 60,
+                )
+                consecutive_failures = 0
 
             for update in updates:
                 try:
