@@ -28,10 +28,17 @@ five tables outright. See `updates/shipped/58-event-rows-record-their-surface.md
 
 ### The backlog, right now
 
-Eight tickets, **none of them queued work** — each is a spec awaiting a
-decision, gated on data, or observe-only. See "Next" below for the table
-and the gates. There is no active loop; the next thing to build is
-whatever the user picks.
+Eight tickets, and **one of them is now queued work**: **59 was designed
+on 2026-09-19** in a grilling session and is agent-ready — see
+[LVTM-0030](./docs/adr/0030-consistency-re-prices-the-unit.md) and the
+ticket's own Implementation/Tests sections. The other seven are specs
+awaiting a decision, gated on data, or observe-only. See "Next" below for
+the table and the gates. There is no active loop; the next thing to build
+is whatever the user picks.
+
+⚠️ **59 changes `PricedEvent.xp` from `int` to `Fraction`**, which touches
+every economy fold. It is mechanical but wide — not a first ticket to hand
+to a small model without the ADR in context.
 
 ⚠️ **94 is the other half of 58** and is deliberately *not* agent-ready:
 the verbatim-capture log has four unresolved design questions (the
@@ -305,14 +312,15 @@ small, scoped follow-up.
 
 ### Documented-only, awaiting a decision (do not implement unprompted)
 
-Eight tickets in `updates/backlog/` are **specs, not queued work** — each
-was raised by the user with an explicit "document it, don't build it", or
-is gated on data that does not exist yet.
+Seven of the eight tickets in `updates/backlog/` are **specs, not queued
+work** — each was raised by the user with an explicit "document it, don't
+build it", or is gated on data that does not exist yet. **59 is no longer
+one of them.**
 
 | # | Ticket | Gate |
 |---|---|---|
 | 46 | the same phrase classifies two ways | observe-only |
-| 59 | sustained consistency earns no more than day one | four ADRs bear on it |
+| 59 | sustained consistency earns no more than day one | ✅ **decided 2026-09-19 — [LVTM-0030](./docs/adr/0030-consistency-re-prices-the-unit.md), ready to build** |
 | 69 | a daily calorie buffer for what never gets logged | user wants it **week of 2026-09-20** |
 | 70 | a fitness coach over food, weight and workouts | **data**, not date — see below |
 | 71 | ingesting a workout log kept elsewhere | a few weeks out; feeds 70 |

@@ -209,7 +209,9 @@ underlying log — Completions for a Habit, Entries for an Allowance — never
 stored as a mutable counter. A period breaks a streak only once that period
 has *closed*: today's undone daily habit, and today's not-yet-blown calorie
 Cap, both break nothing until midnight. A break resets the streak to zero;
-there is no automatic forgiveness.
+there is no automatic forgiveness. Also the input to **Consistency**, which
+prices a Habit's or Allowance's completions higher the longer its streak
+([LVTM-0030](./docs/adr/0030-consistency-re-prices-the-unit.md)).
 
 **Best**:
 The highest streak a Habit or Allowance has ever reached. Kept forever, so
@@ -579,6 +581,22 @@ with an `effective_from` date and **never overwritten**, because a mutable
 weight would silently re-price what you forwent last March
 ([LVTM-0013](./docs/adr/0013-pre-commitment-earns-every-earn-has-a-forgone-twin.md)).
 _Avoid_: difficulty, multiplier, points value
+
+**Consistency**:
+The factor a **Streak** applies to the price of its own completions —
+`(101/100)^s`, where `s` is the streak **entered**, capped at **×2** (reached
+at 70). The second factor on an award beside **Weight**, and deliberately a
+different axis: Weight is what a commitment costs you, Consistency is what
+having kept it up has earned. Applied inside the one pricer, so a **Forgone**
+unit is re-priced by exactly the factor its realized twin would have been —
+day 41 costs ×1.49 to forgo *because* it pays ×1.49 to meet
+([LVTM-0030](./docs/adr/0030-consistency-re-prices-the-unit.md)). ⚠️ Reads the
+streak *coming into* the period, never the streak reached, which is zero on a
+failed period and would break that mirror. A fixed constant, **never
+versioned** — a streak spanning two curves is not a number. Exists only where
+a Streak exists: a **Goal** or **Task** prices at ×1.0 forever, because
+neither is returned to.
+_Avoid_: multiplier, combo, streak bonus, momentum
 
 **Version**:
 One dated row of a commitment's configuration — a bound, a schedule, a due
