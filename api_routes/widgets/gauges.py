@@ -51,7 +51,7 @@ from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowances import has_started_by
 from core.pause_visibility import pause_days_in_window
-from core.habit_streak import current_period_progress
+from core.habit_streak import current_period_progress, live_completion_dates
 from core.habit_streak import is_paused_on as habit_is_paused_on
 from core.periods import format_day
 from core.allowance_log import best_streak as allowance_best_streak
@@ -297,6 +297,19 @@ def streak_panel(
                 entry["cadence"] = cadence
                 entry["period_done"] = done
                 entry["period_required"] = required
+                # ⚠️ Ticket 102. "This PERIOD is satisfied" and "I did one
+                # TODAY" are different facts, and for a daily Habit they
+                # coincide -- which is exactly why the UI got away with
+                # deriving the tick from `period_done >= period_required`
+                # for so long. For a 3-per-week Habit already at 3/3 that
+                # derivation made the tick read as done on a day nothing
+                # had been logged, and flipped its click to *untick*, so a
+                # fourth gym session could never be recorded at all.
+                # Overshoot is legal (`log_completion` refuses only a
+                # second completion on the SAME day) and the economy
+                # already prices it at `min(actual, target)` -- LVTM-0014's
+                # "recorded and displayed but never priced".
+                entry["done_today"] = today.isoformat() in live_completion_dates(conn, entity_id)
             else:
                 entry["current_streak"] = allowance_current_streak(conn, entity_id, today)
                 entry["shields_held"] = allowance_shields_held(conn, entity_id, today)

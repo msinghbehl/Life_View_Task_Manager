@@ -115,6 +115,15 @@ export interface StreakPanelItem {
   shields_held?: number;
   best_streak?: number;
   period_outcomes?: PeriodOutcome[];
+  /** Habit only, `window=today`: is there a live Completion for TODAY.
+   *
+   * ⚠️ Not the same question as `period_done >= period_required`, and
+   * the difference is the whole of ticket 102. For a daily Habit the two
+   * coincide; for a 3-per-week Habit sitting at 3/3 the period is
+   * satisfied while today may well be empty. Deriving the tick from the
+   * period made it read as ticked on an untouched day and, worse, made
+   * its click *untick* — so a fourth gym session could never be logged. */
+  done_today?: boolean;
   /** Habit only, `window=today`. `"day"` for a weekday-set Habit and
    * `"week"` for an n-per-week one — what lets Today group daily and
    * weekly commitments apart, and what decides whether a streak or a

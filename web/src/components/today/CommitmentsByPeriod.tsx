@@ -213,7 +213,16 @@ export function CommitmentsByPeriod() {
                   // (LVTM-0022's own distinction). It must not read as an
                   // outstanding obligation.
                   const notDue = required === 0;
+                  // ⚠️ Ticket 102. `complete` is "this PERIOD is
+                  // satisfied"; `doneToday` is "I logged one TODAY".
+                  // They coincide for a daily Habit and diverge for an
+                  // n-per-week one, so the row's *state* reads from the
+                  // period while the *tick* reads from today — a tick
+                  // driven by the period showed as ticked on an untouched
+                  // day and flipped its own click to untick, making a
+                  // fourth gym session in a 3/week Habit unloggable.
                   const complete = !notDue && done >= required;
+                  const doneToday = h.done_today ?? complete;
                   return (
                     <li
                       key={h.entity_id}
@@ -231,7 +240,7 @@ export function CommitmentsByPeriod() {
                       <HabitTick
                         habitId={h.entity_id}
                         day={todayIso()}
-                        done={complete}
+                        done={doneToday}
                         name={h.name}
                         notDue={notDue || !!h.paused}
                       />
@@ -266,7 +275,13 @@ export function CommitmentsByPeriod() {
                                until the week is satisfied (ticket 37 D2),
                                so "streak 0" after a gym visit reads as
                                "that did not register". Show the progress
-                               that is actually moving. */
+                               that is actually moving.
+
+                               ⚠️ Past the target it keeps counting rather
+                               than pinning at `required` (ticket 102):
+                               4/3 is the honest record of a fourth gym
+                               session, and clamping it would hide the
+                               very thing the user could not log. */
                             h.cadence === 'week'
                             ? `${done}/${required}`
                             : complete
