@@ -1,0 +1,30 @@
+-- 0026_bot_chat_id.sql
+--
+-- Persists the notifier's destination chat (ticket 101).
+--
+-- ⚠️ `bot._LAST_CHAT_ID` was an in-memory global, set only when an
+-- inbound message arrived. Telegram never tells a bot which chat to push
+-- to -- it is only ever learned from an inbound message -- so on every
+-- process restart the notifier had nowhere to send and went **silent**
+-- until the user happened to message first.
+--
+-- That is a push system that stops pushing exactly when something went
+-- wrong, and says nothing. The 2026-09-24 outage and the 2026-09-26
+-- battery drain both landed on it: the Check-in and Last Call are the
+-- surfaces that would otherwise have announced the gap, and they are the
+-- surfaces a restart mutes. The original comment called this "never a
+-- data-loss concern since nothing derived is stored", which is true and
+-- beside the point -- the loss is the *push*, not the data.
+--
+-- ⚠️ Column on `bot_offset` rather than a new table, deliberately: both
+-- values answer the same question -- "what must this bot remember about
+-- its Telegram connection across a restart?" -- and CLAUDE.md's
+-- AUTOINCREMENT exception already covers this exact singleton config
+-- table (`INTEGER PRIMARY KEY CHECK (id = 1)`), so no second one needs
+-- to claim it.
+--
+-- ⚠️ Nullable. A brand-new database genuinely does not know the chat
+-- yet, and NULL says so honestly; the notifier keeps its existing
+-- "nowhere to push yet" branch for that first run only.
+
+ALTER TABLE bot_offset ADD COLUMN chat_id INTEGER;

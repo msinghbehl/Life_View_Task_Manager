@@ -34,7 +34,7 @@ from bot_ops.execute import confirm_operation
 from bot_ops.execute_decline import decline_operation
 from bot_ops.humanize_refusal import humanize_refusal
 from core.unclassified import hold_unclassified
-from bot_ops.offset import get_last_offset, set_last_offset
+from bot_ops.offset import get_chat_id, get_last_offset, set_chat_id, set_last_offset
 from bot_ops.receipts import PendingConfirmation
 from bot_ops.transcribe import TranscriptionError, transcribe
 from bot_ops.unclassified_ops import retry_unclassified
@@ -286,6 +286,7 @@ def _handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any]
     global _LAST_CHAT_ID
     chat_id = message["chat"]["id"]
     _LAST_CHAT_ID = chat_id
+    set_chat_id(conn, chat_id)
     today = today_pacific()  # the one legitimate wall-clock call site for the bot, read once in the right zone
 
     # ⚠️ Voice is CAPTURE, not media. Ticket 04 settled this -- "voice
@@ -370,6 +371,7 @@ def _handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[s
     data = callback.get("data", "")
     chat_id = callback["message"]["chat"]["id"]
     _LAST_CHAT_ID = chat_id
+    set_chat_id(conn, chat_id)
     # ⚠️ Ticket 99. THREE callback vocabularies reach this handler, and
     # for a long time it understood only the first. The notifier's own
     # buttons (`notifier_ops.messages`) fell straight through to the
@@ -499,6 +501,17 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
         # (migration 0013) after every update this process finishes
         # handling closes that window.
         offset = get_last_offset(conn)
+        # ⚠️ Ticket 101. Restores the notifier's destination from the
+        # database, so a restart no longer silences the Check-in and Last
+        # Call until the user happens to message first. Telegram never
+        # tells a bot where to push -- a chat id is only ever learned
+        # from an inbound message -- so holding it in memory alone meant
+        # the pushes that exist to announce a problem were muted by
+        # exactly the events that cause one (a crash, a power loss, a
+        # deploy).
+        global _LAST_CHAT_ID
+        if _LAST_CHAT_ID is None:
+            _LAST_CHAT_ID = get_chat_id(conn)
         # ⚠️ Phase 9 addition: the notifier's own throttled tick -- see
         # `_maybe_run_notifier`'s docstring. `getUpdates`'s own long-poll
         # `timeout` already makes this loop iterate roughly every 30s even
