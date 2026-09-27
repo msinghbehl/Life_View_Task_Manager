@@ -20,6 +20,7 @@ from core.habits import (
 from core.period_outcomes import RawOutcome
 from core.periods import Period, anchored_week_period, weekday_period
 from core.day_freeze import frozen_day_intervals
+from core.rest_days import period_is_rest, rest_weekdays_on
 from core.versions import any_pause_covers, resolve_as_of
 
 
@@ -59,9 +60,21 @@ def live_pauses(conn: sqlite3.Connection, habit_id: int) -> list[tuple[date, dat
 
 
 def outcome_for_period(
-    was_met: bool, period: Period, pauses: Sequence[tuple[date, date | None]]
+    was_met: bool,
+    period: Period,
+    pauses: Sequence[tuple[date, date | None]],
+    rest_weekdays: frozenset[int] = frozenset(),
 ) -> RawOutcome:
     """LVTM-0024's rule in one place: **met wins over paused, always.**
+
+    ⚠️ `rest_weekdays` (ticket 103) is checked AFTER `was_met`, exactly
+    like a pause and for the identical reason — a rest day removes the
+    obligation, never the reward, so something done on a Saturday still
+    closes MET and still earns.
+
+    ⚠️ It is resolved by the CALLER, as-of the period being judged, not
+    read from the database here: this function stays pure, and the rule
+    is versioned so "which Saturdays counted" depends on the date.
 
     ⚠️ Lives here, and is imported by `core.habit_log`, so there is
     exactly one statement of the rule. A second copy in this module got
@@ -72,6 +85,8 @@ def outcome_for_period(
     if was_met:
         return RawOutcome.MET
     if any_pause_covers(period, pauses):
+        return RawOutcome.PAUSED
+    if period_is_rest(period, rest_weekdays):
         return RawOutcome.PAUSED
     return RawOutcome.FAILED
 
@@ -122,6 +137,13 @@ def is_paused_on(conn: sqlite3.Connection, habit_id: int, day: date) -> bool:
             return False
     else:
         period = anchored_week_period(day, date.fromisoformat(habit["anchor_date"]))
+    # ⚠️ Ticket 103. The rest-day test is ORed in here rather than folded
+    # into `live_pauses`, deliberately: `live_pauses` feeds
+    # `any_pause_covers`, which tests OVERLAP, so a rest day added there
+    # would report a whole n-per-week week as paused every single week.
+    # `period_is_rest` refuses a multi-day period for exactly that reason.
+    if period_is_rest(period, rest_weekdays_on(conn, period.start)):
+        return True
     return any_pause_covers(period, live_pauses(conn, habit_id))
 
 

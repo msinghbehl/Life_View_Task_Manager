@@ -44,6 +44,7 @@ from core.periods import (
 from core.sources import Source
 from core.repair_hooks import on_pause_change
 from core.day_freeze import frozen_day_intervals
+from core.rest_days import period_is_rest, rest_weekdays_on
 from core.versions import any_pause_covers, blended_value_for_period
 
 # ---------------------------------------------------------------------------
@@ -181,7 +182,12 @@ def is_paused_on(conn: sqlite3.Connection, allowance_id: int, day: date) -> bool
     the bar says what you did, this says whether it was owed.
     """
     allowance = get_allowance_or_raise(conn, allowance_id)
-    return any_pause_covers(_period_for(allowance, day), _live_pauses(conn, allowance_id))
+    period = _period_for(allowance, day)
+    # ⚠️ Ticket 103 — see `core.habit_streak.is_paused_on` for why this
+    # is ORed in here rather than added to the pause intervals.
+    if period_is_rest(period, rest_weekdays_on(conn, period.start)):
+        return True
+    return any_pause_covers(period, _live_pauses(conn, allowance_id))
 
 
 def _consumed_in_period(conn: sqlite3.Connection, allowance_id: int, period: Period) -> int:
@@ -310,6 +316,12 @@ def period_outcomes_for(
         if met:
             outcomes.append(RawOutcome.MET)
         elif any_pause_covers(period, pauses):
+            outcomes.append(RawOutcome.PAUSED)
+        elif period_is_rest(period, rest_weekdays_on(conn, period.start)):
+            # ⚠️ Ticket 103. Excuses a DAY-period Allowance (Calories,
+            # Fruit servings) on a rest day, and deliberately not a
+            # week/month one -- every week contains a Saturday, so a
+            # standing rule would otherwise excuse them all forever.
             outcomes.append(RawOutcome.PAUSED)
         else:
             outcomes.append(RawOutcome.FAILED)

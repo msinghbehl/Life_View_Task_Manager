@@ -48,6 +48,7 @@ from core.habit_streak import (
 from core.period_outcomes import RawOutcome, fold_period_outcomes
 from core.periods import anchored_week_period, weekday_period
 from core.repair_hooks import on_backfill, on_correction, on_pause_change
+from core.rest_days import rest_weekdays_on
 from core.sources import Source
 from core.versions import resolve_as_of
 
@@ -247,7 +248,12 @@ def period_outcomes_for(
             day_period = weekday_period(cursor, weekdays)
             if day_period is not None:
                 was_met = cursor.isoformat() in completions
-                outcomes.append(_outcome_for_period(was_met, day_period, pauses))
+                outcomes.append(
+                    _outcome_for_period(
+                        was_met, day_period, pauses,
+                        rest_weekdays_on(conn, day_period.start),
+                    )
+                )
             cursor += timedelta(days=1)
     else:
         anchor = date.fromisoformat(habit["anchor_date"])
@@ -260,7 +266,16 @@ def period_outcomes_for(
                 for c in completions
                 if week_period.start.isoformat() <= c <= week_period.end.isoformat()
             )
-            outcomes.append(_outcome_for_period(met_count >= target, week_period, pauses))
+            # ⚠️ A week is deliberately passed its rest weekdays too,
+            # even though `period_is_rest` will refuse to excuse it.
+            # Withholding them here would hide the rule from the one
+            # place a future reader would look to check it.
+            outcomes.append(
+                _outcome_for_period(
+                    met_count >= target, week_period, pauses,
+                    rest_weekdays_on(conn, week_period.start),
+                )
+            )
             week_period = anchored_week_period(week_period.end + timedelta(days=1), anchor)
 
     return outcomes
