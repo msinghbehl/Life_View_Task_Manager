@@ -40,6 +40,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from api_routes.as_of import resolve_as_of
 from api_routes.deps import get_conn, get_today
 from api_routes.empty_state import (
     EmptyReason,
@@ -107,9 +108,16 @@ def remaining_gauge(
     area_id: list[int] | None = Query(default=None),
     all_areas: bool = Query(default=False),
     view_id: int | None = Query(default=None),
+    as_of: str | None = Query(default=None),
     conn: sqlite3.Connection = Depends(get_conn),
     today: date = Depends(get_today),
 ) -> dict[str, object]:
+    # ⚠️ Ticket 104. `viewing` is the day being REPORTED ON; `today` stays
+    # the day real history has reached. Every fold below wants `viewing`
+    # -- "what was true at the end of that day" -- and passing `today` to
+    # any of them would render a historical day with today's figures,
+    # which looks entirely plausible and is wrong.
+    viewing = resolve_as_of(as_of, today)
     scope, broken = _resolve_or_broken(conn, ScopeParams(area_id, all_areas, view_id))
     if broken is not None:
         return broken
@@ -120,7 +128,7 @@ def remaining_gauge(
         r
         for r in _live_rows_in_scope(conn, "allowance", scope)
         if r["id"] not in absorbed.allowance_ids
-        and (r["archived_from"] is None or r["archived_from"] > today.isoformat())
+        and (r["archived_from"] is None or r["archived_from"] > viewing.isoformat())
     ]
 
     # Track which Allowances haven't started (for message in empty state)
@@ -132,15 +140,15 @@ def remaining_gauge(
         # archived one is no longer due. Without this, `remaining` raises
         # out of `resolve_as_of` and 500s the whole widget -- see
         # `core.allowances.has_started_by`.
-        if has_started_by(conn, r["id"], today):
+        if has_started_by(conn, r["id"], viewing):
             rows.append(r)
         else:
             not_started.append(r)
 
     items = []
     for row in rows:
-        breached = check_breach(conn, row["id"], today)
-        remaining_amount = allowance_remaining(conn, row["id"], today)
+        breached = check_breach(conn, row["id"], viewing)
+        remaining_amount = allowance_remaining(conn, row["id"], viewing)
         items.append(
             {
                 "allowance_id": row["id"],
@@ -155,18 +163,18 @@ def remaining_gauge(
                 # fraction (`remaining / bound`) instead of overloading
                 # `pace` for it, which is `None` for every `day` Allowance
                 # (`core.allowance_log.pace`'s own docstring).
-                "bound": allowance_current_bound(conn, row["id"], today),
-                "pace": _fraction_to_json(allowance_pace(conn, row["id"], today)),
+                "bound": allowance_current_bound(conn, row["id"], viewing),
+                "pace": _fraction_to_json(allowance_pace(conn, row["id"], viewing)),
                 "breached": breached,
                 # ⚠️ Whether it is OWED today, independent of whether it was
                 # met — a paused period that was satisfied anyway still
                 # folds to MET (LVTM-0024). The bar says what you did;
                 # this says whether it counted (ticket 87).
-                "paused": allowance_is_paused_on(conn, row["id"], today),
+                "paused": allowance_is_paused_on(conn, row["id"], viewing),
                 # ⚠️ Ticket 98 — see the streak panel's twin. A gauge
                 # that can be frozen must show how often it has been.
                 "frozen_days_30d": pause_days_in_window(
-                    conn, "allowance", row["id"], today - timedelta(days=29), today
+                    conn, "allowance", row["id"], viewing - timedelta(days=29), viewing
                 ).days,
                 "pinned": bool(row["pinned"]),
             }
@@ -227,9 +235,13 @@ def streak_panel(
     area_id: list[int] | None = Query(default=None),
     all_areas: bool = Query(default=False),
     view_id: int | None = Query(default=None),
+    as_of: str | None = Query(default=None),
     conn: sqlite3.Connection = Depends(get_conn),
     today: date = Depends(get_today),
 ) -> dict[str, object]:
+    # ⚠️ Ticket 104 — see `remaining_gauge` above. `viewing` is the day
+    # reported on; `today` is how far history has run.
+    viewing = resolve_as_of(as_of, today)
     if entity_kind not in {"habit", "allowance"}:
         raise HTTPException(status_code=400, detail=f"unknown entity_kind {entity_kind!r}")
     if window not in _VALID_WINDOWS:
@@ -255,13 +267,13 @@ def streak_panel(
         rows = [
             r
             for r in _live_rows_in_scope(conn, "allowance", scope)
-            if r["id"] not in excluded and has_started_by(conn, r["id"], today)
+            if r["id"] not in excluded and has_started_by(conn, r["id"], viewing)
         ]
 
     items = []
     for row in rows:
         entity_id = row["id"]
-        breached = False if entity_kind == "habit" else check_breach(conn, entity_id, today)
+        breached = False if entity_kind == "habit" else check_breach(conn, entity_id, viewing)
         entry: dict[str, object] = {
             "entity_kind": entity_kind,
             "entity_id": entity_id,
@@ -270,9 +282,9 @@ def streak_panel(
             "pinned": bool(row["pinned"]),
             "breached": breached,
             "paused": (
-                habit_is_paused_on(conn, entity_id, today)
+                habit_is_paused_on(conn, entity_id, viewing)
                 if entity_kind == "habit"
-                else allowance_is_paused_on(conn, entity_id, today)
+                else allowance_is_paused_on(conn, entity_id, viewing)
             ),
             # ⚠️ Ticket 98 — the honesty half of the freeze button. A
             # streak protected by freezes must SHOW them: 13 days with 6
@@ -281,19 +293,19 @@ def streak_panel(
             # protected. Folded on every read (LVTM-0006), so it cannot
             # drift from the pauses it counts.
             "frozen_days_30d": pause_days_in_window(
-                conn, entity_kind, entity_id, today - timedelta(days=29), today
+                conn, entity_kind, entity_id, viewing - timedelta(days=29), viewing
             ).days,
         }
         if window == "today":
             if entity_kind == "habit":
-                entry["current_streak"] = habit_current_streak(conn, entity_id, today)
-                entry["shields_held"] = habit_shields_held(conn, entity_id, today)
-                entry["best_streak"] = habit_best_streak(conn, entity_id, today)
+                entry["current_streak"] = habit_current_streak(conn, entity_id, viewing)
+                entry["shields_held"] = habit_shields_held(conn, entity_id, viewing)
+                entry["best_streak"] = habit_best_streak(conn, entity_id, viewing)
                 # Cadence + this period's progress (ticket 48). "streak 0"
                 # is true but useless for a 3-per-week Habit you have just
                 # done once; `cadence` is also what lets Today group daily
                 # and weekly commitments apart.
-                cadence, done, required = current_period_progress(conn, entity_id, today)
+                cadence, done, required = current_period_progress(conn, entity_id, viewing)
                 entry["cadence"] = cadence
                 entry["period_done"] = done
                 entry["period_required"] = required
@@ -309,16 +321,20 @@ def streak_panel(
                 # second completion on the SAME day) and the economy
                 # already prices it at `min(actual, target)` -- LVTM-0014's
                 # "recorded and displayed but never priced".
-                entry["done_today"] = today.isoformat() in live_completion_dates(conn, entity_id)
+                entry["done_today"] = viewing.isoformat() in live_completion_dates(conn, entity_id)
             else:
-                entry["current_streak"] = allowance_current_streak(conn, entity_id, today)
-                entry["shields_held"] = allowance_shields_held(conn, entity_id, today)
-                entry["best_streak"] = allowance_best_streak(conn, entity_id, today)
+                entry["current_streak"] = allowance_current_streak(conn, entity_id, viewing)
+                entry["shields_held"] = allowance_shields_held(conn, entity_id, viewing)
+                entry["best_streak"] = allowance_best_streak(conn, entity_id, viewing)
         else:  # "30d" -- last up to 30 folded periods, see module docstring
             raw = (
-                habit_period_outcomes_for(conn, entity_id, today)
+                # ⚠️ `viewing`, so `window=30d` on a historical day shows
+                # the 30 periods ending THERE rather than the 30 ending
+                # now -- otherwise the two windows on one page would
+                # describe different days.
+                habit_period_outcomes_for(conn, entity_id, viewing)
                 if entity_kind == "habit"
-                else allowance_period_outcomes_for(conn, entity_id, today)
+                else allowance_period_outcomes_for(conn, entity_id, viewing)
             )
             fold = fold_period_outcomes(raw)
             entry["period_outcomes"] = [o.value for o in fold.outcomes[-30:]]

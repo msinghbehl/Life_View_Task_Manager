@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import { ShellLayout } from './components/shell/ShellLayout';
 import { TodayPage } from './components/today/TodayPage';
 import { GrowthPage } from './components/growth/GrowthPage';
+import { DayPage } from './components/growth/DayPage';
 import { AreasHub } from './components/areas/AreasHub';
 import { AreaPage } from './components/area/AreaPage';
 import { InboxPage } from './components/inbox/InboxPage';
@@ -27,6 +28,16 @@ function App() {
           element={
             <OfflineGrowthGate>
               <GrowthPage />
+            </OfflineGrowthGate>
+          }
+        />
+        {/* ⚠️ Under /growth, not a sibling of /. A past day is a review
+          * surface (LVTM-0020), and the URL says so. */}
+        <Route
+          path="/growth/day/:date"
+          element={
+            <OfflineGrowthGate>
+              <DayPage />
             </OfflineGrowthGate>
           }
         />

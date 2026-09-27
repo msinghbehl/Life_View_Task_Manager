@@ -7,6 +7,7 @@ import { MergedGrowthPanel } from './MergedGrowthPanel';
 import { LostForgonePanel } from './LostForgonePanel';
 import { LevelMarker } from './LevelMarker';
 import { CoachingArchive } from './CoachingArchive';
+import { useNavigate } from 'react-router-dom';
 import { useHeatmap } from '../../hooks/useWidgets';
 import { formatSince, lastDayOfMonth, maxIso, shiftMonth, todayIso, windowSince } from '../../lib/dates';
 
@@ -34,6 +35,7 @@ const LAUNCH_DATE = '2026-09-07';
  * lifetime total.
  */
 export function GrowthPage() {
+  const navigate = useNavigate();
   const [window, setWindow] = useState<GrowthWindow>('30d');
   const today = todayIso();
   // ⚠️ Clamped at the launch date. A 30-day window on day one otherwise
@@ -75,12 +77,18 @@ export function GrowthPage() {
           <h2 className="eyebrow" id="heatmap-heading">
             <span>Consistency</span>
           </h2>
+          {/* ⚠️ Ticket 104 — `onSelectDay` is the way into a past day.
+            * Tapping a Mark to see what produced it is LVTM-0022's
+            * heatmap read the obvious way, and it keeps the range
+            * control on the review surface where LVTM-0020 puts it
+            * rather than on `Today`. */}
           <MonthCalendar
             month={month}
             days={heatmapData?.items ?? []}
             today={today}
             onPrev={month > firstMonth ? () => setMonth(shiftMonth(month, -1)) : null}
             onNext={month < thisMonth ? () => setMonth(shiftMonth(month, 1)) : null}
+            onSelectDay={(day) => navigate(`/growth/day/${day.date}`)}
           />
         </section>
         <LevelMarker />

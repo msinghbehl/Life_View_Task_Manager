@@ -36,16 +36,32 @@ export interface FilteredListOpts {
 }
 
 export const widgetApi = {
-  remainingGauge: (scope: ScopeParams) =>
-    api.get<ListEnvelope<RemainingGaugeItem>>(`/widgets/remaining-gauge${buildQuery({}, scope)}`),
-
-  streakPanel: (scope: ScopeParams, entityKind: 'habit' | 'allowance', window: 'today' | '30d') =>
-    api.get<ListEnvelope<StreakPanelItem>>(
-      `/widgets/streak-panel${buildQuery({ entity_kind: entityKind, window }, scope)}`,
+  /** ⚠️ `asOf` (ticket 104) reports on a PAST day. It is the day being
+   * looked at, never "how far history has run" — the server keeps those
+   * two apart and the client must not collapse them by, say, passing a
+   * cached "today". Omit it entirely for the live page. */
+  remainingGauge: (scope: ScopeParams, asOf?: string) =>
+    api.get<ListEnvelope<RemainingGaugeItem>>(
+      `/widgets/remaining-gauge${buildQuery(asOf ? { as_of: asOf } : {}, scope)}`,
     ),
 
-  filteredList: (scope: ScopeParams, opts: FilteredListOpts = {}) =>
-    api.get<ListEnvelope<ItemRow>>(`/widgets/filtered-list${buildQuery({ ...opts }, scope)}`),
+  streakPanel: (
+    scope: ScopeParams,
+    entityKind: 'habit' | 'allowance',
+    window: 'today' | '30d',
+    asOf?: string,
+  ) =>
+    api.get<ListEnvelope<StreakPanelItem>>(
+      `/widgets/streak-panel${buildQuery(
+        { entity_kind: entityKind, window, ...(asOf ? { as_of: asOf } : {}) },
+        scope,
+      )}`,
+    ),
+
+  filteredList: (scope: ScopeParams, opts: FilteredListOpts = {}, asOf?: string) =>
+    api.get<ListEnvelope<ItemRow>>(
+      `/widgets/filtered-list${buildQuery({ ...opts, ...(asOf ? { as_of: asOf } : {}) }, scope)}`,
+    ),
 
   queueCount: (scope: ScopeParams) =>
     api.get<QueueCountResponse>(`/widgets/queue-count${buildQuery({}, scope)}`),

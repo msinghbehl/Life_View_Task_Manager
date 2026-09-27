@@ -24,6 +24,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from api_routes.as_of import resolve_as_of
 from api_routes.deps import get_conn, get_today
 from api_routes.empty_state import (
     EmptyReason,
@@ -99,9 +100,15 @@ def filtered_list(
     status: str = Query(default="Open"),
     window: str = Query(default="all"),
     sort: str = Query(default="urgency"),
+    as_of: str | None = Query(default=None),
     conn: sqlite3.Connection = Depends(get_conn),
     today: date = Depends(get_today),
 ) -> dict[str, object]:
+    # ⚠️ Ticket 104 — `viewing` is the day reported on; `today` is
+    # how far history has run. `_items_matching_scope` uses it to
+    # decide overdue/due-today, so a historical read must pass the
+    # viewed day or every Task would be judged against now.
+    viewing = resolve_as_of(as_of, today)
     try:
         scope = resolve_scope(conn, ScopeParams(area_id=area_id, all_areas=all_areas, view_id=view_id))
     except BrokenViewError as exc:
@@ -121,7 +128,7 @@ def filtered_list(
     # block instead, never also here.
     absorbed = absorbed_entity_ids(conn, scope)
 
-    rows = [r for r in _items_matching_scope(conn, scope, status, window, today)
+    rows = [r for r in _items_matching_scope(conn, scope, status, window, viewing)
             if r["id"] not in absorbed.task_ids]
     rows = _sort_items(rows, sort)
     items = [_serialize_item(r) for r in rows]
@@ -132,7 +139,7 @@ def filtered_list(
     if status == Status.OPEN.value:
         any_ever = any(
             r["id"] not in absorbed.task_ids
-            for r in _items_matching_scope(conn, scope, "all", "all", today)
+            for r in _items_matching_scope(conn, scope, "all", "all", viewing)
         )
         if any_ever:
             reason = empty_state(

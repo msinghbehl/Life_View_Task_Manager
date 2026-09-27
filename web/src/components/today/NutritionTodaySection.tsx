@@ -21,9 +21,16 @@ import { todayIso } from '../../lib/dates';
  * column — and that note should be parsed in one testable place, not in
  * the browser.
  */
-export function NutritionTodaySection() {
+interface NutritionTodaySectionProps {
+  /** Report on a past day instead of today (ticket 104). The endpoint
+   * was already day-scoped (`/entries/nutrition?on=`), so this needed
+   * no server change at all. */
+  day?: string;
+}
+
+export function NutritionTodaySection({ day }: NutritionTodaySectionProps = {}) {
   const [open, setOpen] = useState(false);
-  const today = todayIso();
+  const today = day ?? todayIso();
   const { data } = useQuery({
     queryKey: ['widget', 'nutrition', today],
     queryFn: () => entriesApi.nutritionOn(today),

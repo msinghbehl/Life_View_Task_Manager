@@ -36,17 +36,33 @@ const GROUPS = [
   { key: 'month', label: 'This month' },
 ] as const;
 
-export function CommitmentsByPeriod() {
+interface CommitmentsByPeriodProps {
+  /** Report on a PAST day instead of today (ticket 104). Absent on
+   * `Today`, which LVTM-0020 fixes at `window=today` with no range
+   * control — the historical read lives on the review side.
+   *
+   * ⚠️ Passing this also puts the section in **read-mostly** mode: a
+   * past day's verdict is closed, so writing there is a Backfill or a
+   * Correction (LVTM-0025), not the same act as ticking today. The
+   * freeze control disappears entirely — it refuses past days anyway
+   * (ticket 84), and offering a button that always refuses is worse
+   * than offering none. */
+  asOf?: string;
+}
+
+export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
+  const day = asOf ?? todayIso();
+  const past = asOf !== undefined;
   const {
     data: gauges,
     isLoading: gaugesLoading,
     isError: gaugesError,
-  } = useRemainingGauge({ all_areas: true });
+  } = useRemainingGauge({ all_areas: true }, asOf);
   const {
     data: habits,
     isLoading: habitsLoading,
     isError: habitsError,
-  } = useStreakPanel({ all_areas: true }, 'habit', 'today');
+  } = useStreakPanel({ all_areas: true }, 'habit', 'today', asOf);
   // Tasks due today belong IN today, not in a separate section at the
   // bottom of the page. "What do I owe today" is one question.
   const { data: dueToday } = useFilteredList(
@@ -55,6 +71,7 @@ export function CommitmentsByPeriod() {
     // which is poor feedback and makes "1 of 5 done" impossible to show:
     // the finished ones are exactly what the counter needs to count.
     { status: 'all', window: 'today', sort: 'urgency' },
+    asOf,
   );
   const [logTarget, setLogTarget] = useState<{ id: number; name: string; unit: string } | null>(
     null,
@@ -239,7 +256,7 @@ export function CommitmentsByPeriod() {
                           period nothing is counting. */}
                       <HabitTick
                         habitId={h.entity_id}
-                        day={todayIso()}
+                        day={day}
                         done={doneToday}
                         name={h.name}
                         notDue={notDue || !!h.paused}
@@ -260,14 +277,16 @@ export function CommitmentsByPeriod() {
                       {/* ⚠️ Ticket 98. Sits beside the streak on
                           purpose: the freeze count is only honest where
                           it can be read against the number it protected. */}
+                      {!past && (
                       <FreezeButton
                         kind="habit"
                         entityId={h.entity_id}
-                        day={todayIso()}
+                        day={day}
                         name={h.name}
                         paused={!!h.paused}
                         frozenDays30d={h.frozen_days_30d}
                       />
+                      )}
                       <span className="row-age num">
                         {notDue
                           ? '—'
@@ -321,7 +340,7 @@ export function CommitmentsByPeriod() {
                     }
                     entries={
                       openEntries === g.allowance_id ? (
-                        <EntriesForAllowance allowanceId={g.allowance_id} day={todayIso()} />
+                        <EntriesForAllowance allowanceId={g.allowance_id} day={day} />
                       ) : null
                     }
                     name={g.name}
@@ -338,14 +357,16 @@ export function CommitmentsByPeriod() {
                       setLogTarget({ id: g.allowance_id, name: g.name, unit: g.unit })
                     }
                     freeze={
+                      past ? null : (
                       <FreezeButton
                         kind="allowance"
                         entityId={g.allowance_id}
-                        day={todayIso()}
+                        day={day}
                         name={g.name}
                         paused={!!g.paused}
                         frozenDays30d={g.frozen_days_30d}
                       />
+                      )
                     }
                   />
                 ))}

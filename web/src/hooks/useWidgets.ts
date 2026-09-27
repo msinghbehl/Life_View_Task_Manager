@@ -12,10 +12,13 @@ const scopeKey = (scope: ScopeParams) => [
   (scope.area_id ?? []).slice().sort(),
 ];
 
-export function useRemainingGauge(scope: ScopeParams) {
+/** ⚠️ `asOf` is part of the query key, not just the request. Leaving it
+ * out would let a historical read and the live page share one cache
+ * entry and silently show each other's numbers (ticket 73's shape). */
+export function useRemainingGauge(scope: ScopeParams, asOf?: string) {
   return useQuery({
-    queryKey: ['remaining-gauge', scopeKey(scope)],
-    queryFn: () => widgetApi.remainingGauge(scope),
+    queryKey: ['remaining-gauge', asOf ?? 'today', scopeKey(scope)],
+    queryFn: () => widgetApi.remainingGauge(scope, asOf),
   });
 }
 
@@ -23,17 +26,22 @@ export function useStreakPanel(
   scope: ScopeParams,
   entityKind: 'habit' | 'allowance',
   window: 'today' | '30d',
+  asOf?: string,
 ) {
   return useQuery({
-    queryKey: ['streak-panel', entityKind, window, scopeKey(scope)],
-    queryFn: () => widgetApi.streakPanel(scope, entityKind, window),
+    queryKey: ['streak-panel', entityKind, window, asOf ?? 'today', scopeKey(scope)],
+    queryFn: () => widgetApi.streakPanel(scope, entityKind, window, asOf),
   });
 }
 
-export function useFilteredList(scope: ScopeParams, opts: FilteredListOpts = {}) {
+export function useFilteredList(
+  scope: ScopeParams,
+  opts: FilteredListOpts = {},
+  asOf?: string,
+) {
   return useQuery({
-    queryKey: ['filtered-list', opts, scopeKey(scope)],
-    queryFn: () => widgetApi.filteredList(scope, opts),
+    queryKey: ['filtered-list', opts, asOf ?? 'today', scopeKey(scope)],
+    queryFn: () => widgetApi.filteredList(scope, opts, asOf),
   });
 }
 

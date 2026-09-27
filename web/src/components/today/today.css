@@ -99,3 +99,37 @@
 .inbox-row--clear {
   color: var(--good);
 }
+
+/* ── A past day (ticket 104) ────────────────────────────────────────
+   ⚠️ Quiet by design. A historical day is a REVIEW surface, so nothing
+   here competes with `Today`'s live signal -- no `--accent`, which
+   LVTM-0028 reserves for your own current activity. */
+.day-back {
+  font-size: 11px;
+  font-family: var(--font-num);
+  color: var(--ink3);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.day-back:hover,
+.day-back:focus-visible {
+  color: var(--ink);
+}
+
+/* ⚠️ Stated, not implied by greyed-out controls. "As it stands now"
+   versus "as it looked then" is exactly the thing a reader would
+   otherwise assume wrongly, and a fold can only ever answer the first. */
+.day-note {
+  margin: 0 0 var(--sec-gap);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink3);
+  border-left: 2px solid var(--rule);
+  padding-left: 10px;
+}
+
+.day-note strong {
+  color: var(--ink2);
+  font-weight: 600;
+}
