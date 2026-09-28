@@ -54,6 +54,7 @@ from core.periods import (
     weekday_period,
 )
 from core.versions import resolve_as_of
+from notifier_ops.reflection import evening_reflection
 from notifier_ops.messages import (
     LastCallPush,
     PushKind,
@@ -176,10 +177,22 @@ def _at_risk_candidates(conn: sqlite3.Connection, today: date) -> list[Candidate
 
 
 def build_last_call(conn: sqlite3.Connection, today: date) -> LastCallPush | None:
-    """`None` when nothing will close un-met tonight -- LVTM-0015: sent
-    only when something is genuinely at risk."""
+    """The evening close. Carries the day's reflection always, plus any
+    at-risk questions when there are some.
+
+    ⚠️ Ticket 105 / LVTM-0031. This used to return `None` unless
+    something was at risk, so the evening only ever arrived to tell you
+    what you were about to lose -- on the days you did everything, total
+    silence. Now the reflection is the reason it sends and the questions
+    ride it, which is the same three pushes doing their job rather than a
+    fourth (LVTM-0015).
+
+    ⚠️ On a day with nothing logged it still sends, pointing at the
+    window rather than the day. Going quiet would make silence carry
+    meaning again, which is the defect being fixed."""
     candidates = _at_risk_candidates(conn, today)[:MAX_QUESTIONS]
-    if not candidates:
+    reflection = evening_reflection(conn, today)
+    if not candidates and not reflection:
         return None
 
     question_bubbles = tuple(
@@ -191,7 +204,9 @@ def build_last_call(conn: sqlite3.Connection, today: date) -> LastCallPush | Non
     )
 
     clip = pick_and_record_clip(conn, "last_call", today)
-    trailer = clip.caption if clip is not None else ""
+    # ⚠️ The reflection leads the trailer and the clip follows it: the
+    # recognition is the message, the clip is decoration on it.
+    trailer = "\n".join([*reflection, *([clip.caption] if clip is not None else [])])
 
     return LastCallPush(
         kind=PushKind.LAST_CALL,

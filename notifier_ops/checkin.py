@@ -40,6 +40,7 @@ from notifier_ops.facts import (
     spent_shield_lines,
 )
 from notifier_ops.goal_candidates import overdue_goal_candidates, review_candidates
+from notifier_ops.reflection import morning_reflection
 from notifier_ops.messages import (
     CheckinPush,
     PushKind,
@@ -124,7 +125,16 @@ def build_checkin(conn: sqlite3.Connection, today: date) -> CheckinPush | None:
     if day_ahead is not None:
         fact_lines.append(day_ahead)
 
-    if not chosen and not fact_lines:
+    # ⚠️ Ticket 105 / LVTM-0031. This used to `return None` whenever
+    # nothing was wrong, which meant SILENCE MEANT YOU DID WELL and a
+    # message meant you had problems -- the system only ever spoke to you
+    # about failure, and trained that association every morning.
+    #
+    # LVTM-0031 amends LVTM-0015's content test: a generic quote still
+    # cannot justify a push, but a true, specific, computed fact about
+    # your own effort can. The push count stays at three.
+    reflection = morning_reflection(conn, today)
+    if not chosen and not fact_lines and not reflection:
         return None
 
     if today.day == 1:
@@ -133,7 +143,12 @@ def build_checkin(conn: sqlite3.Connection, today: date) -> CheckinPush | None:
     else:
         trailer_extra = pick_and_record_quote(conn, "checkin", today)
 
-    trailer_parts = [*fact_lines]
+    # ⚠️ The reflection leads, ABOVE the facts. A bubble that praised
+    # after listing what went wrong would read as consolation; the order
+    # is what makes it recognition instead. The questions stay in their
+    # own bubbles below either way (LVTM-0020), so this one carries no
+    # failure at all.
+    trailer_parts = [*reflection, *fact_lines]
     if more_count > 0:
         trailer_parts.append(f"+{more_count} more -> /inbox")
     if trailer_extra:

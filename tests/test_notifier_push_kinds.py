@@ -73,8 +73,16 @@ class TestFactsNeverPush:
         # repair/prevent/exit question, and Last Call only fires on
         # something genuinely at risk.
         log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 1), source=Source.SCRIPT)
-        assert build_last_call(conn, date(2026, 8, 1)) is None
-        assert build_checkin(conn, date(2026, 8, 1)) is None
+        # ⚠️ Ticket 105 / LVTM-0031 makes both pushes send daily, so
+        # `is None` no longer states the rule this class exists to
+        # protect. The rule itself is UNCHANGED and is asserted directly:
+        # a fact never becomes a QUESTION. The level-up rides a line, as
+        # LVTM-0015 always allowed ("facts go to a Check-in line"), and
+        # manufactures nothing to answer.
+        last_call = build_last_call(conn, date(2026, 8, 1))
+        checkin = build_checkin(conn, date(2026, 8, 1))
+        assert last_call is not None and last_call.question_bubbles == ()
+        assert checkin is not None and checkin.question_bubbles == ()
 
     def test_a_breach_produces_no_push(self, conn: sqlite3.Connection):
         area_id = conn.execute("SELECT id FROM area WHERE label = 'Financial'").fetchone()["id"]

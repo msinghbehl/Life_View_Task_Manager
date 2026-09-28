@@ -24,10 +24,22 @@ def _daily_habit(conn: sqlite3.Connection, name: str, start: date) -> int:
 
 
 class TestEmptiness:
-    def test_nothing_at_risk_produces_no_last_call(self, conn: sqlite3.Connection):
+    def test_nothing_at_risk_produces_no_QUESTIONS(self, conn: sqlite3.Connection):
+        """⚠️ Changed by ticket 105 / LVTM-0031, deliberately. This used
+        to assert `is None` — Last Call stayed silent on the days you did
+        everything, so the evening only ever arrived to tell you what you
+        were about to lose.
+
+        The half of the rule that still holds is asserted instead: a day
+        with nothing at risk produces no QUESTIONS. The push now carries
+        the day's reflection, and the questions ride it when there are
+        any."""
         habit_id = _daily_habit(conn, "Gym", date(2026, 8, 1))
         log_completion(conn, habit_id, date(2026, 8, 1), date(2026, 8, 1), source=Source.SCRIPT)
-        assert build_last_call(conn, date(2026, 8, 1)) is None
+        push = build_last_call(conn, date(2026, 8, 1))
+        assert push is not None
+        assert push.question_bubbles == ()
+        assert "showed up" in push.trailer_bubble
 
     def test_a_not_yet_logged_scheduled_habit_is_at_risk(self, conn: sqlite3.Connection):
         _daily_habit(conn, "Gym", date(2026, 8, 1))
