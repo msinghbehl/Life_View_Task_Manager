@@ -25,6 +25,7 @@ from core.effort import (
     throughput_change,
 )
 from core.habit_log import ScheduleKind, log_completion
+from core.motivation import add_quote
 from core.habits import create_habit
 from core.sources import Source
 from notifier_ops.checkin import build_checkin
@@ -72,11 +73,31 @@ class TestAGoodDayNoLongerGetsSilence:
     def test_the_quote_arrives_on_a_perfect_day(self, conn):
         """⚠️ The quote was always there — 81 of them, already rotating.
         It was gated behind having problems, so a perfect morning got
-        none."""
+        none.
+
+        ⚠️ An earlier version of this test asserted only that the trailer
+        had MORE lines than the reflection, and passed for entirely the
+        wrong reason: the extra line was `best_ever_line`, not a quote at
+        all, and the library in this fixture was empty. Ticket 106 found
+        it by removing the derived line and watching a "quote" test fail
+        with no quote involved. Assert the quote's own text."""
+        add_quote(conn, "Suffer now and live the rest of your life as a champion.")
         h = _daily(conn, "Gym")
         _run(conn, h, [START + timedelta(days=i) for i in range(27)])
         trailer = build_checkin(conn, TODAY).trailer_bubble
-        assert len(trailer.splitlines()) > len(morning_reflection(conn, TODAY))
+        assert "live the rest of your life as a champion" in trailer
+
+    def test_a_personal_best_no_longer_costs_the_quote_its_slot(self, conn):
+        """⚠️ The reported bug. `pick_and_record_quote` returned
+        `best_ever_line` first (07 D4), which on a long streak wins every
+        single day — so the quote was structurally unreachable for
+        exactly the person most likely to have earned one."""
+        add_quote(conn, "There are no limits, only plateaus.")
+        h = _daily(conn, "Gym")
+        _run(conn, h, [START + timedelta(days=i) for i in range(27)])
+        trailer = build_checkin(conn, TODAY).trailer_bubble
+        assert "only plateaus" in trailer
+        assert "best ever" not in trailer, "the reflection already says this, once"
 
     def test_day_one_of_an_empty_database_says_nothing(self, conn):
         """No history is not a reason to congratulate you for existing."""

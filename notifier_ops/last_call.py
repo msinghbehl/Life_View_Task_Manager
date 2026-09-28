@@ -203,7 +203,10 @@ def build_last_call(conn: sqlite3.Connection, today: date) -> LastCallPush | Non
         for c in candidates
     )
 
-    clip = pick_and_record_clip(conn, "last_call", today)
+    # ⚠️ See `checkin`'s twin (ticket 106): the evening reflection now
+    # carries the derived history, so preferring it here silenced the
+    # clip every night a personal best was live.
+    clip = pick_and_record_clip(conn, "last_call", today, prefer_derived=False)
     # ⚠️ The reflection leads the trailer and the clip follows it: the
     # recognition is the message, the clip is decoration on it.
     trailer = "\n".join([*reflection, *([clip.caption] if clip is not None else [])])

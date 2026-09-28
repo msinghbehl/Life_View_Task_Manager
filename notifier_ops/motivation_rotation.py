@@ -49,12 +49,27 @@ def _pick_live(conn: sqlite3.Connection, kind: str) -> sqlite3.Row | None:
     return rows[0]
 
 
-def pick_and_record_quote(conn: sqlite3.Connection, slot: str, today: date) -> str | None:
+def pick_and_record_quote(
+    conn: sqlite3.Connection, slot: str, today: date, *, prefer_derived: bool = True
+) -> str | None:
     """The Check-in's own trailer line -- derived history first
     (07 D4's "not a library at all"), then a rotated quote. `None` only
     when the library is entirely empty and nothing is derivable, which
-    07 D5 accepts ("if the generation call fails, no line appears")."""
-    derived = best_ever_line(conn, today)
+    07 D5 accepts ("if the generation call fails, no line appears").
+
+    ⚠️ `prefer_derived=False` skips the derived line and goes straight to
+    a quote (ticket 106). 07 D4's rule was written when the trailer was
+    the ONLY place derived history could appear; ticket 105's reflection
+    now carries it, in more detail and higher up the same bubble. Left
+    as it was, `best_ever_line` won on every day with a live personal
+    best -- which for a user on a long streak is nearly every day -- so
+    the quote was structurally unreachable AND the bubble said "your
+    biggest day yet" and "your best ever" in consecutive lines.
+
+    The default stays `True` so the function's documented behaviour is
+    unchanged for any caller that still wants it.
+    """
+    derived = best_ever_line(conn, today) if prefer_derived else None
     if derived is not None:
         return derived
 
@@ -65,11 +80,17 @@ def pick_and_record_quote(conn: sqlite3.Connection, slot: str, today: date) -> s
     return f"\U0001f4ac {row['body']}"
 
 
-def pick_and_record_clip(conn: sqlite3.Connection, slot: str, today: date) -> ClipPick | None:
+def pick_and_record_clip(
+    conn: sqlite3.Connection, slot: str, today: date, *, prefer_derived: bool = True
+) -> ClipPick | None:
     """The Last Call's own trailer clip -- same derived-history-first
     rule, rendered as a caption-only `ClipPick` (no `file_id`) when a
-    derived line wins, since it is text, not media."""
-    derived = best_ever_line(conn, today)
+    derived line wins, since it is text, not media.
+
+    ⚠️ `prefer_derived=False` for the same reason as the quote above: on
+    a long streak the derived line won every evening, so the clip -- the
+    actual motivational media -- never played."""
+    derived = best_ever_line(conn, today) if prefer_derived else None
     if derived is not None:
         return ClipPick(caption=derived, file_id=None, clip_type=None)
 

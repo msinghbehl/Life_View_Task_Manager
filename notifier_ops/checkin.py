@@ -139,9 +139,19 @@ def build_checkin(conn: sqlite3.Connection, today: date) -> CheckinPush | None:
 
     if today.day == 1:
         note = latest_coaching_note_for(conn, _previous_month_key(today))
-        trailer_extra = note["body"] if note is not None else pick_and_record_quote(conn, "checkin", today)
+        trailer_extra = (
+            note["body"]
+            if note is not None
+            else pick_and_record_quote(conn, "checkin", today, prefer_derived=False)
+        )
     else:
-        trailer_extra = pick_and_record_quote(conn, "checkin", today)
+        # ⚠️ `prefer_derived=False` (ticket 106). The reflection above
+        # already carries derived history -- personal best, consistency,
+        # throughput -- so letting `best_ever_line` win here made the
+        # bubble claim a personal best twice and cost the quote its slot
+        # entirely. 07 D4 preferred derived history because the trailer
+        # was the only place it could appear; that stopped being true.
+        trailer_extra = pick_and_record_quote(conn, "checkin", today, prefer_derived=False)
 
     # ⚠️ The reflection leads, ABOVE the facts. A bubble that praised
     # after listing what went wrong would read as consolation; the order
