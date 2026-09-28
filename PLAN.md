@@ -1,53 +1,95 @@
 # PLAN
 
-## ⏩ RESUME HERE (2026-09-19)
+## ⏩ RESUME HERE (2026-09-27)
 
 **If you are a new session picking this up, read this section first and
 nothing else until you have.**
 
 ### What is happening
 
-**Nothing is in flight.** `updates/in-progress/` is empty and the tree is
-clean. The app is running and being dogfooded daily; work now arrives as
-tickets from real use rather than from a simulation batch.
+**Nothing is in flight.** `updates/in-progress/` is empty. Most recently
+shipped: **106 — the quote never got its slot** (`479a875`), on branch
+`food-allowances-and-freeze`.
 
-Most recently shipped: **58 — every event row records which surface wrote
-it** (`8417033`). Migration `0023` put a nullable, CHECK-constrained
-`source` column on `habit_completion`, `entry`, `goal_reading`, `item` and
-`day_freeze`; the five `core` writers take it as a keyword-only argument
-with no default, so a new call site raises `TypeError` rather than quietly
-writing `NULL`. Suite: **3150 passing**.
+**A large new feature was designed on 2026-09-27 and is queued but unstarted:
+the strength-training coach.** It arrived as the user's ask to bring backlog
+tickets [70](./updates/backlog/70-design-a-fitness-coach-over-food-weight-and-workouts.md)
+and [71](./updates/backlog/71-design-ingesting-a-workout-log-the-user-keeps-elsewhere.md)
+to life, was grilled through `/grill-with-docs`, and produced **four ADRs
+(LVTM-0032 … 0035) and seven tickets (107 … 113)**. 71 is resolved; 70 is
+partly resolved with its food/weight half still gated on data. **No code has
+been written.**
 
-⚠️ **That ticket's mutation testing is worth reading before writing any
-tripwire test.** The "nothing folds over `source`" test *passed against a
-real mutant* in its first draft — it compared a `Level` that was `0` on
-both sides (the Level is a stored high-water, LVTM-0027, so it does not
-re-derive and cannot catch a fold that starts reading a column) and a
-heatmap range that missed the week-closing day, and it missed two of the
-five tables outright. See `updates/shipped/58-event-rows-record-their-surface.md`.
+### The training feature, in one screen
+
+The whole design turns on four decisions. Read the ADRs before any of the
+tickets.
+
+| ADR | The decision, in one line |
+|---|---|
+| [LVTM-0032](./docs/adr/0032-a-session-freezes-the-next-card-in-the-rotation.md) | A Program is a **ring of Cards** advanced by finishing a Session, never by the date; a Session **freezes** its Card's prescription, so **no version side-table is needed anywhere** |
+| [LVTM-0033](./docs/adr/0033-progression-is-a-fold-not-a-coach.md) | **Every number you lift under is a fold**, not an LLM output. `coaching_note`'s stored-artifact exemption is for prose *because prose cannot be re-derived* — a weight can |
+| [LVTM-0034](./docs/adr/0034-session-completeness-re-prices-the-habits-unit.md) | Session completeness **re-prices the Gym Habit's unit** (LVTM-0030's pattern), minting no new XP, so a bigger self-written card can never pay more |
+| [LVTM-0035](./docs/adr/0035-the-volume-band-audits-the-program-it-never-generates-it.md) | Weekly sets per muscle is a fold **shown against a band**; nothing selects exercises for you, and **per-muscle MEV tables were deliberately not invented** |
+
+### Build order, and it is not the ticket order
+
+```
+107  the workout log and the frozen Session   <-- START HERE, blocks everything
+ |
+ +-- 111  form, shown                (independent once 107 seeds the library)
+ +-- 112  the ramp-in and the first Program
+ |     |
+ +-----+-- 108  double progression, computed
+ |     |
+ +-----+-- 110  coverage, audited
+ |
+ +-- 109  a graded gym session       <-- the ONLY economy change; read 0034 + 0030 first
+       |
+       +-- 113  the block review     <-- GATED on data, do not start
+```
+
+⚠️ **109 depends on ticket 59's `Fraction` change.** `Completeness` is `12/18`,
+a `Fraction`, not a float. 59 is designed
+([LVTM-0030](./docs/adr/0030-consistency-re-prices-the-unit.md)) and
+agent-ready but **unshipped** — check its state before starting 109, and do not
+introduce a float into the economy to get around it.
+
+⚠️ **113 is gated and the gate is measured, not guessed.** As of 2026-09-27 the
+live DB holds **16 weight readings over 17 days** against 70's gate of ≥ 21 over
+≥ 28 days, and **zero** Sessions. Its refusal must name which series is short.
+
+⚠️ **107 overturns 71's "an imported workout earns nothing."** That was right
+for a spreadsheet row typed after the fact and wrong for a prescription written
+in advance and graded against. The reasoning is in LVTM-0034; do not re-litigate
+it from 71's prose, which is superseded.
 
 ### The backlog, right now
 
-Eight tickets, and **one of them is now queued work**: **59 was designed
-on 2026-09-19** in a grilling session and is agent-ready — see
-[LVTM-0030](./docs/adr/0030-consistency-re-prices-the-unit.md) and the
-ticket's own Implementation/Tests sections. The other seven are specs
-awaiting a decision, gated on data, or observe-only. See "Next" below for
-the table and the gates. There is no active loop; the next thing to build
-is whatever the user picks.
+Fourteen tickets. **Seven are the new training feature (107–113)**, five of
+which are ready-for-agent. **59 is still queued work** — designed 2026-09-19,
+agent-ready, and now a dependency of 109. The rest are specs awaiting a
+decision, gated on data, or observe-only.
 
-⚠️ **59 changes `PricedEvent.xp` from `int` to `Fraction`**, which touches
-every economy fold. It is mechanical but wide — not a first ticket to hand
-to a small model without the ADR in context.
+⚠️ **59 changes `PricedEvent.xp` from `int` to `Fraction`**, which touches every
+economy fold. It is mechanical but wide — not a first ticket to hand to a small
+model without the ADR in context. Doing it **before** 109 is the cheap order.
 
-⚠️ **94 is the other half of 58** and is deliberately *not* agent-ready:
-the verbatim-capture log has four unresolved design questions (the
-one-message-to-many-rows link shape, the fact that typed text never
-reaches the write layer while voice transcripts already do, whether
-non-bot surfaces belong in the table at all, and retention). Since 58
-shipped, a `capture_id` FK would be a **second** `ALTER` pass over the
-same five tables — a cost, not a blocker, but the reason to settle the
-design before writing any of it.
+⚠️ **94 is the other half of 58** and is deliberately *not* agent-ready: the
+verbatim-capture log has four unresolved design questions. Since 58 shipped, a
+`capture_id` FK would be a **second** `ALTER` pass over the same five tables — a
+cost, not a blocker.
+
+### Previously here (2026-09-19)
+
+⚠️ **Ticket 58's mutation testing is worth reading before writing any tripwire
+test.** The "nothing folds over `source`" test *passed against a real mutant* in
+its first draft — it compared a `Level` that was `0` on both sides (the Level is
+a stored high-water, LVTM-0027, so it does not re-derive and cannot catch a fold
+that starts reading a column) and a heatmap range that missed the week-closing
+day, and it missed two of the five tables outright. See
+`updates/shipped/58-event-rows-record-their-surface.md`. **Tickets 107 and 109
+both carry a test of exactly that shape** — read 58 first.
 
 ### Historical: the 35–44 backlog loop (2026-09-06)
 
@@ -312,24 +354,41 @@ small, scoped follow-up.
 
 ### Documented-only, awaiting a decision (do not implement unprompted)
 
-Seven of the eight tickets in `updates/backlog/` are **specs, not queued
+Six of the fourteen tickets in `updates/backlog/` are **specs, not queued
 work** — each was raised by the user with an explicit "document it, don't
-build it", or is gated on data that does not exist yet. **59 is no longer
-one of them.**
+build it", or is gated on data that does not exist yet. **59 is no longer one
+of them, and neither are 107–112**, all designed 2026-09-27 and ready to
+build.
 
 | # | Ticket | Gate |
 |---|---|---|
 | 46 | the same phrase classifies two ways | observe-only |
 | 59 | sustained consistency earns no more than day one | ✅ **decided 2026-09-19 — [LVTM-0030](./docs/adr/0030-consistency-re-prices-the-unit.md), ready to build** |
 | 69 | a daily calorie buffer for what never gets logged | user wants it **week of 2026-09-20** |
-| 70 | a fitness coach over food, weight and workouts | **data**, not date — see below |
-| 71 | ingesting a workout log kept elsewhere | a few weeks out; feeds 70 |
+| 70 | a fitness coach over food, weight and workouts | ⚠️ **partly resolved 2026-09-27** — workout half carved into 113; food/weight half still **data**-gated, see below |
+| 71 | ingesting a workout log kept elsewhere | ✅ **resolved 2026-09-27 — superseded by 107**; its premise inverted and its XP constraint was overturned |
 | 74 | the classifier cannot see your open Tasks | needs a decision |
 | 84 | freezing a day that has already closed | needs a decision; LVTM-0025 bears on it |
 | 94 | a verbatim capture log | four open design questions (D1–D4) |
+| **107** | **the workout log and the frozen Session** | ✅ **ready — build first, blocks 108–113** |
+| **108** | **double progression, computed** | ✅ ready — needs 107 |
+| **109** | **a graded gym session** | ✅ ready — needs 107, and ⚠️ **ticket 59's `Fraction`** |
+| **110** | **coverage, audited** | ✅ ready — needs 107 |
+| **111** | **form, shown** | ✅ ready — needs 107 |
+| **112** | **the ramp-in and the first Program** | ✅ ready — needs 107 |
+| 113 | the block review (the LLM coach) | **data** — 16 of 21 weigh-ins, 0 of 8 Sessions |
 
-⚠️ **69 is due this week** (the user asked for it the week of
-2026-09-20) and is the only date-gated item on the list.
+⚠️ **69 is overdue** (the user asked for it the week of 2026-09-20) and is the
+only date-gated item on the list.
+
+⚠️ **69 and 113 settle each other, and 113 must not ship first.** Logged
+calories are systematically *under* actual intake, so a coach reasoning "you ate
+1900 and did not lose weight, therefore maintenance is low" recommends cutting
+food that is already under-eaten — harmful advice from good data, for a
+structural reason. Either 69 lands first or 113's prompt must state that the
+figure is a lower bound. Inverting it is the interesting version: **the gap
+between the weight trend and logged intake estimates the buffer**, so the two
+tickets can settle each other rather than both guessing 150.
 
 ✅ **58 shipped 2026-09-19** and is no longer on this table. It was
 originally filed bundled with 94; triage split them because one was a

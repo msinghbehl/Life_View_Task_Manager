@@ -356,6 +356,75 @@ while the breach itself is binary for streak purposes: $1 over and $100
 over both break it.
 _Avoid_: violation, overage, fail (as the event name)
 
+### Training
+
+**Exercise**:
+Reference data naming one movement — its primary and secondary muscles, its
+equipment class, its cues and its demo images. Consulted when a Card slot is
+filled and when form is shown, never dereferenced by a fold. Seeded from
+`free-exercise-db` (public domain, 876 rows) by a deterministic script, exactly
+as `food` is.
+_Avoid_: movement, lift, workout (for a single exercise)
+
+**Program**:
+The whole of what you are currently training — a ring of **Cards**, plus the
+band each muscle group is being held to. Freely mutable, because nothing
+historical reads it (LVTM-0032).
+_Avoid_: plan, routine, split, mesocycle
+
+**Card**:
+One workout's worth of **Slots** — "Full Body A". A position in the Program's
+ring, *not* a weekday: the next Card is decided by how many Sessions you have
+finished, never by the date.
+_Avoid_: day, workout day, template day
+
+**Slot**:
+One line on a Card: an Exercise, a target set count, a rep range and a load.
+The unit the progression fold rewrites.
+_Avoid_: exercise entry, row
+
+**Session**:
+One visit to the gym, holding its own frozen copy of a Card's prescription and
+the **Sets** you actually logged against it. The frozen copy is what makes a
+Session historical rather than a view onto a template.
+_Avoid_: workout, training day (as the stored thing)
+
+**Set**:
+One logged effort: reps at a load, against a Slot of an open Session. Load is a
+scaled integer under LVTM-0007 — 22.5 lb is `225`.
+_Avoid_: rep, lift, attempt
+
+**RIR**:
+Reps in Reserve — how many more you could have done, recorded once per Exercise
+on its last set, as `0` / `1-2` / `3+`. The term the progression fold reads to
+size a jump.
+_Avoid_: RPE, effort, intensity
+
+**Completeness**:
+Logged Sets ÷ prescribed Sets for a Session, capped at 1. Not a stored number
+and not a score — a **multiplier on the Gym Habit's price** (LVTM-0034). It is
+`1` wherever there is no prescription and `0` for a gym day whose Session was
+never opened.
+_Avoid_: session score, adherence, compliance
+
+**Coverage**:
+Weekly Sets per muscle group, folded from the Set log, shown against that
+muscle's **band**. Secondary muscles count 0.5 by declaration, never by
+measurement. It audits your Program; it never writes one (LVTM-0035).
+_Avoid_: balance score, volume score
+
+**Block**:
+The stretch of training between two coach reviews — conventionally 4–6 weeks,
+ended deliberately rather than on a timer. The only cadence at which an LLM is
+allowed to touch the Program.
+_Avoid_: mesocycle, cycle, phase, period (period means something else here)
+
+**Stall**:
+A Slot whose load has been held twice with no progress. Reported, and a deload
+candidate once more than one Slot is stalled at once. Costs no XP — structure
+punishes, the economy rewards (LVTM-0014).
+_Avoid_: plateau, failure, regression
+
 ### Cross-cutting
 
 **Area**:
@@ -1119,3 +1188,25 @@ means *absent from the fold*, which never needs resetting.
   **Correction** (**LVTM-0025**), two named acts with opposite effects on
   **Best**, kept visibly separate in the UI and never inferred from the size
   of the change.
+
+- **"Workout"** was used for both the thing you intend to do and the thing you
+  did — resolved as two entities: a **Card** is the plan and lives on the
+  Program; a **Session** is the record and holds its own frozen copy of that
+  plan. The load-bearing consequence is that editing a Card cannot change a
+  Session, which is what lets the Program stay mutable with no version table.
+- **"The bot builds the next version of the exercise"** — resolved: it does
+  not. The **progression fold** builds every number, in Python, from the Set
+  log; the LLM writes prose and proposes a whole-block Program diff at a Block
+  boundary. `coaching_note`'s stored-artifact exemption covers prose because
+  prose cannot be re-derived, and a weight can
+  ([LVTM-0033](./docs/adr/0033-progression-is-a-fold-not-a-coach.md)).
+- **"Proper attention to all body parts"** was reached for as a *frequency*
+  question — resolved as **Coverage**: weekly Sets per muscle group against a
+  band. Volume-equated trials find no independent frequency effect, so "did I
+  hit chest twice this week" is a question this system deliberately cannot
+  answer and loses nothing by not asking.
+- **"Assessment"** was proposed as a step between the ramp-in and the first
+  real Program — resolved as **nothing to build**. A working weight is found by
+  picking a load you finish at RIR 2–3, so two weeks of load-finding *is* the
+  baseline, arriving as a by-product of the Set log. A separate testing session
+  would add risk and reveal nothing the log did not already hold.

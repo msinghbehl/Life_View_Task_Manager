@@ -1,6 +1,24 @@
 # 70 — Design: a fitness coach over food, weight and workouts
 
-Status: needs-decision — **documented only, deliberately not implemented**
+Status: **PARTLY RESOLVED 2026-09-27**. The workout half is designed and
+carved out into [113 — The block review](./113-the-block-review.md); the
+food/weight half stays here, still gated on data.
+
+> Answers from the 2026-09-27 grilling: **cadence** at a Block boundary, not a
+> fixed interval (113); **advice or observation** observation, with the one
+> number the user acts on coming from a fold rather than the model
+> ([LVTM-0033](../../docs/adr/0033-progression-is-a-fold-not-a-coach.md));
+> **may it propose writes** yes, as a whole-Program diff behind a ✅ gate in a
+> form, never a chat turn; **where the archive lives** `Growth`'s coaching
+> archive, so prose does not split across two surfaces.
+>
+> ⚠️ **The gate is still unmet, and the ticket's own numbers now have a
+> measurement.** As of 2026-09-27 the live database holds **16 weight readings
+> over 17 days** (2026-09-11 → 2026-09-27) against a gate of ≥ 21 over ≥ 28
+> days. 113 adds a third series with its own threshold — ≥ 8 finished Sessions
+> across ≥ 3 weeks — and requires the refusal to name which series is short.
+
+Original status: needs-decision — documented only, deliberately not implemented
 Raised by: the user, 2026-09-12
 Wanted from: **~one month out**, once there is data (user's own estimate)
 

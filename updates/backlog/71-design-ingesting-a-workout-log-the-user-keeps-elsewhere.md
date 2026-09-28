@@ -1,6 +1,27 @@
 # 71 — Design: ingesting a workout log the user keeps elsewhere
 
-Status: needs-decision — **documented only, deliberately not implemented**
+Status: **RESOLVED 2026-09-27** — superseded by
+[107](./107-the-workout-log-and-the-frozen-session.md), which is ready-for-agent.
+
+> ⚠️ **The premise inverted.** This ticket assumed a spreadsheet the user keeps
+> elsewhere, ingested by a script. In the 2026-09-27 grilling the user asked for
+> the opposite: **the app prescribes and the user logs in place**, editing the
+> prescription down to what they actually managed. The CSV import survives only
+> as an optional backfill path.
+>
+> ⚠️ **Its load-bearing constraint was overturned, deliberately.** *"An imported
+> workout earns nothing"* is correct for a row typed after the fact and wrong for
+> a prescription written in advance and graded against — see
+> [LVTM-0034](../../docs/adr/0034-session-completeness-re-prices-the-habits-unit.md),
+> which re-prices the Gym Habit's unit by completeness rather than minting new XP.
+>
+> Its five open questions all answered: **schema** one-row-per-set (107);
+> **agent?** no, deterministic import and a deterministic progression fold
+> ([LVTM-0033](../../docs/adr/0033-progression-is-a-fold-not-a-coach.md));
+> **idempotency** natural key on the dataset slug; **exercise names** a reference
+> table seeded from `free-exercise-db`; **CSV or xlsx** moot — logging is in-app.
+
+Original status: needs-decision — documented only, deliberately not implemented
 Raised by: the user, 2026-09-12
 Wanted from: **a few weeks out**, feeding
 [70](./70-design-a-fitness-coach-over-food-weight-and-workouts.md)

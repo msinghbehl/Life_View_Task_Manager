@@ -4,6 +4,16 @@
 clear — no open tickets, nothing left in "Not yet specified." The spec
 below is build-ready; `PLAN.md` is the next artifact, not another ticket.
 
+⚠️ **This map covers v1 and is closed. Work designed after it is not here.**
+The largest such body of work is the **strength-training coach**, designed
+2026-09-27 from backlog tickets 70 and 71 — four ADRs
+([LVTM-0032](../docs/adr/0032-a-session-freezes-the-next-card-in-the-rotation.md)
+… [LVTM-0035](../docs/adr/0035-the-volume-band-audits-the-program-it-never-generates-it.md))
+and seven tickets (107–113), none of them built yet. It introduces one genuinely
+new kind of entity — a **Session** holding a frozen prescription — and the only
+economy change since the v1 spec closed. **Read `PLAN.md`'s "RESUME HERE" for
+it, not this map.**
+
 ## Destination
 
 A complete, build-ready spec for Life View Task Manager v1 — covering the
