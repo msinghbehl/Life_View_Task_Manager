@@ -56,13 +56,13 @@ under-eaten. 69 lands first or 113's prompt is wrong.
 
 ## Progress
 
-Last good count: **3351** · Last good commit: `e682ff1` · live `schema_version` **29**
+Last good count: **3476** · Last good commit: `70ba3a3` · live `schema_version` **31**
 
 | # | Ticket | State | Tests | Commit |
 |---|---|---|---|---|
 | 107a | exercise library | ✅ **shipped** | 3351 | `e682ff1` |
-| 107b | Program/Card/Slot + Session/Set + the ring | ⏳ fix pass (validator: PASS WITH FINDINGS, 11 surviving mutants) | 3428 | — |
-| 107c | API routes | ⬜ queued | — | — |
+| 107b | Program/Card/Slot + Session/Set + the ring | ✅ **shipped** | 3476 | `70ba3a3` |
+| 107c | API routes | ⏳ **in progress** (worker) | — | — |
 | 107d | `/train` web grid | ⬜ queued | — | — |
 | 111 | form, shown | ⬜ queued | — | — |
 | 112 | ramp-in + first Program | ⬜ queued | — | — |
@@ -174,3 +174,19 @@ _(appended per phase — read the row's note before resuming it)_
 ⚠️ **`0031` is required before ticket 109 can start.** If this loop is
 interrupted between 107b and 109, that dependency is the one thing a fresh
 session must not lose.
+
+- **2026-09-29, 107b SHIPPED** (`70ba3a3`). Suite **3476**. All 14 findings
+  closed, every new test proven to bite. ⚠️ While verifying the H3 fix the
+  orchestrator found a **further** bug the validator had not: establishment
+  dated `program_active_version` with SQL `strftime('now')`, which is **UTC**
+  while every boundary here is Pacific — so a Program created after 17:00
+  local established on *tomorrow* and `resolve_active_as_of(its own creation
+  date)` raised. Fixed by injecting `today` (61 call sites), with a regression
+  test anchored years in the past so it fails at any hour rather than only
+  during the 7 hours the zones disagree.
+- ⚠️ **Filed [114](../backlog/114-bug-a-task-completed-after-5pm-is-dated-tomorrow.md)**
+  — the same UTC bug exists in **shipped** code at `core/items.py:319`, dating
+  Task completions. Habits/Entries/Readings are safe (they take an injected
+  `date`). NOT fixed here: it is outside ticket 107, and a fix moves history,
+  so it needs its blast radius established first. This is a real live-data
+  defect, not a theoretical one.
