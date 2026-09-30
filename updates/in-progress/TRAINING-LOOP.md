@@ -56,14 +56,14 @@ under-eaten. 69 lands first or 113's prompt is wrong.
 
 ## Progress
 
-Last good count: **3476** · Last good commit: `70ba3a3` · live `schema_version` **31**
+Last good count: **3570** · Last good commit: `0d7dc1b` · live `schema_version` **31**
 
 | # | Ticket | State | Tests | Commit |
 |---|---|---|---|---|
 | 107a | exercise library | ✅ **shipped** | 3351 | `e682ff1` |
 | 107b | Program/Card/Slot + Session/Set + the ring | ✅ **shipped** | 3476 | `70ba3a3` |
-| 107c | API routes | ⏳ **PARTIAL — worker killed by a rate limit** | 3479/7 fail | — |
-| 107d | `/train` web grid | ⬜ queued | — | — |
+| 107c | API routes | ✅ **shipped** | 3570 | `0d7dc1b` |
+| 107d | `/train` web grid | ⏳ **in progress** (worker) | — | — |
 | 111 | form, shown | ⬜ queued | — | — |
 | 112 | ramp-in + first Program | ⬜ queued | — | — |
 | 108 | double progression, computed | ⬜ queued | — | — |
@@ -231,3 +231,22 @@ filtering/detail tests, and let **at most one** test assert against the real
 vendored 584-row file (importing 584 rows per test is needless cost).
 
 Still entirely missing: tests for programs, slots and sessions.
+
+- **2026-09-30, 107c SHIPPED** (`0d7dc1b`). Suite **3570**. 24 routes; no
+  migration, no new rule. Recovered cleanly from the rate-limit interruption:
+  the 7 red tests were one setup mistake (asserting `total == 584` against the
+  empty `conn` fixture), and the routes held up under every mutation.
+  - Two mutations reproduced known bug classes live and are worth keeping in
+    mind for 107d: removing `extra="forbid"` and PATCHing a foreign field
+    **mixed with a legal one** returned `200 {"ok": true}` while silently
+    dropping the foreign field and writing the legal one (ticket 32 verbatim);
+    and an `int(...)` cast in a create route laundered `22.5` into `22` and
+    `True` into `1`.
+  - ⚠️ **A real bug was found in 107b's own core code**:
+    `core.session_log.set_rir` guarded with a bare `rir not in (0, 1, 3)`, and
+    since `True == 1` in Python a JSON `true` **passed** and stored as `1`.
+    Ticket 108 sizes a load jump off RIR, so that would have put real weight
+    on the bar for a reason nobody reported. Fixed, with the mutation proven.
+    **Lesson for every remaining phase: a membership test is not a type
+    guard.** `reps`/`load`/`position` all had the `isinstance(x, bool)` clause;
+    one field had been missed.
