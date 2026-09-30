@@ -56,12 +56,12 @@ under-eaten. 69 lands first or 113's prompt is wrong.
 
 ## Progress
 
-Last good count: **3308** · Last good commit: `698e4dc`
+Last good count: **3351** · Last good commit: `e682ff1` · live `schema_version` **29**
 
 | # | Ticket | State | Tests | Commit |
 |---|---|---|---|---|
-| 107a | exercise library | ⏳ fix pass (validator: PASS WITH FINDINGS) | 3330 | — |
-| 107b | Program/Card/Slot + Session/Set + the ring | ⬜ queued | — | — |
+| 107a | exercise library | ✅ **shipped** | 3351 | `e682ff1` |
+| 107b | Program/Card/Slot + Session/Set + the ring | ⏳ fix pass (validator: PASS WITH FINDINGS, 11 surviving mutants) | 3428 | — |
 | 107c | API routes | ⬜ queued | — | — |
 | 107d | `/train` web grid | ⬜ queued | — | — |
 | 111 | form, shown | ⬜ queued | — | — |
@@ -121,9 +121,56 @@ _(appended per phase — read the row's note before resuming it)_
   muscle as both primary AND secondary, which would inflate ticket 110's
   coverage numerator to 1.5 sets per logged set). Orchestrator verified H1, H2
   and M-f independently. Fix pass dispatched.
+- **2026-09-29, 107a SHIPPED** (`e682ff1`). Suite **3351** (+43 from baseline).
+  Fix pass closed all 13 findings; every new test proven to bite by its own
+  mutation. Orchestrator independently re-verified: 584 added / 292 skipped,
+  **1488** `exercise_muscle` rows (= 1491 − 3, the dual-role dedup), all three
+  dual-role muscles stored `primary` only, re-import a true no-op with
+  `sqlite_sequence` unmoved. **Live DB seeded**: 584 exercises, 1488 links.
+  ⚠️ `0029` also auto-applied to the live DB before review (04:15Z) — the
+  hazard above fired a second time in one session. Live schema matches `0029`
+  exactly (`ix_exercise_slug` gone, `ux_exercise_muscle_one_role` present).
 - **Orchestrator decisions on 107a's open calls:** `0028` is frozen (see the
   hazard above) so all schema fixes go in `0029_training_exercise_fixes.sql`,
   which drops the dead `ix_exercise_slug` and adds
   `UNIQUE (exercise_id, muscle)` on `exercise_muscle` so M-f becomes
   structurally impossible rather than merely fixed. On a dual-role muscle,
   **primary wins.**
+
+- **2026-09-29, 107b** — worker implemented; suite **3428** (+77). `0030` applied
+  cleanly and the live `sqlite_master` matches the file with **zero drift**.
+  Opus validator ran **48 mutations** and found **11 genuine survivors** beyond
+  the two the worker reported. Three HIGH, all reproduced by the orchestrator:
+  - **H1** `set_no` duplicates after voiding a middle set — live set_nos come out
+    `[1, 3, 3]`. ⚠️ **The correct fix survives the whole suite**, so the tests
+    cannot tell the bug from the fix; that is the real defect. Fixed with
+    `COALESCE(MAX(set_no),0)+1` over all rows + `UNIQUE(prescribed_set_id,
+    set_no)` in `0031`.
+  - **H2** `source` was never asserted — hardcoding it to `'bot'` in **both**
+    event writers left all 3428 tests green. The tests checked the *signature*
+    and never the *wiring*, which is the CLAUDE.md trap verbatim.
+  - **H3** `program.active` is a latent history-rewriter. The migration reasoned
+    "no fold reads it"; **ticket 109's own formula reads it** (`= 0  Session
+    never opened, Program active`). Setting `active=False` in April would
+    retroactively flip every un-Sessioned gym day in Jan–Mar from 0 to 1 —
+    past Forgone XP vanishing, past Marks brightening. Needs
+    `program_active_version` in `0031` and **must land before 109**.
+  - **M1** one test was pure theatre: it monkeypatched `session_detail` and then
+    called the monkeypatched name, so replacing the real function body with
+    `raise AssertionError` still passed. Deleted.
+  - Verified strongest: the freeze survived every attack (no `session → card`
+    join exists anywhere), LVTM-0007 validation refuses `22.5`/`True`/`"225"`/
+    `Decimal` on all three write paths, and `test_training_no_fold.py` genuinely
+    avoids ticket 58's trap (real stakes: `earned_xp=30`, `forgone_xp=20`, and a
+    week-closing day that really is weekday 6).
+- **Orchestrator decisions on 107b's open calls:** `open_session` **refuses** a
+  zero-Slot Card (rather than leaving 109 to special-case a zero denominator —
+  the `goal_readings.progress` tripwire); `session_detail`'s `logged_sets` list
+  **excludes** voided rows so one word means one thing; an empty `edit_*`
+  **refuses** rather than silently writing nothing (107c would otherwise
+  reproduce ticket 32's bug); **no re-date affordance** is added anywhere —
+  re-dating a finished Session is a Correction and belongs to 109.
+
+⚠️ **`0031` is required before ticket 109 can start.** If this loop is
+interrupted between 107b and 109, that dependency is the one thing a fresh
+session must not lose.
