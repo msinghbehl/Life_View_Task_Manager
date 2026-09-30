@@ -56,13 +56,19 @@ Mark and the coaching note, not just the happy one.
 
 ## The Weight bump
 
-The user asked that a complete Session be worth more than a bare tick is today.
+The user asked that a complete Session be worth more than a bare tick is today,
+and on 2026-09-29 chose **weight 3 — 15 XP for a full Session**, the CHECK
+constraint's maximum. ⚠️ Training therefore becomes the loudest thing in the
+economy: verify what it does to `Growth`'s Area-share chart before calling this
+done, because Fitness already holds four Habits and five Allowances and this
+triples one of them. If the chart becomes unreadable, that is a finding, not a
+surprise — say so rather than silently retuning the weight.
 `entity_weight` is **empty** (everything defaults to 1) and `weight` is
 CHECK-constrained to `1/2/3`, with `habit_completion` at 5 XP. So:
 
 ```sql
 INSERT INTO entity_weight (entity_kind, entity_id, weight, effective_from)
-VALUES ('habit', 7, 2, '<next boundary>');   -- Gym: 10 XP a full session
+VALUES ('habit', 7, 3, '<next boundary>');   -- Gym: 15 XP a full session
 ```
 
 ⚠️ `effective_from` is the **next boundary**, never today — the Gym Habit is

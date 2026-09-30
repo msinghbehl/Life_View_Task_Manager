@@ -1,6 +1,34 @@
 # 69 — Design: a daily calorie buffer for what never gets logged
 
-Status: needs-decision — **documented only, deliberately not implemented**
+Status: **DECIDED 2026-09-29 — ready-for-agent.** The user chose **C, counting**:
+the buffer counts toward the verdict, not merely toward the drawing.
+
+> **Q1 (the only load-bearing one) — the buffer COUNTS.** The verdict becomes
+> `logged + buffer ≤ bound`, so invisible cooking oil can genuinely breach the
+> Cap, which is what was asked for. ⚠️ **The closed-period fold therefore reads
+> it, so [LVTM-0024](../../docs/adr/0024-anything-the-closed-period-fold-reads-is-versioned.md)
+> forces a versioned side-table `allowance_buffer_version`** — same shape as
+> `allowance_bound_version`, with `effective_from` at the next boundary and
+> look-up **as-of-the-date**. A plain column on `allowance` would silently
+> rewrite every past day's Mark and XP the first time the buffer is retuned.
+> ⚠️ `core.versions.resolve_as_of` breaks a same-`effective_from` tie toward the
+> row supplied **last**; the caller's own `ORDER BY effective_from, id` is what
+> makes that mean "most recently written".
+>
+> **Q2 — per-Allowance**, set on Calories alone. Not global.
+>
+> **Q3 — `cap` only.** A buffer on a `floor` means "credit me protein I did not
+> log", which pays you for not logging — refuse it outright at the write
+> boundary rather than leaving it configurable. This is 09 D8's honest-logging
+> argument, and it is the same refusal LVTM-0034 makes for an unopened Session.
+>
+> **Q4 — default 150, and it stays a guess until 113 can estimate it.** The gap
+> between the weight trend and logged intake estimates the buffer, so
+> [113](./113-the-block-review.md) may *propose* a revision behind its ✅ gate;
+> it may never write one.
+>
+> Build position: **after 109, before 113** — the user asked for it explicitly
+> there, and 113's prompt is wrong without it.
 Raised by: the user, 2026-09-12
 Wanted from: **week of 2026-09-20** (the user's own start date)
 

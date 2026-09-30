@@ -41,7 +41,7 @@ stretching, plyometrics, strongman and olympic lifts, and LVTM-0035 refuses to
 let them near a Slot.
 
 ⚠️ `muscle` and `equipment` are **fixed enums validated at the import
-boundary** — the dataset's 17 muscles and 13 equipment classes, written to a
+boundary** — the dataset's 17 muscles and 12 equipment classes, written to a
 CHECK constraint. An off-list value must fail the import, never reach storage.
 
 ## Schema (migration `0028_training.sql`)

@@ -60,7 +60,10 @@ Last good count: **3308** · Last good commit: `698e4dc`
 
 | # | Ticket | State | Tests | Commit |
 |---|---|---|---|---|
-| 107 | workout log + frozen Session | ⏳ **in progress** | — | — |
+| 107a | exercise library | ⏳ fix pass (validator: PASS WITH FINDINGS) | 3330 | — |
+| 107b | Program/Card/Slot + Session/Set + the ring | ⬜ queued | — | — |
+| 107c | API routes | ⬜ queued | — | — |
+| 107d | `/train` web grid | ⬜ queued | — | — |
 | 111 | form, shown | ⬜ queued | — | — |
 | 112 | ramp-in + first Program | ⬜ queued | — | — |
 | 108 | double progression, computed | ⬜ queued | — | — |
@@ -70,8 +73,57 @@ Last good count: **3308** · Last good commit: `698e4dc`
 | 69 | daily calorie buffer | ⬜ queued | — | — |
 | 113 | the block review | ⬜ queued | — | — |
 
+## ⚠️ STANDING HAZARD, discovered 2026-09-29 — read before writing any migration
+
+**Writing a migration file is enough to apply it to the live database.** Both
+`api.py` and `bot.py` call `run_migrations` unconditionally on startup and both
+run under launchd (`com.lifeview.api`, `com.lifeview.bot`). So the moment a
+`migrations/NNNN_*.sql` file exists on disk, the next service restart applies
+it — **while it is still uncommitted and unreviewed.**
+
+That is exactly what happened to `0028_training_exercise.sql`: written by the
+107a worker, applied to the live `lifeview.db` at `2026-09-30T03:22:43Z` before
+the validator had even read it. `schema_version` now holds 28 forever, so
+`run_migrations` skips that file permanently.
+
+**Consequence: a migration becomes frozen the instant it is applied.** Editing
+the file afterwards changes nothing on the live database and silently diverges
+the file from the schema it supposedly describes — the worst possible state,
+because the file then lies.
+
+**Therefore, for every remaining phase:**
+1. Treat a migration as **append-only from the moment it is written**. Fix
+   schema mistakes in the *next* numbered migration, never by editing.
+2. Before committing a phase, check
+   `sqlite3 "file:lifeview.db?mode=ro" "SELECT MAX(version) FROM schema_version;"`
+   and record it in the Progress table. A version ahead of the committed
+   migrations means the live DB is running unreviewed DDL.
+3. A validator must verify the applied DDL still matches the file
+   (`sqlite_master.sql` vs the migration), not just that the file is sound.
+
+⚠️ This belongs in `CLAUDE.md` as a standing convention, not only here. Not
+added unilaterally — it changes the repo's own instructions and is the user's
+call.
+
 ## Notes
 
 _(appended per phase — read the row's note before resuming it)_
 
-- **2026-09-29** — loop opened. Nothing built yet. Baseline 3308.
+- **2026-09-29** — loop opened. Baseline 3308.
+- **2026-09-29, 107a** — worker implemented; suite 3330 (+22). Worker correctly
+  caught an error in the ticket (12 equipment classes, not 13 — the orchestrator
+  had counted the `None` bucket); ticket prose fixed. Opus validator returned
+  **PASS WITH FINDINGS**: 5 of its 9 mutants **survived** the new suite, i.e. the
+  behaviour was unguarded — the muscle-diff update branch, a hard-deleting
+  importer, a soft-delete resurrection, the upfront-validation guarantee, and
+  3 of 5 enum rejections. Plus one real defect (H2: a muscle-only rewrite
+  reports `unchanged`) and one real data defect (M-f: 3 strength rows list a
+  muscle as both primary AND secondary, which would inflate ticket 110's
+  coverage numerator to 1.5 sets per logged set). Orchestrator verified H1, H2
+  and M-f independently. Fix pass dispatched.
+- **Orchestrator decisions on 107a's open calls:** `0028` is frozen (see the
+  hazard above) so all schema fixes go in `0029_training_exercise_fixes.sql`,
+  which drops the dead `ix_exercise_slug` and adds
+  `UNIQUE (exercise_id, muscle)` on `exercise_muscle` so M-f becomes
+  structurally impossible rather than merely fixed. On a dual-role muscle,
+  **primary wins.**
