@@ -62,7 +62,7 @@ Last good count: **3476** · Last good commit: `70ba3a3` · live `schema_version
 |---|---|---|---|---|
 | 107a | exercise library | ✅ **shipped** | 3351 | `e682ff1` |
 | 107b | Program/Card/Slot + Session/Set + the ring | ✅ **shipped** | 3476 | `70ba3a3` |
-| 107c | API routes | ⏳ **in progress** (worker) | — | — |
+| 107c | API routes | ⏳ **PARTIAL — worker killed by a rate limit** | 3479/7 fail | — |
 | 107d | `/train` web grid | ⬜ queued | — | — |
 | 111 | form, shown | ⬜ queued | — | — |
 | 112 | ramp-in + first Program | ⬜ queued | — | — |
@@ -190,3 +190,44 @@ session must not lose.
   `date`). NOT fixed here: it is outside ticket 107, and a fix moves history,
   so it needs its blast radius established first. This is a real live-data
   defect, not a theoretical one.
+
+## ⚠️ 2026-09-30 — the loop was interrupted by a session rate limit
+
+The 107c worker was terminated mid-phase by a **session limit** (HTTP 429,
+"resets 1:10am America/Los_Angeles"), after writing the route modules but
+**before writing their tests**. Worth recording how that presented, because
+the handoff design assumed a warning that never came:
+
+⚠️ **The limit was invisible in advance.** The orchestrator's own token budget
+read ~14.86M of 15M — under 1% consumed — while the *session/rate* limit was
+the binding constraint. Cumulative **subagent** usage (~1.4M tokens across six
+passes) is what actually exhausted it. **Do not treat the token counter as a
+proxy for headroom.** The mitigation that worked was not prediction, it was
+committing at every phase boundary so the interruption cost one partial phase
+and nothing else.
+
+### Exactly what 107c left behind (uncommitted, on top of `26a52c3`)
+
+```
+ M api.py                                  router registration
+ M tests/test_api_no_auth.py               route enumeration updated
+?? api_routes/training_exercises.py        routes written
+?? api_routes/training_programs.py         routes written
+?? api_routes/training_sessions.py         routes written
+?? api_routes/training_slots.py            routes written
+?? tests/test_api_training_exercises.py    PARTIAL — 7 of its tests fail
+```
+
+Suite: **3479 passing, 7 failing.**
+
+⚠️ **All 7 failures are one test-setup mistake, not route bugs.** The tests
+hardcode `total == 584` and never seed the Exercise library, so they run
+against an empty temp DB (`assert 0 == 584`, `len([]) == 0`). The sibling
+tests that need no data — the off-list `muscle`/`equipment` 400s — **pass**,
+which is the evidence the routes themselves work.
+
+The fix is a seeding fixture: hand-build a handful of exercises for the
+filtering/detail tests, and let **at most one** test assert against the real
+vendored 584-row file (importing 584 rows per test is needless cost).
+
+Still entirely missing: tests for programs, slots and sessions.

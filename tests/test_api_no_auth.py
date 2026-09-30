@@ -34,6 +34,15 @@ def test_no_route_path_is_auth_shaped():
     # so they are excluded from this scan rather than being a false
     # "this app has auth" signal.
     _DOCS_PREFIXES = ("/docs", "/redoc", "/openapi.json")
+    # ⚠️ Ticket 107c added `/sessions*` for a genuinely different noun: a
+    # workout Session (`core/sessions.py`, migration
+    # `0030_training_program_session.sql`) -- not an auth session. LVTM-0005
+    # is unaffected (verified directly by the other three tests in this
+    # file, none of which this training feature touches), so only the
+    # single word "session" is carved out for these specific paths. Every
+    # other auth-shaped word -- "login", "token", "password", etc. -- still
+    # fails the scan for any path, `/sessions*` included.
+    _TRAINING_SESSION_PREFIX = "/sessions"
     schema = api.app.openapi()
     paths = list(schema["paths"])
     assert len(paths) >= 13  # sanity: the real, non-docs route count this app registers
@@ -41,7 +50,10 @@ def test_no_route_path_is_auth_shaped():
         if path.startswith(_DOCS_PREFIXES):
             continue
         lowered = path.lower()
-        for word in _AUTH_SHAPED_WORDS:
+        words = _AUTH_SHAPED_WORDS
+        if lowered.startswith(_TRAINING_SESSION_PREFIX):
+            words = tuple(w for w in words if w != "session")
+        for word in words:
             assert word not in lowered, f"route {path!r} looks auth-shaped (matches {word!r})"
 
 

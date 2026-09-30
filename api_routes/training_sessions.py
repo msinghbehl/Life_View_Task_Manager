@@ -1,0 +1,272 @@
+"""Session lifecycle routes (ticket 107c) -- the act itself. A thin HTTP
+layer over `core.sessions`/`core.session_log`/`core.ring`, which already
+own every rule (D2/D4): this module validates nothing about the training
+domain itself, only translates `core`'s `ValueError` into 400 and a
+missing id into 404.
+
+⚠️ **`GET /sessions/today` never opens a Session.** It runs the exact
+"is there already an open Session for this Program today" query
+`core.sessions.open_session` itself runs before ever inserting a row
+(mirrored here rather than imported, since that helper is private
+-- `_open_session_for_day` -- to `core.sessions`, an internal detail of
+`open_session`'s own idempotency, not a read model this route should
+reach into). If none exists, this route previews the ring's next Card
+via `core.ring.next_card` and that Card's live Slots -- a preview is a
+pure read, so nothing is written.
+
+⚠️ **`reps`/`load` are typed `Any`, deliberately -- never `int`.**
+Pydantic's `int` field silently coerces a JSON `true`/`false` to the
+Python int `1`/`0`, laundering a bool past `core.session_log
+._validate_reps_and_load`'s own `isinstance(value, bool)` guard before it
+ever runs. See `api_routes/training_slots.py`'s module docstring for the
+full argument -- identical reasoning, same fields, a different table.
+
+⚠️ **`source=Source.WEB` is passed explicitly to every event writer**
+(`open_session`, `log_set`) -- both take `source` keyword-only with no
+default, so an omission here would be a `TypeError` at the call site,
+never a silently-defaulted row.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict
+
+from api_routes.deps import get_conn, get_today
+from api_routes.training_slots import _slot_summary
+from core.programs import get_program_or_raise
+from core.ring import next_card
+from core.session_log import log_set, session_detail, set_rir, void_set
+from core.sessions import finish_session, get_session_or_raise, open_session, void_session
+from core.slots import live_slots_for_card
+from core.sources import Source
+
+router = APIRouter(tags=["training-sessions"])
+
+
+class OpenSessionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    program_id: int
+
+
+class LogSetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prescribed_set_id: int
+    reps: Any
+    load: Any
+
+
+class SetRirRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prescribed_set_id: int
+    rir: Any
+
+
+def _row_dict(row: sqlite3.Row) -> dict[str, object]:
+    return dict(row)
+
+
+def _session_detail_json(detail: dict[str, object]) -> dict[str, object]:
+    exercises = detail["exercises"]
+    assert isinstance(exercises, list)
+    return {
+        "session": _row_dict(detail["session"]),  # type: ignore[arg-type]
+        "exercises": [
+            {
+                "prescribed_set": _row_dict(exercise["prescribed_set"]),
+                "logged_sets": [_row_dict(s) for s in exercise["logged_sets"]],
+                "rir": exercise["rir"],
+            }
+            for exercise in exercises
+        ],
+        "prescribed_sets": detail["prescribed_sets"],
+        "logged_sets": detail["logged_sets"],
+    }
+
+
+def _open_session_id_for_today(
+    conn: sqlite3.Connection, program_id: int, today: date
+) -> int | None:
+    """Mirrors `core.sessions._open_session_for_day`'s own query exactly
+    -- that helper is private to `open_session`'s idempotency check, not
+    a read model this route reaches into. A pure `SELECT`, no write."""
+    row = conn.execute(
+        "SELECT id FROM session WHERE program_id = ? AND occurred_on = ? "
+        "AND finished_at IS NULL AND deleted_at IS NULL",
+        (program_id, today.isoformat()),
+    ).fetchone()
+    return int(row["id"]) if row is not None else None
+
+
+@router.get("/sessions/today")
+def get_today_session_route(
+    program_id: int = Query(...),
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> dict[str, object]:
+    try:
+        get_program_or_raise(conn, program_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    existing_id = _open_session_id_for_today(conn, program_id, today)
+    if existing_id is not None:
+        detail = session_detail(conn, existing_id)
+        return {"status": "open", "session": _session_detail_json(detail)}
+
+    try:
+        card = next_card(conn, program_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    slots = live_slots_for_card(conn, card["id"])
+    return {
+        "status": "preview",
+        "card": {"id": card["id"], "name": card["name"], "position": card["position"]},
+        "slots": [_slot_summary(slot) for slot in slots],
+    }
+
+
+@router.post("/sessions")
+def open_session_route(
+    body: OpenSessionRequest,
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> dict[str, object]:
+    try:
+        get_program_or_raise(conn, body.program_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        session_id = open_session(conn, body.program_id, today, source=Source.WEB)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"id": session_id}
+
+
+@router.get("/sessions/{session_id}")
+def get_session_route(
+    session_id: int, conn: sqlite3.Connection = Depends(get_conn)
+) -> dict[str, object]:
+    try:
+        get_session_or_raise(conn, session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return _session_detail_json(session_detail(conn, session_id))
+
+
+@router.get("/sessions")
+def list_sessions_route(
+    program_id: int | None = Query(default=None),
+    from_: str | None = Query(default=None, alias="from"),
+    to: str | None = Query(default=None),
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> list[dict[str, object]]:
+    """A plain filtered read over `session_live` -- no `core` function
+    returns this shape today, and adding one would be a new read model in
+    a phase explicitly scoped to add no new `core` rule. Mirrors
+    `api_routes/coaching.py`'s own precedent for exactly this situation:
+    "a genuine read model, not a new domain rule.\""""
+    query = "SELECT * FROM session_live WHERE 1 = 1"
+    params: list[object] = []
+    if program_id is not None:
+        query += " AND program_id = ?"
+        params.append(program_id)
+    if from_ is not None:
+        try:
+            params.append(date.fromisoformat(from_).isoformat())
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"{from_!r} is not a valid ISO date") from exc
+        query += " AND occurred_on >= ?"
+    if to is not None:
+        try:
+            params.append(date.fromisoformat(to).isoformat())
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"{to!r} is not a valid ISO date") from exc
+        query += " AND occurred_on <= ?"
+    query += " ORDER BY occurred_on DESC, id DESC"
+    rows = conn.execute(query, params).fetchall()
+    return [_row_dict(row) for row in rows]
+
+
+@router.post("/sessions/{session_id}/sets", status_code=201)
+def log_set_route(
+    session_id: int,
+    body: LogSetRequest,
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> dict[str, object]:
+    try:
+        get_session_or_raise(conn, session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        logged_set_id = log_set(
+            conn, session_id, body.prescribed_set_id, body.reps, body.load, source=Source.WEB
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"id": logged_set_id}
+
+
+@router.delete("/sets/{logged_set_id}", status_code=204)
+def void_set_route(logged_set_id: int, conn: sqlite3.Connection = Depends(get_conn)) -> Response:
+    row = conn.execute("SELECT * FROM logged_set WHERE id = ?", (logged_set_id,)).fetchone()
+    if row is None:
+        raise HTTPException(
+            status_code=404, detail=f"logged_set id={logged_set_id} does not exist"
+        )
+    try:
+        void_set(conn, int(row["session_id"]), logged_set_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(status_code=204)
+
+
+@router.put("/sessions/{session_id}/rir")
+def set_rir_route(
+    session_id: int,
+    body: SetRirRequest,
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> dict[str, object]:
+    try:
+        get_session_or_raise(conn, session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        set_rir(conn, session_id, body.prescribed_set_id, body.rir)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True}
+
+
+@router.post("/sessions/{session_id}/finish")
+def finish_session_route(
+    session_id: int, conn: sqlite3.Connection = Depends(get_conn)
+) -> dict[str, object]:
+    try:
+        get_session_or_raise(conn, session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        finish_session(conn, session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True}
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+def void_session_route(session_id: int, conn: sqlite3.Connection = Depends(get_conn)) -> Response:
+    try:
+        get_session_or_raise(conn, session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        void_session(conn, session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(status_code=204)
