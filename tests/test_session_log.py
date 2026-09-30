@@ -310,3 +310,32 @@ class TestPerExerciseLoggedSetsMatchesTheTopLevelWord:
         # The top-level count is unaffected either way -- a voided set
         # was never live to begin with.
         assert detail["logged_sets"] == 1
+
+
+class TestRirRefusesABool:
+    """⚠️ `True == 1` and `False == 0` in Python, so a bare membership test
+    `rir in (0, 1, 3)` ACCEPTS a bool and stores `True` as `1` -- inventing
+    "1-2 reps left" out of a JSON `true`. Found in ticket 107c's route review,
+    in 107b's own `core` code, which already guards `reps` and `load` this way
+    and had missed `rir`.
+
+    Progression (ticket 108) sizes a load jump off RIR, so a laundered `true`
+    would put real weight on the bar for a reason nobody reported.
+    """
+
+    def test_set_rir_refuses_true(self, conn: sqlite3.Connection):
+        session_id, prescribed_set_id = _open_session_with_one_slot(conn)
+        with pytest.raises(ValueError, match="rir must be one of"):
+            set_rir(conn, session_id, prescribed_set_id, True)  # noqa: FBT003
+
+    def test_set_rir_refuses_false(self, conn: sqlite3.Connection):
+        session_id, prescribed_set_id = _open_session_with_one_slot(conn)
+        with pytest.raises(ValueError, match="rir must be one of"):
+            set_rir(conn, session_id, prescribed_set_id, False)  # noqa: FBT003
+
+    def test_nothing_is_stored_when_a_bool_is_refused(self, conn: sqlite3.Connection):
+        session_id, prescribed_set_id = _open_session_with_one_slot(conn)
+        with pytest.raises(ValueError):
+            set_rir(conn, session_id, prescribed_set_id, True)  # noqa: FBT003
+        rows = conn.execute("SELECT COUNT(*) FROM session_rir").fetchone()[0]
+        assert rows == 0

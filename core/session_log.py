@@ -156,7 +156,13 @@ def set_rir(conn: sqlite3.Connection, session_id: int, prescribed_set_id: int, r
     regardless."""
     _require_open_session(conn, session_id)
     _get_prescribed_set_or_raise(conn, session_id, prescribed_set_id)
-    if rir not in (0, 1, 3):
+    # ⚠️ The `isinstance(rir, bool)` clause is load-bearing, not defensive
+    # noise: `True == 1` and `False == 0` in Python, so `rir in (0, 1, 3)`
+    # ACCEPTS a bool and silently stores `True` as `1` -- "1-2 reps left"
+    # invented out of a JSON `true`. This is the same laundering hazard
+    # `_validate_reps_and_load` guards for `reps`/`load` above; it was
+    # missed here until ticket 107c's review.
+    if isinstance(rir, bool) or rir not in (0, 1, 3):
         raise ValueError("rir must be one of 0 (failed), 1 (1-2 left), 3 (3+ left)")
 
     existing = conn.execute(
