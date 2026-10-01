@@ -1,0 +1,159 @@
+/* The two `/train` Sheets -- the number pad and the ⓘ form panel
+ * (ticket 107d). Split out of `training.css` purely for the <300-line
+ * convention; the seam is real, though: these style content rendered
+ * inside the shared `ui/Sheet` overlay, while `training.css` styles the
+ * page itself.
+ *
+ * ⚠️ Every figure here is `.num` -- IBM Plex Mono, tabular numerals
+ * (LVTM-0028). A number in the text face is a bug, because the pad's
+ * digits must not shift as the reps readout changes.
+ */
+/* ── Number pad sheet ─────────────────────────────────────────────── */
+.training-numpad__title {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 2px;
+}
+
+.training-numpad__target {
+  font-size: 12px;
+  color: var(--ink3);
+  margin: 0 0 16px;
+}
+
+.training-numpad__reps {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.training-numpad__reps-value {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-strong);
+}
+
+.training-numpad__reps-label {
+  font-size: 13px;
+  color: var(--ink3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.training-numpad__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.training-numpad__row {
+  display: flex;
+  gap: 8px;
+}
+
+.training-numpad__key {
+  flex: 1;
+  min-height: 52px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.training-numpad__key:hover,
+.training-numpad__key:focus-visible {
+  border-color: var(--accent);
+}
+
+.training-numpad__load {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.training-numpad__load-label {
+  font-size: 12px;
+  color: var(--ink3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  min-width: 42px;
+}
+
+.training-numpad__load-value {
+  font-size: 18px;
+  font-weight: 600;
+  min-width: 84px;
+  text-align: center;
+}
+
+.training-numpad__step {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.training-numpad__step:hover,
+.training-numpad__step:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── ⓘ form sheet ─────────────────────────────────────────────────── */
+.training-info__name {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 2px;
+}
+
+.training-info__meta {
+  font-size: 12px;
+  color: var(--ink3);
+  text-transform: capitalize;
+  margin: 0 0 14px;
+}
+
+.training-info__image {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  margin: 0 0 14px;
+  display: block;
+}
+
+.training-info__muscles,
+.training-info__cues {
+  margin-bottom: 14px;
+}
+
+.training-info__muscle-list {
+  font-size: 13.5px;
+  margin: 0;
+}
+
+.training-info__secondary {
+  color: var(--ink3);
+}
+
+.training-info__cues ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}

@@ -154,6 +154,12 @@ export const api = {
     request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
+  /** `PUT /sessions/{id}/rir` (ticket 107d) is this file's first PUT --
+   * every earlier partial write used PATCH. Added rather than reused,
+   * since PATCH/PUT are not interchangeable and the training API's own
+   * route decorator says PUT. */
+  put: <T>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
 

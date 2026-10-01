@@ -1,0 +1,30 @@
+import { useNavigate } from 'react-router-dom';
+import { EmptyState } from '../ui/EmptyState';
+
+interface SessionFinishedProps {
+  logged: number;
+  total: number;
+}
+
+/**
+ * The terminal screen after "Finish" (ticket 107d). Rendered from a
+ * snapshot `TrainPage` took at the moment of finishing, never from a
+ * post-finish refetch of `GET /sessions/today` -- that refetch can
+ * legitimately flip to a *preview of the next Card* the instant
+ * `finished_at` lands (the ring advances on exactly that write,
+ * LVTM-0032), which would otherwise yank this summary off the screen
+ * mid-read and silently start showing tomorrow's workout instead.
+ */
+export function SessionFinished({ logged, total }: SessionFinishedProps) {
+  const navigate = useNavigate();
+  return (
+    <EmptyState
+      kind="empty-and-complete"
+      level="h2"
+      title="Session logged"
+      body={`${logged} of ${total} sets recorded.`}
+      actionLabel="Back to Today"
+      onAction={() => navigate('/')}
+    />
+  );
+}

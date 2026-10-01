@@ -1,0 +1,51 @@
+import { Button } from '../ui/Button';
+import { formatAmount } from '../../lib/units';
+import { useExerciseDetail } from '../../hooks/useTraining';
+import type { SlotSummary } from '../../lib/trainingApi';
+
+function PreviewSlotRow({ slot }: { slot: SlotSummary }) {
+  const { data: exercise } = useExerciseDetail(slot.exercise_id);
+  return (
+    <li>
+      <span className="row-name">{exercise?.name ?? `Exercise ${slot.exercise_id}`}</span>
+      <span className="row-age num">
+        {slot.target_sets} × {slot.rep_lo}-{slot.rep_hi} @ {formatAmount(slot.load, 'POUNDS')}
+      </span>
+    </li>
+  );
+}
+
+interface SessionPreviewProps {
+  cardName: string;
+  slots: SlotSummary[];
+  pending: boolean;
+  error: boolean;
+  onStart: () => void;
+}
+
+/**
+ * The ring's next Card, rendered as a **preview** before anything is
+ * written -- `GET /sessions/today` never opens a Session on its own
+ * (`api_routes/training_sessions.py`'s own docstring), so loading this
+ * page must never create one either. Only the explicit "Start session"
+ * tap does.
+ */
+export function SessionPreview({ cardName, slots, pending, error, onStart }: SessionPreviewProps) {
+  return (
+    <section className="section" aria-labelledby="train-preview-heading">
+      <h2 className="eyebrow" id="train-preview-heading">
+        <span>Next up</span>
+      </h2>
+      <p className="training-preview__card">{cardName}</p>
+      <ul className="rows">
+        {slots.map((slot) => (
+          <PreviewSlotRow key={slot.id} slot={slot} />
+        ))}
+      </ul>
+      {error && <p className="row-error">Couldn't start the session — try again.</p>}
+      <Button variant="primary" disabled={pending} onClick={onStart}>
+        {pending ? 'Starting…' : 'Start session'}
+      </Button>
+    </section>
+  );
+}

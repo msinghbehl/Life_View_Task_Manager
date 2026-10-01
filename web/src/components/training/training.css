@@ -1,0 +1,236 @@
+/* `/train` -- the grid tapped through at the gym (ticket 107d).
+ * Sodium instrument throughout (LVTM-0028): a near-neutral ground, the
+ * single sodium-amber accent marking a logged set, and every figure
+ * (target line, chip numbers, the footer count, load) in IBM Plex Mono
+ * with tabular numerals via the shared `.num` utility. No card grid --
+ * each exercise is a row-rhythm block, matching the rest of the app. */
+
+/* ── The small "Train →" entry points (Today's Gym Habit row, the
+   Fitness Area page) ─────────────────────────────────────────────── */
+.train-entry {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+  border: 1px solid color-mix(in oklch, var(--accent) 35%, transparent);
+  border-radius: var(--radius-pill);
+  padding: 3px 9px;
+  text-decoration: none;
+  min-height: 26px;
+}
+
+.train-entry:hover,
+.train-entry:focus-visible {
+  background: color-mix(in oklch, var(--accent) 10%, transparent);
+}
+
+/* The Fitness Area page's row sits above every section as its own
+ * banner, not squeezed into a habit row -- a bigger tap target befits
+ * the one deliberate "go do the thing" affordance on a review page. */
+.train-entry--area {
+  display: flex;
+  justify-content: center;
+  margin: 0 16px 18px;
+  padding: 12px;
+  font-size: 12.5px;
+  min-height: 44px;
+}
+
+/* ── Preview (no open Session yet) ───────────────────────────────── */
+.training-preview__card {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 10px;
+}
+
+/* ── One exercise block ──────────────────────────────────────────── */
+.training-exercises {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px 100px;
+}
+
+.training-exercise {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.training-exercise:last-child {
+  border-bottom: 0;
+}
+
+/* A fully-logged exercise reads as achieved -- `--good`, never `--bad`
+ * for the rest (an unfinished set is not a breach, LVTM-0028). */
+.training-exercise[data-complete='yes'] .training-exercise__name::after {
+  content: ' ✓';
+  color: var(--good);
+}
+
+.training-exercise__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.training-exercise__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.training-exercise__tools {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.training-exercise__tool {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg2);
+  color: var(--ink2);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.training-exercise__tool:hover:not(:disabled),
+.training-exercise__tool:focus-visible:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ⊘ not available here -- a visible stub (ticket 112 wires it), not a
+ * faked control. Dimmer than an ordinary disabled state reads elsewhere
+ * so it does not look like a temporary loading flicker. */
+.training-exercise__tool:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.training-exercise__target {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  color: var(--ink3);
+}
+
+/* ── Set chips ────────────────────────────────────────────────────
+   ⚠️ Never truncated (LVTM-0021) -- as many chips render as there are
+   target OR logged sets, whichever is larger. 44px square clears the
+   mobile tap-target minimum for a control used standing up. */
+.training-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.training-chip {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--rule);
+  background: var(--bg2);
+  color: var(--ink2);
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.training-chip:hover,
+.training-chip:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.training-chip--done {
+  border-color: var(--accent);
+  background: color-mix(in oklch, var(--accent) 14%, var(--bg2));
+  color: var(--accent-strong);
+  cursor: default;
+}
+
+/* ── RIR row ──────────────────────────────────────────────────────── */
+.training-rir {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.training-rir__btn {
+  flex: 1;
+  min-width: 84px;
+  min-height: 40px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--bg2);
+  color: var(--ink2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.training-rir__btn:hover:not(:disabled),
+.training-rir__btn:focus-visible:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.training-rir__btn[aria-pressed='true'] {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+/* ── Sticky footer ────────────────────────────────────────────────── */
+.training-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg2);
+  border-top: 1px solid var(--rule);
+}
+
+.training-footer__count {
+  flex: 1;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.training-footer__finish {
+  flex: none;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--good-strong);
+  color: var(--on-good);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.training-footer__finish:disabled {
+  opacity: 0.5;
+}
+
+.training-footer__error {
+  padding: 0 16px 10px;
+}

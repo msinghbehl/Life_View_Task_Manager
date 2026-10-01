@@ -20,6 +20,7 @@ import {
 import { useAreaName } from '../../hooks/useAreas';
 import { loggedAmount, loggedFillFraction, type StreakPanelItem } from '../../lib/types';
 import { todayIso, windowSince } from '../../lib/dates';
+import { TrainEntryLink } from '../training/TrainEntryLink';
 
 /**
  * ⚠️ ONE component for every Area (LVTM-0017) — `Fitness` and Area #7
@@ -122,6 +123,12 @@ export function AreaPage() {
         <h1>{areaName}</h1>
       </header>
       <div className="page__scroll">
+        {/* Ticket 107: the Fitness Area page's own named entry point into
+            `/train` (LVTM-0017 -- this stays the one generic layout; the
+            row itself renders nothing for any Area with no linked,
+            active training Program, so five of six Areas show nothing
+            extra here). */}
+        <TrainEntryLink areaId={areaId} className="train-entry--area" />
         <section className="section" aria-labelledby="area-gauges-heading">
           <h2 className="eyebrow" id="area-gauges-heading">
             <span>Allowances</span>

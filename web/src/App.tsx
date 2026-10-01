@@ -6,6 +6,7 @@ import { DayPage } from './components/growth/DayPage';
 import { AreasHub } from './components/areas/AreasHub';
 import { AreaPage } from './components/area/AreaPage';
 import { InboxPage } from './components/inbox/InboxPage';
+import { TrainPage } from './components/training/TrainPage';
 import { CreateEntityForm } from './components/forms/CreateEntityForm';
 import { SweepPreview } from './components/curation/SweepPreview';
 import { MotivationLibrary } from './components/curation/MotivationLibrary';
@@ -14,9 +15,11 @@ import { OfflineAreaGate, OfflineGrowthGate } from './components/shell/OfflineGa
 /**
  * The full route table (ticket 28). Three surfaces share `ShellLayout`
  * and its three-slot bottom bar (`Today · Growth · Areas`, LVTM-0020);
- * `/inbox`, `/create`, and the curation surfaces are deliberately
- * outside it -- `/inbox` has no nav slot by design, and `/create` arrives
- * cold from a chat link with no navigation chrome to share.
+ * `/inbox`, `/train`, `/create`, and the curation surfaces are
+ * deliberately outside it -- `/inbox` has no nav slot by design,
+ * `/create` arrives cold from a chat link with no navigation chrome to
+ * share, and `/train` (ticket 107d) is neither Today's act surface nor
+ * Growth's review surface, so it gets no fourth slot either.
  */
 function App() {
   return (
@@ -52,6 +55,11 @@ function App() {
         />
       </Route>
       <Route path="/inbox" element={<InboxPage />} />
+      {/* Ticket 107d: the grid tapped through at the gym. Outside
+        * ShellLayout exactly like /inbox -- a live set logger is neither
+        * Today's act surface nor Growth's review surface (LVTM-0017/
+        * LVTM-0020), so the three-slot bottom bar gets no fourth slot. */}
+      <Route path="/train" element={<TrainPage />} />
       <Route path="/create" element={<CreateEntityForm />} />
       <Route path="/curate/sweep" element={<SweepPreview />} />
       <Route path="/curate/motivation" element={<MotivationLibrary />} />

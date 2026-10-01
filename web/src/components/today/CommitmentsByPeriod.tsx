@@ -10,6 +10,7 @@ import { EntriesForAllowance } from './EntriesForAllowance';
 import { todayIso } from '../../lib/dates';
 import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
 import { loggedAmount, loggedFillFraction } from '../../lib/types';
+import { TrainEntryLink } from '../training/TrainEntryLink';
 
 /**
  * Today's commitments, grouped by **cadence** rather than by entity type
@@ -262,6 +263,13 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                         notDue={notDue || !!h.paused}
                       />
                       <span className="row-name">{h.name}</span>
+                      {/* Ticket 107: the one named entry point into
+                          `/train` on this page. Renders nothing unless a
+                          live, active Program is actually linked to this
+                          Habit (TrainEntryLink's own guard) -- most
+                          Habits are not "Gym" and must not grow a dead
+                          link. */}
+                      {!past && <TrainEntryLink habitId={h.entity_id} />}
                       {/* ⚠️ A word, not a colour alone — the same reason
                           the heatmap encodes by shape (LVTM-0022). */}
                       {h.paused && (
