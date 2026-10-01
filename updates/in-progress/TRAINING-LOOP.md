@@ -56,15 +56,15 @@ under-eaten. 69 lands first or 113's prompt is wrong.
 
 ## Progress
 
-Last good count: **3570** · Last good commit: `0d7dc1b` · live `schema_version` **31**
+Last good count: **3570** py + **28** training e2e · Last good commit: `941426c` · live `schema_version` **31**
 
 | # | Ticket | State | Tests | Commit |
 |---|---|---|---|---|
 | 107a | exercise library | ✅ **shipped** | 3351 | `e682ff1` |
 | 107b | Program/Card/Slot + Session/Set + the ring | ✅ **shipped** | 3476 | `70ba3a3` |
 | 107c | API routes | ✅ **shipped** | 3570 | `0d7dc1b` |
-| 107d | `/train` web grid | ⏳ **in progress** (worker) | — | — |
-| 111 | form, shown | ⬜ queued | — | — |
+| 107d | `/train` web grid | ✅ **shipped — ticket 107 COMPLETE** | 3570 | `941426c` |
+| 111 | form, shown | ⏳ **next** | — | — |
 | 112 | ramp-in + first Program | ⬜ queued | — | — |
 | 108 | double progression, computed | ⬜ queued | — | — |
 | 110 | coverage, audited | ⬜ queued | — | — |
@@ -250,3 +250,31 @@ Still entirely missing: tests for programs, slots and sessions.
     **Lesson for every remaining phase: a membership test is not a type
     guard.** `reps`/`load`/`position` all had the `isinstance(x, bool)` clause;
     one field had been missed.
+
+- **2026-10-01, 107d SHIPPED** (`941426c`). **Ticket 107 is complete** — the
+  library, the Program/Session model, the API and the grid all exist.
+  - Orchestrator split `training.css` (386 lines) at the Sheets seam for the
+    <300 convention, and re-ran the visual specs to prove the split changed
+    no pixels.
+  - ⚠️ An E2E failure was chased down and is **not ours**:
+    `heatmap-greyscale.visual.spec.ts` renders the **current month**, so its
+    September baseline fails from 1 October onward (3104 px, 6% — far too big
+    to wave away as antialiasing, which is exactly why it cost time). Filed as
+    [115](../backlog/115-bug-a-visual-test-breaks-on-the-first-of-every-month.md).
+    **Note the pattern**: that is the *third* wall-clock bug this build has
+    surfaced, after `program_active_version` establishing in UTC and
+    `core/items.py:319` dating completions in UTC ([114](../backlog/114-bug-a-task-completed-after-5pm-is-dated-tomorrow.md)).
+    When something fails oddly here, suspect the clock early.
+  - ⚠️ **`/train` shows its empty state until a Program exists** (0 live
+    today). Ticket **112** seeds one, which is why 112 now matters more than
+    its queue position suggests — nothing is usable until it lands.
+
+## ⚠️ Pre-work already done for ticket 112 (do not redo it)
+
+Commit `30de3bb` put a **verified 27-slug table** into ticket 112 and recorded
+that the obvious template **fails 112's own MEV test** (chest 9.0, quads 9.0,
+glutes 7.5 — all below MEV 10). It also establishes that the LVTM-0035 band
+must apply only to the **named primary trained groups**, because the dataset's
+17 muscles include support muscles (forearms, neck, traps, lower back) that
+would read "BELOW MV" forever. Read 112's "Pre-verified against the live
+library" section before writing any of it.
