@@ -62,6 +62,80 @@ Targets: `3 × 8-10` on compounds, `2-3 × 10-15` on isolation — inside the
 **6–30 rep** range that carries hypertrophy, where total volume matters more
 than the specific range.
 
+## ⚠️ Pre-verified against the live library, 2026-10-01 — read before coding
+
+The orchestrator ran the table above against the 584 seeded exercises. **Two
+findings change what this ticket must do.**
+
+### 1. Name matching is not just lossy, it picks the WRONG movement
+
+Four of the 26 names resolve to nothing (`hip thrust`, `machine chest press`,
+`machine shoulder press`, `chest-supported row`). Worse, several that *do*
+match resolve to something else entirely:
+
+```
+"leg press"          -> Calf Press On The Leg Press Machine   (a CALF exercise in a squat slot)
+"overhead extension" -> Kettlebell Halo with Overhead Extension (not a triceps movement)
+"hack squat"         -> Barbell Hack Squat                    (barbell, which is off by default)
+"dumbbell bench"     -> Decline Dumbbell Bench Press          (decline, not flat)
+"standing calf raise"-> Rocking Standing Calf Raise           (barbell)
+```
+
+**Therefore the seed must name exact `slug`s, never a substring.** These 27
+are verified present, with the correct primary muscle and no barbell:
+
+| pattern | A | B | C |
+|---|---|---|---|
+| squat | `Goblet_Squat` | `Leg_Press` | `Hack_Squat` |
+| hinge | `Lying_Leg_Curls` | `Butt_Lift_Bridge` | `Seated_Leg_Curl` |
+| h.push | `Dumbbell_Bench_Press` | `Machine_Bench_Press` | `Pushups` |
+| v.push | `Arnold_Dumbbell_Press` | `Cable_Shoulder_Press` | `Side_Lateral_Raise` |
+| h.pull | `Seated_Cable_Rows` | `Bent_Over_Two-Dumbbell_Row` | `Lying_T-Bar_Row` |
+| v.pull | `Close-Grip_Front_Lat_Pulldown` | `Pullups` | `Rope_Straight-Arm_Pulldown` |
+| triceps | `Triceps_Pushdown` | `Tricep_Dumbbell_Kickback` | `Machine_Triceps_Extension` |
+| biceps | `Dumbbell_Bicep_Curl` | `Alternate_Hammer_Curl` | `High_Cable_Curls` |
+| calves/core | `Standing_Calf_Raises` | `Plank` | `Seated_Calf_Raise` |
+
+### 2. That template FAILS this ticket's own MEV test — do not just seed it
+
+Audited at 3 sets per compound, 2 per isolation, each Card once a week
+(`n_per_week = 3`), counting secondaries at 0.5 per LVTM-0035:
+
+```
+shoulders  19.5  in band        quadriceps   9.0  BELOW MEV
+triceps    13.5  in band        chest        9.0  BELOW MEV
+biceps     13.5  in band        glutes       7.5  BELOW MEV
+lats       13.5  in band        abdominals   3.0  BELOW MV
+hamstrings 12.0  in band        forearms     2.0  BELOW MV
+middle back 12.0 in band
+calves     10.5  in band
+```
+
+So the obvious-looking template leaves **chest and quads under-trained** —
+exactly the failure the user asked this feature to prevent ("ensure that all
+parts of my body get proper attention"). Tune it until the audit passes, and
+let the audit be the test rather than eyeballing the table. Note `shoulders`
+at 19.5 is already near the MAV ceiling because every press counts them
+secondary, so adding press volume is not the lever; add **direct** quad and
+chest work.
+
+### 3. ⚠️ This refines LVTM-0035: the band cannot be uniform across all 17 muscles
+
+`forearms` at 2.0 and `abdominals` at 3.0 are not defects, and no sane program
+puts 10 direct weekly sets into forearms.
+[LVTM-0035](../../docs/adr/0035-the-volume-band-audits-the-program-it-never-generates-it.md)
+says "one seeded default band per muscle group, editable" — **running the
+numbers shows one band for all 17 dataset muscles is wrong**, because the
+dataset's muscle list includes support muscles (`forearms`, `neck`, `traps`,
+`lower back`, `abductors`, `adductors`) that are trained indirectly by design.
+
+**Decision for 110/112:** the band applies to a named set of **primary
+trained** groups — chest, back (lats + middle back), shoulders, biceps,
+triceps, quads, hamstrings, glutes, calves, abs. Support muscles are still
+**reported** (so nothing is hidden) but carry no band and never read "BELOW
+MV", which would be a permanent false alarm. Record this in 110's
+implementation and amend LVTM-0035's "one band" sentence when 110 lands.
+
 ⚠️ **Every exercise above must resolve to a real `exercise.slug` at seed time,
 and the seed must fail loudly if one does not.** A silently-dropped slot is a
 muscle that quietly never gets trained — the exact failure this ticket exists to
