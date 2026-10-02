@@ -107,10 +107,28 @@ export interface ExerciseDetail {
   equipment: string | null;
   level: string | null;
   cues: string[];
+  /** Paths relative to the vendored dataset's own image root -- e.g.
+   * `"3_4_Sit-Up/0.jpg"`, never a full URL. `exerciseImageUrl` below is
+   * the one place that turns one into something an `<img>` can load. */
   images: string[];
   demo_url: string | null;
   muscles: { muscle: string; role: 'primary' | 'secondary' }[];
   deleted: boolean;
+}
+
+/** `GET /exercises/{id}`'s `images` are `yuhonas/free-exercise-db` paths
+ * relative to that repo's own `exercises/` directory (confirmed against a
+ * seeded row's `images_json` -- `data/README.md` undersells this as
+ * "relative path" without saying relative to what). Ticket 111 ships
+ * these unvendored (97 MB of images is not worth carrying for a
+ * single-user app), so the Sheet resolves each path against the same
+ * upstream raw host the dataset itself was fetched from, and nowhere
+ * else -- this is the only call site in the app that constructs an
+ * exercise image URL. */
+const EXERCISE_IMAGE_ROOT = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+
+export function exerciseImageUrl(relativePath: string): string {
+  return `${EXERCISE_IMAGE_ROOT}${relativePath}`;
 }
 
 export const trainingApi = {

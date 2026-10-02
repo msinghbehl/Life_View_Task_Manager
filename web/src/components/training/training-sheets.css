@@ -120,40 +120,138 @@
   margin: 0 0 2px;
 }
 
-.training-info__meta {
-  font-size: 12px;
-  color: var(--ink3);
-  text-transform: capitalize;
-  margin: 0 0 14px;
+/* ── Two-position diagram ─────────────────────────────────────────── */
+.training-info__frames {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 16px;
 }
 
-.training-info__image {
+.training-info__frame {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.training-info__frame-img {
   width: 100%;
-  max-width: 320px;
+  max-width: 160px;
   height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  background: var(--bg2);
   border-radius: var(--radius-md);
   border: 1px solid var(--rule);
-  margin: 0 0 14px;
   display: block;
+  margin: 0 auto;
 }
 
-.training-info__muscles,
+/* The neutral `⊘` unreachable state (LVTM-0028/21) -- a form image with
+ * no network is routine, not broken, so this deliberately borrows the
+ * same calm treatment as `EmptyState`'s `unreachable` zone rather than
+ * `--bad`. */
+.training-info__frame-unreachable {
+  width: 100%;
+  max-width: 160px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg2);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-md);
+  color: var(--ink3);
+  font-size: 20px;
+}
+
+.training-info__frame-caption {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--ink3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ── Cues ──────────────────────────────────────────────────────────── */
 .training-info__cues {
   margin-bottom: 14px;
 }
 
-.training-info__muscle-list {
-  font-size: 13.5px;
-  margin: 0;
-}
-
-.training-info__secondary {
-  color: var(--ink3);
-}
-
-.training-info__cues ul {
+.training-info__cues ol {
   margin: 0;
   padding-left: 18px;
   font-size: 13.5px;
   line-height: 1.5;
+}
+
+.training-info__cues li + li {
+  margin-top: 4px;
+}
+
+/* ── Mechanical facts ──────────────────────────────────────────────── */
+.training-info__facts-block {
+  margin-bottom: 14px;
+}
+
+.training-info__facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.training-info__fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.training-info__fact:last-child {
+  border-bottom: none;
+}
+
+.training-info__fact dt {
+  color: var(--ink3);
+}
+
+.training-info__fact dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  text-transform: capitalize;
+}
+
+/* ── Demo link ─────────────────────────────────────────────────────── */
+.training-info__demo {
+  display: inline-block;
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.training-info__demo:hover,
+.training-info__demo:focus-visible {
+  text-decoration: underline;
+}
+
+.training-info__demo--disabled {
+  color: var(--ink3);
+  cursor: not-allowed;
+}
+
+.training-info__demo--disabled:hover,
+.training-info__demo--disabled:focus-visible {
+  text-decoration: none;
 }
