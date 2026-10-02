@@ -1,0 +1,191 @@
+"""Double progression -- a fold over the Set log, never a coach (ticket
+108; LVTM-0033).
+
+**Every number here is computed in Python from `prescribed_set`/
+`logged_set`/`session_rir`, recomputed on every call. Nothing is written
+by this module**, and nothing in it ever constructs an LLM client -- see
+`docs/adr/0033-progression-is-a-fold-not-a-coach.md`.
+
+```
+progress(slot) reads that Slot's most recent FINISHED Session:
+  every set at rep_hi and RIR 3+  -> load + 2 increments, target reps -> rep_lo
+  every set at rep_hi and RIR 0-2 -> load + 1 increment,  target reps -> rep_lo
+  any set below rep_hi            -> HOLD load and target
+  no logged set at all            -> HOLD (nothing was observed)
+
+stall(slot)            = load held on two consecutive finished Sessions
+deload_candidate(prog) = more than one Slot stalled at once
+```
+
+The rule itself (equipment-class increment resolution, missing-RIR
+handling) lives in `core/progression_rule.py`, split out purely to keep
+both files under this project's ~300-line convention -- see that
+module's docstring for the two design decisions the ticket left open:
+there is no per-Slot increment override (the `slot.increment` column the
+ticket describes does not exist, and adding it means a migration plus a
+`core/slots.py` edit, both outside this ticket's file set), and a missing
+RIR is treated as the smaller (+1) bump rather than refusing to
+progress.
+
+`core/progression_e1rm.py` (also split out) owns the Epley e1RM/PR fold
+-- display and trend only; `progress_for_slot`/`stall`/`deload_candidate`
+below never read it, matching the ticket's own instruction that the
+progression rule never consults e1RM.
+"""
+from __future__ import annotations
+
+import sqlite3
+
+from core.exercises import get_exercise_or_raise
+from core.programs import get_live_program_or_raise, live_cards_for_program
+from core.progression_e1rm import epley_e1rm, exercise_pr_e1rm
+from core.progression_rule import progress_from_log
+from core.slots import get_slot_or_raise, live_slots_for_card
+
+
+def _recent_finished_prescribed_sets_for_slot(
+    conn: sqlite3.Connection, slot: sqlite3.Row, limit: int
+) -> list[sqlite3.Row]:
+    """Up to `limit` most recent frozen `prescribed_set` rows this Slot's
+    own (card_id, exercise_id) pair produced, newest first -- this Slot's
+    own last `limit` outings, never a plain "last Session of the
+    Program" (a different Card's Slot may have been trained since)."""
+    return conn.execute(
+        "SELECT ps.* FROM prescribed_set ps "
+        "JOIN session s ON s.id = ps.session_id "
+        "WHERE s.card_id = ? AND ps.exercise_id = ? "
+        "AND s.finished_at IS NOT NULL AND s.deleted_at IS NULL "
+        "ORDER BY s.finished_at DESC, s.id DESC "
+        "LIMIT ?",
+        (slot["card_id"], slot["exercise_id"], limit),
+    ).fetchall()
+
+
+def _logged_reps_and_rir(
+    conn: sqlite3.Connection, prescribed_set_id: int
+) -> tuple[list[int], int | None]:
+    """Live (non-voided) logged reps, in `set_no` order, and this
+    prescribed_set's single RIR value (`None` if never recorded)."""
+    reps = [
+        row["reps"]
+        for row in conn.execute(
+            "SELECT reps FROM logged_set WHERE prescribed_set_id = ? AND voided_at IS NULL "
+            "ORDER BY set_no",
+            (prescribed_set_id,),
+        ).fetchall()
+    ]
+    rir_row = conn.execute(
+        "SELECT rir FROM session_rir WHERE prescribed_set_id = ?", (prescribed_set_id,)
+    ).fetchone()
+    return reps, (rir_row["rir"] if rir_row is not None else None)
+
+
+def _progress_for_prescribed_set(
+    conn: sqlite3.Connection, prescribed_set: sqlite3.Row, equipment: str | None
+) -> dict:
+    reps, rir = _logged_reps_and_rir(conn, prescribed_set["id"])
+    return progress_from_log(
+        rep_lo=prescribed_set["rep_lo"],
+        rep_hi=prescribed_set["rep_hi"],
+        load=prescribed_set["load"],
+        equipment=equipment,
+        logged_reps=reps,
+        rir=rir,
+    )
+
+
+def progress_for_slot(conn: sqlite3.Connection, slot_id: int) -> dict:
+    """`progress(slot)` -- the ticket's rule, applied to this Slot's own
+    most recent finished Session. Returns the "hold / nothing was
+    observed" shape if this Slot has never had a finished Session."""
+    slot = get_slot_or_raise(conn, slot_id)
+    exercise = get_exercise_or_raise(conn, slot["exercise_id"])
+    recent = _recent_finished_prescribed_sets_for_slot(conn, slot, limit=1)
+    if not recent:
+        return progress_from_log(
+            rep_lo=slot["rep_lo"],
+            rep_hi=slot["rep_hi"],
+            load=slot["load"],
+            equipment=exercise["equipment"],
+            logged_reps=[],
+            rir=None,
+        )
+    return _progress_for_prescribed_set(conn, recent[0], exercise["equipment"])
+
+
+def stall(conn: sqlite3.Connection, slot_id: int) -> bool:
+    """True iff this Slot's load was held (status == "hold") on each of
+    its own two most recent finished Sessions. Fewer than two finished
+    Sessions for this Slot is never a stall -- there is nothing to
+    compare "two consecutive" against yet."""
+    slot = get_slot_or_raise(conn, slot_id)
+    exercise = get_exercise_or_raise(conn, slot["exercise_id"])
+    recent = _recent_finished_prescribed_sets_for_slot(conn, slot, limit=2)
+    if len(recent) < 2:
+        return False
+    return all(
+        _progress_for_prescribed_set(conn, ps, exercise["equipment"])["status"] == "hold"
+        for ps in recent
+    )
+
+
+def deload_candidate(conn: sqlite3.Connection, program_id: int) -> bool:
+    """`deload_candidate(program)` -- true iff more than one of this
+    Program's live Slots (across every live Card) is currently stalled."""
+    get_live_program_or_raise(conn, program_id)
+    stalled = sum(
+        1
+        for card in live_cards_for_program(conn, program_id)
+        for slot in live_slots_for_card(conn, card["id"])
+        if stall(conn, slot["id"])
+    )
+    return stalled > 1
+
+
+def session_progression(conn: sqlite3.Connection, session_id: int) -> dict:
+    """Per-exercise progression suggestion read directly off `session_id`'s
+    own frozen `prescribed_set` rows and their logged sets/RIR -- "the
+    next target, and the logged sets that produced it" (ticket's
+    surfacing section), for exactly the Session a caller already has in
+    hand. Never searches for "the most recent Session" itself -- the
+    caller supplies which Session to read, so this doubles as a plain
+    historical view for any past, already-finished Session too."""
+    prescribed_rows = conn.execute(
+        "SELECT * FROM prescribed_set WHERE session_id = ? ORDER BY position, id",
+        (session_id,),
+    ).fetchall()
+
+    exercises = []
+    for ps in prescribed_rows:
+        exercise = get_exercise_or_raise(conn, ps["exercise_id"])
+        result = _progress_for_prescribed_set(conn, ps, exercise["equipment"])
+        # Best e1RM among THIS session's own logged sets (display/trend
+        # only -- the progression rule above never reads it), from each
+        # set's OWN actually-lifted load, not the prescribed target --
+        # plus the all-time PR fold for the exercise. Both re-scan the
+        # live log on every call; neither is cached (LVTM-0027).
+        set_rows = conn.execute(
+            "SELECT reps, load FROM logged_set WHERE prescribed_set_id = ? "
+            "AND voided_at IS NULL",
+            (ps["id"],),
+        ).fetchall()
+        session_best_e1rm = max(
+            (
+                e1rm
+                for row in set_rows
+                if (e1rm := epley_e1rm(row["load"], row["reps"])) is not None
+            ),
+            default=None,
+        )
+        exercises.append(
+            {
+                "exercise_id": ps["exercise_id"],
+                "exercise_name": exercise["name"],
+                "prescribed_set_id": ps["id"],
+                **result,
+                "e1rm": session_best_e1rm,
+                "pr_e1rm": exercise_pr_e1rm(conn, ps["exercise_id"]),
+            }
+        )
+
+    return {"session_id": session_id, "exercises": exercises}

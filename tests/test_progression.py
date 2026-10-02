@@ -1,0 +1,553 @@
+"""Double progression -- a fold over the Set log (ticket 108; LVTM-0033).
+`core.progression`/`core.progression_rule`/`core.progression_e1rm`.
+
+Covers the ticket's ten required cases. Each mutation named in a test's
+docstring was hand-applied against the source, confirmed to make that
+test fail, then reverted -- see this worker's final report for the
+observed failure text.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
+import pytest
+
+from core.programs import create_card, create_program
+from core.progression import deload_candidate, progress_for_slot, session_progression, stall
+from core.progression_e1rm import epley_e1rm, exercise_pr_e1rm
+from core.progression_rule import progress_from_log
+from core.session_log import log_set, session_detail, set_rir, void_set
+from core.sessions import finish_session, open_session
+from core.slots import create_slot
+from core.sources import Source
+
+_ESTABLISHED = date(2020, 1, 1)
+
+_exercise_slug_counter = 0
+
+
+def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
+    return conn.execute("SELECT id FROM area WHERE label = ?", (label,)).fetchone()["id"]
+
+
+def _make_exercise(
+    conn: sqlite3.Connection, *, equipment: str | None = "barbell", slug: str | None = None
+) -> int:
+    global _exercise_slug_counter
+    _exercise_slug_counter += 1
+    slug = slug or f"exercise_{_exercise_slug_counter}"
+    cursor = conn.execute(
+        "INSERT INTO exercise (slug, name, equipment, level, cues_json, images_json) "
+        "VALUES (?, ?, ?, 'beginner', '[]', '[]')",
+        (slug, slug.replace("_", " ").title(), equipment),
+    )
+    conn.commit()
+    return cursor.lastrowid
+
+
+def _program_with_slot(
+    conn: sqlite3.Connection,
+    *,
+    equipment: str | None = "barbell",
+    target_sets: int = 3,
+    rep_lo: int = 8,
+    rep_hi: int = 10,
+    load: int = 1000,
+) -> tuple[int, int, int, int]:
+    """`(program_id, card_id, slot_id, exercise_id)` -- single-card,
+    single-slot Program."""
+    exercise_id = _make_exercise(conn, equipment=equipment)
+    program_id = create_program(conn, _area_id(conn), "Test Program", today=_ESTABLISHED)
+    card_id = create_card(conn, program_id, "Card A")
+    slot_id = create_slot(conn, card_id, exercise_id, target_sets, rep_lo, rep_hi, load)
+    return program_id, card_id, slot_id, exercise_id
+
+
+def _run_session(
+    conn: sqlite3.Connection,
+    program_id: int,
+    occurred_on: date,
+    *,
+    sets: list[int],
+    load: int | None = None,
+    rir: int | None = None,
+    finish: bool = True,
+) -> tuple[int, int]:
+    """Opens a Session, logs `sets` (a list of rep counts) against the
+    Program's single prescribed_set, optionally sets RIR, optionally
+    finishes it. Returns `(session_id, prescribed_set_id)`."""
+    session_id = open_session(conn, program_id, occurred_on, source=Source.SCRIPT)
+    ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
+    ps_load = load if load is not None else ps["load"]
+    for reps in sets:
+        log_set(conn, session_id, ps["id"], reps, ps_load, source=Source.SCRIPT)
+    if rir is not None:
+        set_rir(conn, session_id, ps["id"], rir)
+    if finish:
+        finish_session(conn, session_id)
+    return session_id, ps["id"]
+
+
+# ---------------------------------------------------------------------------
+# 1. Both RIR branches
+# ---------------------------------------------------------------------------
+
+
+class TestRirBranches:
+    def test_rir_3_plus_gives_two_increments_and_resets_target_to_rep_lo(
+        self, conn: sqlite3.Connection
+    ):
+        """Mutant: change `increments = 2 if rir == 3 else 1` to always `1`
+        -- this test's `next_load == load + 100` assertion fails (gets
+        `load + 50` instead)."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["next_load"] == 1000 + 2 * 50
+        assert result["next_target_reps"] == 8  # rep_lo
+
+    def test_rir_0_to_2_gives_one_increment_and_resets_target_to_rep_lo(
+        self, conn: sqlite3.Connection
+    ):
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=1)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["next_load"] == 1000 + 1 * 50
+        assert result["next_target_reps"] == 8  # rep_lo
+
+    def test_rir_failed_0_also_gives_one_increment(self, conn: sqlite3.Connection):
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=0)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["next_load"] == 1000 + 1 * 50
+
+
+# ---------------------------------------------------------------------------
+# 2. Short of target -> hold
+# ---------------------------------------------------------------------------
+
+
+class TestHoldOnShort:
+    def test_one_set_short_holds(self, conn: sqlite3.Connection):
+        """2-of-3 case: two sets at rep_hi, one short."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 8], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "hold"
+        assert result["next_load"] == 1000
+        assert result["next_target_reps"] == 10  # rep_hi, unchanged
+
+    def test_all_but_last_short_holds(self, conn: sqlite3.Connection):
+        """The all-but-last case: fatigue drops the final set."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 7], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "hold"
+
+    def test_no_logged_set_at_all_holds(self, conn: sqlite3.Connection):
+        """Mutant: drop the `if not logged_reps:` branch entirely -- an
+        empty `logged_reps` then falls into `any(reps < rep_hi ...)`,
+        which is vacuously False over an empty list, so the rule would
+        wrongly PROGRESS on zero data. Confirmed: removing the guard
+        made this test fail with `AssertionError: assert 'progress' ==
+        'hold'`."""
+        program_id, _, slot_id, _ = _program_with_slot(conn, equipment="barbell")
+        session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
+        finish_session(conn, session_id)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "hold"
+        assert result["reason"] == "no_data"
+
+
+# ---------------------------------------------------------------------------
+# 3. Bodyweight progresses reps, never load
+# ---------------------------------------------------------------------------
+
+
+class TestBodyweightProgressesReps:
+    def test_bodyweight_slot_bumps_rep_hi_not_load(self, conn: sqlite3.Connection):
+        """Mutant: in `progress_from_log`, delete the `if kind == "reps":
+        ...` block so bodyweight falls through to the load branch.
+        Confirmed failing: `step` is `None` for `body only` (no entry in
+        `LOAD_INCREMENT_BY_EQUIPMENT`), so the mutant hits this module's
+        own `assert step is not None  # kind == "load"` and both tests in
+        this class raise `AssertionError` right there -- the instant load
+        math is reached for a bodyweight Slot, something fails loudly."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="body only", rep_lo=8, rep_hi=10, load=0
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["next_load"] == 0  # unchanged -- no load step at all
+        assert result["next_rep_hi"] == 12  # rep_hi + 2 increments
+        assert result["next_target_reps"] == 12
+
+    def test_null_equipment_is_treated_as_bodyweight(self, conn: sqlite3.Connection):
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment=None, rep_lo=5, rep_hi=8, load=0
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[8, 8, 8], rir=1)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["next_load"] == 0
+        assert result["next_rep_hi"] == 9  # +1 increment
+
+
+# ---------------------------------------------------------------------------
+# 4. Machine Slot with no increment set asks, never guesses
+# ---------------------------------------------------------------------------
+
+
+class TestNeedsIncrement:
+    def test_machine_slot_returns_needs_increment_never_a_number(
+        self, conn: sqlite3.Connection
+    ):
+        """Mutant: make `machine` fall into `_LOAD_INCREMENT_BY_EQUIPMENT`
+        with a guessed step (e.g. add `"machine": 10`). Confirmed
+        failing: `result["status"] == "progress"` and `next_load` became
+        a concrete (wrong, invented) number instead of the test's
+        expected `"needs_increment"` / `None`."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="machine", rep_lo=8, rep_hi=10, load=400
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "needs_increment"
+        assert result["next_load"] is None
+
+    def test_cable_slot_also_needs_increment(self, conn: sqlite3.Connection):
+        program_id, _, slot_id, _ = _program_with_slot(conn, equipment="cable")
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "needs_increment"
+
+    def test_kettlebells_also_needs_increment(self, conn: sqlite3.Connection):
+        """Not one of the ticket's two named examples, but has no
+        reliably-known smallest jump either -- see module docstring."""
+        program_id, _, slot_id, _ = _program_with_slot(conn, equipment="kettlebells")
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "needs_increment"
+        assert result["next_load"] is None
+
+
+# ---------------------------------------------------------------------------
+# 5. Stall needs two consecutive holds
+# ---------------------------------------------------------------------------
+
+
+class TestStall:
+    def test_one_bad_session_is_not_a_stall(self, conn: sqlite3.Connection):
+        program_id, card_id, slot_id, _ = _program_with_slot(conn, equipment="barbell")
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[8, 8, 8], rir=1)  # hold
+        assert stall(conn, slot_id) is False
+
+    def test_two_consecutive_holds_is_a_stall(self, conn: sqlite3.Connection):
+        """Mutant: change `stall`'s `_recent_finished_prescribed_sets_for_
+        slot(conn, slot, limit=2)` call to `limit=1`. Confirmed failing:
+        `stall()` then NEVER returns `True` for anything, because only one
+        row is ever fetched and the `len(recent) < 2` guard always trips
+        first -- `assert stall(conn, slot_id) is True` fails with `assert
+        False is True`."""
+        program_id, card_id, slot_id, _ = _program_with_slot(conn, equipment="barbell")
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[8, 8, 8], rir=1)
+        _run_session(conn, program_id, date(2026, 1, 8), sets=[8, 8, 8], rir=1)
+        assert stall(conn, slot_id) is True
+
+    def test_a_progress_session_breaks_the_stall(self, conn: sqlite3.Connection):
+        program_id, card_id, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[8, 8, 8], rir=1)  # hold
+        _run_session(conn, program_id, date(2026, 1, 8), sets=[10, 10, 10], rir=3)  # progress
+        assert stall(conn, slot_id) is False
+
+
+# ---------------------------------------------------------------------------
+# 6. deload_candidate needs more than one stalled Slot
+# ---------------------------------------------------------------------------
+
+
+class TestDeloadCandidate:
+    def test_single_stalled_slot_is_not_a_deload_candidate(self, conn: sqlite3.Connection):
+        exercise_id = _make_exercise(conn, equipment="barbell")
+        program_id = create_program(conn, _area_id(conn), "P", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Card A")
+        create_slot(conn, card_id, exercise_id, 3, 8, 10, 1000)
+
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[8, 8, 8], rir=1)
+        _run_session(conn, program_id, date(2026, 1, 8), sets=[8, 8, 8], rir=1)
+
+        assert deload_candidate(conn, program_id) is False
+
+    def test_two_stalled_slots_is_a_deload_candidate(self, conn: sqlite3.Connection):
+        """Mutant: change `deload_candidate`'s `stalled > 1` to `stalled
+        >= 1` -- confirmed failing: the single-stalled-slot test above
+        then wrongly reports `True`."""
+        ex1 = _make_exercise(conn, equipment="barbell", slug="squat")
+        ex2 = _make_exercise(conn, equipment="barbell", slug="bench")
+        program_id = create_program(conn, _area_id(conn), "P", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Card A")
+        create_slot(conn, card_id, ex1, 3, 8, 10, 1000)
+        create_slot(conn, card_id, ex2, 3, 8, 10, 1000)
+
+        for occurred_on in (date(2026, 1, 1), date(2026, 1, 8)):
+            session_id = open_session(conn, program_id, occurred_on, source=Source.SCRIPT)
+            detail = session_detail(conn, session_id)
+            for exercise in detail["exercises"]:
+                ps = exercise["prescribed_set"]
+                for reps in (8, 8, 8):
+                    log_set(conn, session_id, ps["id"], reps, ps["load"], source=Source.SCRIPT)
+                set_rir(conn, session_id, ps["id"], 1)
+            finish_session(conn, session_id)
+
+        assert deload_candidate(conn, program_id) is True
+
+
+# ---------------------------------------------------------------------------
+# 7. Nothing is stored
+# ---------------------------------------------------------------------------
+
+
+class TestNothingIsStored:
+    def test_no_suggestion_column_anywhere(self, conn: sqlite3.Connection):
+        for table in ("slot", "prescribed_set", "logged_set", "session_rir", "session"):
+            columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+            assert not any(
+                "suggest" in c or "increment" in c or "next_load" in c for c in columns
+            ), f"{table} gained a stored suggestion/increment column: {columns}"
+
+    def test_voiding_sets_in_an_open_session_never_perturbs_the_live_fold(
+        self, conn: sqlite3.Connection
+    ):
+        """`core.session_log.void_set` refuses to touch a FINISHED Session
+        (by design -- see that module's own docstring), so "voiding the
+        last Session's sets" can only happen while that Session is still
+        open, i.e. before it ever counts toward `progress_for_slot` (which
+        reads finished Sessions only). This proves there is no cache to
+        go stale: logging-then-voiding sets in an in-flight Session never
+        moves the live suggestion away from what the finished history
+        alone already implies -- "the suggestion returns to its prior
+        value" because it never left it.
+
+        Mutant: drop `AND s.finished_at IS NOT NULL` from `_recent_
+        finished_prescribed_sets_for_slot`'s SQL. Run, but NOT confirmed
+        failing here -- SQLite sorts NULL `finished_at` LAST under
+        `ORDER BY finished_at DESC`, so the still-open Session B (whose
+        `finished_at` is NULL) still sorts behind the finished Session A
+        and `LIMIT 1` still picks A. The filter remains correct defence
+        (a second open Session opened on an earlier date, or any future
+        query shape without this exact ORDER BY, would not get this
+        accidental protection), but this specific test cannot be the one
+        that proves it -- see `test_a_mis_logged_and_voided_set_never_
+        drags_down_the_finished_result` below for the mutant this class
+        actually does kill."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+        prior = progress_for_slot(conn, slot_id)
+        assert prior["status"] == "progress"
+
+        # Open (but do not finish) a second Session, log a short set that
+        # -- if finished -- would flip the suggestion to HOLD, then void
+        # it before finishing.
+        session_id = open_session(conn, program_id, date(2026, 1, 8), source=Source.SCRIPT)
+        ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
+        logged_set_id = log_set(conn, session_id, ps["id"], 3, ps["load"], source=Source.SCRIPT)
+
+        # Still open: the live suggestion is untouched.
+        assert progress_for_slot(conn, slot_id) == prior
+
+        void_set(conn, session_id, logged_set_id)
+
+        # Voided, still open: the suggestion is unchanged -- returned to
+        # (because it never left) its prior value.
+        result = progress_for_slot(conn, slot_id)
+        assert result == prior
+
+    def test_a_mis_logged_and_voided_set_never_drags_down_the_finished_result(
+        self, conn: sqlite3.Connection
+    ):
+        """A sharper probe at `_logged_reps_and_rir`'s `voided_at IS NULL`
+        filter than the test above: log a short (mistaken) set, void it,
+        then log the three real working sets at rep_hi -- the FINISHED
+        Session's live log is `[10, 10, 10]` and should progress.
+
+        Mutant: drop `AND voided_at IS NULL` from `_logged_reps_and_rir`'s
+        SQL. Confirmed failing: the voided `reps=5` set then still counts,
+        the live-looking reps become `[5, 10, 10, 10]`, "any set below
+        rep_hi" fires, and `result["status"]` is `'hold'` instead of this
+        test's expected `'progress'`."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
+        ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
+
+        mistake_id = log_set(conn, session_id, ps["id"], 5, 1000, source=Source.SCRIPT)
+        void_set(conn, session_id, mistake_id)
+        for reps in (10, 10, 10):
+            log_set(conn, session_id, ps["id"], reps, 1000, source=Source.SCRIPT)
+        set_rir(conn, session_id, ps["id"], 3)
+        finish_session(conn, session_id)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["basis"]["reps"] == [10, 10, 10]
+
+
+# ---------------------------------------------------------------------------
+# 8. e1RM hidden above 10 reps
+# ---------------------------------------------------------------------------
+
+
+class TestE1rmVisibility:
+    def test_e1rm_computed_for_ten_reps_or_fewer(self):
+        assert epley_e1rm(1000, 10) == round(1000 * (1 + 10 / 30))
+
+    def test_e1rm_hidden_above_ten_reps(self):
+        """Mutant: change the `reps > 10` gate to `reps > 12` -- confirmed
+        failing: `epley_e1rm(1000, 11)` then returns a number instead of
+        `None`."""
+        assert epley_e1rm(1000, 11) is None
+
+    def test_e1rm_rejects_bool_poisoning(self):
+        with pytest.raises(ValueError):
+            epley_e1rm(1000, True)  # True == 1 -- must not silently pass as reps=1
+
+
+# ---------------------------------------------------------------------------
+# 9. No best_e1rm exists -- PR is max(fold)
+# ---------------------------------------------------------------------------
+
+
+class TestNoBestE1rmColumn:
+    def test_no_best_e1rm_column_anywhere(self, conn: sqlite3.Connection):
+        for table in ("exercise", "slot", "prescribed_set", "logged_set"):
+            columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+            assert "best_e1rm" not in columns
+
+    def test_voiding_the_pr_set_lowers_the_displayed_pr(self, conn: sqlite3.Connection):
+        """Mutant: make `exercise_pr_e1rm` filter `voided_at IS NOT NULL`
+        instead of `IS NULL` (an easy copy-paste flip). Confirmed failing:
+        the PR then reads `None` immediately (every live set excluded)
+        rather than falling from the big-set's e1RM to the small-set's
+        after voiding."""
+        program_id, _, slot_id, exercise_id = _program_with_slot(
+            conn, equipment="barbell", rep_lo=1, rep_hi=1, load=1000
+        )
+        session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
+        ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
+
+        log_set(conn, session_id, ps["id"], 5, 1000, source=Source.SCRIPT)
+        pr_set_id = log_set(conn, session_id, ps["id"], 1, 2000, source=Source.SCRIPT)
+
+        pr_before = exercise_pr_e1rm(conn, exercise_id)
+        assert pr_before == epley_e1rm(2000, 1)
+
+        void_set(conn, session_id, pr_set_id)
+
+        pr_after = exercise_pr_e1rm(conn, exercise_id)
+        assert pr_after == epley_e1rm(1000, 5)
+        assert pr_after < pr_before
+
+
+# ---------------------------------------------------------------------------
+# 10. No LLM is called
+# ---------------------------------------------------------------------------
+
+
+class TestNoLLM:
+    def test_no_openrouter_client_constructed_on_any_progression_path(
+        self, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+    ):
+        """Spies on `telegram_client.make_model_caller` -- the one place
+        in this codebase an OpenRouter client is actually constructed
+        (`bot_ops/execute_food_lookup.py` imports it from there) -- rather
+        than anything inside `core.progression`, which never imports it
+        at all. Mutant: this is a structural guarantee, not a runtime
+        branch, so the meaningful "mutation" is adding any LLM import to
+        `core/progression*.py`; there is none, and this test's spy would
+        catch it the moment a progression code path called through
+        `telegram_client.make_model_caller`."""
+        import telegram_client
+
+        calls: list[object] = []
+        monkeypatch.setattr(
+            telegram_client, "make_model_caller", lambda *a, **k: calls.append((a, k))
+        )
+
+        program_id, _, slot_id, exercise_id = _program_with_slot(conn, equipment="barbell")
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+        session_id, _ = _run_session(
+            conn, program_id, date(2026, 1, 8), sets=[8, 8, 8], rir=0, finish=False
+        )
+        finish_session(conn, session_id)
+
+        progress_for_slot(conn, slot_id)
+        stall(conn, slot_id)
+        deload_candidate(conn, program_id)
+        session_progression(conn, session_id)
+        exercise_pr_e1rm(conn, exercise_id)
+
+        assert calls == []
+
+
+# ---------------------------------------------------------------------------
+# Pure-fold unit coverage (bool-poisoning guards, needs_increment summary
+# never leaking a number)
+# ---------------------------------------------------------------------------
+
+
+class TestPureRuleGuards:
+    def test_progress_from_log_rejects_bool_reps(self):
+        """Mutant: drop `isinstance(value, bool)` from `_validate_logged_
+        reps` -- confirmed failing: `progress_from_log(..., logged_reps=
+        [True, True], ...)` then silently proceeds (treating `True` as
+        `reps=1 < rep_hi`, holding) instead of raising, exactly the
+        `session_rir.set_rir` trap CLAUDE.md names."""
+        with pytest.raises(ValueError):
+            progress_from_log(
+                rep_lo=8, rep_hi=10, load=1000, equipment="barbell",
+                logged_reps=[True, True], rir=3,
+            )
+
+    def test_progress_from_log_rejects_bool_rir(self):
+        with pytest.raises(ValueError):
+            progress_from_log(
+                rep_lo=8, rep_hi=10, load=1000, equipment="barbell",
+                logged_reps=[10, 10], rir=True,
+            )
+
+    def test_needs_increment_summary_never_contains_a_number_for_next_load(self):
+        result = progress_from_log(
+            rep_lo=8, rep_hi=10, load=400, equipment="machine",
+            logged_reps=[10, 10, 10], rir=3,
+        )
+        assert result["next_load"] is None
+        assert result["status"] == "needs_increment"
