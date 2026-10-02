@@ -56,7 +56,7 @@ under-eaten. 69 lands first or 113's prompt is wrong.
 
 ## Progress
 
-Last good count: **3570** py + **28** training e2e · Last good commit: `941426c` · live `schema_version` **31**
+Last good count: **3596** py · Last good commit: `0758028` · live `schema_version` **32**
 
 | # | Ticket | State | Tests | Commit |
 |---|---|---|---|---|
@@ -64,11 +64,12 @@ Last good count: **3570** py + **28** training e2e · Last good commit: `941426c
 | 107b | Program/Card/Slot + Session/Set + the ring | ✅ **shipped** | 3476 | `70ba3a3` |
 | 107c | API routes | ✅ **shipped** | 3570 | `0d7dc1b` |
 | 107d | `/train` web grid | ✅ **shipped — ticket 107 COMPLETE** | 3570 | `941426c` |
-| 111 | form, shown | ⏳ **next** | — | — |
-| 112 | ramp-in + first Program | ⬜ queued | — | — |
-| 108 | double progression, computed | ⬜ queued | — | — |
+| 111 | form, shown | ✅ **shipped** | 3596 | `0758028` |
+| 112a | inventory + seeded Program | ✅ **shipped** | 3596 | `aa52545` |
+| 112b | unknown-load UX + ⊘ wiring | ⬜ queued | — | — |
+| 108 | double progression, computed | ⏳ **in progress** (parallel) | — | — |
 | 110 | coverage, audited | ⬜ queued | — | — |
-| 59 | consistency re-prices the unit | ⬜ queued | — | — |
+| 59 | consistency re-prices the unit | ⏳ **in progress** (parallel) | — | — |
 | 109 | a graded gym session | ⬜ queued | — | — |
 | 69 | daily calorie buffer | ⬜ queued | — | — |
 | 113 | the block review | ⬜ queued | — | — |
@@ -278,3 +279,35 @@ must apply only to the **named primary trained groups**, because the dataset's
 17 muscles include support muscles (forearms, neck, traps, lower back) that
 would read "BELOW MV" forever. Read 112's "Pre-verified against the live
 library" section before writing any of it.
+
+## ⚠️ 2026-10-01 — parallel workers share ONE working tree
+
+Three workers were run concurrently (108, 111, 59) with disjoint **file sets**.
+That stops edit collisions but **does nothing about whole-tree git commands**:
+one worker ran `git stash`, producing a stash that swept up all three workers'
+uncommitted changes at once. It self-resolved when something popped it, and
+nothing was lost — but only by luck.
+
+**Fix for any future concurrency**: pass `isolation: "worktree"` on the Agent
+call so each worker gets its own checkout. If that is unavailable: run one
+worker at a time, or **commit each worker's output the moment it reports**,
+using a selective `git add <its files>` so the in-flight work of the others is
+not swept in. Tell workers explicitly not to run `git stash`/`checkout`/`reset`.
+
+111 was committed this way (`0758028`) while 108 and 59 were still running.
+
+- **2026-10-01, 112a SHIPPED** (`aa52545`). ⚠️ **The ticket's acceptance
+  criterion was wrong and was corrected.** It demanded the seed clear MEV 10 on
+  every banded muscle; tuning to that produced a **13-exercise, 35-set,
+  80–115 minute** beginner session — roughly double the Fundamentals template
+  this feature cites as its model. Two errors: it made the band **generate**
+  the Program (precisely what LVTM-0035 forbids) and it held a beginner to a
+  developed trainee's MEV. Corrected to **MV 6, nothing at zero**, plus a
+  **session-length ceiling** (≤9 exercises, ≤27 sets per Card) so the target
+  cannot be gamed by stacking accessories. Live DB seeded: 1 Program, 3 Cards,
+  27 Slots. ⚠️ `0032` auto-applied before review — 5th time.
+- **2026-10-01, 111 SHIPPED** (`0758028`). ⚠️ **Fixed a real bug shipped in
+  107d**: `images_json` holds paths *relative to the upstream repo*, not URLs,
+  so `src={exercise.images[0]}` would have 404'd on every exercise.
+  `exerciseImageUrl()` is now the single resolver. Also: this repo has **no CSP
+  at all** — when one is added, `img-src` needs `raw.githubusercontent.com`.
