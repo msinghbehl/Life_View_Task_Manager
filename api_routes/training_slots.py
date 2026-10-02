@@ -57,6 +57,7 @@ def _slot_summary(row: sqlite3.Row) -> dict[str, object]:
         "rep_lo": row["rep_lo"],
         "rep_hi": row["rep_hi"],
         "load": row["load"],
+        "increment": row["increment"],
         "deleted": row["deleted_at"] is not None,
     }
 
@@ -70,6 +71,14 @@ class CreateSlotRequest(BaseModel):
     rep_hi: Any
     load: Any
     position: Any = None
+    # `Any`, same reasoning as `target_sets`/`rep_lo`/`rep_hi`/`load` above
+    # -- a typed `int | None` would let Pydantic coerce a JSON `true` to
+    # the int `1` before `core.slots._validate_increment`'s own
+    # `isinstance(x, bool)` guard ever saw it. `None` here is a plain
+    # default (no override at creation), not the clear-vs-omit ambiguity
+    # `EditSlotRequest` has -- there is no stored value yet to distinguish
+    # "omitted" from "clear".
+    increment: Any = None
 
 
 class EditSlotRequest(BaseModel):
@@ -80,6 +89,12 @@ class EditSlotRequest(BaseModel):
     rep_lo: Any = None
     rep_hi: Any = None
     load: Any = None
+    # `Any`, same bool-coercion reasoning as the other prescription
+    # fields. `None` is a LEGAL value here (clear the override), so the
+    # route below reads `model_fields_set` to tell "omitted" apart from
+    # "explicitly sent null" -- mirroring `api_routes/training_programs
+    # .py`'s own `habit_id` three-way read.
+    increment: Any = None
 
 
 class ReorderSlotsRequest(BaseModel):
@@ -108,6 +123,7 @@ def create_slot_route(
             body.rep_hi,
             body.load,
             position=body.position,
+            increment=body.increment,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -124,6 +140,18 @@ def edit_slot_route(
         get_slot_or_raise(conn, slot_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    # `increment` needs the same three-way read `api_routes/training_
+    # programs.py::edit_program_route` already does for `habit_id`: `null`
+    # (clear the override) must reach `core.slots.edit_slot` as an explicit
+    # `increment=None`, while "not mentioned at all" must leave `edit_slot`'s
+    # own `_UNSET` sentinel default alone. `model_fields_set` is Pydantic's
+    # own record of which keys the caller's JSON body actually named, which
+    # is the only way to tell those two apart (both read as `None` by value).
+    edit_kwargs: dict[str, object] = {}
+    if "increment" in body.model_fields_set:
+        edit_kwargs["increment"] = body.increment
+
     try:
         edit_slot(
             conn,
@@ -133,6 +161,7 @@ def edit_slot_route(
             rep_lo=body.rep_lo,
             rep_hi=body.rep_hi,
             load=body.load,
+            **edit_kwargs,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

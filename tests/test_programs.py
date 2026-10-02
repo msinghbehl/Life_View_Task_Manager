@@ -390,6 +390,157 @@ class TestSlotCrud:
         assert [s["id"] for s in slots] == [slot_b, slot_a]
 
 
+class TestSlotIncrement:
+    """Ticket 108's follow-up: a per-Slot `increment` override (migration
+    `0033_slot_increment.sql`). `core/slots.py`'s own guard is exercised
+    here, mirroring `_validate_prescription`'s existing float/bool
+    coverage in `TestLoadIsNeverAFloat` below."""
+
+    def test_create_slot_default_increment_is_none(self, conn: sqlite3.Connection):
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
+        assert get_slot(conn, slot_id)["increment"] is None
+
+    def test_create_slot_accepts_and_round_trips_increment(self, conn: sqlite3.Connection):
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135, increment=25)
+        row = get_slot(conn, slot_id)
+        assert row["increment"] == 25
+        assert isinstance(row["increment"], int)
+
+    def test_create_slot_rejects_a_float_increment(self, conn: sqlite3.Connection):
+        """LVTM-0007: 2.5 lb must be sent scaled (25), never 2.5."""
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        with pytest.raises(ValueError):
+            create_slot(conn, card_id, exercise_id, 3, 8, 12, 135, increment=2.5)
+
+    def test_create_slot_rejects_a_boolean_increment(self, conn: sqlite3.Connection):
+        """`isinstance(True, int)` is `True` in Python -- a JSON `true`
+        must not silently become the int `1`."""
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        with pytest.raises(ValueError):
+            create_slot(conn, card_id, exercise_id, 3, 8, 12, 135, increment=True)  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize("bad_increment", [0, -5])
+    def test_create_slot_rejects_non_positive_increment(
+        self, conn: sqlite3.Connection, bad_increment: int
+    ):
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        with pytest.raises(ValueError):
+            create_slot(conn, card_id, exercise_id, 3, 8, 12, 135, increment=bad_increment)
+
+    def test_edit_slot_sets_increment(self, conn: sqlite3.Connection):
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
+        edit_slot(conn, slot_id, increment=50)
+        assert get_slot(conn, slot_id)["increment"] == 50
+
+    def test_edit_slot_increment_alone_counts_as_a_change(self, conn: sqlite3.Connection):
+        """M10's refusal (`edit_slot requires at least one field`) must
+        not fire when `increment` is the only field supplied -- a plain
+        `all(v is None for v in (...))` check over the OTHER fields,
+        without also consulting the `increment` sentinel, would wrongly
+        refuse this call."""
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
+        edit_slot(conn, slot_id, increment=50)  # must not raise
+        assert get_slot(conn, slot_id)["increment"] == 50
+
+    def test_edit_slot_clears_increment_to_none(self, conn: sqlite3.Connection):
+        """`increment=None` is a LEGAL explicit value (clear the override,
+        fall back to the equipment class) -- distinguished from "not
+        mentioned" by `core.slots.edit_slot`'s own `_UNSET` sentinel
+        default, mirroring `core.programs.edit_program`'s `habit_id`."""
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135, increment=50)
+        edit_slot(conn, slot_id, increment=None)
+        assert get_slot(conn, slot_id)["increment"] is None
+
+    def test_edit_slot_omitting_increment_leaves_it_untouched(self, conn: sqlite3.Connection):
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135, increment=50)
+        edit_slot(conn, slot_id, load=225)  # increment not mentioned
+        assert get_slot(conn, slot_id)["increment"] == 50
+
+    def test_edit_slot_rejects_a_float_increment(self, conn: sqlite3.Connection):
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
+        with pytest.raises(ValueError):
+            edit_slot(conn, slot_id, increment=2.5)
+        assert get_slot(conn, slot_id)["increment"] is None  # untouched
+
+    def test_edit_slot_rejects_a_boolean_increment(self, conn: sqlite3.Connection):
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
+        with pytest.raises(ValueError):
+            edit_slot(conn, slot_id, increment=True)  # type: ignore[arg-type]
+
+    def test_edit_slot_rejects_a_non_positive_increment(self, conn: sqlite3.Connection):
+        program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
+        card_id = create_card(conn, program_id, "Push")
+        exercise_id = _make_exercise(conn)
+        slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
+        with pytest.raises(ValueError):
+            edit_slot(conn, slot_id, increment=0)
+
+
+class TestMigration0033DoesNotDisturbExistingSlots:
+    """`increment` is a plain `ALTER TABLE ... ADD COLUMN`, nullable, with
+    no DEFAULT other than SQL's own implicit NULL -- every Slot that
+    existed before this migration (and every Slot seeded afterward with
+    no explicit `increment`) must read NULL and behave exactly as before.
+    Asserted here against the real seeded Program (`core.program_seed`,
+    ticket 112a's live 27-Slot "Full Body A/B/C"), on a fresh DB built by
+    the ordinary migration runner (`conn` fixture) -- never against the
+    real `lifeview.db`. Setup mirrors `tests/test_program_seed.py`'s own
+    `seeded_db` fixture: the real vendored Exercise library plus a `Gym`
+    Habit are both prerequisites `seed_full_body_program` resolves by name
+    before writing anything."""
+
+    def test_all_27_seeded_slots_have_no_increment_override(self, conn: sqlite3.Connection):
+        import json
+        from pathlib import Path
+
+        from core.exercises_import import import_exercises
+        from core.habits import ScheduleKind, create_habit
+        from core.program_seed import seed_full_body_program
+
+        dataset_path = Path(__file__).resolve().parent.parent / "data" / "exercises.json"
+        with open(dataset_path) as handle:
+            rows = json.load(handle)
+        import_exercises(conn, rows)
+        create_habit(
+            conn, _area_id(conn), "Gym", ScheduleKind.N_PER_WEEK, date(2025, 1, 1), n_per_week=3
+        )
+
+        seed_full_body_program(conn, today=_ESTABLISHED)
+        slot_rows = conn.execute("SELECT increment FROM slot").fetchall()
+        assert len(slot_rows) == 27
+        assert all(row["increment"] is None for row in slot_rows)
+
+
 class TestLoadIsNeverAFloat:
     def test_load_round_trips_as_a_scaled_int_on_slot(self, conn: sqlite3.Connection):
         program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)

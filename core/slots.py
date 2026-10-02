@@ -8,6 +8,22 @@ one read `core.sessions.open_session` copies onto a fresh Session's
 `prescribed_set` rows; nothing here is ever read back through a Session
 once it has opened.
 
+## `increment` -- ticket 108's follow-up (migration `0033_slot_increment
+.sql`)
+
+Nullable, per-Slot override of the equipment-class load step
+`core.progression_rule` otherwise falls back to. `NULL` (the default)
+means "no override"; a non-NULL value is a scaled integer (LVTM-0007: 5
+lb is `50`) and takes precedence over the equipment lookup, including for
+`machine`/`cable`/`kettlebells` Slots that would otherwise have no load
+path at all. `_validate_increment` mirrors `_validate_prescription`'s own
+`isinstance(x, bool)`-before-`isinstance(x, int)` guard -- migration
+`0033`'s header explains why the DB column itself carries no `CHECK`
+(SQLite's INTEGER affinity stores a non-integral float without
+complaint, and a bool satisfies a bare `> 0` CHECK identically to the int
+it's secretly equal to), so this Python guard is the only line of
+defense, not a redundant one layered on top of a DB-level check.
+
 ⚠️ No wall-clock calls anywhere in this module.
 """
 from __future__ import annotations
@@ -16,6 +32,20 @@ import sqlite3
 
 from core.exercises import get_exercise_or_raise
 from core.programs import get_live_card_or_raise
+
+
+class _Unset:
+    """Same sentinel idiom as `core.programs._Unset` (L2): distinguishes
+    "the caller didn't mention `increment`" from "the caller explicitly
+    passed `increment=None`, meaning clear the override and fall back to
+    the equipment class" -- a plain `None` default can't tell those
+    apart, and ticket 108's follow-up requires both to be expressible."""
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid only
+        return "<unset>"
+
+
+_UNSET = _Unset()
 
 
 def get_slot(conn: sqlite3.Connection, slot_id: int) -> sqlite3.Row | None:
@@ -82,6 +112,20 @@ def _validate_prescription(target_sets: int, rep_lo: int, rep_hi: int, load: int
         raise ValueError("load must be a non-negative scaled int (LVTM-0007)")
 
 
+def _validate_increment(increment: int) -> None:
+    """`increment` must be a positive int, never a bool and never a float
+    (LVTM-0007) -- `None` (meaning "no override") is handled by callers
+    before this is reached, mirroring `_validate_rir`'s own
+    None-is-handled-by-the-caller shape in `core.progression_rule`."""
+    if isinstance(increment, bool) or not isinstance(increment, int):
+        raise ValueError(
+            "increment must be an int (LVTM-0007 -- amounts are scaled integers, "
+            f"never floats), got {type(increment).__name__}"
+        )
+    if increment <= 0:
+        raise ValueError("increment must be a positive scaled int (LVTM-0007), or None to clear it")
+
+
 def create_slot(
     conn: sqlite3.Connection,
     card_id: int,
@@ -92,6 +136,7 @@ def create_slot(
     load: int,
     *,
     position: int | None = None,
+    increment: int | None = None,
 ) -> int:
     get_live_card_or_raise(conn, card_id)
     exercise = get_exercise_or_raise(conn, exercise_id)
@@ -100,6 +145,8 @@ def create_slot(
     _validate_prescription(target_sets, rep_lo, rep_hi, load)
     if position is not None:
         _validate_position(position)
+    if increment is not None:
+        _validate_increment(increment)
 
     if position is None:
         row = conn.execute(
@@ -110,9 +157,10 @@ def create_slot(
         position = int(row["next_position"])
 
     cursor = conn.execute(
-        "INSERT INTO slot (card_id, exercise_id, position, target_sets, rep_lo, rep_hi, load) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (card_id, exercise_id, position, target_sets, rep_lo, rep_hi, load),
+        "INSERT INTO slot "
+        "(card_id, exercise_id, position, target_sets, rep_lo, rep_hi, load, increment) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (card_id, exercise_id, position, target_sets, rep_lo, rep_hi, load, increment),
     )
     slot_id = cursor.lastrowid
     if slot_id is None:
@@ -130,16 +178,28 @@ def edit_slot(
     rep_lo: int | None = None,
     rep_hi: int | None = None,
     load: int | None = None,
+    increment: int | None | _Unset = _UNSET,
 ) -> None:
+    """Edit Slot plain fields, explicit per-field updates.
+
+    `increment` defaults to a sentinel, not `None` (L2, mirroring
+    `core.programs.edit_program`'s `habit_id`): `None` is a legal value
+    meaning "clear the override, fall back to the equipment class", and
+    would otherwise be indistinguishable from "the caller didn't mention
+    `increment` at all". Pass `increment=None` explicitly to clear it.
+    """
     slot = get_live_slot_or_raise(conn, slot_id)
-    if all(
-        v is None for v in (exercise_id, target_sets, rep_lo, rep_hi, load)
+    if (
+        all(v is None for v in (exercise_id, target_sets, rep_lo, rep_hi, load))
+        and increment is _UNSET
     ):  # M10: a write that changes nothing must never answer ok (CLAUDE.md)
         raise ValueError("edit_slot requires at least one field to edit")
     if exercise_id is not None:
         exercise = get_exercise_or_raise(conn, exercise_id)
         if exercise["deleted_at"] is not None:
             raise ValueError(f"exercise {exercise_id} is soft-deleted -- cannot slot it")
+    if increment is not _UNSET and increment is not None:
+        _validate_increment(increment)
 
     resulting_target_sets = target_sets if target_sets is not None else int(slot["target_sets"])
     resulting_rep_lo = rep_lo if rep_lo is not None else int(slot["rep_lo"])
@@ -159,7 +219,12 @@ def edit_slot(
         conn.execute("UPDATE slot SET rep_hi = ? WHERE id = ?", (rep_hi, slot_id))
     if load is not None:
         conn.execute("UPDATE slot SET load = ? WHERE id = ?", (load, slot_id))
-    if any(v is not None for v in (exercise_id, target_sets, rep_lo, rep_hi, load)):
+    if increment is not _UNSET:
+        conn.execute("UPDATE slot SET increment = ? WHERE id = ?", (increment, slot_id))
+    if (
+        any(v is not None for v in (exercise_id, target_sets, rep_lo, rep_hi, load))
+        or increment is not _UNSET
+    ):
         conn.commit()
 
 

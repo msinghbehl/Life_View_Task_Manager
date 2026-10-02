@@ -17,15 +17,24 @@ stall(slot)            = load held on two consecutive finished Sessions
 deload_candidate(prog) = more than one Slot stalled at once
 ```
 
-The rule itself (equipment-class increment resolution, missing-RIR
-handling) lives in `core/progression_rule.py`, split out purely to keep
-both files under this project's ~300-line convention -- see that
-module's docstring for the two design decisions the ticket left open:
-there is no per-Slot increment override (the `slot.increment` column the
-ticket describes does not exist, and adding it means a migration plus a
-`core/slots.py` edit, both outside this ticket's file set), and a missing
-RIR is treated as the smaller (+1) bump rather than refusing to
-progress.
+The rule itself (increment resolution, missing-RIR handling) lives in
+`core/progression_rule.py`, split out purely to keep both files under
+this project's ~300-line convention -- see that module's docstring for
+`resolve_increment_kind`'s full order (a Slot's own live `increment`
+override, migration `0033`, wins unconditionally over the equipment-class
+table) and for the missing-RIR decision (treated as the smaller, +1,
+bump rather than refusing to progress).
+
+`progress_for_slot`/`stall` read `slot["increment"]` directly, since both
+already hold the Slot row. `session_progression` has no Slot id to hand
+(`prescribed_set` carries no `slot_id` -- it is frozen off `(card_id,
+exercise_id)` at session-open time, never off a Slot's own id), so it
+resolves the live Slot the same way `_recent_finished_prescribed_sets_
+for_slot` already does: by this Session's `card_id` plus the
+`prescribed_set`'s own `exercise_id`. A Slot removed or exercise-swapped
+since the Session opened simply yields no live match, and
+`resolve_increment_kind` falls through to the equipment-class default --
+exactly as if no override had ever been set, never an error.
 
 `core/progression_e1rm.py` (also split out) owns the Epley e1RM/PR fold
 -- display and trend only; `progress_for_slot`/`stall`/`deload_candidate`
@@ -81,7 +90,10 @@ def _logged_reps_and_rir(
 
 
 def _progress_for_prescribed_set(
-    conn: sqlite3.Connection, prescribed_set: sqlite3.Row, equipment: str | None
+    conn: sqlite3.Connection,
+    prescribed_set: sqlite3.Row,
+    equipment: str | None,
+    slot_increment: int | None,
 ) -> dict:
     reps, rir = _logged_reps_and_rir(conn, prescribed_set["id"])
     return progress_from_log(
@@ -91,7 +103,27 @@ def _progress_for_prescribed_set(
         equipment=equipment,
         logged_reps=reps,
         rir=rir,
+        slot_increment=slot_increment,
     )
+
+
+def _live_slot_increment_for(
+    conn: sqlite3.Connection, card_id: int, exercise_id: int
+) -> int | None:
+    """The live Slot's own `increment` override for this (card_id,
+    exercise_id) pair, or `None` if no live Slot matches -- consulted
+    fresh on every call, never frozen onto `prescribed_set` (migration
+    `0033`'s header: increment is a configuration input to a live
+    suggestion, not a value any past verdict was ever priced against).
+    Mirrors `_recent_finished_prescribed_sets_for_slot`'s own (card_id,
+    exercise_id) lookup rather than assuming a `slot_id` foreign key that
+    `prescribed_set` does not have."""
+    row = conn.execute(
+        "SELECT increment FROM slot_live WHERE card_id = ? AND exercise_id = ? "
+        "ORDER BY id DESC LIMIT 1",
+        (card_id, exercise_id),
+    ).fetchone()
+    return row["increment"] if row is not None else None
 
 
 def progress_for_slot(conn: sqlite3.Connection, slot_id: int) -> dict:
@@ -109,8 +141,9 @@ def progress_for_slot(conn: sqlite3.Connection, slot_id: int) -> dict:
             equipment=exercise["equipment"],
             logged_reps=[],
             rir=None,
+            slot_increment=slot["increment"],
         )
-    return _progress_for_prescribed_set(conn, recent[0], exercise["equipment"])
+    return _progress_for_prescribed_set(conn, recent[0], exercise["equipment"], slot["increment"])
 
 
 def stall(conn: sqlite3.Connection, slot_id: int) -> bool:
@@ -124,7 +157,8 @@ def stall(conn: sqlite3.Connection, slot_id: int) -> bool:
     if len(recent) < 2:
         return False
     return all(
-        _progress_for_prescribed_set(conn, ps, exercise["equipment"])["status"] == "hold"
+        _progress_for_prescribed_set(conn, ps, exercise["equipment"], slot["increment"])["status"]
+        == "hold"
         for ps in recent
     )
 
@@ -150,6 +184,11 @@ def session_progression(conn: sqlite3.Connection, session_id: int) -> dict:
     hand. Never searches for "the most recent Session" itself -- the
     caller supplies which Session to read, so this doubles as a plain
     historical view for any past, already-finished Session too."""
+    session_row = conn.execute(
+        "SELECT card_id FROM session WHERE id = ?", (session_id,)
+    ).fetchone()
+    card_id = session_row["card_id"] if session_row is not None else None
+
     prescribed_rows = conn.execute(
         "SELECT * FROM prescribed_set WHERE session_id = ? ORDER BY position, id",
         (session_id,),
@@ -158,7 +197,12 @@ def session_progression(conn: sqlite3.Connection, session_id: int) -> dict:
     exercises = []
     for ps in prescribed_rows:
         exercise = get_exercise_or_raise(conn, ps["exercise_id"])
-        result = _progress_for_prescribed_set(conn, ps, exercise["equipment"])
+        slot_increment = (
+            _live_slot_increment_for(conn, card_id, ps["exercise_id"])
+            if card_id is not None
+            else None
+        )
+        result = _progress_for_prescribed_set(conn, ps, exercise["equipment"], slot_increment)
         # Best e1RM among THIS session's own logged sets (display/trend
         # only -- the progression rule above never reads it), from each
         # set's OWN actually-lifted load, not the prescribed target --

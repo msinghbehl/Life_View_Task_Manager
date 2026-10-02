@@ -19,7 +19,7 @@ from core.progression_e1rm import epley_e1rm, exercise_pr_e1rm
 from core.progression_rule import progress_from_log
 from core.session_log import log_set, session_detail, set_rir, void_set
 from core.sessions import finish_session, open_session
-from core.slots import create_slot
+from core.slots import create_slot, edit_slot
 from core.sources import Source
 
 _ESTABLISHED = date(2020, 1, 1)
@@ -54,13 +54,18 @@ def _program_with_slot(
     rep_lo: int = 8,
     rep_hi: int = 10,
     load: int = 1000,
+    increment: int | None = None,
 ) -> tuple[int, int, int, int]:
     """`(program_id, card_id, slot_id, exercise_id)` -- single-card,
-    single-slot Program."""
+    single-slot Program. `increment` (ticket 108's follow-up, migration
+    `0033`) defaults to `None` -- no per-Slot override, matching every
+    existing caller's prior behaviour."""
     exercise_id = _make_exercise(conn, equipment=equipment)
     program_id = create_program(conn, _area_id(conn), "Test Program", today=_ESTABLISHED)
     card_id = create_card(conn, program_id, "Card A")
-    slot_id = create_slot(conn, card_id, exercise_id, target_sets, rep_lo, rep_hi, load)
+    slot_id = create_slot(
+        conn, card_id, exercise_id, target_sets, rep_lo, rep_hi, load, increment=increment
+    )
     return program_id, card_id, slot_id, exercise_id
 
 
@@ -256,6 +261,124 @@ class TestNeedsIncrement:
 
 
 # ---------------------------------------------------------------------------
+# 4b. Ticket 108's follow-up: the per-Slot increment override (migration
+# `0033_slot_increment.sql`)
+# ---------------------------------------------------------------------------
+
+
+class TestSlotIncrementOverride:
+    def test_machine_slot_with_an_override_progresses_by_it(self, conn: sqlite3.Connection):
+        """The headline case this whole ticket exists for: a machine Slot
+        -- otherwise permanently stuck at `needs_increment` -- resolves
+        and progresses once its own `increment` is set.
+
+        Mutant: in `core.progression.progress_for_slot`, drop
+        `slot["increment"]` from the `progress_from_log`/
+        `_progress_for_prescribed_set` call (pass nothing, i.e. leave the
+        default `None`). Observed failure:
+        `AssertionError: assert 'needs_increment' == 'progress'`,
+        since the machine equipment's own fallback has no load step."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="machine", rep_lo=8, rep_hi=10, load=400, increment=25
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["next_load"] == 400 + 2 * 25  # RIR 3+ -> 2 increments
+        assert result["next_target_reps"] == 8  # rep_lo
+
+    def test_machine_slot_without_an_override_still_needs_increment(
+        self, conn: sqlite3.Connection
+    ):
+        """The flip side of the same mutation target: with no override set
+        at all, the refusal-to-guess state must still fire -- the override
+        is OPT-IN, never a change to the default."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="machine", rep_lo=8, rep_hi=10, load=400, increment=None
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "needs_increment"
+        assert result["next_load"] is None
+
+    def test_slot_increment_overrides_the_equipment_default_on_dumbbell(
+        self, conn: sqlite3.Connection
+    ):
+        """`dumbbell` already has a known 5 lb (50) default -- setting a
+        Slot's own 2.5 lb (25) override must win over it, not add to it or
+        get ignored.
+
+        Mutant: in `core.progression_rule.resolve_increment_kind`, swap
+        the body to `return equipment_increment_kind(equipment)`
+        unconditionally (i.e. ignore `slot_increment` entirely). Observed
+        failure: `AssertionError: assert 450 == 425` -- the mutant jumps
+        by the equipment's own 5 lb default (`400 + 50`) instead of the
+        Slot's overridden 2.5 lb (`400 + 25`)."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="dumbbell", rep_lo=8, rep_hi=10, load=400, increment=25
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=1)  # 1 increment
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["next_load"] == 400 + 25  # 2.5 lb jump, not the 5 lb default
+        assert result["next_load"] != 400 + 50
+
+    def test_clearing_the_override_restores_equipment_class_behaviour(
+        self, conn: sqlite3.Connection
+    ):
+        """Set an override, clear it via `edit_slot(increment=None)`, and
+        confirm the very next read falls straight back to the plain
+        equipment-class table -- proving the fallback is live, not cached
+        from the Slot's creation-time state."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="dumbbell", rep_lo=8, rep_hi=10, load=400, increment=25
+        )
+        edit_slot(conn, slot_id, increment=None)
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=1)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["next_load"] == 400 + 50  # back to dumbbell's own 5 lb default
+
+    def test_body_only_slot_with_an_override_takes_the_load_path(
+        self, conn: sqlite3.Connection
+    ):
+        """Decision (documented in `core.progression_rule`'s module
+        docstring): a Slot's own `increment` override wins UNCONDITIONALLY,
+        even over `body only`/`bands`, which otherwise progress on reps
+        alone. Justification: `body only` means "no reliably-known default
+        jump", not "this movement cannot take added load" -- a weighted
+        pull-up/dip is `body only` equipment and is routinely progressed
+        by a stated added-weight increment. Without this, the override
+        would be useless for exactly the Slots most likely to need it,
+        since no equipment-class table entry could ever cover them.
+
+        Mutant: in `core.progression_rule.resolve_increment_kind`, check
+        `equipment_increment_kind` FIRST and only consult `slot_increment`
+        as a fallback for the `needs_increment` case (i.e. let the
+        equipment table win whenever it has ANY answer, reps included).
+        Observed failure: `AssertionError: assert 'reps' == 'load'` on
+        this test's `result["reason"] == "load"` assertion -- `status` is
+        still `"progress"` either way (`body only` hits `REPS_ONLY_
+        EQUIPMENT` before the override is ever consulted), but the reason
+        and the load math are wrong: `next_load` would stay `0` instead of
+        jumping to `25`."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="body only", rep_lo=8, rep_hi=10, load=0, increment=25
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=1)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+        assert result["reason"] == "load"
+        assert result["next_load"] == 25
+        assert result["next_target_reps"] == 8  # rep_lo, a load jump was earned
+
+
+# ---------------------------------------------------------------------------
 # 5. Stall needs two consecutive holds
 # ---------------------------------------------------------------------------
 
@@ -335,11 +458,30 @@ class TestDeloadCandidate:
 
 class TestNothingIsStored:
     def test_no_suggestion_column_anywhere(self, conn: sqlite3.Connection):
+        """`slot.increment` (migration `0033_slot_increment.sql`, ticket
+        108's follow-up) is the one deliberate exception to this guard --
+        a per-Slot CONFIGURATION override, never a derived/cached
+        suggestion: that migration's own header confirms nothing folds
+        over `slot` at all, and `core.progression_rule.resolve_increment_
+        kind` reads it fresh on every call, exactly like every other
+        input this rule consults. Every other table, and every other kind
+        of name on `slot` itself, stays forbidden -- this remains the
+        regression guard against ever caching a suggestion (LVTM-0006).
+
+        Mutant: widen the exception to allow `increment` on
+        `prescribed_set` too -- fails immediately, since that table
+        legitimately has no such column and never should (a frozen
+        prescription has no live override to consult)."""
         for table in ("slot", "prescribed_set", "logged_set", "session_rir", "session"):
             columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
-            assert not any(
-                "suggest" in c or "increment" in c or "next_load" in c for c in columns
-            ), f"{table} gained a stored suggestion/increment column: {columns}"
+            forbidden = {
+                c
+                for c in columns
+                if "suggest" in c
+                or "next_load" in c
+                or ("increment" in c and not (table == "slot" and c == "increment"))
+            }
+            assert not forbidden, f"{table} gained a stored suggestion/increment column: {forbidden}"
 
     def test_voiding_sets_in_an_open_session_never_perturbs_the_live_fold(
         self, conn: sqlite3.Connection

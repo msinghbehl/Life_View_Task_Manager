@@ -12,32 +12,56 @@ progress(slot) reads that Slot's most recent FINISHED Session:
   no logged set at all            -> HOLD (nothing was observed)
 ```
 
-## Increment resolution, and the file-ownership constraint this inherits
+## Increment resolution (ticket 108's follow-up, migration `0033_slot_
+increment.sql`)
 
-The ticket calls for `increment` to be a column on `slot`, nullable,
-overridable per Slot -- a schema change. That column does not exist
-(`migrations/0030_training_program_session.sql` defines `slot` with no
-such field), and adding it would mean a new migration plus an edit to
-`core/slots.py`, both explicitly outside this ticket's file set while
-two other workers run in parallel on this repo. So increment resolution
-here is **equipment-class-only**, read straight off `exercise.equipment`
--- there is no per-Slot override today. See `core/progression.py`'s own
-report for the follow-up ticket this leaves open.
+`slot.increment` is now a nullable, per-Slot override column (`core
+.slots.create_slot`/`.edit_slot`). Resolution order, `resolve_increment_
+kind` below:
+
+```
+slot.increment is not None   -> ("load", slot.increment) -- unconditional,
+                                 even for machine/cable/kettlebells
+else equipment class known   -> its default step (table below)
+else body only / bands / NULL equipment -> reps progression (rep_hi + 1)
+else                         -> needs_increment
+```
+
+The override check is **first and unconditional** -- it fires even for a
+`body only`/`bands` Slot. That is a deliberate reading of the ticket's own
+resolution order, not an oversight: `body only` means "no reliably-known
+smallest real jump for this exercise by default", not "this movement is
+structurally incapable of taking added load" -- a weighted pull-up or a
+weighted dip is `body only` equipment in the vendored dataset and is
+routinely progressed by a known added-weight increment (a 5 lb dip belt
+plate, say) once the user states it. Refusing the override for
+`body only`/`bands` would make the exact case the override exists for --
+"the equipment table doesn't know, but I do" -- inert for precisely the
+Slots most likely to need it (nothing in `LOAD_INCREMENT_BY_EQUIPMENT`
+could ever cover them). `needs_increment` is unaffected either way: it
+is already the explicit "equipment doesn't know, and neither does the
+Slot" state, and setting `slot.increment` is exactly how a `machine`/
+`cable`/`kettlebells` Slot escapes it for good.
 
 `barbell`/`e-z curl bar`/`dumbbell` get a known smallest real jump (50 =
-5 lb, LVTM-0007's scaled-int convention: 22.5 lb is 225). `body only`/
-`bands` progress on **reps**, never load (ticket's own warning: handing
-them a load increment makes the feature silently inert for every
-bodyweight Slot). Every other class -- `machine`, `cable`, and also
-`kettlebells`/`exercise ball`/`medicine ball`/`foam roll`/`other`, none
-of which has a reliably-known smallest jump either -- resolves to
-`needs_increment`: the fold returns an explicit state, **never a
+5 lb, LVTM-0007's scaled-int convention: 22.5 lb is 225) as the
+EQUIPMENT-CLASS default, used only when `slot.increment` is `None`.
+`body only`/`bands` progress on **reps**, never load, under that same
+fallback (ticket's own warning: handing them a load increment by default
+makes the feature silently inert for every bodyweight Slot -- hence the
+override being opt-IN per Slot rather than a changed default). Every
+other class -- `machine`, `cable`, and also `kettlebells`/`exercise
+ball`/`medicine ball`/`foam roll`/`other`, none of which has a
+reliably-known smallest jump either -- resolves to `needs_increment` when
+no override is set: the fold returns an explicit state, **never a
 number**, generalising the ticket's own "a machine's pin is not a
-weight, ask don't guess" past its two named examples. A `NULL`
-`equipment` (6 of 584 strength rows, migration `0028`'s header names
-"Bodyweight_Walking_Lunge" and "Decline_Push-Up" as examples) is treated
-as reps-only, for the same reason those two rows have no equipment at
-all: they are bodyweight movements the dataset simply didn't tag.
+weight, ask don't guess" past its two named examples -- now a REFUSAL the
+user CAN resolve, by setting `slot.increment`, rather than a dead end. A
+`NULL` `equipment` (6 of 584 strength rows, migration `0028`'s header
+names "Bodyweight_Walking_Lunge" and "Decline_Push-Up" as examples) is
+treated as reps-only under the same fallback, for the same reason those
+two rows have no equipment at all: they are bodyweight movements the
+dataset simply didn't tag.
 
 ## Missing RIR (left open by the ticket)
 
@@ -70,7 +94,11 @@ REPS_ONLY_EQUIPMENT = frozenset({"body only", "bands"})
 
 
 def equipment_increment_kind(equipment: str | None) -> tuple[str, int | None]:
-    """`("load", step)` / `("reps", None)` / `("needs_increment", None)`."""
+    """`("load", step)` / `("reps", None)` / `("needs_increment", None)` --
+    the EQUIPMENT-CLASS fallback alone, with no Slot override considered.
+    Kept as its own function (rather than folded into `resolve_increment_
+    kind`) because it is still the whole answer whenever `slot.increment`
+    is `None`, and tests want to exercise the fallback table in isolation."""
     if equipment is None:
         return ("reps", None)
     if equipment in LOAD_INCREMENT_BY_EQUIPMENT:
@@ -78,6 +106,19 @@ def equipment_increment_kind(equipment: str | None) -> tuple[str, int | None]:
     if equipment in REPS_ONLY_EQUIPMENT:
         return ("reps", None)
     return ("needs_increment", None)
+
+
+def resolve_increment_kind(
+    equipment: str | None, slot_increment: int | None
+) -> tuple[str, int | None]:
+    """The full resolution order (module docstring): a non-`None`
+    `slot_increment` wins unconditionally, even over `body only`/`bands`
+    -- see the docstring's worked example (a weighted pull-up/dip). Only
+    when no override is set does this fall through to the plain
+    equipment-class table."""
+    if slot_increment is not None:
+        return ("load", slot_increment)
+    return equipment_increment_kind(equipment)
 
 
 def format_load(scaled: int) -> str:
@@ -101,6 +142,21 @@ def _validate_rir(rir: int | None) -> None:
         raise ValueError("rir must be None or one of 0 (failed), 1 (1-2 left), 3 (3+ left)")
 
 
+def _validate_slot_increment(slot_increment: int | None) -> None:
+    """Defense-in-depth mirror of `core.slots._validate_increment` --
+    this module has no DB access and trusts its caller, but a value that
+    reaches here already wrong (bool, float, non-positive) must fail
+    loudly rather than silently mis-price a load jump."""
+    if slot_increment is None:
+        return
+    if (
+        isinstance(slot_increment, bool)
+        or not isinstance(slot_increment, int)
+        or slot_increment <= 0
+    ):
+        raise ValueError("slot_increment must be None or a positive scaled int (LVTM-0007)")
+
+
 def progress_from_log(
     *,
     rep_lo: int,
@@ -109,6 +165,7 @@ def progress_from_log(
     equipment: str | None,
     logged_reps: list[int],
     rir: int | None,
+    slot_increment: int | None = None,
 ) -> dict:
     """The pure rule, over one prescribed_set's own (already-live-filtered)
     logged reps and its single RIR value.
@@ -121,9 +178,14 @@ def progress_from_log(
     make the next outing easier) otherwise, including every HOLD. `next_
     load`/`next_rep_lo`/`next_rep_hi` describe the full next prescription
     (`next_load` is `None` only for `needs_increment`, where the rule
-    fired but the jump size is unknown -- never guessed)."""
+    fired but the jump size is unknown -- never guessed).
+
+    `slot_increment` is the calling Slot's own live `increment` override
+    (`core.slots`, migration `0033`), `None` by default -- see the module
+    docstring's `resolve_increment_kind` for the full resolution order."""
     _validate_logged_reps(logged_reps)
     _validate_rir(rir)
+    _validate_slot_increment(slot_increment)
 
     if not logged_reps:
         return {
@@ -155,7 +217,7 @@ def progress_from_log(
 
     # Every logged set hit rep_hi or beyond.
     increments = 2 if rir == 3 else 1
-    kind, step = equipment_increment_kind(equipment)
+    kind, step = resolve_increment_kind(equipment, slot_increment)
 
     if kind == "needs_increment":
         return {

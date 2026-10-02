@@ -119,6 +119,110 @@ class TestCreateSlot:
         assert [r["position"] for r in rows] == [0, 1]
 
 
+class TestSlotIncrement:
+    """`increment` (ticket 108's follow-up, migration `0033`) in the
+    create/edit whitelist -- the HTTP layer's own job is the `Any`-typed
+    bool/float guard and the clear-vs-omit three-way read; `core.slots`'s
+    own validation is covered in `tests/test_programs.py`."""
+
+    def test_create_slot_accepts_increment(self, conn: sqlite3.Connection, client_factory):
+        client = client_factory(today=date(2026, 1, 1))
+        _, card_id = _program_and_card(conn, client)
+        exercise_id = _make_exercise(conn)
+        response = client.post(
+            f"/cards/{card_id}/slots",
+            json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION, "increment": 25},
+        )
+        assert response.status_code == 201
+        slot_id = response.json()["id"]
+        row = conn.execute("SELECT increment FROM slot WHERE id = ?", (slot_id,)).fetchone()
+        assert row["increment"] == 25
+
+    def test_create_slot_rejects_a_boolean_increment(
+        self, conn: sqlite3.Connection, client_factory
+    ):
+        client = client_factory(today=date(2026, 1, 1))
+        _, card_id = _program_and_card(conn, client)
+        exercise_id = _make_exercise(conn)
+        body = {"exercise_id": exercise_id, **_BASE_PRESCRIPTION, "increment": True}
+        response = client.post(f"/cards/{card_id}/slots", json=body)
+        assert response.status_code == 400
+
+    def test_create_slot_rejects_a_float_increment(
+        self, conn: sqlite3.Connection, client_factory
+    ):
+        client = client_factory(today=date(2026, 1, 1))
+        _, card_id = _program_and_card(conn, client)
+        exercise_id = _make_exercise(conn)
+        body = {"exercise_id": exercise_id, **_BASE_PRESCRIPTION, "increment": 2.5}
+        response = client.post(f"/cards/{card_id}/slots", json=body)
+        assert response.status_code == 400
+
+    def test_edit_slot_sets_increment(self, conn: sqlite3.Connection, client_factory):
+        client = client_factory(today=date(2026, 1, 1))
+        _, card_id = _program_and_card(conn, client)
+        exercise_id = _make_exercise(conn)
+        slot_id = client.post(
+            f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
+        ).json()["id"]
+        response = client.patch(f"/slots/{slot_id}", json={"increment": 50})
+        assert response.status_code == 200
+        row = conn.execute("SELECT increment FROM slot WHERE id = ?", (slot_id,)).fetchone()
+        assert row["increment"] == 50
+
+    def test_edit_slot_clears_increment_with_explicit_null(
+        self, conn: sqlite3.Connection, client_factory
+    ):
+        """`{"increment": null}` must reach `core.slots.edit_slot` as an
+        explicit clear, not be mistaken for "not mentioned"."""
+        client = client_factory(today=date(2026, 1, 1))
+        _, card_id = _program_and_card(conn, client)
+        exercise_id = _make_exercise(conn)
+        slot_id = client.post(
+            f"/cards/{card_id}/slots",
+            json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION, "increment": 50},
+        ).json()["id"]
+        response = client.patch(f"/slots/{slot_id}", json={"increment": None})
+        assert response.status_code == 200
+        row = conn.execute("SELECT increment FROM slot WHERE id = ?", (slot_id,)).fetchone()
+        assert row["increment"] is None
+
+    def test_edit_slot_omitting_increment_leaves_it_untouched(
+        self, conn: sqlite3.Connection, client_factory
+    ):
+        client = client_factory(today=date(2026, 1, 1))
+        _, card_id = _program_and_card(conn, client)
+        exercise_id = _make_exercise(conn)
+        slot_id = client.post(
+            f"/cards/{card_id}/slots",
+            json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION, "increment": 50},
+        ).json()["id"]
+        response = client.patch(f"/slots/{slot_id}", json={"load": 200})
+        assert response.status_code == 200
+        row = conn.execute("SELECT increment FROM slot WHERE id = ?", (slot_id,)).fetchone()
+        assert row["increment"] == 50
+
+    def test_edit_slot_rejects_a_foreign_field_even_alongside_increment(
+        self, conn: sqlite3.Connection, client_factory
+    ):
+        """The whitelist discipline (`extra='forbid'`) must still refuse a
+        foreign field even when a legal `increment` rides along in the
+        same request -- the exact "mixed with a legal field" shape ticket
+        32's postmortem describes, re-run against this new field."""
+        client = client_factory(today=date(2026, 1, 1))
+        _, card_id = _program_and_card(conn, client)
+        exercise_id = _make_exercise(conn)
+        slot_id = client.post(
+            f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
+        ).json()["id"]
+        response = client.patch(
+            f"/slots/{slot_id}", json={"target_date": 1, "increment": 50}
+        )
+        assert response.status_code == 422
+        row = conn.execute("SELECT increment FROM slot WHERE id = ?", (slot_id,)).fetchone()
+        assert row["increment"] is None  # untouched -- no partial write
+
+
 class TestEditSlot:
     def _slot(self, conn: sqlite3.Connection, client) -> tuple[int, int]:
         _, card_id = _program_and_card(conn, client)
