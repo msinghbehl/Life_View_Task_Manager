@@ -1,14 +1,25 @@
 """`core.economy_habit_units.fold_habit_economy` -- earned/Forgone/loss
-events for a single Habit, priced per required completion (ticket 26)."""
+events for a single Habit, priced per required completion (ticket 26),
+each unit re-priced by Consistency (ticket 59; LVTM-0030)."""
 from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
+from fractions import Fraction
 
 from core.economy_habit_units import fold_habit_economy
+from core.economy_price import CONSISTENCY_CAP, CONSISTENCY_RATE, milestone_bonus
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.sources import Source
+
+
+def _consistency(streak_entered: int) -> Fraction:
+    """A from-scratch reimplementation of LVTM-0030's curve, independent
+    of `core.economy_price.consistency` -- so these tests prove the
+    *formula* the ADR documents, not merely that the implementation
+    agrees with itself."""
+    return min(CONSISTENCY_RATE**streak_entered, CONSISTENCY_CAP)
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -117,9 +128,45 @@ class TestPerRequiredCompletionParity:
         weekday_total = sum(e.xp for e in weekday_fold.earned)
         n_per_week_total = sum(e.xp for e in n_per_week_fold.earned)
 
-        assert weekday_total == n_per_week_total == 5 * 10  # 5 units x (base 5 x weight 2)
+        # ⚠️ LVTM-0030 breaks exact magnitude parity between the two
+        # schedule shapes, for the identical reason this class's own
+        # original comment already exempts the milestone bonus:
+        # Consistency is priced off *streak length in periods*, and a
+        # weekday-set Habit's periods (one per scheduled day -- 5 this
+        # week) are a different denominator than an N-per-week Habit's
+        # (one per week -- all 5 completions land inside period index 0,
+        # so every one of them prices at `streak_entered=0`). The COUNT
+        # parity this class actually guards ("5 units, not 1") still
+        # holds exactly; only the magnitude claim this test used to make
+        # no longer does, and the two figures below are each computed
+        # independently to prove why.
+        base = Fraction(5 * 2)  # base rate 5 x standard weight 2
+        expected_weekday_total = sum(base * _consistency(s) for s in range(5))
+        expected_n_per_week_total = 5 * base * _consistency(0)
+
+        assert weekday_total == expected_weekday_total
+        assert n_per_week_total == expected_n_per_week_total == base * 5
+        assert weekday_total > n_per_week_total  # Consistency compounds across the 5 daily periods
         assert weekday_fold.forgone == ()
         assert n_per_week_fold.forgone == ()
+
+    def test_per_required_completion_count_still_matches(self, conn: sqlite3.Connection):
+        """The actual invariant "per required completion, never per
+        period" guarantees: *how many* units are priced, not their total
+        magnitude once Consistency (which is priced per-period, see the
+        test above) is in play."""
+        start = date(2026, 8, 3)
+        weekdays = frozenset({0, 1, 2, 3, 4})
+        weekday_habit_id = _weekday_habit(conn, start, weekdays)
+        n_per_week_habit_id = _n_per_week_habit(conn, start, n=5)
+        for offset in range(7):
+            d = start + timedelta(days=offset)
+            if d.weekday() in weekdays:
+                log_completion(conn, weekday_habit_id, d, d, source=Source.SCRIPT)
+                log_completion(conn, n_per_week_habit_id, d, d, source=Source.SCRIPT)
+        as_of = start + timedelta(days=7)
+        assert len(fold_habit_economy(conn, weekday_habit_id, as_of).earned) == 5
+        assert len(fold_habit_economy(conn, n_per_week_habit_id, as_of).earned) == 5
 
     def test_a_flat_per_period_rate_would_have_failed_this_test(self, conn: sqlite3.Connection):
         """Documents the bug this module's docstring names: pricing off
@@ -197,8 +244,17 @@ class TestMilestoneBonus:
         assert len(fold.earned) == 11
         events_on_last_day = [e for e in fold.earned if e.on == last]
         assert len(events_on_last_day) == 2
-        base_xp = 5 * 2
-        assert base_xp in [e.xp for e in events_on_last_day]
-        banked_before_bonus = base_xp * 10  # 10 met Mondays, each 5x2
-        expected_bonus = int(0.20 * banked_before_bonus)
+
+        # ⚠️ Each of the 10 Mondays prices at its OWN streak-entered
+        # Consistency (0..9), not flat -- LVTM-0030. `banked` is the exact
+        # sum of all 10 escalating earns; the bonus is 20% of that exact
+        # (unrounded) total, and the 10th Monday's own earn is priced at
+        # `consistency(9)` (streak entered = 9, the streak after the
+        # first 9 Mondays).
+        base = Fraction(5 * 2)
+        banked_before_bonus = sum(base * _consistency(s) for s in range(10))
+        tenth_earn = base * _consistency(9)
+        expected_bonus = milestone_bonus(banked_before_bonus)
+
+        assert tenth_earn in [e.xp for e in events_on_last_day]
         assert expected_bonus in [e.xp for e in events_on_last_day]

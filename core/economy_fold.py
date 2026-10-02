@@ -32,11 +32,13 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
+from fractions import Fraction
 
 from core.economy_allowance_units import fold_allowance_economy
 from core.economy_events import PricedEvent
 from core.economy_goal_task_units import fold_goal_economy, fold_task_economy
 from core.economy_habit_units import fold_habit_economy
+from core.economy_price import round_xp
 from core.liveness import in_force_on
 from core.xp_rates import EconomyEntityKind
 
@@ -190,12 +192,18 @@ def growth(conn: sqlite3.Connection, since: date, until: date, today: date) -> i
     the one figure that sums *positive* deltas only, all time -- see
     that module for why the two must not be confused. Always windowed;
     there is no all-time default here (all-time is just the window
-    whose `since` predates every row)."""
+    whose `since` predates every row).
+
+    ⚠️ Every `PricedEvent.xp` summed here is an exact `fractions.Fraction`
+    (LVTM-0030: Consistency). `earned_total`/`loss_total` stay exact and
+    are netted *before* the one rounding boundary (`round_xp`) in this
+    function -- rounding the two sums separately first would round the
+    same window's figure twice."""
     _validate_window(since, until, today)
     events = _fold_everything(conn, today)
-    earned_total = sum(e.xp for e in events.earned if since <= e.on <= until)
-    loss_total = sum(b.xp for b in events.breaks if since <= b.on <= until)
-    return earned_total - loss_total
+    earned_total = sum((e.xp for e in events.earned if since <= e.on <= until), Fraction(0))
+    loss_total = sum((b.xp for b in events.breaks if since <= b.on <= until), Fraction(0))
+    return round_xp(earned_total - loss_total)
 
 
 def forgone_events(
@@ -223,8 +231,11 @@ def forgone(conn: sqlite3.Connection, since: date, until: date, today: date) -> 
     """`Σ` of the counterfactual price of every required-but-unmet slot
     dated within `[since, until]`, across Habits, Allowances, and dated
     Goals/Tasks that failed or missed -- priced by the identical
-    `core.economy_price.price(met=False)` path a realized earn uses."""
-    return sum(e.xp for e in forgone_events(conn, since, until, today))
+    `core.economy_price.price(met=False)` path a realized earn uses.
+
+    Sums the exact `Fraction` events and rounds once, at `round_xp`."""
+    total = sum((e.xp for e in forgone_events(conn, since, until, today)), Fraction(0))
+    return round_xp(total)
 
 
 def lost(conn: sqlite3.Connection, since: date, until: date, today: date) -> int:
@@ -232,7 +243,12 @@ def lost(conn: sqlite3.Connection, since: date, until: date, today: date) -> int
     integer, matching LVTM-0012's `lost(a,b) = Σ xp_delta WHERE
     xp_delta < 0`. Only Habits and Allowances ever contribute (only
     streak-bearing things accumulate anything a break can destroy,
-    LVTM-0014); Goals and Tasks never appear here regardless of outcome."""
+    LVTM-0014); Goals and Tasks never appear here regardless of outcome.
+
+    The underlying break magnitudes are non-negative exact `Fraction`s;
+    they are summed exactly and rounded once (`round_xp`) before the
+    negation that makes this figure non-positive."""
     _validate_window(since, until, today)
     events = _fold_everything(conn, today)
-    return -sum(e.xp for e in events.breaks if since <= e.on <= until)
+    total = sum((e.xp for e in events.breaks if since <= e.on <= until), Fraction(0))
+    return -round_xp(total)

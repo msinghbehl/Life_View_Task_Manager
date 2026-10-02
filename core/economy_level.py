@@ -52,9 +52,11 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date
+from fractions import Fraction
 from math import isqrt
 
 from core.economy_fold import _fold_everything
+from core.economy_price import round_xp
 
 # 09's own worked constant -- a placeholder value, not a decision this
 # phase owns. The curve *shape* (quadratic, 100 levels) is fixed here;
@@ -64,14 +66,19 @@ LEVEL_CURVE_A = 25
 MAX_LEVEL = 100
 
 
-def _all_time_positive_xp(conn: sqlite3.Connection, today: date) -> int:
+def _all_time_positive_xp(conn: sqlite3.Connection, today: date) -> Fraction:
     """`Σ Δ>0`, all time -- every realized-earn event ever priced,
     completely ignoring `lost`'s negative deltas (they are excluded, not
     netted -- Level cannot fall from a loss, only hold or rise, and a
     Correction is the sole exception, handled by the caller choosing
-    which of the two functions below to call)."""
+    which of the two functions below to call).
+
+    Returns the exact `Fraction` sum (LVTM-0030: Consistency makes every
+    `PricedEvent.xp` an exact, usually non-integer, `Fraction`). Callers
+    round once, via `core.economy_price.round_xp`, at the point they
+    produce `level` or write `xp_high_water` -- never here."""
     events = _fold_everything(conn, today)
-    return sum(e.xp for e in events.earned)
+    return sum((e.xp for e in events.earned), Fraction(0))
 
 
 def level_curve_floor(xp: int) -> int:
@@ -114,9 +121,13 @@ def level(conn: sqlite3.Connection, today: date) -> int:
     of one full-database walk per call -- the same trade `best_streak`
     already makes. `advance_xp_high_water`/`apply_correction_xp_high_water`
     remain useful as a write-time cache-refresh once wired, but `level()`
-    itself must never depend on that wiring existing."""
+    itself must never depend on that wiring existing.
+
+    `fresh` is rounded once, via `round_xp`, from the exact `Fraction`
+    `_all_time_positive_xp` returns -- the point this figure is produced
+    (LVTM-0030)."""
     stored = xp_high_water(conn)
-    fresh = _all_time_positive_xp(conn, today)
+    fresh = round_xp(_all_time_positive_xp(conn, today))
     return level_curve_floor(max(stored, fresh))
 
 
@@ -130,9 +141,13 @@ def advance_xp_high_water(conn: sqlite3.Connection, today: date) -> None:
     (LVTM-0025/LVTM-0027): `xp_high_water` may rise, never falls. Call
     after any ordinary write that could only ever add XP (a Habit
     Completion, an Allowance Entry, a Goal `mark_achieved`, a Task
-    `complete_task`) or a Backfill of any of those."""
+    `complete_task`) or a Backfill of any of those.
+
+    `fresh` is rounded once (`round_xp`) before comparison -- the stored
+    column is an `int`, and `max(int, Fraction)` would compare correctly
+    but write an un-rounded `Fraction` back into an `INTEGER` column."""
     stored = xp_high_water(conn)
-    fresh = _all_time_positive_xp(conn, today)
+    fresh = round_xp(_all_time_positive_xp(conn, today))
     new_value = max(stored, fresh)
     if new_value != stored:
         _set_xp_high_water(conn, new_value)
@@ -146,6 +161,9 @@ def apply_correction_xp_high_water(conn: sqlite3.Connection, today: date) -> Non
     peak. ⚠️ Getting this routing right the first time matters --
     phase 3's own `best_streak` shipped with exactly this bug and needed
     a second pass; every void/correction path must route here, never
-    through `advance_xp_high_water`."""
-    fresh = _all_time_positive_xp(conn, today)
+    through `advance_xp_high_water`.
+
+    Rounded once (`round_xp`) before the overwrite, for the same reason
+    `advance_xp_high_water` rounds before its comparison."""
+    fresh = round_xp(_all_time_positive_xp(conn, today))
     _set_xp_high_water(conn, fresh)

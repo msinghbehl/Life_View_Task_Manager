@@ -1,4 +1,5 @@
-"""The one value type every per-entity economy fold returns (ticket 26).
+"""The one value type every per-entity economy fold returns (ticket 26;
+ticket 59, LVTM-0030).
 
 Kept in its own file purely so `core.economy_habit_units`,
 `core.economy_allowance_units` and `core.economy_goal_task_units` can each
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from fractions import Fraction
 
 from core.xp_rates import EconomyEntityKind
 
@@ -24,13 +26,27 @@ class PricedEvent:
     list the caller found it in, never of this value's own sign -- so an
     accidental double-negation bug cannot silently occur two layers away
     from where the sign is actually decided.
+
+    ⚠️ `xp` is an exact `fractions.Fraction`, never an `int` or a float
+    (LVTM-0030): `core.economy_price.price` multiplies by a Consistency
+    factor that is rarely a whole number, and rounding it here -- one
+    event at a time, inside a running fold -- would be exactly the
+    per-unit rounding LVTM-0030 forbids. Nothing downstream of this value
+    may round it until `core.economy_price.round_xp`, the one boundary
+    where a figure (`growth`, `forgone`, `lost`, `level`, a
+    `ForgoneReason`) is finally produced. The `__post_init__` check below
+    enforces `Fraction` structurally rather than trusting every caller's
+    discipline -- the same reason `core.xp_rates.set_xp_rate` rejects a
+    non-`int` rate rather than merely documenting that one is expected.
     """
 
     entity_kind: EconomyEntityKind
     entity_id: int
     on: date
-    xp: int
+    xp: Fraction
 
     def __post_init__(self) -> None:
+        if not isinstance(self.xp, Fraction):
+            raise TypeError(f"PricedEvent.xp must be a Fraction, got {type(self.xp).__name__}")
         if self.xp < 0:
             raise ValueError(f"PricedEvent.xp must be non-negative, got {self.xp}")

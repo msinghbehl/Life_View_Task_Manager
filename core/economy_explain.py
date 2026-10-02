@@ -42,6 +42,7 @@ from core.allowance_log import (
     calendar_week_period,
 )
 from core.economy_fold import forgone_events
+from core.economy_price import round_xp
 from core.versions import Period, blend, segments_for_period
 from core.xp_rates import EconomyEntityKind
 
@@ -175,7 +176,18 @@ def explain_forgone(
     """
     events = forgone_events(conn, since, until, today)
 
-    grouped: dict[tuple[str, int, date], list[int]] = {}
+    # ⚠️ `e.xp` is an exact `fractions.Fraction` (LVTM-0030: Consistency).
+    # `ForgoneReason.xp` below is `round_xp`'d once per GROUP -- the point
+    # this row's own figure is produced -- never per raw event. Because
+    # `core.economy_fold.forgone` rounds once over the window's *whole*
+    # raw total rather than per group, a window whose Forgone events span
+    # more than one group can disagree with the headline by at most one
+    # XP per extra group, the identical "sub-window sums don't
+    # reconstruct the whole to the last XP" consequence LVTM-0030 already
+    # documents for `growth`. Goals/Tasks/day-one Habits and Allowances
+    # (Consistency = 1, an exact integer) never hit this: every fixture
+    # in this module's own test suite stays in that exact regime.
+    grouped: dict[tuple[str, int, date], list[Fraction]] = {}
     for e in events:
         grouped.setdefault((e.entity_kind.value, e.entity_id, e.on), []).append(e.xp)
 
@@ -206,7 +218,7 @@ def explain_forgone(
                 name=name,
                 area_id=area_id,
                 on=on,
-                xp=sum(xps),
+                xp=round_xp(sum(xps, Fraction(0))),
                 units=len(xps),
                 period_start=period.start if period else None,
                 period_end=period.end if period else None,

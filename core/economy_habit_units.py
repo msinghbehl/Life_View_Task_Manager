@@ -1,5 +1,16 @@
 """A single Habit's economy fold -- earned, Forgone and streak-break-loss
-events, priced per **required completion** (ticket 26; LVTM-0013).
+events, priced per **required completion** (ticket 26; LVTM-0013), with
+each unit re-priced by Consistency (ticket 59; LVTM-0030).
+
+⚠️ **Every `price(...)` call below passes `streak_entered`, the Streak
+`fold.streak_after` had reached *before* the period being priced** --
+`fold.streak_after[i - 1]`, zero at `i = 0` -- never `fold.streak_after[i]`,
+which `is_milestone_streak` below still reads (the Streak a period
+*reaches* is the right input for a milestone; the Streak it was *entered
+with* is the right input for a price -- LVTM-0030, "two readings of one
+tuple, both correct"). `banked` and every amount flowing into it are kept
+as exact `fractions.Fraction`s all the way through this module; nothing
+here rounds (see `core.economy_price.round_xp`).
 
 ⚠️ **The pricing-unit problem, and this module's documented resolution.**
 The ticket's own instruction is: *"priced per required completion, never
@@ -66,6 +77,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
+from fractions import Fraction
 
 from core.economy_events import PricedEvent
 from core.economy_price import (
@@ -153,14 +165,20 @@ def fold_habit_economy(conn: sqlite3.Connection, habit_id: int, as_of_date: date
     earned: list[PricedEvent] = []
     forgone: list[PricedEvent] = []
     breaks: list[PricedEvent] = []
-    banked = 0
+    banked = Fraction(0)
 
     if kind is ScheduleKind.WEEKDAY_SET:
-        for period, outcome, streak_after in zip(periods, fold.outcomes, fold.streak_after):
+        for i, (period, outcome) in enumerate(zip(periods, fold.outcomes)):
             if outcome is FoldedOutcome.PAUSED:
                 continue
+            # LVTM-0030: the Streak *entered* -- strictly before this
+            # period -- never the Streak this period reaches. Zero at
+            # i=0 (a fresh Streak's first period prices at the
+            # unmodified rate x weight, this ticket's own title).
+            streak_entered = fold.streak_after[i - 1] if i > 0 else 0
+            streak_after = fold.streak_after[i]
             if outcome is FoldedOutcome.MET:
-                amount = price(conn, _KIND, habit_id, period.end, True)
+                amount = price(conn, _KIND, habit_id, period.end, True, streak_entered)
                 earned.append(PricedEvent(_KIND, habit_id, period.end, amount))
                 banked += amount
                 if is_milestone_streak(streak_after):
@@ -171,17 +189,19 @@ def fold_habit_economy(conn: sqlite3.Connection, habit_id: int, as_of_date: date
             elif outcome is FoldedOutcome.SHIELDED:
                 pass  # no completion happened; banked holds (LVTM-0014)
             else:  # FAILED
-                amount = price(conn, _KIND, habit_id, period.end, False)
+                amount = price(conn, _KIND, habit_id, period.end, False, streak_entered)
                 forgone.append(PricedEvent(_KIND, habit_id, period.end, amount))
                 loss = streak_break_loss(banked)
                 if loss > 0:
                     breaks.append(PricedEvent(_KIND, habit_id, period.end, loss))
-                banked = 0
+                banked = Fraction(0)
     else:
         completions = _live_completions(conn, habit_id)
-        for period, outcome, streak_after in zip(periods, fold.outcomes, fold.streak_after):
+        for i, (period, outcome) in enumerate(zip(periods, fold.outcomes)):
             if outcome is FoldedOutcome.PAUSED:
                 continue
+            streak_entered = fold.streak_after[i - 1] if i > 0 else 0
+            streak_after = fold.streak_after[i]
             version = resolve_as_of(schedule_versions, period.start)
             target = int(version["n_per_week"])  # type: ignore[arg-type]
             in_period = [c for c in completions if period.start <= c <= period.end]
@@ -189,7 +209,7 @@ def fold_habit_economy(conn: sqlite3.Connection, habit_id: int, as_of_date: date
             earned_count = min(actual, target)
 
             for completion_date in in_period[:earned_count]:
-                amount = price(conn, _KIND, habit_id, completion_date, True)
+                amount = price(conn, _KIND, habit_id, completion_date, True, streak_entered)
                 earned.append(PricedEvent(_KIND, habit_id, completion_date, amount))
                 banked += amount
 
@@ -201,13 +221,13 @@ def fold_habit_economy(conn: sqlite3.Connection, habit_id: int, as_of_date: date
             elif outcome is FoldedOutcome.FAILED:
                 shortfall = target - actual
                 if shortfall > 0:
-                    unit_price = price(conn, _KIND, habit_id, period.end, False)
+                    unit_price = price(conn, _KIND, habit_id, period.end, False, streak_entered)
                     for _ in range(shortfall):
                         forgone.append(PricedEvent(_KIND, habit_id, period.end, unit_price))
                 loss = streak_break_loss(banked)
                 if loss > 0:
                     breaks.append(PricedEvent(_KIND, habit_id, period.end, loss))
-                banked = 0
+                banked = Fraction(0)
             # SHIELDED: shortfall costs nothing in Forgone; banked holds.
 
     return HabitEconomyFold(earned=tuple(earned), forgone=tuple(forgone), breaks=tuple(breaks))

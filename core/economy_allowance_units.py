@@ -1,5 +1,6 @@
 """A single Allowance's economy fold -- earned, Forgone and
-streak-break-loss events (ticket 26).
+streak-break-loss events (ticket 26), each unit re-priced by Consistency
+(ticket 59; LVTM-0030).
 
 An Allowance's period **is** its required unit already -- a daily Cap
 closes 30 periods a month and a monthly Cap closes one, but there is only
@@ -7,6 +8,15 @@ one way to express a given Allowance, so there is no weekday-set-vs-
 N-per-week ambiguity here (LVTM-0013: "Allowances need no equivalent
 repair"). Pricing is therefore the direct case: one period verdict is one
 required completion.
+
+⚠️ **`price(...)` below is always passed `streak_entered`, the Streak
+`fold.streak_after` had reached *before* the period being priced** --
+`fold.streak_after[i - 1]`, zero at `i = 0` -- never `fold.streak_after[i]`,
+which `is_milestone_streak` still reads (LVTM-0030: the Streak *reached*
+prices a milestone, the Streak *entered* prices a unit -- two readings of
+one tuple, both correct). `banked` and every amount it accumulates stay
+exact `fractions.Fraction`s throughout; nothing here rounds (see
+`core.economy_price.round_xp`).
 
 ⚠️ **Mirrors `core.allowance_log.period_outcomes_for`'s period-walking
 loop**, for the identical reason `core.economy_habit_units` mirrors
@@ -24,6 +34,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
+from fractions import Fraction
 
 from core.allowance_log import period_outcomes_for
 from core.allowances import (
@@ -113,13 +124,16 @@ def fold_allowance_economy(
     earned: list[PricedEvent] = []
     forgone: list[PricedEvent] = []
     breaks: list[PricedEvent] = []
-    banked = 0
+    banked = Fraction(0)
 
-    for period, outcome, streak_after in zip(periods, fold.outcomes, fold.streak_after):
+    for i, (period, outcome) in enumerate(zip(periods, fold.outcomes)):
         if outcome is FoldedOutcome.PAUSED:
             continue
+        # LVTM-0030: the Streak *entered*, strictly before this period.
+        streak_entered = fold.streak_after[i - 1] if i > 0 else 0
+        streak_after = fold.streak_after[i]
         if outcome is FoldedOutcome.MET:
-            amount = price(conn, _KIND, allowance_id, period.end, True)
+            amount = price(conn, _KIND, allowance_id, period.end, True, streak_entered)
             earned.append(PricedEvent(_KIND, allowance_id, period.end, amount))
             banked += amount
             if is_milestone_streak(streak_after):
@@ -130,11 +144,11 @@ def fold_allowance_economy(
         elif outcome is FoldedOutcome.SHIELDED:
             pass  # spent shield: costs nothing in either fold (LVTM-0014)
         else:  # FAILED
-            amount = price(conn, _KIND, allowance_id, period.end, False)
+            amount = price(conn, _KIND, allowance_id, period.end, False, streak_entered)
             forgone.append(PricedEvent(_KIND, allowance_id, period.end, amount))
             loss = streak_break_loss(banked)
             if loss > 0:
                 breaks.append(PricedEvent(_KIND, allowance_id, period.end, loss))
-            banked = 0
+            banked = Fraction(0)
 
     return AllowanceEconomyFold(earned=tuple(earned), forgone=tuple(forgone), breaks=tuple(breaks))

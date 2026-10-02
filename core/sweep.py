@@ -74,6 +74,7 @@ already moved) and returns `moved=0`. `undo` mirrors this with
 from __future__ import annotations
 
 import sqlite3
+from fractions import Fraction
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -81,6 +82,7 @@ from core.areas import get_area, validate_area_id
 from core.economy_allowance_units import fold_allowance_economy
 from core.economy_goal_task_units import fold_goal_economy, fold_task_economy
 from core.economy_habit_units import fold_habit_economy
+from core.economy_price import round_xp
 
 # (table, live view, display-name column) for every area-bearing entity
 # kind (LVTM-0003 D7). A fixed, hand-maintained tuple rather than
@@ -129,8 +131,18 @@ def _in_window(events: object, since: date, until: date) -> int:
 
     Events carry an `on` date (`core.economy_fold.PricedEvent`); a Goal's
     events are the one exception with no per-event date to filter on, and
-    are handled by their own branch below."""
-    return sum(e.xp for e in events if since <= e.on <= until)  # type: ignore[attr-defined]
+    are handled by their own branch below.
+
+    ⚠️ **Rounds at this boundary, deliberately.** Since ticket 59,
+    `PricedEvent.xp` is an exact `Fraction` (LVTM-0030 -- Consistency is
+    `(101/100)^s`, which only stays exact as a rational). Sweep is outside
+    the economy package: it writes this figure straight into
+    `sweep_batch_item.xp`, an INTEGER column, and `sqlite3` refuses to bind
+    a `Fraction` at all -- `ProgrammingError: type 'Fraction' is not
+    supported`, which is how this was found. `round_xp` is the one rounding
+    boundary (`core.economy_price`), so the sum is kept exact across the
+    whole window and rounded exactly once, here, rather than per event."""
+    return round_xp(sum((e.xp for e in events if since <= e.on <= until), Fraction(0)))  # type: ignore[attr-defined]
 
 
 def _entity_xp(conn: sqlite3.Connection, entity_table: str, entity_id: int, today: date) -> int:

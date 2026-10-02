@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
+from fractions import Fraction
 
 import pytest
 
@@ -234,6 +235,8 @@ class TestShieldAndPauseCostNothingInEitherFold:
 
 class TestLost:
     def test_breaking_a_streak_loses_a_share_of_what_it_banked(self, conn: sqlite3.Connection):
+        from core.economy_price import CONSISTENCY_CAP, CONSISTENCY_RATE, streak_break_loss
+
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))
         d = start
@@ -244,10 +247,17 @@ class TestLost:
         break_day = d  # the 4th Monday: miss it, no shield yet.
         today = break_day + timedelta(days=1)
 
-        banked = 3 * 5 * 2
-        expected_loss = int(0.25 * banked)
+        # ⚠️ LVTM-0030: the 3 banked Mondays price at streak_entered
+        # 0, 1, 2 (escalating), not flat -- so the banked total `lost`
+        # charges 25% of is itself inflated by Consistency.
+        def consistency(s: int) -> Fraction:
+            return min(CONSISTENCY_RATE**s, CONSISTENCY_CAP)
+
+        base = Fraction(5 * 2)
+        banked = sum(base * consistency(s) for s in range(3))
+        expected_loss = round(streak_break_loss(banked))
         assert lost(conn, start, today, today) == -expected_loss
-        assert forgone(conn, start, today, today) == 5 * 2  # the missed Monday itself
+        assert forgone(conn, start, today, today) == 5 * 2  # the missed Monday itself, rounds flat
 
     def test_no_break_means_zero_loss(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
@@ -255,6 +265,124 @@ class TestLost:
         log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         today = start + timedelta(days=1)
         assert lost(conn, start, today, today) == 0
+
+    def test_a_longer_streak_breaks_for_more_than_the_flat_ratio(self, conn: sqlite3.Connection):
+        """LVTM-0030: a streak's banked total is inflated by Consistency,
+        so `streak_break_loss` (25% of banked) scales with it -- breaking
+        a 100-day streak must cost MORE than breaking a 70-day one by
+        more than the flat 100:70 ratio, because the banked total itself
+        grew super-linearly up to the Consistency cap (streak 70).
+
+        ⚠️ A straight run to streak 70 or 100 passes the shield
+        milestones at 10/25/50(/100) and banks up to `SHIELD_CAP` (2)
+        held shields -- the very next FAILED period would be absorbed as
+        SHIELDED (costing nothing), not a genuine break. `_drain_shields`
+        below mirrors `core.period_outcomes.fold_period_outcomes`'s own
+        streak/shield bookkeeping just far enough to know which days to
+        deliberately skip so the shields are spent on *disposable* misses
+        before the real, measured break -- never re-deriving the streak
+        or XP math itself, only the yes/no "log a completion today?"
+        decision."""
+        from core.period_outcomes import SHIELD_CAP, _is_shield_milestone
+
+        def _break_a_streak_of(length: int) -> int:
+            start = date(2026, 1, 5)
+            habit_id = _weekday_habit(conn, start, frozenset(range(7)))  # every day
+            d = start
+            streak = 0
+            shields_held = 0
+            while streak < length:
+                log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
+                streak += 1
+                if shields_held < SHIELD_CAP and _is_shield_milestone(streak):
+                    shields_held += 1
+                d += timedelta(days=1)
+            while shields_held > 0:  # drain every held shield on disposable misses
+                shields_held -= 1  # streak holds; no completion logged for `d`
+                d += timedelta(days=1)
+            break_day = d  # genuinely unshielded: shields_held is now 0
+            today = break_day + timedelta(days=1)
+            # ⚠️ Narrowed to exactly `break_day` (not `[start, today]`):
+            # this helper runs twice against the SAME `conn`, so a wider
+            # window on the second call would also pick up the first
+            # Habit's own break loss and inflate the comparison.
+            return -lost(conn, break_day, break_day, today)
+
+        loss_70 = _break_a_streak_of(70)
+        loss_100 = _break_a_streak_of(100)
+        assert loss_70 > 0 and loss_100 > 0  # sanity: both are genuine, unshielded breaks
+
+        flat_ratio_loss_100 = Fraction(loss_70) * Fraction(100, 70)
+        assert loss_100 > flat_ratio_loss_100
+
+
+class TestConsistencyReprices:
+    """LVTM-0030's Correction/Backfill claim: re-pricing needs no new
+    machinery because a Correction changes `streak_after` at every later
+    position, and every later price reads it fresh on every call --
+    "the new numbers are not a hazard; they are the truth.\""""
+
+    def test_correcting_an_early_day_re_prices_every_later_day_downward(
+        self, conn: sqlite3.Connection
+    ):
+        from core.economy_habit_units import fold_habit_economy
+
+        start = date(2026, 1, 5)  # Monday
+        habit_id = _weekday_habit(conn, start, frozenset(range(7)))  # every day
+        days = [start + timedelta(days=i) for i in range(40)]
+        for d in days:
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
+        as_of = days[-1] + timedelta(days=1)
+
+        def _base_earn_by_day(fold):
+            # The base completion earn is always appended before any
+            # milestone bonus sharing the same `.on` date -- take the
+            # first event per date to exclude the bonus.
+            seen: dict[date, "object"] = {}
+            for e in fold.earned:
+                seen.setdefault(e.on, e.xp)
+            return seen
+
+        before = _base_earn_by_day(fold_habit_economy(conn, habit_id, as_of))
+
+        # Correction: day 10 (index 9) never happened after all.
+        void_completion(conn, habit_id, days[9], as_of)
+
+        after = _base_earn_by_day(fold_habit_economy(conn, habit_id, as_of))
+
+        # Days 11-40 (index 10..39) rebuild their Streak from zero instead
+        # of continuing from 10 -- every one of them must re-price
+        # strictly downward, never merely "disagree".
+        for d in days[10:]:
+            assert after[d] < before[d], f"{d} did not re-price downward"
+
+        # Days 1-9 (index 0..8), strictly before the corrected day,
+        # must be completely untouched.
+        for d in days[:9]:
+            assert after[d] == before[d]
+
+    def test_a_backfill_on_the_same_fixture_only_ever_adds_never_lowers(
+        self, conn: sqlite3.Connection
+    ):
+        """The Backfill twin of the test above: completing an
+        already-closed period LATE only ever adds a new earn at the
+        Streak it was actually entered with -- it can never retroactively
+        lower an already-priced day, unlike the Correction above."""
+        start = date(2026, 1, 5)
+        habit_id = _weekday_habit(conn, start, frozenset(range(7)))
+        days = [start + timedelta(days=i) for i in range(10)]
+        for d in days[:9]:  # log days 1-9, leave day 10 open
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
+        as_of = days[-1] + timedelta(days=1)
+
+        before = growth(conn, days[0], days[8], as_of)
+
+        # Backfill: day 10 completed late, after the fact.
+        log_completion(conn, habit_id, days[9], as_of, source=Source.SCRIPT)
+
+        after = growth(conn, days[0], days[8], as_of)
+        assert after == before  # the already-closed window 1-9 is untouched
+        assert growth(conn, days[9], days[9], as_of) > 0  # day 10 itself now earns
 
 
 class TestWindowValidation:

@@ -176,6 +176,46 @@ class TestGrouping:
         assert [r.xp for r in rows] == sorted((r.xp for r in rows), reverse=True)
 
 
+class TestConsistencyRounding:
+    """LVTM-0030: `ForgoneReason.xp` is one of the figures
+    `core.economy_price.round_xp` rounds -- it must stay a plain `int`
+    even once Consistency makes the underlying `PricedEvent.xp` an exact,
+    non-integer `Fraction`."""
+
+    def test_xp_is_a_rounded_int_even_under_an_escalated_streak(self, conn):
+        from datetime import timedelta
+        from fractions import Fraction
+
+        from core.allowances import AllowancePeriod, Direction, create_allowance
+        from core.economy_price import CONSISTENCY_CAP, CONSISTENCY_RATE, round_xp
+
+        area_id = _area(conn)
+        start = date(2026, 9, 1)
+        aid = create_allowance(
+            conn, area_id=area_id, name="Daily Cap", direction=Direction.CAP,
+            period=AllowancePeriod.DAY, unit=Unit.COUNT, bound_amount=1, start_date=start,
+        )
+        # 9 met days (streak entered 0..8), then breach the 10th (streak
+        # entered 9) -- high enough that rounding visibly moves the
+        # figure away from the flat, un-escalated value.
+        for offset in range(9):
+            d = start + timedelta(days=offset)
+            create_entry(conn, 1, Unit.COUNT, d, [aid], d, source=Source.SCRIPT)
+        breach_day = start + timedelta(days=9)
+        create_entry(conn, 2, Unit.COUNT, breach_day, [aid], breach_day, source=Source.SCRIPT)
+        since, until, today = start, breach_day + timedelta(days=1), breach_day + timedelta(days=1)
+
+        (row,) = explain_forgone(conn, since, until, today)
+
+        consistency = min(CONSISTENCY_RATE**9, CONSISTENCY_CAP)  # streak entered = 9
+        base = Fraction(5 * 2)  # allowance_period_met rate 5 x standard weight 2
+        expected = round_xp(base * consistency)
+
+        assert isinstance(row.xp, int)
+        assert row.xp == expected
+        assert row.xp != base  # the escalation actually moved the rounded figure
+
+
 class TestWindowValidation:
     def test_an_invalid_window_is_refused_by_the_fold_it_delegates_to(self, conn):
         with pytest.raises(ValueError):

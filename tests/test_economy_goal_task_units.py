@@ -1,13 +1,18 @@
 """`core.economy_goal_task_units` -- 0-or-1 earned/Forgone events for a
-single dated Goal or dated Task, never both, never Lost (ticket 26)."""
+single dated Goal or dated Task, never both, never Lost (ticket 26).
+Neither kind escalates under Consistency (ticket 59; LVTM-0030): neither
+has a Streak, so `core.economy_price.price` is always called here with
+the default `streak_entered=0`."""
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 from core.economy_goal_task_units import fold_goal_economy, fold_task_economy
 from core.goal_extensions import extend_goal
 from core.goals import GoalKind, create_goal, mark_achieved, mark_missed
+from core.habit_log import log_completion
+from core.habits import ScheduleKind, create_habit
 from core.items import Kind, complete_task, create_item
 from core.xp_rates import EconomyEntityKind, set_entity_weight
 from core.sources import Source
@@ -161,3 +166,55 @@ class TestTaskEconomy:
         fold = fold_task_economy(conn, idea_id, date(2026, 8, 10))
         assert fold.earned == ()
         assert fold.forgone == ()
+
+
+class TestNoConsistencyEscalation:
+    """⚠️ LVTM-0030 D7: Consistency exists exactly where a Streak exists
+    -- Habits and Allowances only. A dated Task or Goal has no Streak at
+    all, so it must price flat at `rate x weight` regardless of how long
+    some *other* commitment's Streak has run in the same database."""
+
+    def test_a_task_completed_after_a_long_habit_streak_still_prices_flat(
+        self, conn: sqlite3.Connection
+    ):
+        area_id = _area_id(conn)
+        habit_id = create_habit(
+            conn, area_id, "Gym", ScheduleKind.WEEKDAY_SET, date(2026, 1, 5),
+            weekdays=frozenset(range(7)),  # every day, so 50 consecutive calendar days = 50 periods
+        )
+        d = date(2026, 1, 5)
+        for _ in range(50):
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
+            d += timedelta(days=1)
+        # The Habit now carries a 50-long Streak (consistency(49) is well
+        # above x1) -- a Task completed the same day must not "catch" any
+        # of that escalation.
+        task_id = create_item(
+            conn, Kind.TASK, "renew passport", area_id,
+            due_date=d, due_date_set_at=date(2026, 1, 1), source=Source.SCRIPT,
+        )
+        complete_task(conn, task_id, completed_on=d)
+
+        task_fold = fold_task_economy(conn, task_id, d + timedelta(days=1))
+        assert len(task_fold.earned) == 1
+        assert task_fold.earned[0].xp == 5 * 2  # flat, exactly as a day-one Task always has
+
+    def test_a_goal_achieved_after_a_long_habit_streak_still_prices_flat(
+        self, conn: sqlite3.Connection
+    ):
+        area_id = _area_id(conn)
+        habit_id = create_habit(
+            conn, area_id, "Gym", ScheduleKind.WEEKDAY_SET, date(2026, 1, 5),
+            weekdays=frozenset(range(7)),
+        )
+        d = date(2026, 1, 5)
+        for _ in range(50):
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
+            d += timedelta(days=1)
+
+        goal_id = _dated_goal(conn, d + timedelta(days=30))
+        mark_achieved(conn, goal_id, d)
+
+        goal_fold = fold_goal_economy(conn, goal_id)
+        assert len(goal_fold.earned) == 1
+        assert goal_fold.earned[0].xp == 100 * 2  # flat, as a day-one Goal always has

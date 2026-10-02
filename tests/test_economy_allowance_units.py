@@ -1,16 +1,25 @@
 """`core.economy_allowance_units.fold_allowance_economy` -- earned/
-Forgone/loss events for a single Allowance (ticket 26)."""
+Forgone/loss events for a single Allowance (ticket 26), each unit
+re-priced by Consistency (ticket 59; LVTM-0030)."""
 from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
+from fractions import Fraction
 
 from core.allowance_log import add_pause
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.economy_allowance_units import fold_allowance_economy
+from core.economy_price import CONSISTENCY_CAP, CONSISTENCY_RATE, milestone_bonus
 from core.entries import create_entry
 from core.units import Unit
 from core.sources import Source
+
+
+def _consistency(streak_entered: int) -> Fraction:
+    """Independent reimplementation of LVTM-0030's curve formula -- see
+    `tests/test_economy_habit_units.py`'s own copy for why."""
+    return min(CONSISTENCY_RATE**streak_entered, CONSISTENCY_CAP)
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Financial") -> int:
@@ -96,7 +105,12 @@ class TestAllowanceMilestoneBonus:
         fold = fold_allowance_economy(conn, allowance_id, d)
         events_on_last_day = [e for e in fold.earned if e.on == last]
         assert len(events_on_last_day) == 2
-        base_xp = 5 * 2
-        banked_before_bonus = base_xp * 10
-        expected_bonus = int(0.20 * banked_before_bonus)
-        assert sorted(e.xp for e in events_on_last_day) == sorted([base_xp, expected_bonus])
+
+        # See `test_economy_habit_units.py`'s identical test for why each
+        # of the 10 days prices at its own streak-entered Consistency,
+        # not flat (LVTM-0030).
+        base = Fraction(5 * 2)
+        banked_before_bonus = sum(base * _consistency(s) for s in range(10))
+        tenth_earn = base * _consistency(9)
+        expected_bonus = milestone_bonus(banked_before_bonus)
+        assert sorted(e.xp for e in events_on_last_day) == sorted([tenth_earn, expected_bonus])

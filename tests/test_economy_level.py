@@ -156,6 +156,52 @@ class TestLevelSelfHealsWithNoWriteTimeHook:
         assert level(conn, today) > 0
 
 
+class TestConsistencyAndCorrection:
+    """LVTM-0030: `xp_high_water` is itself inflated by Consistency, so
+    the Correction-may-fall / Backfill-never-lowers asymmetry
+    (LVTM-0027) must still hold once a real Streak is escalating it, not
+    only at the flat, pre-ticket-59 magnitudes the rest of this file
+    tests."""
+
+    def test_correcting_an_escalated_streak_may_lower_the_high_water_mark(
+        self, conn: sqlite3.Connection
+    ):
+        start = date(2026, 1, 5)
+        habit_id = _weekday_habit(conn, start, frozenset(range(7)))  # every day
+        days = [start + timedelta(days=i) for i in range(20)]
+        for d in days:
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
+        today = days[-1] + timedelta(days=1)
+
+        advance_xp_high_water(conn, today)
+        peak_before = xp_high_water(conn)
+        assert peak_before > 20 * 5 * 2  # Consistency actually inflated it above the flat total
+
+        # Correction: the 5th day never happened -- every later day's
+        # Streak, and therefore its price, was lower than first recorded.
+        void_completion(conn, habit_id, days[4], today)
+        apply_correction_xp_high_water(conn, today)
+
+        assert xp_high_water(conn) < peak_before  # permitted, and actual, to fall
+
+    def test_a_backfill_on_the_same_fixture_never_lowers_it(self, conn: sqlite3.Connection):
+        start = date(2026, 1, 5)
+        habit_id = _weekday_habit(conn, start, frozenset(range(7)))
+        days = [start + timedelta(days=i) for i in range(20)]
+        for d in days[:-1]:  # leave the last day un-logged
+            log_completion(conn, habit_id, d, d, source=Source.SCRIPT)
+        today = days[-1] + timedelta(days=1)
+
+        advance_xp_high_water(conn, today)
+        peak_before = xp_high_water(conn)
+
+        # Backfill: the last day completed late, after the fact.
+        log_completion(conn, habit_id, days[-1], today, source=Source.SCRIPT)
+        advance_xp_high_water(conn, today)
+
+        assert xp_high_water(conn) >= peak_before
+
+
 class TestLogCompletionWiresAdvance:
     def test_log_completion_advances_xp_high_water_automatically(
         self, conn: sqlite3.Connection

@@ -63,18 +63,25 @@ def _area_id_for(conn: sqlite3.Connection, entity_kind: EconomyEntityKind, entit
 
 def _growth_by_area(
     conn: sqlite3.Connection, since: date, until: date, today: date
-) -> dict[int, int]:
+) -> dict[int, Fraction]:
     """Net `growth` (earned minus streak-break losses, matching
     `core.economy_fold.growth`'s own definition) attributed to each
-    Area's *current* `area_id`, for the window."""
+    Area's *current* `area_id`, for the window.
+
+    ⚠️ Returns exact `Fraction` totals, never rounded (LVTM-0030):
+    `share`/`top_rival_share` below are themselves already exact
+    `Fraction` ratios by design (this module's own docstring, predating
+    this ticket), so there is no "figure" here for `round_xp` to round --
+    rounding a per-Area total before dividing would just make the ratio
+    less exact for no reason."""
     events = _fold_everything(conn, today)
-    totals: dict[int, int] = {}
+    totals: dict[int, Fraction] = {}
 
     def _add(event: PricedEvent, sign: int) -> None:
         if not (since <= event.on <= until):
             return
         area_id = _area_id_for(conn, event.entity_kind, event.entity_id)
-        totals[area_id] = totals.get(area_id, 0) + sign * event.xp
+        totals[area_id] = totals.get(area_id, Fraction(0)) + sign * event.xp
 
     for e in events.earned:
         _add(e, 1)
@@ -95,16 +102,16 @@ def area_share(
     legitimate, common state (a brand-new Area, or a quiet month), not
     an error."""
     totals = _growth_by_area(conn, since, until, today)
-    grand_total = sum(totals.values())
-    area_total = totals.get(area_id, 0)
+    grand_total = sum(totals.values(), Fraction(0))
+    area_total = totals.get(area_id, Fraction(0))
 
     if grand_total == 0:
         share = Fraction(0, 1)
     else:
-        share = Fraction(area_total, grand_total)
+        share = area_total / grand_total
 
     rival_id: int | None = None
-    rival_total = 0
+    rival_total = Fraction(0)
     for other_id, total in totals.items():
         if other_id == area_id:
             continue
@@ -112,7 +119,7 @@ def area_share(
             rival_id = other_id
             rival_total = total
 
-    rival_share = Fraction(0, 1) if grand_total == 0 or rival_id is None else Fraction(rival_total, grand_total)
+    rival_share = Fraction(0, 1) if grand_total == 0 or rival_id is None else rival_total / grand_total
 
     return AreaShare(
         area_id=area_id,

@@ -41,6 +41,7 @@ from datetime import date
 from core.allowance_log import period_outcomes_for as allowance_period_outcomes_for
 from core.economy_allowance_units import _allowance_period_grid, fold_allowance_economy
 from core.economy_habit_units import _habit_period_grid, fold_habit_economy
+from core.economy_price import round_xp
 from core.habit_log import period_outcomes_for as habit_period_outcomes_for
 from core.period_outcomes import FoldedOutcome, fold_period_outcomes
 
@@ -84,7 +85,12 @@ def _habit_all_closes(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -
             f"core.habit_log.period_outcomes_for ({len(raw)})"
         )
     econ = fold_habit_economy(conn, habit_id, today)
-    magnitude_by_end = {b.on: b.xp for b in econ.breaks}
+    # ⚠️ `round_xp` because `break_magnitude` is typed `int` and
+    # `PricedEvent.xp` is an exact `Fraction` since ticket 59. No test
+    # exercised a nonzero-streak break through this path, so it was
+    # latent -- it would have surfaced the first time a real streak
+    # broke after any streak > 0. Same boundary as `core.sweep`.
+    magnitude_by_end = {b.on: round_xp(b.xp) for b in econ.breaks}
 
     return [
         LastClose(
@@ -115,7 +121,12 @@ def _allowance_all_closes(conn: sqlite3.Connection, row: sqlite3.Row, today: dat
             f"with core.allowance_log.period_outcomes_for ({len(raw)})"
         )
     econ = fold_allowance_economy(conn, allowance_id, today)
-    magnitude_by_end = {b.on: b.xp for b in econ.breaks}
+    # ⚠️ `round_xp` because `break_magnitude` is typed `int` and
+    # `PricedEvent.xp` is an exact `Fraction` since ticket 59. No test
+    # exercised a nonzero-streak break through this path, so it was
+    # latent -- it would have surfaced the first time a real streak
+    # broke after any streak > 0. Same boundary as `core.sweep`.
+    magnitude_by_end = {b.on: round_xp(b.xp) for b in econ.breaks}
 
     return [
         LastClose(

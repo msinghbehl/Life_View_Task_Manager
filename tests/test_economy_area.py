@@ -47,10 +47,17 @@ class TestAreaShare:
         today = start + timedelta(days=2)
 
         fitness_result = area_share(conn, fitness_id, start, start + timedelta(days=1), today)
-        # fitness earned 10, career earned 20 -> total 30
-        assert fitness_result.share == Fraction(10, 30)
+        # ⚠️ LVTM-0030: Fitness's one completion prices at `streak_entered
+        # = 0` (consistency x1 -> 10). Career's two completions are two
+        # separate daily periods (Mon then Tue) for a weekday-set Habit,
+        # so the second one prices at `streak_entered = 1`
+        # (consistency x1.01 -> 10.1) -- not a flat 10+10=20.
+        fitness_xp = Fraction(10)
+        career_xp = Fraction(10) + Fraction(10) * Fraction(101, 100)
+        grand_total = fitness_xp + career_xp
+        assert fitness_result.share == fitness_xp / grand_total
         assert fitness_result.top_rival_area_id == career_id
-        assert fitness_result.top_rival_share == Fraction(20, 30)
+        assert fitness_result.top_rival_share == career_xp / grand_total
 
     def test_empty_window_yields_zero_share_not_an_error(self, conn: sqlite3.Connection):
         fitness_id = _area_id(conn, "Fitness")
