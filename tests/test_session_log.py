@@ -80,7 +80,7 @@ class TestLogSet:
 
     def test_log_set_is_refused_once_the_session_is_finished(self, conn: sqlite3.Connection):
         session_id, ps_id = _open_session_with_one_slot(conn)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
         with pytest.raises(ValueError):
             log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
 
@@ -94,7 +94,7 @@ class TestVoidSet:
         detail_before = session_detail(conn, session_id)
         assert detail_before["logged_sets"] == 2
 
-        void_set(conn, session_id, logged_id_1)
+        void_set(conn, session_id, logged_id_1, today=date(2030, 1, 1))
 
         detail_after = session_detail(conn, session_id)
         assert detail_after["logged_sets"] == 1
@@ -104,7 +104,7 @@ class TestVoidSet:
     ):
         session_id, ps_id = _open_session_with_one_slot(conn)
         logged_id = log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
-        void_set(conn, session_id, logged_id)
+        void_set(conn, session_id, logged_id, today=date(2030, 1, 1))
 
         row = conn.execute("SELECT * FROM logged_set WHERE id = ?", (logged_id,)).fetchone()
         assert row is not None  # never hard-deleted
@@ -114,16 +114,33 @@ class TestVoidSet:
     def test_voiding_an_already_voided_set_is_refused(self, conn: sqlite3.Connection):
         session_id, ps_id = _open_session_with_one_slot(conn)
         logged_id = log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
-        void_set(conn, session_id, logged_id)
+        void_set(conn, session_id, logged_id, today=date(2030, 1, 1))
         with pytest.raises(ValueError):
-            void_set(conn, session_id, logged_id)
+            void_set(conn, session_id, logged_id, today=date(2030, 1, 1))
 
-    def test_void_set_is_refused_once_the_session_is_finished(self, conn: sqlite3.Connection):
+    def test_void_set_is_allowed_once_the_session_is_finished(self, conn: sqlite3.Connection):
+        """⚠️ Ticket 109 (LVTM-0034) reverses this: voiding a logged set
+        can only ever LOWER a graded day's Completeness, never inflate
+        it, so it is safe -- and necessary -- to allow post-finish, as the
+        one lowers-only Correction (LVTM-0025) `void_set` itself
+        implements. `log_set`/`set_rir` are unaffected and still refuse a
+        finished Session (see their own classes below) -- only voiding an
+        *existing* set is carved out."""
         session_id, ps_id = _open_session_with_one_slot(conn)
         logged_id = log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
+        void_set(conn, session_id, logged_id, today=date(2030, 1, 1))
+        row = conn.execute("SELECT voided_at FROM logged_set WHERE id = ?", (logged_id,)).fetchone()
+        assert row["voided_at"] is not None
+
+    def test_void_set_still_refuses_against_a_voided_session(self, conn: sqlite3.Connection):
+        from core.sessions import void_session
+
+        session_id, ps_id = _open_session_with_one_slot(conn)
+        logged_id = log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
+        void_session(conn, session_id, today=date(2030, 1, 1))
         with pytest.raises(ValueError):
-            void_set(conn, session_id, logged_id)
+            void_set(conn, session_id, logged_id, today=date(2030, 1, 1))
 
 
 class TestSetNoStaysMonotonicAfterAVoid:
@@ -142,7 +159,7 @@ class TestSetNoStaysMonotonicAfterAVoid:
         middle_id = log_set(conn, session_id, ps_id, 9, 135, source=Source.SCRIPT)  # set_no 2
         log_set(conn, session_id, ps_id, 8, 135, source=Source.SCRIPT)  # set_no 3
 
-        void_set(conn, session_id, middle_id)
+        void_set(conn, session_id, middle_id, today=date(2030, 1, 1))
         log_set(conn, session_id, ps_id, 7, 135, source=Source.SCRIPT)  # must be set_no 4
 
         live_set_nos = [
@@ -217,7 +234,7 @@ class TestSetRir:
 
     def test_set_rir_is_refused_once_the_session_is_finished(self, conn: sqlite3.Connection):
         session_id, ps_id = _open_session_with_one_slot(conn)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
         with pytest.raises(ValueError):
             set_rir(conn, session_id, ps_id, 1)
 
@@ -271,7 +288,7 @@ class TestSessionDetailCompleteness:
         log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
         log_set(conn, session_id, ps_id, 9, 135, source=Source.SCRIPT)
         voided_id = log_set(conn, session_id, ps_id, 8, 135, source=Source.SCRIPT)
-        void_set(conn, session_id, voided_id)
+        void_set(conn, session_id, voided_id, today=date(2030, 1, 1))
 
         detail = session_detail(conn, session_id)
         assert detail["logged_sets"] == 2
@@ -290,7 +307,7 @@ class TestPerExerciseLoggedSetsMatchesTheTopLevelWord:
         session_id, ps_id = _open_session_with_one_slot(conn)
         live_id = log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
         voided_id = log_set(conn, session_id, ps_id, 8, 135, source=Source.SCRIPT)
-        void_set(conn, session_id, voided_id)
+        void_set(conn, session_id, voided_id, today=date(2030, 1, 1))
 
         detail = session_detail(conn, session_id)
         logged_ids = [row["id"] for row in detail["exercises"][0]["logged_sets"]]
@@ -302,7 +319,7 @@ class TestPerExerciseLoggedSetsMatchesTheTopLevelWord:
         session_id, ps_id = _open_session_with_one_slot(conn)
         live_id = log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
         voided_id = log_set(conn, session_id, ps_id, 8, 135, source=Source.SCRIPT)
-        void_set(conn, session_id, voided_id)
+        void_set(conn, session_id, voided_id, today=date(2030, 1, 1))
 
         detail = session_detail(conn, session_id, include_voided=True)
         logged_ids = {row["id"] for row in detail["exercises"][0]["logged_sets"]}

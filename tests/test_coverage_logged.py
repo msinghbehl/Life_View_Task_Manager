@@ -114,9 +114,9 @@ def _log_finished_session(
         for _ in range(sets_logged)
     ]
     if void_one and logged_ids:
-        void_set(conn, session_id, logged_ids[0])
+        void_set(conn, session_id, logged_ids[0], today=date(2030, 1, 1))
     if finish:
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
     return session_id
 
 

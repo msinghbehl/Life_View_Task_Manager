@@ -59,19 +59,19 @@ class TestRingIsAFold:
 
         s1 = open_session(conn, program_id, day, source=Source.SCRIPT)
         assert next_card(conn, program_id)["id"] == card_a  # not yet finished
-        finish_session(conn, s1)
+        finish_session(conn, s1, today=date(2030, 1, 1))
         assert next_card(conn, program_id)["id"] == card_b
 
         s2 = open_session(conn, program_id, day + timedelta(days=1), source=Source.SCRIPT)
-        finish_session(conn, s2)
+        finish_session(conn, s2, today=date(2030, 1, 1))
         assert next_card(conn, program_id)["id"] == card_c
 
         s3 = open_session(conn, program_id, day + timedelta(days=2), source=Source.SCRIPT)
-        finish_session(conn, s3)
+        finish_session(conn, s3, today=date(2030, 1, 1))
         assert next_card(conn, program_id)["id"] == card_a  # wraps
 
         s4 = open_session(conn, program_id, day + timedelta(days=3), source=Source.SCRIPT)
-        finish_session(conn, s4)
+        finish_session(conn, s4, today=date(2030, 1, 1))
         assert next_card(conn, program_id)["id"] == card_b
 
     def test_voiding_a_finished_session_rewinds_the_ring(self, conn: sqlite3.Connection):
@@ -96,12 +96,12 @@ class TestRingIsAFold:
         sessions = []
         for offset in range(5):  # finishes A, B, C, A, B in that order
             sid = open_session(conn, program_id, day + timedelta(days=offset), source=Source.SCRIPT)
-            finish_session(conn, sid)
+            finish_session(conn, sid, today=date(2030, 1, 1))
             sessions.append(sid)
         assert next_card(conn, program_id)["id"] == card_c  # 5 finished -> index 2 -> C
 
         # Void the SECOND session (the first B).
-        void_session(conn, sessions[1])
+        void_session(conn, sessions[1], today=date(2030, 1, 1))
         # 4 live-finished sessions now count -> index 4 % 3 == 1 -> B.
         assert next_card(conn, program_id)["id"] == card_b
 
@@ -111,10 +111,10 @@ class TestRingIsAFold:
         program_id, card_a, card_b, card_c = _three_card_program(conn)
         day = date(2026, 1, 1)
         s1 = open_session(conn, program_id, day, source=Source.SCRIPT)
-        finish_session(conn, s1)
+        finish_session(conn, s1, today=date(2030, 1, 1))
         assert next_card(conn, program_id)["id"] == card_b
 
-        void_session(conn, s1)
+        void_session(conn, s1, today=date(2030, 1, 1))
         assert next_card(conn, program_id)["id"] == card_a
 
     def test_an_abandoned_session_does_not_advance_the_ring(self, conn: sqlite3.Connection):
@@ -149,7 +149,7 @@ class TestRingIgnoresDates:
     ):
         program_id, card_a, card_b, _ = _three_card_program(conn)
         s1 = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, s1)
+        finish_session(conn, s1, today=date(2030, 1, 1))
         # Skip nine days -- the ring must not care.
         s2 = open_session(conn, program_id, date(2026, 1, 10), source=Source.SCRIPT)
         detail_card = conn.execute(
@@ -162,7 +162,7 @@ class TestRingIgnoresDates:
     ):
         program_id, card_a, card_b, _ = _three_card_program(conn)
         s1 = open_session(conn, program_id, date(2020, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, s1)
+        finish_session(conn, s1, today=date(2030, 1, 1))
         # A multi-year gap -- still exactly one ring step forward.
         s2 = open_session(conn, program_id, date(2026, 9, 29), source=Source.SCRIPT)
         detail_card = conn.execute(

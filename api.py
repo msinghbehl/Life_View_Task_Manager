@@ -56,6 +56,7 @@ from api_routes.training_equipment import router as training_equipment_router
 from api_routes.training_exercises import router as training_exercises_router
 from api_routes.training_programs import router as training_programs_router
 from api_routes.training_progression import router as training_progression_router
+from api_routes.training_session_correction import router as training_session_correction_router
 from api_routes.training_sessions import router as training_sessions_router
 from api_routes.training_slots import router as training_slots_router
 from api_routes.versions import router as versions_router
@@ -146,6 +147,7 @@ app.include_router(training_exercises_router)
 app.include_router(training_programs_router)
 app.include_router(training_slots_router)
 app.include_router(training_sessions_router)
+app.include_router(training_session_correction_router)
 app.include_router(training_progression_router)
 app.include_router(training_equipment_router)
 app.include_router(training_coverage_router)

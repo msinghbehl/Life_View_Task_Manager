@@ -28,6 +28,7 @@ import sqlite3
 from datetime import date
 
 from core.programs import get_live_program_or_raise
+from core.repair_hooks import on_backfill, on_correction
 from core.ring import next_card
 from core.slots import _validate_prescription, live_slots_for_card
 from core.sources import Source
@@ -140,7 +141,7 @@ def open_session(
     return session_id
 
 
-def finish_session(conn: sqlite3.Connection, session_id: int) -> None:
+def finish_session(conn: sqlite3.Connection, session_id: int, *, today: date) -> None:
     """Set `finished_at`, which is also the ring's sole advance signal
     (`core.ring.next_card`).
 
@@ -153,7 +154,16 @@ def finish_session(conn: sqlite3.Connection, session_id: int) -> None:
     `finish_session` twice from two racing requests, at the cost of
     hiding a caller bug that thinks it is finishing a session for the
     first time. Voiding first, then finishing again, is likewise refused:
-    a voided Session is dead and does not come back by finishing it."""
+    a voided Session is dead and does not come back by finishing it.
+
+    ⚠️ **Ticket 109 (LVTM-0034): one of the three write paths
+    `core.repair_hooks` must route through.** Finishing a Session is the
+    moment this day's graded Completeness becomes real history -- exactly
+    the "ordinary progress" trigger `core.habit_log.log_completion`
+    already is for `best_streak` -- so this calls `on_backfill`
+    (`xp_high_water` may only RISE, never falls, here) after the write
+    commits. `today` is required, never defaulted to the wall clock
+    (CLAUDE.md's rule, held throughout this module)."""
     session = get_session_or_raise(conn, session_id)
     if session["deleted_at"] is not None:
         raise ValueError(f"session {session_id} is voided -- cannot finish it")
@@ -164,15 +174,35 @@ def finish_session(conn: sqlite3.Connection, session_id: int) -> None:
         (session_id,),
     )
     conn.commit()
+    on_backfill(conn, today, repaired_on=date.fromisoformat(session["occurred_on"]))
 
 
-def void_session(conn: sqlite3.Connection, session_id: int) -> None:
+def void_session(conn: sqlite3.Connection, session_id: int, *, today: date) -> None:
     """Soft-delete a Session (LVTM-0002). A voided **finished** Session
     stops counting toward `core.ring.next_card`'s `finished_sessions`
     fold, which is how the ring rewinds itself with no separate undo path.
     Voiding a still-open Session is also legal (an abandon-and-erase), and
     is a pure no-op for the ring, which never counted it in the first
-    place."""
+    place.
+
+    ⚠️ **Ticket 109 fix pass (H2a): one of the three write paths
+    `core.repair_hooks` must route through, and the one of the three that
+    had NO hook at all.** Voiding a Session can move a day's graded
+    Completeness in either direction depending on what `habit_day_
+    completeness` reads once the row is gone -- a full-marks day can drop
+    to zero (the day's own earned XP vanishes), so `xp_high_water` must
+    be allowed to FALL, via `on_correction`, never `on_backfill` (LVTM-
+    0027's asymmetry). `today` is required, never defaulted to the wall
+    clock (CLAUDE.md's rule, held throughout this module).
+
+    ⚠️ This alone does not make voiding safe to call blindly: see
+    `core.training_completeness.habit_day_completeness`'s own docstring
+    for the H2 fix that closes the laundering path (voiding a bad Session
+    on an INACTIVE-Program day used to RAISE that day's score to full
+    marks). That fix lives in the pricing primitive itself, so it
+    protects every caller of this function, including this one, by
+    construction -- `on_correction` below re-folds through the FIXED
+    primitive, not the one that could be gamed."""
     session = get_session_or_raise(conn, session_id)
     if session["deleted_at"] is not None:
         raise ValueError(f"session {session_id} is already voided")
@@ -181,3 +211,4 @@ def void_session(conn: sqlite3.Connection, session_id: int) -> None:
         (session_id,),
     )
     conn.commit()
+    on_correction(conn, today, repaired_on=date.fromisoformat(session["occurred_on"]))

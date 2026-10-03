@@ -39,14 +39,18 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 from enum import Enum
+from fractions import Fraction
 
 from core.allowance_log import period_outcomes_for as allowance_period_outcomes_for
 from core.economy_allowance_units import _allowance_period_grid
-from core.economy_habit_units import _habit_period_grid
+from core.economy_habit_units import _habit_period_grid, _live_completions
 from core.habit_log import period_outcomes_for as habit_period_outcomes_for
+from core.habits import ScheduleKind, schedule_versions_for
 from core.liveness import in_force_on
 from core.period_outcomes import FoldedOutcome, fold_period_outcomes
 from core.task_due_dates import all_item_ids_with_any_due_date_version, resolve_due_date_as_of
+from core.training_completeness import habit_period_completeness
+from core.versions import resolve_as_of
 
 
 class MarkState(Enum):
@@ -70,25 +74,48 @@ def _all_allowance_ids(conn: sqlite3.Connection) -> list[int]:
     return [r["id"] for r in conn.execute("SELECT id FROM allowance ORDER BY id").fetchall()]
 
 
-def _habit_verdicts_closing_on(conn: sqlite3.Connection, d: date) -> list[FoldedOutcome]:
+def _habit_verdicts_closing_on(
+    conn: sqlite3.Connection, d: date
+) -> list[tuple[FoldedOutcome, Fraction]]:
     """Every Habit period that **closes exactly on** `d`, folded to its
-    `FoldedOutcome`. Reuses `core.economy_habit_units`'s own period-grid
-    reconstruction (already the single mirror of `core.habit_log`'s
-    walk) rather than a third copy of the same loop. Skips soft-deleted
-    Habits that are not in force on `d`."""
-    verdicts: list[FoldedOutcome] = []
+    `FoldedOutcome`, paired with its graded satisfaction (LVTM-0034,
+    ticket 109) -- `Fraction(1)` for every outcome except a MET period
+    whose Habit links a graded Program, where it is
+    `core.training_completeness.habit_period_completeness` averaged
+    across the completions that satisfied it. Reuses
+    `core.economy_habit_units`'s own period-grid/completions
+    reconstruction (already the single mirror of `core.habit_log`'s walk)
+    rather than a third copy of the same loop, so the Mark can never
+    disagree with the XP fold about how satisfied a graded day was
+    (LVTM-0022). Skips soft-deleted Habits that are not in force on `d`."""
+    verdicts: list[tuple[FoldedOutcome, Fraction]] = []
     as_of = d + timedelta(days=1)
     for habit_id in _all_habit_ids(conn):
         if not in_force_on(conn, "habit", habit_id, d):
             continue
+        schedule_versions = schedule_versions_for(conn, habit_id)
+        kind = ScheduleKind(schedule_versions[0]["schedule_kind"])
         periods = _habit_period_grid(conn, habit_id, as_of)
         raw_outcomes = habit_period_outcomes_for(conn, habit_id, as_of)
         if len(periods) != len(raw_outcomes):  # pragma: no cover - drift guard
             raise RuntimeError(f"habit {habit_id}: heatmap period grid drift")
         fold = fold_period_outcomes(raw_outcomes)
+        completions = _live_completions(conn, habit_id) if kind is ScheduleKind.N_PER_WEEK else []
         for period, outcome in zip(periods, fold.outcomes):
-            if period.end == d:
-                verdicts.append(outcome)
+            if period.end != d:
+                continue
+            if outcome is not FoldedOutcome.MET:
+                verdicts.append((outcome, Fraction(1)))
+                continue
+            if kind is ScheduleKind.WEEKDAY_SET:
+                completion_dates = [period.end]
+            else:
+                version = resolve_as_of(schedule_versions, period.start)
+                target = int(version["n_per_week"])  # type: ignore[arg-type]
+                in_period = [c for c in completions if period.start <= c <= period.end]
+                completion_dates = in_period[:target]
+            satisfaction = habit_period_completeness(conn, habit_id, completion_dates)
+            verdicts.append((outcome, satisfaction))
     return verdicts
 
 
@@ -155,16 +182,29 @@ def mark_for_day(conn: sqlite3.Connection, d: date) -> MarkState:
     `SHIELDED` outright -- `SHIELDED` is reserved for a day where every
     non-paused required thing was met-or-shielded and at least one was
     actually shielded; a real, un-cushioned failure elsewhere on the
-    same day means the day was not a clean pass, cushion or not."""
-    habit_outcomes = _habit_verdicts_closing_on(conn, d)
+    same day means the day was not a clean pass, cushion or not.
+
+    ⚠️ **Ticket 109 (LVTM-0034): a MET Habit period's contribution to
+    `met_count` is its graded satisfaction, a `Fraction` in `[0, 1]`, not
+    a flat `1`.** A half-finished gym Session therefore darkens this
+    day's cell less than a complete one, and a ticked-but-unlogged gym
+    day reads exactly like `NONE_MET` even though the Habit's own streak
+    verdict says `MET` -- "the Mark is the economy drawn" (LVTM-0022),
+    applied to the same fractional contribution `core.economy_habit_units`
+    prices. Every other outcome (FAILED/SHIELDED/PAUSED, and every
+    non-graded MET period) contributes exactly as before -- `Fraction(1)`
+    is `== 1` and arithmetic with it is unchanged."""
+    habit_entries = _habit_verdicts_closing_on(conn, d)
     allowance_outcomes = _allowance_verdicts_closing_on(conn, d)
     task_met = _dated_tasks_due_on(conn, d)
 
+    habit_outcomes = [o for o, _ in habit_entries]
     all_outcomes = habit_outcomes + allowance_outcomes
     total_periods = len(all_outcomes)
 
-    non_paused_outcomes = [o for o in all_outcomes if o is not FoldedOutcome.PAUSED]
-    required_count = len(non_paused_outcomes) + len(task_met)
+    non_paused_habit = [(o, s) for o, s in habit_entries if o is not FoldedOutcome.PAUSED]
+    non_paused_allowance = [o for o in allowance_outcomes if o is not FoldedOutcome.PAUSED]
+    required_count = len(non_paused_habit) + len(non_paused_allowance) + len(task_met)
 
     if total_periods == 0 and not task_met:
         return MarkState.NOTHING_DUE
@@ -173,8 +213,14 @@ def mark_for_day(conn: sqlite3.Connection, d: date) -> MarkState:
         # due -- a holiday, not an absence of anything to hold.
         return MarkState.PAUSED
 
-    met_count = sum(1 for o in non_paused_outcomes if o is FoldedOutcome.MET) + sum(task_met)
-    shielded_count = sum(1 for o in non_paused_outcomes if o is FoldedOutcome.SHIELDED)
+    met_count: Fraction = sum(
+        (s for o, s in non_paused_habit if o is FoldedOutcome.MET), Fraction(0)
+    )
+    met_count += sum(1 for o in non_paused_allowance if o is FoldedOutcome.MET)
+    met_count += sum(task_met)
+    shielded_count = sum(1 for o, _ in non_paused_habit if o is FoldedOutcome.SHIELDED) + sum(
+        1 for o in non_paused_allowance if o is FoldedOutcome.SHIELDED
+    )
     failed_count = required_count - met_count - shielded_count
 
     if met_count == 0 and shielded_count == 0:

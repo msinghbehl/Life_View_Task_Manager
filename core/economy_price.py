@@ -66,6 +66,16 @@ STREAK_BREAK_SHARE = Fraction(25, 100)
 CONSISTENCY_RATE = Fraction(101, 100)
 CONSISTENCY_CAP = Fraction(2, 1)
 
+# LVTM-0034's re-pricing factor (ticket 109): a graded gym Session's
+# `min(1, logged/prescribed)`, multiplied in beside Consistency. `1` is
+# the default -- "no prescription exists" -- so every caller that never
+# passes `completeness` (every non-Habit kind, and every Habit with no
+# linked, graded Program) is priced byte-identically to before this
+# ticket. Computed by `core.training_completeness.habit_day_completeness`,
+# never here: this module only multiplies the number in, exactly as it
+# does for Consistency -- see `price`'s own docstring.
+FULL_COMPLETENESS = Fraction(1, 1)
+
 # The map from an economy entity kind to the one `xp_rate` event that
 # prices it. Deliberately excludes the fact that a Habit's required-
 # completion pricing also multiplies by `required_completions(period)`
@@ -136,6 +146,7 @@ def price(
     as_of_date: date,
     met: bool,
     streak_entered: int = 0,
+    completeness: Fraction = FULL_COMPLETENESS,
 ) -> Fraction:
     """The price of ONE required completion for one commitment, as of
     `as_of_date` -- the base unit every fold in `core.economy_fold`
@@ -143,21 +154,37 @@ def price(
 
     `met=True` is a realized earn; `met=False` is what that same unit
     would have been worth had it been met, i.e. its Forgone price. Both
-    branches compute the identical `rate x weight x Consistency` lookup
-    -- see this module's docstring for why that symmetry is the whole
-    point rather than an oversight, and LVTM-0030 for why Consistency
-    multiplies on *both* branches too: a Forgone unit is re-priced by
-    exactly the factor its realized twin would have been. Streak
-    milestones (a bonus with no Forgone twin) and a streak break's loss
-    share are priced separately, by `milestone_bonus`/`streak_break_loss`
-    below -- neither is "one required completion", so neither belongs
-    behind this signature.
+    branches compute the identical `rate x weight x Consistency x
+    Completeness` lookup -- see this module's docstring for why that
+    symmetry is the whole point rather than an oversight, LVTM-0030 for
+    why Consistency multiplies on *both* branches too (a Forgone unit is
+    re-priced by exactly the factor its realized twin would have been),
+    and LVTM-0034 for Completeness, which joins on the identical
+    reasoning. Streak milestones (a bonus with no Forgone twin) and a
+    streak break's loss share are priced separately, by
+    `milestone_bonus`/`streak_break_loss` below -- neither is "one
+    required completion", so neither belongs behind this signature.
 
     `streak_entered` defaults to `0` -- the correct value for a Goal or
     Task, which has no Streak at all (`core.economy_goal_task_units`
     never passes it), and for the first period of a fresh Habit/Allowance
     Streak. Every other caller must pass the Streak *entered*, never the
     Streak *reached*: see `consistency`'s docstring.
+
+    `completeness` defaults to `FULL_COMPLETENESS` (`1`) -- "no
+    prescription exists" (LVTM-0034): every Goal/Task/Allowance price,
+    every non-Gym Habit, and every Habit day with no linked, graded
+    Program all price byte-identically to before ticket 109. Only
+    `core.economy_habit_units.fold_habit_economy` ever passes a value
+    other than the default, computed by
+    `core.training_completeness.habit_day_completeness` -- never
+    recomputed here. ⚠️ Ticket 109's own split: a graded MET unit calls
+    this function TWICE, once with `completeness=c` (the earned portion)
+    and once with `completeness=(1 - c)` (what the untrained remainder
+    would have been worth, Forgone) -- "finishing 12 of a prescribed 18
+    sets multiplies the completion by 12/18 and Forgoes the rest"
+    (LVTM-0034), both calls going through this identical multiplication
+    rather than a second formula for the complement.
 
     Returns an exact `Fraction`, never a float or a pre-rounded int --
     see this module's docstring for why, and `round_xp` for the one place
@@ -167,10 +194,12 @@ def price(
     # branches price identically, so the caller's own met/not-met choice
     # of whether to fold this magnitude into `growth` or `forgone` is
     # what the branch actually is, not a difference computed in here.
+    if not (0 <= completeness <= 1):
+        raise ValueError(f"completeness must be between 0 and 1, got {completeness!r}")
     event = ENTITY_KIND_TO_EVENT[entity_kind]
     rate = xp_rate_as_of(conn, event, as_of_date)
     weight = entity_weight_as_of(conn, entity_kind, entity_id, as_of_date)
-    return rate * weight * consistency(streak_entered)
+    return rate * weight * consistency(streak_entered) * completeness
 
 
 def milestone_bonus(banked_xp: Fraction) -> Fraction:

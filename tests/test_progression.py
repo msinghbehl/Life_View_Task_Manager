@@ -90,7 +90,7 @@ def _run_session(
     if rir is not None:
         set_rir(conn, session_id, ps["id"], rir)
     if finish:
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
     return session_id, ps["id"]
 
 
@@ -177,7 +177,7 @@ class TestHoldOnShort:
         'hold'`."""
         program_id, _, slot_id, _ = _program_with_slot(conn, equipment="barbell")
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
 
         result = progress_for_slot(conn, slot_id)
         assert result["status"] == "hold"
@@ -446,7 +446,7 @@ class TestDeloadCandidate:
                 for reps in (8, 8, 8):
                     log_set(conn, session_id, ps["id"], reps, ps["load"], source=Source.SCRIPT)
                 set_rir(conn, session_id, ps["id"], 1)
-            finish_session(conn, session_id)
+            finish_session(conn, session_id, today=date(2030, 1, 1))
 
         assert deload_candidate(conn, program_id) is True
 
@@ -486,15 +486,17 @@ class TestNothingIsStored:
     def test_voiding_sets_in_an_open_session_never_perturbs_the_live_fold(
         self, conn: sqlite3.Connection
     ):
-        """`core.session_log.void_set` refuses to touch a FINISHED Session
-        (by design -- see that module's own docstring), so "voiding the
-        last Session's sets" can only happen while that Session is still
-        open, i.e. before it ever counts toward `progress_for_slot` (which
-        reads finished Sessions only). This proves there is no cache to
-        go stale: logging-then-voiding sets in an in-flight Session never
-        moves the live suggestion away from what the finished history
-        alone already implies -- "the suggestion returns to its prior
-        value" because it never left it.
+        """⚠️ `core.session_log.void_set` now ALSO works against a
+        FINISHED Session (ticket 109/LVTM-0034's one lowers-only
+        Correction) -- this test's premise is NOT that refusal, which
+        109 reversed. This test is about an OPEN Session instead: voiding
+        happens here while the second Session is still open, i.e. before
+        it ever counts toward `progress_for_slot` (which reads finished
+        Sessions only). This proves there is no cache to go stale:
+        logging-then-voiding sets in an in-flight Session never moves the
+        live suggestion away from what the finished history alone already
+        implies -- "the suggestion returns to its prior value" because it
+        never left it.
 
         Mutant: drop `AND s.finished_at IS NOT NULL` from `_recent_
         finished_prescribed_sets_for_slot`'s SQL. Run, but NOT confirmed
@@ -525,7 +527,7 @@ class TestNothingIsStored:
         # Still open: the live suggestion is untouched.
         assert progress_for_slot(conn, slot_id) == prior
 
-        void_set(conn, session_id, logged_set_id)
+        void_set(conn, session_id, logged_set_id, today=date(2030, 1, 1))
 
         # Voided, still open: the suggestion is unchanged -- returned to
         # (because it never left) its prior value.
@@ -552,11 +554,11 @@ class TestNothingIsStored:
         ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
 
         mistake_id = log_set(conn, session_id, ps["id"], 5, 1000, source=Source.SCRIPT)
-        void_set(conn, session_id, mistake_id)
+        void_set(conn, session_id, mistake_id, today=date(2030, 1, 1))
         for reps in (10, 10, 10):
             log_set(conn, session_id, ps["id"], reps, 1000, source=Source.SCRIPT)
         set_rir(conn, session_id, ps["id"], 3)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
 
         result = progress_for_slot(conn, slot_id)
         assert result["status"] == "progress"
@@ -612,7 +614,7 @@ class TestNoBestE1rmColumn:
         pr_before = exercise_pr_e1rm(conn, exercise_id)
         assert pr_before == epley_e1rm(2000, 1)
 
-        void_set(conn, session_id, pr_set_id)
+        void_set(conn, session_id, pr_set_id, today=date(2030, 1, 1))
 
         pr_after = exercise_pr_e1rm(conn, exercise_id)
         assert pr_after == epley_e1rm(1000, 5)
@@ -649,7 +651,7 @@ class TestNoLLM:
         session_id, _ = _run_session(
             conn, program_id, date(2026, 1, 8), sets=[8, 8, 8], rir=0, finish=False
         )
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
 
         progress_for_slot(conn, slot_id)
         stall(conn, slot_id)

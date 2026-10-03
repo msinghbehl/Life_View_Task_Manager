@@ -1,13 +1,15 @@
 """`POST /sessions/{id}/sets`, `DELETE /sets/{id}`, `PUT /sessions/{id}/rir`,
 `POST /sessions/{id}/finish` (ticket 107c) -- the per-set logging HTTP
-layer over `core.session_log`/`core.sessions`, reviewed here for the first
-time. Split from `tests/test_api_training_sessions.py` to stay under this
-project's ~300-line file convention, mirroring `core/session_log.py`'s own
-split off `core/sessions.py`."""
+layer over `core.session_log`/`core.sessions`. Split from
+`tests/test_api_training_sessions.py` to stay under this project's
+~300-line convention, mirroring `core/session_log.py`'s own split off
+`core/sessions.py`."""
 from __future__ import annotations
 
 import sqlite3
 from datetime import date
+
+import pytest
 
 from core.sources import Source
 
@@ -150,9 +152,13 @@ class TestVoidSet:
         response = client.delete("/sets/999999")
         assert response.status_code == 404
 
-    def test_void_set_refuses_against_a_finished_session(
+    def test_void_set_is_allowed_against_a_finished_session(
         self, conn: sqlite3.Connection, client_factory
     ):
+        """⚠️ Ticket 109 (LVTM-0034) reverses the pre-109 refusal: voiding
+        an existing logged set can only ever LOWER a graded day's
+        Completeness, so it is the one lowers-only Correction
+        (LVTM-0025) allowed through a finished Session."""
         client = client_factory(today=date(2026, 1, 1))
         session_id, prescribed_set_id = _open_session(conn, client)
         logged_set_id = client.post(
@@ -161,7 +167,31 @@ class TestVoidSet:
         ).json()["id"]
         client.post(f"/sessions/{session_id}/finish")
         response = client.delete(f"/sets/{logged_set_id}")
-        assert response.status_code == 400
+        assert response.status_code == 204
+
+    def test_void_set_route_passes_the_requests_own_today_to_the_repair_hook(
+        self, conn: sqlite3.Connection, client_factory, monkeypatch: pytest.MonkeyPatch
+    ):
+        """M3: a wrong `today` at `void_set_route` isn't cosmetic --
+        `apply_correction_xp_high_water` OVERWRITES `xp_high_water` with
+        a re-fold AT that date, so it could zero the Level."""
+        import core.session_log as session_log_module
+
+        captured: dict[str, date] = {}
+        def _fake_on_correction(conn, today, repaired_on):
+            captured["today"] = today
+
+        monkeypatch.setattr(session_log_module, "on_correction", _fake_on_correction)
+
+        client = client_factory(today=date(2026, 3, 15))
+        session_id, prescribed_set_id = _open_session(conn, client)
+        logged_set_id = client.post(
+            f"/sessions/{session_id}/sets",
+            json={"prescribed_set_id": prescribed_set_id, "reps": 10, "load": 135},
+        ).json()["id"]
+        response = client.delete(f"/sets/{logged_set_id}")
+        assert response.status_code == 204
+        assert captured["today"] == date(2026, 3, 15)
 
 
 class TestSetRir:
@@ -240,6 +270,24 @@ class TestFinishSession:
         client = client_factory()
         response = client.post("/sessions/999999/finish")
         assert response.status_code == 404
+
+    def test_finish_session_route_passes_the_requests_own_today_to_the_repair_hook(
+        self, conn: sqlite3.Connection, client_factory, monkeypatch: pytest.MonkeyPatch
+    ):
+        """M3: the sibling of `void_set_route`'s own test above."""
+        import core.sessions as sessions_module
+
+        captured: dict[str, date] = {}
+        def _fake_on_backfill(conn, today, repaired_on):
+            captured["today"] = today
+
+        monkeypatch.setattr(sessions_module, "on_backfill", _fake_on_backfill)
+
+        client = client_factory(today=date(2026, 3, 15))
+        session_id, _ = _open_session(conn, client)
+        response = client.post(f"/sessions/{session_id}/finish")
+        assert response.status_code == 200
+        assert captured["today"] == date(2026, 3, 15)
 
     def test_finishing_an_already_finished_session_is_refused(
         self, conn: sqlite3.Connection, client_factory

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
+from fractions import Fraction
 
 from core.allowance_log import add_pause as add_allowance_pause
 from core.allowances import AllowancePeriod, Direction, create_allowance
@@ -14,8 +15,14 @@ from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.heatmap import MarkState, mark_for_day
 from core.items import Kind, complete_task, create_item
+from core.programs import create_card, create_program
+from core.session_log import log_set
+from core.sessions import open_session
+from core.slots import create_slot
 from core.units import Unit
 from core.sources import Source
+
+_ESTABLISHED = date(2020, 1, 1)
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -167,3 +174,107 @@ class TestAllSixStatesAreReachable:
         assert mark_for_day(conn, paused_tuesday) == MarkState.PAUSED
         assert mark_for_day(conn, partial_wednesday) == MarkState.PARTIAL
         assert mark_for_day(conn, far_future_nothing_due) == MarkState.NOTHING_DUE
+
+
+def _make_exercise(conn: sqlite3.Connection, slug: str) -> int:
+    cursor = conn.execute(
+        "INSERT INTO exercise (slug, name, level, cues_json, images_json) "
+        "VALUES (?, ?, 'beginner', '[]', '[]')",
+        (slug, slug.replace("_", " ").title()),
+    )
+    conn.commit()
+    return cursor.lastrowid
+
+
+def _n_per_week_gym_habit(conn: sqlite3.Connection, start: date, n: int = 3) -> int:
+    return create_habit(conn, _area_id(conn), "Gym", ScheduleKind.N_PER_WEEK, start, n_per_week=n)
+
+
+def _linked_program(conn: sqlite3.Connection, habit_id: int, slug: str, target_sets: int) -> int:
+    exercise_id = _make_exercise(conn, slug)
+    program_id = create_program(conn, _area_id(conn), "PPL", habit_id=habit_id, today=_ESTABLISHED)
+    card_id = create_card(conn, program_id, "Push")
+    create_slot(conn, card_id, exercise_id, target_sets, 8, 12, 135)
+    return program_id
+
+
+def _log_session(
+    conn: sqlite3.Connection, program_id: int, day: date, prescribed: int, logged: int
+) -> None:
+    session_id = open_session(conn, program_id, day, source=Source.SCRIPT)
+    ps_id = conn.execute(
+        "SELECT id FROM prescribed_set WHERE session_id = ?", (session_id,)
+    ).fetchone()["id"]
+    for _ in range(logged):
+        log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
+
+
+class TestGradedHabitMark:
+    """Ticket 109's test 7 (LVTM-0034): the Mark grades with the XP.
+    Asserts the day's Mark state differs between a full and a half
+    Session, over a range INCLUDING the week-closing day -- ticket 58's
+    mutation lesson: an N-per-week period only closes once a week, so a
+    range or day that misses the week-closing day would see the MET
+    verdict's grading nowhere at all and pass against a broken mutant."""
+
+    def test_a_single_habits_own_graded_period_differs_full_vs_half(
+        self, conn: sqlite3.Connection
+    ):
+        """Unit-level check on the shared primitive `mark_for_day` itself
+        consumes: a week of full Sessions averages to Completeness 1 (no
+        change from pre-109 behaviour); a week of half Sessions averages
+        to 1/2 -- the number that turns the week-closing day's Mark from
+        `ALL_SATISFIED` to `PARTIAL` in the end-to-end test below."""
+        from core.training_completeness import habit_period_completeness
+
+        start = date(2026, 8, 3)  # Monday
+        dates = [start, start + timedelta(days=2), start + timedelta(days=4)]  # Mon/Wed/Fri
+
+        full_habit_id = _n_per_week_gym_habit(conn, start)
+        full_program = _linked_program(conn, full_habit_id, "full_bench", target_sets=5)
+        for d in dates:
+            log_completion(conn, full_habit_id, d, d, source=Source.SCRIPT)
+            _log_session(conn, full_program, d, prescribed=5, logged=5)
+        assert habit_period_completeness(conn, full_habit_id, dates) == 1
+
+        half_habit_id = _n_per_week_gym_habit(conn, start)
+        half_program = _linked_program(conn, half_habit_id, "half_bench", target_sets=10)
+        for d in dates:
+            log_completion(conn, half_habit_id, d, d, source=Source.SCRIPT)
+            _log_session(conn, half_program, d, prescribed=10, logged=5)
+        assert habit_period_completeness(conn, half_habit_id, dates) == Fraction(1, 2)
+
+    def test_full_vs_half_session_week_differ_at_the_week_closing_mark(
+        self, conn: sqlite3.Connection, db_path
+    ):
+        """The literal end-to-end version of the ticket's test 7, run as
+        two independent databases so `mark_for_day` itself -- not a
+        lower-level primitive -- is what differs."""
+        from core.db import connect, run_migrations
+
+        start = date(2026, 8, 3)
+        week_end = start + timedelta(days=6)
+        offsets = (0, 2, 4)
+
+        def _build(conn_: sqlite3.Connection, logged_per_session: int) -> MarkState:
+            habit_id = _n_per_week_gym_habit(conn_, start)
+            program_id = _linked_program(conn_, habit_id, "bench", target_sets=5)
+            for offset in offsets:
+                d = start + timedelta(days=offset)
+                log_completion(conn_, habit_id, d, d, source=Source.SCRIPT)
+                _log_session(conn_, program_id, d, prescribed=5, logged=logged_per_session)
+            return mark_for_day(conn_, week_end)
+
+        full_conn = connect(db_path.with_name("full.db"))
+        run_migrations(full_conn)
+        full_result = _build(full_conn, logged_per_session=5)
+        full_conn.close()
+
+        half_conn = connect(db_path.with_name("half.db"))
+        run_migrations(half_conn)
+        half_result = _build(half_conn, logged_per_session=2)  # 2 of 5 -- well under half
+        half_conn.close()
+
+        assert full_result == MarkState.ALL_SATISFIED
+        assert half_result == MarkState.PARTIAL
+        assert full_result != half_result

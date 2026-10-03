@@ -1,0 +1,71 @@
+"""`correct_prescription` -- the one explicit, labelled Correction
+(LVTM-0025) ticket 109 is required to build (migration
+`0030_training_program_session.sql`; LVTM-0032; LVTM-0034).
+
+Split out of `core/session_log.py` purely to keep that file under this
+project's ~300-line convention -- mirroring `core/slots.py`'s own split
+off `core/programs.py`, not an ownership boundary. `_require_live_session`/
+`_get_prescribed_set_or_raise` stay defined in `core.session_log` (this
+module's only import from it) since `log_set`/`void_set`/`set_rir` need
+them too.
+
+⚠️ **This is the remaining route to LVTM-0034's self-reported-magnitude
+loophole**, per ADR `0032`'s own words: lowering a closed day's
+denominator manufactures full marks for sets that were never done.
+There is no other way to change a `prescribed_set` row anywhere in this
+codebase -- migration `0030`'s header calls the table "deliberately NO
+`deleted_at`... frozen history" -- so calling this function IS the label.
+A caller surfacing this in a UI must present it as correcting the record,
+never as an ordinary edit, and must never offer it in response to a
+Session that was simply never logged (that is a **Backfill**: open a
+Session for that date and log against it -- nothing here is the right
+call for that case, and this function does not create Sessions).
+
+⚠️ No wall-clock calls anywhere in this module -- `today` is always an
+explicit parameter, required by `core.repair_hooks.on_correction`.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
+from core.repair_hooks import on_correction
+from core.session_log import _get_prescribed_set_or_raise, _require_live_session
+from core.slots import _validate_prescription
+
+
+def correct_prescription(
+    conn: sqlite3.Connection,
+    session_id: int,
+    prescribed_set_id: int,
+    *,
+    target_sets: int,
+    rep_lo: int,
+    rep_hi: int,
+    load: int,
+    today: date,
+) -> None:
+    """Overwrite one `prescribed_set` row's four prescription fields in
+    place -- a Correction, never a silent edit (LVTM-0025).
+
+    Requires all four fields, not a partial patch -- a prescription is
+    one unit (LVTM-0032), so silently leaving three fields at their old
+    values while "only" changing one reads as a caller bug, not a feature
+    (CLAUDE.md: a write must say what it wrote, in full).
+
+    Always routes through `core.repair_hooks.on_correction`, never
+    `on_backfill` -- LVTM-0027's asymmetry: a Correction may lower
+    `xp_high_water`, a Backfill never does. Works whether the Session is
+    open or finished (`_require_live_session`'s own carve-out) -- only a
+    VOIDED Session refuses this, since there is nothing left to correct.
+    """
+    session = _require_live_session(conn, session_id)
+    _get_prescribed_set_or_raise(conn, session_id, prescribed_set_id)
+    _validate_prescription(target_sets, rep_lo, rep_hi, load)
+    conn.execute(
+        "UPDATE prescribed_set SET target_sets = ?, rep_lo = ?, rep_hi = ?, load = ? "
+        "WHERE id = ? AND session_id = ?",
+        (target_sets, rep_lo, rep_hi, load, prescribed_set_id, session_id),
+    )
+    conn.commit()
+    on_correction(conn, today, repaired_on=date.fromisoformat(session["occurred_on"]))

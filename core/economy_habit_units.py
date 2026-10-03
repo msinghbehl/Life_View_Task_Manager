@@ -1,6 +1,15 @@
 """A single Habit's economy fold -- earned, Forgone and streak-break-loss
 events, priced per **required completion** (ticket 26; LVTM-0013), with
-each unit re-priced by Consistency (ticket 59; LVTM-0030).
+each unit re-priced by Consistency (ticket 59; LVTM-0030) and, for a
+Habit linked to a graded gym Program, by Session Completeness (ticket
+109; LVTM-0034): a MET unit's `price(...)` call takes the Habit's own
+`core.training_completeness.habit_day_completeness` for that date, and if
+it reads below `1` a SECOND `price(met=False, completeness=1-c)` call
+books the untrained remainder as a new Forgone unit on the same day --
+"finishing 12 of 18 sets multiplies the completion by 12/18 and Forgoes
+the rest", literally. `Completeness` defaults to `1` everywhere else, so
+every non-Gym Habit and every Gym day with no linked Program is priced
+byte-identically to before this ticket.
 
 ⚠️ **Every `price(...)` call below passes `streak_entered`, the Streak
 `fold.streak_after` had reached *before* the period being priced** --
@@ -95,6 +104,7 @@ from core.habits import (
 )
 from core.period_outcomes import FoldedOutcome, fold_period_outcomes
 from core.periods import Period, anchored_week_period, weekday_period
+from core.training_completeness import habit_day_completeness
 from core.versions import resolve_as_of
 from core.xp_rates import EconomyEntityKind
 
@@ -178,9 +188,32 @@ def fold_habit_economy(conn: sqlite3.Connection, habit_id: int, as_of_date: date
             streak_entered = fold.streak_after[i - 1] if i > 0 else 0
             streak_after = fold.streak_after[i]
             if outcome is FoldedOutcome.MET:
-                amount = price(conn, _KIND, habit_id, period.end, True, streak_entered)
+                # LVTM-0034 (ticket 109): Completeness re-prices this
+                # single-day unit exactly as Consistency does, on both
+                # the earned portion (`c`) and -- when the Session was
+                # graded below full marks -- a NEW Forgone unit for the
+                # untrained remainder (`1 - c`), dated the same day. `c`
+                # is `Fraction(1)` for every non-Gym Habit and every Gym
+                # day with no linked, graded Program, so this is a pure
+                # no-op there (see `core.training_completeness`'s
+                # docstring).
+                c = habit_day_completeness(conn, habit_id, period.end)
+                amount = price(
+                    conn, _KIND, habit_id, period.end, True, streak_entered, completeness=c
+                )
                 earned.append(PricedEvent(_KIND, habit_id, period.end, amount))
                 banked += amount
+                if c < 1:
+                    shortfall = price(
+                        conn,
+                        _KIND,
+                        habit_id,
+                        period.end,
+                        False,
+                        streak_entered,
+                        completeness=(1 - c),
+                    )
+                    forgone.append(PricedEvent(_KIND, habit_id, period.end, shortfall))
                 if is_milestone_streak(streak_after):
                     bonus = milestone_bonus(banked)
                     if bonus > 0:
@@ -209,9 +242,25 @@ def fold_habit_economy(conn: sqlite3.Connection, habit_id: int, as_of_date: date
             earned_count = min(actual, target)
 
             for completion_date in in_period[:earned_count]:
-                amount = price(conn, _KIND, habit_id, completion_date, True, streak_entered)
+                # LVTM-0034: graded per actual completion date, same
+                # rule as the weekday-set branch above.
+                c = habit_day_completeness(conn, habit_id, completion_date)
+                amount = price(
+                    conn, _KIND, habit_id, completion_date, True, streak_entered, completeness=c
+                )
                 earned.append(PricedEvent(_KIND, habit_id, completion_date, amount))
                 banked += amount
+                if c < 1:
+                    shortfall = price(
+                        conn,
+                        _KIND,
+                        habit_id,
+                        completion_date,
+                        False,
+                        streak_entered,
+                        completeness=(1 - c),
+                    )
+                    forgone.append(PricedEvent(_KIND, habit_id, completion_date, shortfall))
 
             if outcome is FoldedOutcome.MET and is_milestone_streak(streak_after):
                 bonus = milestone_bonus(banked)

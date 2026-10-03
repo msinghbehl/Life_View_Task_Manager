@@ -9,6 +9,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+import pytest
+
 from core.sources import Source
 
 
@@ -224,6 +226,31 @@ class TestSessionReadsAndVoid:
         client = client_factory()
         response = client.delete("/sessions/999999")
         assert response.status_code == 404
+
+    def test_void_session_route_passes_the_requests_own_today_to_the_repair_hook(
+        self, conn: sqlite3.Connection, client_factory, monkeypatch: pytest.MonkeyPatch
+    ):
+        """M3, extended to the new `void_session_route` (H2a): a wrong
+        `today` here would feed `apply_correction_xp_high_water`'s
+        OVERWRITE with the wrong re-fold date, not just a cosmetic log
+        line -- see the sibling tests in
+        `tests/test_api_training_session_log.py` for `void_set_route`/
+        `finish_session_route`."""
+        import core.sessions as sessions_module
+
+        captured: dict[str, date] = {}
+
+        def _fake_on_correction(conn: sqlite3.Connection, today: date, repaired_on: date) -> None:
+            captured["today"] = today
+
+        monkeypatch.setattr(sessions_module, "on_correction", _fake_on_correction)
+
+        client = client_factory(today=date(2026, 3, 15))
+        program_id, _, _ = _program_with_one_slot(conn, client)
+        session_id = client.post("/sessions", json={"program_id": program_id}).json()["id"]
+        response = client.delete(f"/sessions/{session_id}")
+        assert response.status_code == 204
+        assert captured["today"] == date(2026, 3, 15)
 
     def test_voiding_a_finished_session_rewinds_the_ring(
         self, conn: sqlite3.Connection, client_factory

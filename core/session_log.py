@@ -8,38 +8,70 @@ editing the mutable Program template silently rewrites a past Session's
 history, exactly the `task_due_dates` (migration `0017`) failure mode
 this feature exists to avoid on the training side.
 
-`log_set`/`void_set`/`set_rir` all refuse to touch a **finished** Session
--- see `_require_open_session`'s docstring for why that guard belongs
-here rather than being left unenforced until ticket 109's Correction
-mechanism exists.
+`log_set`/`set_rir` refuse to touch a **finished** Session -- see
+`_require_open_session`'s docstring for why. ⚠️ **`void_set` is the one
+exception, as of ticket 109 (LVTM-0034):** voiding an existing set can
+only ever LOWER a graded day's Completeness, so it is allowed through a
+finished Session as the one lowers-only Correction, routed through
+`core.repair_hooks.on_correction` -- see `_require_live_session`'s and
+`void_set`'s own docstrings. `core/session_correction.py` (split out
+separately) holds the other post-close write this ticket adds,
+`correct_prescription`.
 
 ⚠️ No wall-clock calls anywhere in this module.
 """
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
+from core.repair_hooks import on_correction
 from core.sessions import get_session_or_raise
 from core.sources import Source
 
 
+def _require_live_session(conn: sqlite3.Connection, session_id: int) -> sqlite3.Row:
+    """A Session that exists and has not been voided -- finished or not.
+
+    Ticket 109's one carve-out from `_require_open_session` below:
+    `void_set` uses THIS, not that, because voiding a logged set can only
+    ever LOWER a graded day's numerator (`logged_sets`) -- self-correcting
+    by construction, the opposite direction of the self-reported-magnitude
+    loophole `_require_open_session`'s own docstring warns about (which is
+    about *adding* sets, or editing the frozen *prescription*, after the
+    day closes -- both of which can only ever RAISE a score). Refusing
+    `void_set` on a finished Session would leave a mis-logged set
+    permanently inflating that day's Completeness with no route to
+    correct it -- exactly the gap ticket 109 must close (LVTM-0025's
+    Correction: "visibly labelled, routed through `core.repair_hooks` so
+    `xp_high_water` can fall")."""
+    session = get_session_or_raise(conn, session_id)
+    if session["deleted_at"] is not None:
+        raise ValueError(f"session {session_id} is voided -- cannot act on it")
+    return session
+
+
 def _require_open_session(conn: sqlite3.Connection, session_id: int) -> sqlite3.Row:
     """A live, not-yet-finished Session -- the only kind `log_set`/
-    `void_set`/`set_rir` may write against.
+    `set_rir` may write against. ⚠️ `void_set` uses `_require_live_session`
+    above instead, as of ticket 109 -- see its docstring for why.
 
     ⚠️ **Design decision (left open by the ticket):** once `finished_at`
-    is set, this module refuses every write, full stop. ADR
-    `docs/adr/0032-...md` says editing a Session's own frozen prescription
-    after the day closes is a Correction (LVTM-0025) -- that applies most
-    obviously to `prescribed_set` itself (uneditable everywhere in this
-    ticket, frozen or not), but the same reasoning extends to
-    `logged_set`/`session_rir`: letting a finished Session's *log* still
-    be edited in place, with no audit trail, would reopen exactly the
-    self-reported-magnitude loophole LVTM-0034 (ticket 109) closes by
-    pricing `Completeness` off this log. Refusing outright, rather than
-    silently allowing it, is the honest state until 109 builds the actual
-    Correction path -- a caller that needs to fix a finished Session's log
-    today has no route here, by design, not by oversight.
+    is set, this module refuses every `log_set`/`set_rir` write, full
+    stop. ADR `docs/adr/0032-...md` says editing a Session's own frozen
+    prescription after the day closes is a Correction (LVTM-0025) -- that
+    applies most obviously to `prescribed_set` itself (uneditable through
+    this module, frozen or not -- `correct_prescription` below is the one
+    explicit, labelled exception), but the same reasoning extends to
+    *adding to* `logged_set`/`session_rir` after the day closes: letting a
+    finished Session's log still be appended to, with no audit trail,
+    would reopen exactly the self-reported-magnitude loophole LVTM-0034
+    (ticket 109) closes by pricing `Completeness` off this log. Refusing
+    outright, rather than silently allowing it, remains the honest state
+    for `log_set`/`set_rir` -- a caller that needs to add a set to a
+    finished Session's log has no route here, by design, not by
+    oversight. (Voiding an *existing* set is different, and ticket 109
+    does build that route -- see `_require_live_session`.)
     """
     session = get_session_or_raise(conn, session_id)
     if session["deleted_at"] is not None:
@@ -125,10 +157,26 @@ def log_set(
     return logged_set_id
 
 
-def void_set(conn: sqlite3.Connection, session_id: int, logged_set_id: int) -> None:
+def void_set(
+    conn: sqlite3.Connection, session_id: int, logged_set_id: int, *, today: date
+) -> None:
     """Void a mis-logged set -- never hard-deleted (LVTM-0002); the row
-    survives with `voided_at` set and any future fold skips it."""
-    _require_open_session(conn, session_id)
+    survives with `voided_at` set and any future fold skips it.
+
+    ⚠️ **Ticket 109 (LVTM-0034): one of the three write paths
+    `core.repair_hooks` must route through.** Voiding a logged set can
+    only ever LOWER a graded day's Completeness (fewer live sets to count
+    against the frozen `prescribed_set` denominator), so this is a
+    Correction, never a Backfill (LVTM-0025) -- `xp_high_water` MAY FALL
+    here, via `on_correction`. Called unconditionally, on both an open
+    and a finished Session: whether this write moves anything already-
+    closed depends on whether `session.occurred_on`'s own period has
+    closed by `today`, not on `finished_at`, so there is no "safe to
+    skip" case to special-case here (`core.repair_hooks`'s own warning
+    against calling a hook on a guaranteed no-op does not apply -- voiding
+    a set is never guaranteed to be one). `today` is required, never
+    defaulted to the wall clock."""
+    session = _require_live_session(conn, session_id)
     row = conn.execute(
         "SELECT * FROM logged_set WHERE id = ? AND session_id = ?",
         (logged_set_id, session_id),
@@ -142,6 +190,7 @@ def void_set(conn: sqlite3.Connection, session_id: int, logged_set_id: int) -> N
         (logged_set_id,),
     )
     conn.commit()
+    on_correction(conn, today, repaired_on=date.fromisoformat(session["occurred_on"]))
 
 
 def set_rir(conn: sqlite3.Connection, session_id: int, prescribed_set_id: int, rir: int) -> None:

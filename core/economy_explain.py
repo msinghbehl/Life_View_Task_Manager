@@ -43,6 +43,15 @@ from core.allowance_log import (
 )
 from core.economy_fold import forgone_events
 from core.economy_price import round_xp
+from core.session_log import session_detail
+
+# ⚠️ Leading-underscore cross-module imports, deliberate -- mirroring this
+# file's own `_consumed_in_period` import from `core.allowance_log` above:
+# this EXPLAIN layer reconstructs the facts a verdict was computed from
+# (which Session, which period) without re-deriving them, never recomputing
+# the verdict itself. Promoting these to public names was judged not worth
+# the churn for a read-only, same-ticket caller.
+from core.training_completeness import _program_for_habit, _session_for_day, habit_day_completeness
 from core.versions import Period, blend, segments_for_period
 from core.xp_rates import EconomyEntityKind
 
@@ -147,12 +156,64 @@ def _explain_allowance(conn: sqlite3.Connection, entity_id: int, on: date) -> tu
     return (headline, note, judged)
 
 
+def _habit_completed_on(conn: sqlite3.Connection, habit_id: int, on: date) -> bool:
+    """Whether a LIVE `habit_completion` row exists for exactly `on` --
+    tells a Completeness-graded Forgone group (dated at a real completion
+    day) apart from an n_per_week FAILED-week shortfall group (dated at
+    `period.end`, a period BOUNDARY, never a day the Habit was actually
+    completed). See `_explain_habit`'s docstring for why this matters."""
+    row = conn.execute(
+        "SELECT 1 FROM habit_completion WHERE habit_id = ? AND completed_on = ? "
+        "AND voided_at IS NULL",
+        (habit_id, on.isoformat()),
+    ).fetchone()
+    return row is not None
+
+
 def _explain_habit(conn: sqlite3.Connection, entity_id: int, on: date, units: int) -> tuple[str, str | None]:
     """⚠️ Deliberately reports the *shortfall* rather than recomputing
     the schedule. `units` is how many required slots the fold priced as
     missed — it is the fold's own count, so it cannot disagree with the
     XP beside it. Re-deriving `satisfied ÷ required` here would be a
-    second implementation of LVTM-0022's numerator."""
+    second implementation of LVTM-0022's numerator.
+
+    ⚠️ **Ticket 109 (LVTM-0034): a graded gym day's Forgone unit is a
+    different fact than a week's unfilled slot, and gets a different
+    headline.** `core.economy_habit_units` only ever books a graded
+    Forgone unit dated at an actual completion day with a linked Program
+    — re-deriving `habit_day_completeness` for `on` here is how this
+    function tells the two apart without the fold passing a reason code:
+    `0` means no Session was logged at all (ticket 76's required string,
+    "Session not logged"), a value in `(0, 1)` means a Session existed
+    but scored under full marks, and `1` (or no linked Program at all)
+    falls through to the ordinary per-period shortfall message below.
+
+    ⚠️ **Fix pass (109): the Completeness branch is gated on `on` being a
+    day with a real, live Habit Completion** (`_habit_completed_on`
+    above), never fired merely because a Program is linked. Without that
+    gate, an n_per_week FAILED week's shortfall units — booked by
+    `fold_habit_economy` at `period.end`, a period BOUNDARY — asked
+    `habit_day_completeness` for that boundary day, got `0`, and printed
+    "Session not logged for this gym day" in place of the correct
+    per-period shortfall message, with `units` naming a plural shortfall
+    under a singular headline. A Completeness-graded group is ALWAYS
+    dated at an actual completion day, so requiring a live Completion on
+    `on` admits every real Completeness case and excludes every
+    period-boundary shortfall that merely shares a `(habit, day)` key."""
+    program = _program_for_habit(conn, entity_id)
+    if program is not None and _habit_completed_on(conn, entity_id, on):
+        completeness = habit_day_completeness(conn, entity_id, on)
+        if completeness == 0:
+            return ("Session not logged for this gym day.", None)
+        if completeness < 1:
+            session_row = _session_for_day(conn, int(program["id"]), on)
+            if session_row is not None:
+                detail = session_detail(conn, int(session_row["id"]))
+                return (
+                    f"Logged {detail['logged_sets']} of {detail['prescribed_sets']} "
+                    "prescribed sets.",
+                    None,
+                )
     word = "completion" if units == 1 else "completions"
     return (f"{units} required {word} not logged for this period.", None)
 

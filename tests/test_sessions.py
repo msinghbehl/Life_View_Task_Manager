@@ -110,7 +110,7 @@ class TestTheFreezeHolds:
     ):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
 
         edit_slot(conn, slot_id, load=999)
 
@@ -125,7 +125,7 @@ class TestTheFreezeHolds:
             "SELECT exercise_id FROM slot WHERE id = ?", (slot_id,)
         ).fetchone()["exercise_id"]
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
 
         new_exercise_id = _make_exercise(conn, "overhead_press")
         edit_slot(conn, slot_id, exercise_id=new_exercise_id)
@@ -138,7 +138,7 @@ class TestTheFreezeHolds:
     ):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
 
         delete_slot(conn, slot_id)
 
@@ -150,7 +150,7 @@ class TestTheFreezeHolds:
     def test_the_freeze_holds_even_editing_all_three_at_once(self, conn: sqlite3.Connection):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
 
         new_exercise_id = _make_exercise(conn, "incline_bench")
         edit_slot(conn, slot_id, load=1, exercise_id=new_exercise_id, rep_lo=1, rep_hi=1)
@@ -216,7 +216,7 @@ class TestOneOpenSessionPerDay:
         as a requirement, just documenting the index's actual boundary."""
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         s1 = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, s1)
+        finish_session(conn, s1, today=date(2030, 1, 1))
         # No second Card to rotate to would matter here; this only checks
         # that finishing does NOT itself block a later same-day insert at
         # the index level.
@@ -259,36 +259,36 @@ class TestFinishSession:
     def test_finish_sets_finished_at(self, conn: sqlite3.Connection):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
         assert get_session(conn, session_id)["finished_at"] is not None
 
     def test_a_second_finish_is_refused(self, conn: sqlite3.Connection):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
         with pytest.raises(ValueError):
-            finish_session(conn, session_id)
+            finish_session(conn, session_id, today=date(2030, 1, 1))
 
     def test_finishing_a_voided_session_is_refused(self, conn: sqlite3.Connection):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        void_session(conn, session_id)
+        void_session(conn, session_id, today=date(2030, 1, 1))
         with pytest.raises(ValueError):
-            finish_session(conn, session_id)
+            finish_session(conn, session_id, today=date(2030, 1, 1))
 
 
 class TestVoidSession:
     def test_voiding_twice_is_refused(self, conn: sqlite3.Connection):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        void_session(conn, session_id)
+        void_session(conn, session_id, today=date(2030, 1, 1))
         with pytest.raises(ValueError):
-            void_session(conn, session_id)
+            void_session(conn, session_id, today=date(2030, 1, 1))
 
     def test_voiding_survives_as_a_record(self, conn: sqlite3.Connection):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        void_session(conn, session_id)
+        void_session(conn, session_id, today=date(2030, 1, 1))
         row = get_session(conn, session_id)
         assert row is not None
         assert row["deleted_at"] is not None
@@ -407,7 +407,7 @@ class TestVoidThenReopenSameDay:
     def test_reopening_after_voiding_creates_a_fresh_session(self, conn: sqlite3.Connection):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         s1 = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
-        void_session(conn, s1)
+        void_session(conn, s1, today=date(2030, 1, 1))
 
         s2 = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
         assert s2 != s1

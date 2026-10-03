@@ -214,14 +214,18 @@ def log_set_route(
 
 
 @router.delete("/sets/{logged_set_id}", status_code=204)
-def void_set_route(logged_set_id: int, conn: sqlite3.Connection = Depends(get_conn)) -> Response:
+def void_set_route(
+    logged_set_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> Response:
     row = conn.execute("SELECT * FROM logged_set WHERE id = ?", (logged_set_id,)).fetchone()
     if row is None:
         raise HTTPException(
             status_code=404, detail=f"logged_set id={logged_set_id} does not exist"
         )
     try:
-        void_set(conn, int(row["session_id"]), logged_set_id)
+        void_set(conn, int(row["session_id"]), logged_set_id, today=today)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(status_code=204)
@@ -246,27 +250,33 @@ def set_rir_route(
 
 @router.post("/sessions/{session_id}/finish")
 def finish_session_route(
-    session_id: int, conn: sqlite3.Connection = Depends(get_conn)
+    session_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
 ) -> dict[str, object]:
     try:
         get_session_or_raise(conn, session_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     try:
-        finish_session(conn, session_id)
+        finish_session(conn, session_id, today=today)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": True}
 
 
 @router.delete("/sessions/{session_id}", status_code=204)
-def void_session_route(session_id: int, conn: sqlite3.Connection = Depends(get_conn)) -> Response:
+def void_session_route(
+    session_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> Response:
     try:
         get_session_or_raise(conn, session_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     try:
-        void_session(conn, session_id)
+        void_session(conn, session_id, today=today)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(status_code=204)
