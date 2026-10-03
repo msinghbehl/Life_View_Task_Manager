@@ -1,10 +1,56 @@
-# 🔁 TRAINING-LOOP — the strength-training coach build
+# ✅ TRAINING BUILD — COMPLETE
 
-**This file is the live trail and the handoff. A new session picks up here.**
+The strength-training coach, designed 2026-09-27 and built 2026-09-29 → 10-03.
+**All nine tickets shipped.** Final suite: **3837 Python tests**, live
+`schema_version` **36**.
 
-Started: 2026-09-29 · Branch: `food-allowances-and-freeze`
-Design commit: `698e4dc` (4 ADRs, 7 tickets, no code)
-Baseline before any code: **3308 tests passing**
+| # | Ticket | Commit |
+|---|---|---|
+| 107 | the workout log and the frozen Session | `e682ff1` `70ba3a3` `0d7dc1b` `941426c` |
+| 108 | double progression, computed (+ the increment override) | `54133c4` `d12b061` |
+| 111 | form, shown | `0758028` |
+| 112 | the ramp-in and the first Program | `aa52545` `b8a90e1` |
+| 110 | coverage, audited | `b8a90e1` |
+| 59 | consistency re-prices the unit | `235334f` |
+| 109 | a graded gym session | `2d6abeb` |
+| 69 | the daily calorie buffer | `292fb51` |
+| 113 | the block review (core + surface) | `8d31840` `a7907b3` |
+
+**Four ADRs written** (LVTM-0032…0035), **LVTM-0035 amended twice** with the
+code that implements it. Tickets 70 and 71 resolved.
+
+## ⚠️ Live state the user must know
+
+- **Grading starts 2026-10-12.** The Program was superseded off its
+  installation date (2026-10-01) so no day is graded that the user did not
+  choose. `program_active_version` carries three rows; the middle one wins the
+  same-date tie by the documented `resolve_as_of` rule.
+- **The Gym weight bump is HELD** at the user's request. `entity_weight` is
+  empty, so Gym prices at `5 × DEFAULT_WEIGHT(2) = 10` XP. Weight 3 would be
+  ×1.5, **not** ×3 — the ticket prose still says "defaults to 1" and is wrong.
+- **The 150-calorie buffer is NOT fired.** Calories is allowance id 1:
+  `python scripts/allowances.py buffer 1 --amount 150 --from <a future date>`.
+  `allowance_buffer_version` has 0 rows, so nothing has changed yet.
+- **113 refuses until roughly November**: `not enough data yet: 22 of 28 days
+  of weigh-ins, 0 of 8 sessions`. By design.
+- ⚠️ **Services run old code until restarted.** Migrations auto-apply but
+  Python does not reload, so the gauge will not draw the buffer band and
+  `/block-review` will 404 until `com.lifeview.api` and `com.lifeview.bot`
+  restart.
+
+## Open tickets this build created
+
+- **114** — task completions are dated in **UTC** (`core/items.py:319`), so one
+  logged after 17:00 Pacific records tomorrow. **Real live-data defect**,
+  needs its blast radius established before any fix, because repairing a
+  `completed_on` is a Correction that re-folds the economy.
+- **115** — a visual test renders the current month against a fixed baseline,
+  so it breaks on the 1st of every month.
+- The `slot.increment` web surface, an `OPENROUTER_FITNESS_MODEL`, and the
+  completion receipt's `· ×1.49` consistency suffix are all unbuilt and noted
+  in their tickets.
+
+## The lessons worth carrying forward
 
 ## How to resume, if you are a fresh session
 
