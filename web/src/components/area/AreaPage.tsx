@@ -18,7 +18,12 @@ import {
   useStreakPanel,
 } from '../../hooks/useWidgets';
 import { useAreaName } from '../../hooks/useAreas';
-import { loggedAmount, loggedFillFraction, type StreakPanelItem } from '../../lib/types';
+import {
+  bufferBandStart,
+  loggedAmount,
+  loggedFillFraction,
+  type StreakPanelItem,
+} from '../../lib/types';
 import { todayIso, windowSince } from '../../lib/dates';
 import { TrainEntryLink } from '../training/TrainEntryLink';
 import { CoveragePanel } from './CoveragePanel';
@@ -164,6 +169,8 @@ export function AreaPage() {
                         pace={g.pace}
                         fillFraction={loggedFillFraction(g)}
                         logged={loggedAmount(g)}
+                        buffer={g.buffer}
+                        bufferBandStart={bufferBandStart(g)}
                         direction={g.direction}
                       />
                     </ul>

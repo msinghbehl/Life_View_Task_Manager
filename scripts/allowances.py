@@ -13,6 +13,8 @@ docstring), so this is their only surface besides a Python shell.
     python scripts/allowances.py refile 4 --area Personal
     python scripts/allowances.py bound 4 --amount 350.00
     python scripts/allowances.py bound 4 --amount 350.00 --correct
+    python scripts/allowances.py buffer 4 --amount 150 --from 2026-10-06
+    python scripts/allowances.py buffer 4 --amount 200
     python scripts/allowances.py archive 4 --from 2026-10-01
     python scripts/allowances.py rm 4
 
@@ -35,6 +37,15 @@ size of the change; you say which you mean.
 raises for an Allowance not yet in force) -- see
 `core.allowances.has_started_by`'s docstring for the outage this once
 caused.
+
+⚠️ **`buffer` is `cap`-only** (ticket 69 Q3) -- refused outright for a
+`floor` Allowance, which `establish_buffer`/`supersede_buffer` both
+enforce in `core`, not here. The first call for a given Allowance
+establishes (lands on `--from`, today by default, since nothing was
+previously in force to protect); every call after that supersedes
+(always lands at the next day boundary, never today -- LVTM-0024). This
+command picks whichever applies by checking whether a buffer Version
+already exists; it never infers one from the size of the change.
 """
 from __future__ import annotations
 
@@ -54,6 +65,9 @@ from _common import (  # noqa: E402
     run,
     today_from,
 )
+from core.allowance_buffer import buffer_versions_for  # noqa: E402
+from core.allowance_buffer import establish_buffer  # noqa: E402
+from core.allowance_buffer import supersede_buffer as _supersede_buffer  # noqa: E402
 from core.allowance_log import current_bound  # noqa: E402
 from core.allowances import (  # noqa: E402
     AllowancePeriod,
@@ -175,6 +189,34 @@ def cmd_bound(conn, args) -> None:  # type: ignore[no-untyped-def]
         )
 
 
+def cmd_buffer(conn, args) -> None:  # type: ignore[no-untyped-def]
+    today = today_from(args)
+    allowance = get_live_allowance_or_raise(conn, args.id)
+    unit = Unit(allowance["unit"])
+    amount = unit.parse(args.amount)
+
+    if not buffer_versions_for(conn, args.id):
+        # First-ever buffer for this Allowance: an establishment, lands
+        # on `--from` (today by default) -- there is nothing previously
+        # in force to protect (core/allowance_buffer.py).
+        effective_from = date.fromisoformat(args.from_date) if args.from_date else today
+        establish_buffer(conn, args.id, amount, effective_from)
+        print(
+            f"  #{args.id}: buffer established -- {unit.format(amount)} {unit.value} "
+            f"effective {effective_from}"
+        )
+    else:
+        if args.from_date:
+            print("  note: --from is ignored once a buffer already exists -- a Supersede "
+                  "always lands at the next day boundary (LVTM-0024)")
+        _supersede_buffer(conn, args.id, amount, today)
+        new_version = buffer_versions_for(conn, args.id)[-1]
+        print(
+            f"  #{args.id}: buffer superseded -- {unit.format(amount)} {unit.value} effective "
+            f"{new_version['effective_from']} (past periods unaffected)"
+        )
+
+
 def cmd_archive(conn, args) -> None:  # type: ignore[no-untyped-def]
     row = get_live_allowance_or_raise(conn, args.id)
     archived_from = date.fromisoformat(args.from_date)
@@ -237,6 +279,22 @@ def main() -> None:
         "appending a new one at the next day boundary",
     )
     bound.set_defaults(func=cmd_bound)
+
+    buffer = sub.add_parser(
+        "buffer",
+        help="set or retune an Allowance's buffer for what never gets logged (cap-only)",
+        epilog="refused for a floor Allowance (ticket 69 Q3) -- credits for "
+        "unlogged consumption pay you for not logging.",
+    )
+    buffer.add_argument("id", type=int)
+    buffer.add_argument("--amount", required=True, help="human decimal in the Allowance's own unit")
+    buffer.add_argument(
+        "--from",
+        dest="from_date",
+        metavar="YYYY-MM-DD",
+        help="first establishment only -- ignored once a buffer already exists",
+    )
+    buffer.set_defaults(func=cmd_buffer)
 
     archive = sub.add_parser("archive", help="stop an Allowance from being due, from a date")
     archive.add_argument("id", type=int)

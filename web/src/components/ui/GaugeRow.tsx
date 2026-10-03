@@ -28,6 +28,14 @@ interface GaugeRowProps {
    * left", and a gauge that only ever answers the second never shows you
    * the day you are actually having. */
   logged: number;
+  /** The daily buffer for what never gets logged (ticket 69), in the
+   * row's own unit — 0 (the default) draws nothing. Shown as its own
+   * figure beside `logged`, never folded into it: "what I logged" and
+   * "what I'm assuming I missed" answer different questions. */
+  buffer?: number;
+  /** Where the buffer band starts, as a fraction of the bound (`types.ts`'s
+   * `bufferBandStart`) — `1` (the default) draws no band at all. */
+  bufferBandStart?: number;
   /** Decides what a *full* bar means, which is the only place a Cap and
    * a Floor differ here: filling a Cap is a warning, filling a Floor is
    * progress. Branched in CSS, never in this component's logic. */
@@ -56,6 +64,8 @@ export function GaugeRow({
   pace,
   fillFraction,
   logged,
+  buffer = 0,
+  bufferBandStart = 1,
   direction,
   onLog,
   expanded = false,
@@ -106,6 +116,18 @@ export function GaugeRow({
         </span>
       )}
       <span className="gauge-row__bar">
+        {/* ⚠️ Ticket 69 -- drawn BEFORE the fill in DOM order, so the
+            fill paints over it once logging reaches that far. This is
+            the buffer *as a buffer*: the bound itself never moves (it
+            still reads 2500 via VersionManager below), this is a
+            reserved margin drawn on top of the same bar, before it. */}
+        {buffer > 0 && (
+          <span
+            className="gauge-row__buffer-band"
+            style={{ left: `${Math.min(1, Math.max(0, bufferBandStart)) * 100}%` }}
+            title={`${formatAmount(buffer, unit)} ${unit} assumed unlogged`}
+          />
+        )}
         <i style={{ width: `${Math.min(1, Math.max(0, fillFraction)) * 100}%` }} />
         {paceNum != null && (
           <b style={{ left: `${Math.min(1, Math.max(0, paceNum)) * 100}%` }} />
@@ -114,6 +136,11 @@ export function GaugeRow({
       <span className="gauge-row__nums">
         <span className="gauge-row__num num">{shown}</span>
         <span className="gauge-row__done num">{formatAmount(logged, unit)} in</span>
+        {buffer > 0 && (
+          <span className="gauge-row__buffer-label num">
+            +{formatAmount(buffer, unit)} buffer
+          </span>
+        )}
       </span>
       <span className="gauge-row__per">
         {period}

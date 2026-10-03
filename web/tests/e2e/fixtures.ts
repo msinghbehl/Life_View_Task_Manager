@@ -57,6 +57,9 @@ const DEFAULT_GAUGE_ITEM = {
   // for real as `remaining / bound`, api_routes/widgets/gauges.py) looks
   // the same as it did when this mock stood in for the pre-fix guess.
   bound: 10000,
+  // Ticket 69 -- the API always returns this field now (0 for every
+  // Allowance except the one(s) a buffer is actually set on).
+  buffer: 0,
   pace: { numerator: 3, denominator: 7 },
   breached: false,
   paused: false,

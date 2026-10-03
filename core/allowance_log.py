@@ -18,6 +18,13 @@ queues a regeneration but deliberately never touches xp_high_water:
 PAUSED period before it ever builds an earned `PricedEvent`, so pausing
 (or un-pausing) can never move `_all_time_positive_xp`.
 
+⚠️ **The buffer (ticket 69) is read in exactly two places here.**
+`remaining`/`current_buffer` read it unblended ("in force right now",
+mirroring `current_bound`); `period_outcomes_for`'s `met` test reads it
+blended across the window a change spans, exactly like the bound itself
+(LVTM-0024). Every other fold (streaks, shields, Pace) derives from one
+of those two, never re-reading the buffer directly.
+
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit `today`/`as_of_date` parameter.
 """
@@ -27,6 +34,7 @@ import sqlite3
 from datetime import date, timedelta
 from fractions import Fraction
 
+from core.allowance_buffer import buffer_version_pairs, resolve_buffer_as_of
 from core.allowances import (
     AllowancePeriod,
     Direction,
@@ -212,22 +220,39 @@ def current_bound(conn: sqlite3.Connection, allowance_id: int, as_of_date: date)
     return int(resolve_as_of(versions, as_of_date)["amount"])
 
 
+def current_buffer(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
+    """The buffer *in force right now* (not blended -- mirrors
+    `current_bound`). 0 for an Allowance with no buffer Version ever
+    (ticket 69) -- unlike `current_bound`, this never raises, since a
+    bound always has a real first Version and a buffer usually does
+    not."""
+    return resolve_buffer_as_of(conn, allowance_id, as_of_date)
+
+
 # ---------------------------------------------------------------------------
 # Remaining, Pace, Breach -- the live gauges
 # ---------------------------------------------------------------------------
 
 
 def remaining(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
-    """`bound - consumed` for the current, still-open period containing
-    `as_of_date`, using the bound *in force right now* (not blended --
-    the blend only ever judges a *closed* period's verdict). Reads
-    correctly for both directions: negative-and-still-counting once a
-    Cap is breached, and "still needed" for a Floor."""
+    """`bound - consumed - buffer` for the current, still-open period,
+    using the bound/buffer *in force right now* (not blended -- the
+    blend only judges a *closed* period). Reads correctly for both
+    directions: negative-and-still-counting once a Cap is breached, and
+    "still needed" for a Floor.
+
+    ⚠️ Ticket 69: `buffer` is 0 for every Allowance that has never had
+    one established, so this is byte-identical to the pre-ticket
+    `bound - consumed` except where a buffer is actually set. A 2500 Cap
+    with 2180 logged and a 150 buffer reads 170 here, not 320 -- the
+    buffer counts toward the verdict rather than merely decorating the
+    gauge (ticket 69 Q1)."""
     allowance = get_allowance_or_raise(conn, allowance_id)
     period = _period_for(allowance, as_of_date)
     bound = current_bound(conn, allowance_id, as_of_date)
     consumed = _consumed_in_period(conn, allowance_id, period)
-    return bound - consumed
+    buffer = current_buffer(conn, allowance_id, as_of_date)
+    return bound - consumed - buffer
 
 
 def pace(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> Fraction | None:
@@ -284,13 +309,23 @@ def period_outcomes_for(
     against the *full* bound over its *shortened* span, never a smaller
     prorated bound -- the spec is silent on proration, and inventing one
     would be guessing. A period created exactly on a boundary trims to
-    nothing and behaves exactly as before."""
+    nothing and behaves exactly as before.
+
+    ⚠️ **Ticket 69: the verdict reads the buffer too.** `met` is
+    `consumed + buffer <= bound` for a `cap` (refused outright for a
+    `floor`, `core.allowance_buffer._refuse_floor`), blended across the
+    identical window the bound is blended across -- an Allowance with no
+    buffer Version yields `buffer == 0` for every period
+    (`buffer_version_pairs`' synthetic baseline), so this is
+    byte-identical to the pre-ticket formula except where a buffer is
+    actually set."""
     allowance = get_allowance_or_raise(conn, allowance_id)
     direction = Direction(allowance["direction"])
     bound_versions = bound_versions_for(conn, allowance_id)
     version_pairs = [
         (date.fromisoformat(v["effective_from"]), int(v["amount"])) for v in bound_versions
     ]
+    buffer_pairs = buffer_version_pairs(conn, allowance_id)
     creation_date = min(effective_from for effective_from, _ in version_pairs)
     archived_from = (
         date.fromisoformat(allowance["archived_from"]) if allowance["archived_from"] else None
@@ -310,8 +345,11 @@ def period_outcomes_for(
         window = period if window_start == period.start else Period(start=window_start, end=period.end)
 
         bound = blended_value_for_period(version_pairs, window)
+        buffer = blended_value_for_period(buffer_pairs, window)
         consumed = _consumed_in_period(conn, allowance_id, window)
-        met = consumed <= bound if direction is Direction.CAP else consumed >= bound
+        met = (
+            consumed + buffer <= bound if direction is Direction.CAP else consumed >= bound
+        )
 
         if met:
             outcomes.append(RawOutcome.MET)

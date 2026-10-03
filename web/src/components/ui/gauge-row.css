@@ -51,6 +51,32 @@
   border-radius: 1px;
 }
 
+/* Ticket 69 — the daily buffer for what never gets logged, drawn as a
+   band *before* the bound rather than folded into it: the Cap still
+   reads its real number, this is the honest margin sitting in front of
+   it. A diagonal hatch (not a flat colour) so it reads as "reserved",
+   not as ordinary progress — and survives the fill painting over it
+   once logging reaches that far (`<i>` comes after this in the DOM, so
+   it wins the paint order within the row's own stacking context). */
+.gauge-row__buffer-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  /* `left` is set inline, per row, from `bufferBandStart` (types.ts). */
+  background: repeating-linear-gradient(
+    45deg,
+    var(--rule) 0 3px,
+    transparent 3px 6px
+  );
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
+.gauge-row__buffer-label {
+  font-size: 10.5px;
+  color: var(--ink3);
+}
+
 /* ⚠️ The bar shows what you have LOGGED (ticket 47), so it starts empty
    and fills. The two directions share that geometry and differ only
    here, in what a full bar means. */

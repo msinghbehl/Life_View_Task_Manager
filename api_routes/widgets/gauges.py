@@ -58,6 +58,7 @@ from core.periods import format_day
 from core.allowance_log import best_streak as allowance_best_streak
 from core.allowance_log import check_breach
 from core.allowance_log import current_bound as allowance_current_bound
+from core.allowance_log import current_buffer as allowance_current_buffer
 from core.allowance_log import current_streak as allowance_current_streak
 from core.allowance_log import pace as allowance_pace
 from core.allowance_log import period_outcomes_for as allowance_period_outcomes_for
@@ -164,6 +165,17 @@ def remaining_gauge(
                 # `pace` for it, which is `None` for every `day` Allowance
                 # (`core.allowance_log.pace`'s own docstring).
                 "bound": allowance_current_bound(conn, row["id"], viewing),
+                # ⚠️ Ticket 69. The daily buffer for what never gets
+                # logged -- 0 for every Allowance except the one(s) it is
+                # actually set on. Drawn as a band *before* the bound,
+                # never folded into `bound` itself: the Cap stays 2500
+                # and says so (`VersionManager` below reads `bound`
+                # unchanged); `remaining` already has the buffer
+                # subtracted (`core.allowance_log.remaining`), so this
+                # field exists purely so the UI can draw the band rather
+                # than back-compute it from two numbers that have
+                # already been combined.
+                "buffer": allowance_current_buffer(conn, row["id"], viewing),
                 "pace": _fraction_to_json(allowance_pace(conn, row["id"], viewing)),
                 "breached": breached,
                 # ⚠️ Whether it is OWED today, independent of whether it was

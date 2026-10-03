@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
 
+from core.allowance_buffer import buffer_version_pairs
 from core.allowance_log import (
     AllowancePeriod,
     Direction,
@@ -134,8 +135,23 @@ def _explain_allowance(conn: sqlite3.Connection, entity_id: int, on: date) -> tu
     consumed = _consumed_in_period(conn, entity_id, judged)
     direction = Direction(row["direction"])
 
+    # ⚠️ Ticket 69: a cap's verdict reads `consumed + buffer`, so the
+    # explanation must name the buffer too, or "Logged 2380 against a
+    # cap of 2500" reads as MET for a period the economy actually booked
+    # Forgone -- the one place a buffer could make this module lie by
+    # omission. Always `0` for a `floor` (refused at the write boundary)
+    # and for any Allowance with no buffer Version (the synthetic
+    # baseline in `buffer_version_pairs`), so the two-line form below is
+    # the only new case.
+    buffer = blend(segments_for_period(buffer_version_pairs(conn, entity_id), judged))
+
     if direction is Direction.CAP:
-        headline = f"Logged {consumed} against a cap of {_fmt(bound)}."
+        if buffer > 0:
+            headline = (
+                f"Logged {consumed} + {_fmt(buffer)} buffer against a cap of {_fmt(bound)}."
+            )
+        else:
+            headline = f"Logged {consumed} against a cap of {_fmt(bound)}."
     else:
         headline = f"Logged {consumed} against a floor of {_fmt(bound)}."
 

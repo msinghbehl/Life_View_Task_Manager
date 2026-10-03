@@ -9,7 +9,7 @@ import { HabitTick } from './HabitTick';
 import { EntriesForAllowance } from './EntriesForAllowance';
 import { todayIso } from '../../lib/dates';
 import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
-import { loggedAmount, loggedFillFraction } from '../../lib/types';
+import { bufferBandStart, loggedAmount, loggedFillFraction } from '../../lib/types';
 import { TrainEntryLink } from '../training/TrainEntryLink';
 
 /**
@@ -360,6 +360,8 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                     pace={g.pace}
                     fillFraction={loggedFillFraction(g)}
                     logged={loggedAmount(g)}
+                    buffer={g.buffer}
+                    bufferBandStart={bufferBandStart(g)}
                     direction={g.direction}
                     onLog={() =>
                       setLogTarget({ id: g.allowance_id, name: g.name, unit: g.unit })

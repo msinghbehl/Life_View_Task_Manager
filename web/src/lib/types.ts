@@ -47,6 +47,14 @@ export interface RemainingGaugeItem {
    * `remaining` specifically so the UI never has to guess one from
    * `pace` (which is `null` for every `day` Allowance). */
   bound: number;
+  /** The daily buffer for what never gets logged (ticket 69) — 0 for
+   * every Allowance except the one(s) it is actually set on. Already
+   * subtracted out of `remaining`/`breached` server-side
+   * (`core.allowance_log.remaining`); carried separately here purely so
+   * the UI can draw it *as a buffer* — a band before the bound — rather
+   * than back-computing it from two numbers that have already been
+   * combined. */
+  buffer: number;
   pace: Fraction | null;
   breached: boolean;
   /** Not owed for the current period — this entity's own pause, or a
@@ -79,14 +87,36 @@ export interface RemainingGaugeItem {
  * consumed for a Cap, contributed for a Floor. `bound − remaining` in
  * both directions, for the reason `loggedFillFraction` explains.
  *
+ * ⚠️ Ticket 69: `remaining` now has the buffer already subtracted out
+ * server-side (`core.allowance_log.remaining`), so `bound − remaining`
+ * alone would read as `consumed + buffer` — overstating what was
+ * actually logged by exactly the buffer, the one number this function
+ * exists to report honestly. Adding `buffer` back cancels it out; for
+ * any Allowance with no buffer (`buffer === 0`) this is byte-identical
+ * to the pre-ticket formula.
+ *
  * ⚠️ Clamped at 0 so an over-budget Cap (negative `remaining`) reports
  * more consumed than its bound rather than something nonsensical, and
  * never a negative "done". */
-export const loggedAmount = (item: Pick<RemainingGaugeItem, 'remaining' | 'bound'>): number =>
-  Math.max(0, item.bound - item.remaining);
+export const loggedAmount = (
+  item: Pick<RemainingGaugeItem, 'remaining' | 'bound' | 'buffer'>
+): number => Math.max(0, item.bound - item.remaining - item.buffer);
 
-export const loggedFillFraction = (item: Pick<RemainingGaugeItem, 'remaining' | 'bound'>): number =>
-  item.bound > 0 ? Math.min(1, Math.max(0, 1 - item.remaining / item.bound)) : 0;
+export const loggedFillFraction = (
+  item: Pick<RemainingGaugeItem, 'remaining' | 'bound' | 'buffer'>
+): number =>
+  item.bound > 0
+    ? Math.min(1, Math.max(0, 1 - (item.remaining + item.buffer) / item.bound))
+    : 0;
+
+/** Where the buffer band starts, as a fraction of `bound` — the point
+ * past which logging more counts against the reserved margin rather
+ * than real room (ticket 69). `1` (an empty, invisible band) for any
+ * Allowance with no buffer set; clamped to `0` for the degenerate case
+ * of a buffer at or beyond the bound itself, which draws as a band
+ * covering the entire bar rather than overflowing past its left edge. */
+export const bufferBandStart = (item: Pick<RemainingGaugeItem, 'bound' | 'buffer'>): number =>
+  item.bound > 0 ? Math.min(1, Math.max(0, 1 - item.buffer / item.bound)) : 1;
 
 /* ---------------------------------------------------------------- */
 /* StreakPanel — one endpoint, two entity kinds                       */
