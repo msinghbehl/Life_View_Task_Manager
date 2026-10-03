@@ -56,7 +56,7 @@ under-eaten. 69 lands first or 113's prompt is wrong.
 
 ## Progress
 
-Last good count: **3596** py · Last good commit: `0758028` · live `schema_version` **32**
+Last good count: **3737** py · Last good commit: `b8a90e1` · live `schema_version` **34**
 
 | # | Ticket | State | Tests | Commit |
 |---|---|---|---|---|
@@ -66,11 +66,11 @@ Last good count: **3596** py · Last good commit: `0758028` · live `schema_vers
 | 107d | `/train` web grid | ✅ **shipped — ticket 107 COMPLETE** | 3570 | `941426c` |
 | 111 | form, shown | ✅ **shipped** | 3596 | `0758028` |
 | 112a | inventory + seeded Program | ✅ **shipped** | 3596 | `aa52545` |
-| 112b | unknown-load UX + ⊘ wiring | ⬜ queued | — | — |
-| 108 | double progression, computed | ⏳ **in progress** (parallel) | — | — |
-| 110 | coverage, audited | ⬜ queued | — | — |
-| 59 | consistency re-prices the unit | ⏳ **in progress** (parallel) | — | — |
-| 109 | a graded gym session | ⬜ queued | — | — |
+| 112b | unknown-load UX + ⊘ wiring | ✅ **shipped** | 3737 | `b8a90e1` |
+| 108 | double progression, computed | ✅ **shipped** (+ `0033` increment override) | 3687 | `54133c4`, `d12b061` |
+| 110 | coverage, audited | ✅ **shipped** | 3737 | `b8a90e1` |
+| 59 | consistency re-prices the unit | ✅ **shipped** | 3686 | `235334f` |
+| 109 | a graded gym session | ⏳ **in progress** (then Opus validator) | — | — |
 | 69 | daily calorie buffer | ⬜ queued | — | — |
 | 113 | the block review | ⬜ queued | — | — |
 
@@ -311,3 +311,48 @@ not swept in. Tell workers explicitly not to run `git stash`/`checkout`/`reset`.
   so `src={exercise.images[0]}` would have 404'd on every exercise.
   `exerciseImageUrl()` is now the single resolver. Also: this repo has **no CSP
   at all** — when one is added, `img-src` needs `raw.githubusercontent.com`.
+
+## ⚠️ 2026-10-02 — the session limit fired a SECOND time, mid-mutation
+
+Two workers (110, 112b) were killed by a session rate limit while **running
+mutation testing**. That is the dangerous moment: a worker interrupted between
+*applying* a mutant and *reverting* it leaves the mutant in the code, and a
+green suite would not necessarily reveal it.
+
+**It was checked rather than assumed.** 110 had not started its mutations;
+112b's next one (un-guarding the increment Save button) had not been applied —
+confirmed by reading the guard directly. The only `Mutant:` string in the tree
+is a docstring documenting what a test kills, which is this repo's convention.
+
+⚠️ **Partial mutation evidence is recorded honestly in `b8a90e1`.** Two
+mutations were re-run by hand (secondary weighting → 0, and the increment Save
+guard) and both bit. The remainder of both tickets' mutation tables were never
+run. The implementations and tests are complete and green; the *evidence* is
+partial, and the commit says so rather than implying a full pass.
+
+## ⚠️ The repo moved outside this session
+
+`df6827a` ("removing a logged item removes all of it") was committed by the
+user on 2026-10-02 from another session: migration **0034**, `entry.log_group`,
+so one food capture's two or three Entry rows are voided together. It
+renumbered its own migration `0028 → 0034` after colliding with this build,
+and deleted `core/effort.py`'s duplicated curve because ticket 59 shipped
+LVTM-0030. **Live `schema_version` is 34.** Nothing here conflicts with it, but
+a fresh session should not assume this build owns every recent commit.
+
+- **2026-10-01/02** — 108 (`54133c4`) + the `0033` per-Slot increment override
+  (`d12b061`); 59 (`235334f`); 110 + 112b (`b8a90e1`).
+  - ⚠️ **108 shipped functionally inert and had to be completed immediately**:
+    progression resolved the load step from equipment class alone, so **17 of
+    the 27 seeded Slots** (machine/cable/kettlebells) read `needs_increment`
+    forever with no way to set one. The ticket had specified the override
+    column; it did not exist.
+  - ⚠️ **59 broke two things outside its file set**, because `Fraction` is not
+    bindable by sqlite3: `core/sweep.py` (a real failing test) and
+    `notifier_ops/period_close.py` (latent — no test exercises a nonzero-streak
+    break through it). Both fixed. ⚠️ The orchestrator's own first fix shipped
+    a `NameError` — the call site was patched but the import regex matched no
+    line — caught by grepping its own change rather than trusting the edit.
+  - **LVTM-0035 amended twice**, with the code implementing it: six dataset
+    muscles are support muscles and are reported but `unbanded`; and MEV is a
+    target to grow into, never a gate.
