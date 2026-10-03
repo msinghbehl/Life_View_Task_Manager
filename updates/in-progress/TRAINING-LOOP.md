@@ -70,7 +70,7 @@ Last good count: **3737** py · Last good commit: `b8a90e1` · live `schema_vers
 | 108 | double progression, computed | ✅ **shipped** (+ `0033` increment override) | 3687 | `54133c4`, `d12b061` |
 | 110 | coverage, audited | ✅ **shipped** | 3737 | `b8a90e1` |
 | 59 | consistency re-prices the unit | ✅ **shipped** | 3686 | `235334f` |
-| 109 | a graded gym session | ⏳ **in progress** (then Opus validator) | — | — |
+| 109 | a graded gym session | 🛑 **BLOCKED — validator found 2 defects; fix pass killed by a rate limit** | 3769 | uncommitted |
 | 69 | daily calorie buffer | ⬜ queued | — | — |
 | 113 | the block review | ⬜ queued | — | — |
 
@@ -356,3 +356,89 @@ a fresh session should not assume this build owns every recent commit.
   - **LVTM-0035 amended twice**, with the code implementing it: six dataset
     muscles are support muscles and are reported but `unbanded`; and MEV is a
     target to grow into, never a gate.
+
+## 🛑 RESUME HERE — ticket 109 is implemented, validated, BLOCKED, and uncommitted
+
+**Suite 3769 passing. 23 files changed, none committed.** The implementation is
+sound in its core — an Opus validator ran **42 mutants (36 killed)** and
+verified against the **real** database that the pricing maths, LVTM-0013's
+mirror, and the "nothing pre-Program re-priced" invariant all hold. ⚠️ **Do not
+disturb those.** Two reproduced defects block the commit.
+
+### H1 — the Forgone headline is hijacked for an n_per_week week
+`core/economy_explain.py:166-180`. The n_per_week FAILED branch books shortfall
+units dated `period.end` (`core/economy_habit_units.py:263-268`); the new
+Completeness block asks `habit_day_completeness` for that Sunday, gets `c == 0`,
+and prints *"Session not logged for this gym day."* instead of *"{units}
+required completions not logged for this period."* ⚠️ **The live Gym Habit IS
+n_per_week**, so this is the dominant shape, not an edge case. Two missed gym
+*visits* read as one unlogged Session, and `units=2` contradicts the headline's
+own singular framing. Fix: fire the branch only for a day the fold actually
+graded, never for a group dated at a period boundary.
+
+### H2 — `void_session` has no repair hook and can RAISE XP
+`core/sessions.py:179-196` + `DELETE /sessions/{id}`. It soft-deletes and
+commits; `on_backfill` is imported but only `finish_session` uses it
+(orchestrator confirmed by reading the function).
+- Downward: a full-marks day goes `earned 10 → 0`, `ALL_SATISFIED → NONE_MET`,
+  while `xp_high_water` stays **stale-high** and the coaching note is never
+  queued.
+- ⚠️ Upward — **the laundering path**: on a day the Program resolves
+  **inactive**, `habit_day_completeness` returns 1 when no Session exists but
+  grades normally when one does. So voiding a bad Session turns
+  `earned 10/9, forgone 80/9, PARTIAL` into `earned 10, forgone [], ALL_SATISFIED`.
+  **Delete the record of a bad session → full marks.** That is LVTM-0014's
+  self-reported-magnitude loophole through the back door.
+  ⚠️ The worker's "voiding only ever lowers" argument is **true of `void_set`**
+  (brute-forced, zero violations) and **false of `void_session`**.
+Fix: route `void_session` through `on_correction` with an injected `today`, and
+close the inactive-day asymmetry so voiding can never raise anything.
+
+### MEDIUM — each is a surviving mutant, each is one small test
+- **M1** `core/economy_habit_units.py:265` — the Forgone twin's **date** is
+  unasserted in the n_per_week branch (test 1 asserts it only where
+  `period.end == day`, so it is vacuous there).
+- **M3** `api_routes/training_sessions.py:228` and `:262` — replacing
+  `today=today` with `date(1970,1,1)` in either route leaves the suite green.
+  ⚠️ Not cosmetic: `apply_correction_xp_high_water` **overwrites**
+  `xp_high_water`, so a wrong `today` would **zero the Level**.
+- **M4** `core/session_correction.py:63` — the docstring's "only a VOIDED
+  Session refuses this" guard has no test.
+- **M2** `core/session_log.py:116` — `log_set` on a past-dated **open** Session
+  raises a closed verdict with no `on_backfill`. Decide: wire it, or document
+  why finish suffices.
+- LOWs: a stale docstring at `tests/test_progression.py:489` reasoning from the
+  premise 109 **reversed**; a dead pointer at `tests/test_training_no_fold.py:3-12`;
+  a `0 == 0` assertion at `tests/test_session_completeness_economy.py:218`.
+
+⚠️ `core/session_log.py` is at **299 lines** — anything added there must split.
+
+## ✅ Live-data decisions already applied (2026-10-03) — do not redo
+
+**Grading start moved, by the user's choice.** The Program went active
+2026-10-01 only because that is when the seed script ran — not a decision the
+user made — and the 10-01 Gym completion would have paid 0 XP and forgone a
+unit when the week closed 10-05. Two rows **appended** (never an overwrite) to
+`program_active_version`:
+
+```
+id=1  active=1  from 2026-10-01   (the seed's establishment)
+id=2  active=0  from 2026-10-01   ← ties, wins by the documented tie-break
+id=3  active=1  from 2026-10-12   ← grading begins, a Monday the user chose
+```
+
+Verified live: 10-01, 10-05 and 10-11 resolve **inactive**; 10-12 resolves
+**active**. This uses `resolve_as_of`'s same-`effective_from` tie-break toward
+the row supplied **last**, which is the repo's own documented mechanism.
+
+**The Gym weight bump is HELD**, by the user's choice — revisit once there is
+real Session data. `entity_weight` is still empty, so Gym prices at
+`5 × DEFAULT_WEIGHT(2) = 10` XP.
+⚠️ **The orchestrator previously told the user weight defaulted to 1** and that
+3 would be a ×3 jump. It is `DEFAULT_WEIGHT = 2` (`core/xp_rates.py:62`), so
+weight 3 is **×1.5**. Corrected with the user; the ticket's prose is still
+wrong and says "defaults to 1".
+
+⚠️ Also wrong in the 109 worker's report: it claimed Fitness holds 8 Habits. It
+holds **4** (Walk 5,000+, Gym, Bowl of salad, Weigh in), so its Area-share
+impact analysis is overstated. Measure the real chart; do not repeat the claim.
