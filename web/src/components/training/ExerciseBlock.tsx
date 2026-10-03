@@ -1,14 +1,34 @@
 import { useState } from 'react';
-import { formatAmount } from '../../lib/units';
-import { useExerciseDetail, useLogSet, useSetRir } from '../../hooks/useTraining';
-import type { SessionExerciseDetail } from '../../lib/trainingApi';
+import { formatAmount, parseAmount } from '../../lib/units';
+import {
+  useEquipment,
+  useExerciseDetail,
+  useLogSet,
+  useSetEquipmentAvailable,
+  useSetRir,
+  useSetSlotIncrement,
+} from '../../hooks/useTraining';
+import type { ExerciseProgression, SessionExerciseDetail } from '../../lib/trainingApi';
 import { SetLogSheet } from './SetLogSheet';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
+import { Button } from '../ui/Button';
 
 interface ExerciseBlockProps {
   exercise: SessionExerciseDetail;
   programId: number;
   sessionId: number;
+  /** This exercise's slice of `GET /sessions/{id}/progression` (ticket
+   * 108), `undefined` while still loading -- `undefined` is deliberately
+   * indistinguishable from "no progression data" here, since the only
+   * status this component reads (`needs_increment`) is never rendered
+   * from a guess. */
+  progression?: ExerciseProgression;
+  /** The live Slot id backing this `(card_id, exercise_id)` pair, or
+   * `undefined` if none resolves (the Slot was deleted/swapped since this
+   * Session opened) -- the `needs_increment` prompt has nothing to
+   * `PATCH` without it and hides its own write control rather than
+   * failing silently against a stale id. */
+  slotId?: number;
 }
 
 /** 0 = failed, 1 = 1-2 left, 3 = 3+ left (LVTM-0032/`core.session_log`).
@@ -29,20 +49,62 @@ const RIR_OPTIONS: { value: 0 | 1 | 3; label: string }[] = [
  * ⚠️ Chips never truncate (LVTM-0021): the count rendered is
  * `max(target_sets, live logged sets)`, so a lifter who logs a sixth set
  * against a 5-set target still sees every one of them, not `+1 more`.
+ *
+ * ⚠️ Ticket 112's ramp-in: `set.load === 0` means UNKNOWN, never a real
+ * zero (`load < 0` is refused at the DB layer, so `0` is the one value
+ * the domain reserves for "never priced yet"). Once this exercise has a
+ * logged set THIS session, its own load is treated as known for the rest
+ * of the session -- see `loadUnknown`/`effectiveLoad` below.
  */
-export function ExerciseBlock({ exercise, programId, sessionId }: ExerciseBlockProps) {
+export function ExerciseBlock({
+  exercise,
+  programId,
+  sessionId,
+  progression,
+  slotId,
+}: ExerciseBlockProps) {
   const { prescribed_set: set, logged_sets: logged, rir } = exercise;
   const { data: exerciseDetail } = useExerciseDetail(set.exercise_id);
   const name = exerciseDetail?.name ?? `Exercise ${set.exercise_id}`;
+  const equipmentClass = exerciseDetail?.equipment ?? null;
 
   const logSet = useLogSet(programId, sessionId);
   const setRir = useSetRir(programId, sessionId);
+  const setIncrement = useSetSlotIncrement();
+  const toggleEquipment = useSetEquipmentAvailable();
+  const { data: equipmentRows } = useEquipment();
 
   const [loggingSetNo, setLoggingSetNo] = useState<number | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [incrementText, setIncrementText] = useState('');
 
   const chipCount = Math.max(set.target_sets, logged.length);
   const complete = logged.length >= set.target_sets;
+
+  // Unknown until this exercise has a logged set THIS session -- once it
+  // does, the most recently logged load is the real figure to show and to
+  // seed the next set's pad with, even though the frozen `prescribed_set
+  // .load` itself stays whatever it was when the Session opened.
+  const lastLogged = logged.length > 0 ? logged[logged.length - 1] : null;
+  const loadUnknown = set.load === 0 && lastLogged == null;
+  const effectiveLoad = lastLogged ? lastLogged.load : set.load;
+
+  const equipmentAvailable = equipmentClass
+    ? (equipmentRows?.find((row) => row.equipment === equipmentClass)?.available ?? true)
+    : true;
+
+  const needsIncrement = progression?.status === 'needs_increment';
+  let parsedIncrement: number | null = null;
+  let incrementParseError = false;
+  if (incrementText.trim()) {
+    try {
+      const value = parseAmount(incrementText, 'POUNDS');
+      if (value > 0) parsedIncrement = value;
+      else incrementParseError = true;
+    } catch {
+      incrementParseError = true;
+    }
+  }
 
   return (
     <li className="training-exercise" data-complete={complete ? 'yes' : undefined}>
@@ -57,24 +119,44 @@ export function ExerciseBlock({ exercise, programId, sessionId }: ExerciseBlockP
           >
             ⓘ
           </button>
-          {/* ⊘ not available here -- ticket 112 wires the gym-equipment
-              inventory. Visibly inert rather than faked: disabled, with a
-              title naming why, never a tap that silently does nothing. */}
           <button
             type="button"
             className="training-exercise__tool"
-            disabled
-            aria-disabled="true"
-            aria-label={`Equipment availability for ${name} isn't wired up yet`}
-            title="Equipment availability isn't wired up yet (ticket 112)"
+            aria-pressed={equipmentClass != null && !equipmentAvailable}
+            disabled={equipmentClass == null || toggleEquipment.isPending}
+            aria-label={
+              equipmentClass == null
+                ? `${name} needs no equipment to mark unavailable`
+                : equipmentAvailable
+                  ? `Mark ${equipmentClass} not available here`
+                  : `${equipmentClass} is marked unavailable -- tap to make it available again`
+            }
+            title={equipmentClass == null ? 'This exercise needs no equipment' : undefined}
+            onClick={() =>
+              equipmentClass &&
+              toggleEquipment.mutate({ equipment: equipmentClass, available: !equipmentAvailable })
+            }
           >
             ⊘
           </button>
         </div>
       </div>
-      <p className="training-exercise__target num">
-        {set.target_sets} × {set.rep_lo}-{set.rep_hi} @ {formatAmount(set.load, 'POUNDS')}
+      <p className="training-exercise__target num" data-load={loadUnknown ? 'unknown' : undefined}>
+        {loadUnknown
+          ? `${set.target_sets} × ${set.rep_lo}-${set.rep_hi} — pick your weight`
+          : `${set.target_sets} × ${set.rep_lo}-${set.rep_hi} @ ${formatAmount(effectiveLoad, 'POUNDS')}`}
       </p>
+
+      {equipmentClass && toggleEquipment.isSuccess && toggleEquipment.variables?.equipment === equipmentClass && (
+        <p className="training-equipment-note">
+          {toggleEquipment.variables.available
+            ? `${equipmentClass} marked available again.`
+            : `${equipmentClass} marked unavailable here — tap ⊘ again to bring it back.`}
+        </p>
+      )}
+      {equipmentClass && toggleEquipment.isError && toggleEquipment.variables?.equipment === equipmentClass && (
+        <p className="row-error">Couldn't update equipment — try again.</p>
+      )}
 
       <ul className="training-chips" aria-label={`Sets for ${name}`}>
         {Array.from({ length: chipCount }, (_, i) => {
@@ -118,6 +200,43 @@ export function ExerciseBlock({ exercise, programId, sessionId }: ExerciseBlockP
       </div>
       {setRir.isError && <p className="row-error">Couldn't save that — try again.</p>}
 
+      {needsIncrement && slotId != null && (
+        <div className="training-increment-prompt">
+          <p className="training-increment-prompt__copy">
+            {name} earned a jump, but its smallest increment isn't set. What's the smallest jump on
+            this machine?
+          </p>
+          <div className="training-increment-prompt__row">
+            <input
+              type="text"
+              inputMode="decimal"
+              className="training-increment-prompt__input num"
+              placeholder="lb"
+              aria-label={`Smallest increment for ${name}, in pounds`}
+              value={incrementText}
+              onChange={(e) => setIncrementText(e.target.value)}
+            />
+            <Button
+              variant="secondary"
+              disabled={setIncrement.isPending || parsedIncrement == null}
+              onClick={() => {
+                if (parsedIncrement == null) return;
+                setIncrement.mutate(
+                  { slotId, increment: parsedIncrement },
+                  { onSuccess: () => setIncrementText('') },
+                );
+              }}
+            >
+              {setIncrement.isPending ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+          {incrementParseError && (
+            <p className="row-error">Enter a positive number, like 5 or 2.5.</p>
+          )}
+          {setIncrement.isError && <p className="row-error">Couldn't save that — try again.</p>}
+        </div>
+      )}
+
       {loggingSetNo != null && (
         <SetLogSheet
           exerciseName={name}
@@ -125,7 +244,8 @@ export function ExerciseBlock({ exercise, programId, sessionId }: ExerciseBlockP
           targetSets={set.target_sets}
           repLo={set.rep_lo}
           repHi={set.rep_hi}
-          prescribedLoad={set.load}
+          prescribedLoad={effectiveLoad}
+          loadUnknown={loadUnknown}
           pending={logSet.isPending}
           error={logSet.isError}
           onCancel={() => {

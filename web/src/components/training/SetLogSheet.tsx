@@ -9,10 +9,18 @@ interface SetLogSheetProps {
   targetSets: number;
   repLo: number;
   repHi: number;
-  /** The frozen prescription's load, a scaled integer (LVTM-0007). Seeds
-   * the stepper below so an unadjusted confirm logs exactly what the
-   * Session asked for. */
+  /** The load to seed the stepper with, a scaled integer (LVTM-0007) --
+   * `ExerciseBlock`'s own `effectiveLoad` (the most recently logged load
+   * this session, or the frozen prescription if none yet). Confirming
+   * without touching the stepper at all logs exactly this value. */
   prescribedLoad: number;
+  /** True only until this exercise's first set is logged THIS session
+   * (`ExerciseBlock`'s own `loadUnknown`) -- ticket 112's ramp-in. The
+   * pad must never show `formatAmount(0, 'POUNDS')` ("0.0 lb") as if it
+   * were a real target the lifter is meant to load the bar to; it shows
+   * "—" and the RIR cue instead, until the first tap of the stepper (or
+   * the confirmed log itself) gives it a real value. */
+  loadUnknown?: boolean;
   pending: boolean;
   error: boolean;
   onCancel: () => void;
@@ -35,6 +43,13 @@ const LOAD_STEP = 25;
  * keypad at all logs exactly what the Card prescribed. Load defaults to
  * the frozen `load` and only needs the +/- stepper for the rep where it
  * actually changed.
+ *
+ * ⚠️ **Ticket 112's ramp-in: when `loadUnknown`, the load readout opens
+ * blank ("—"), never "0.0 lb".** The reps buffer keeps its own `rep_hi`
+ * seed regardless -- the ramp-in's own correction is specifically "there
+ * is no load-finding step separate from the Set log" (the ticket's own
+ * language), not "reps are unknown too". Only the load half of the pad
+ * is blank, with the cue telling the lifter what to pick.
  */
 export function SetLogSheet({
   exerciseName,
@@ -43,6 +58,7 @@ export function SetLogSheet({
   repLo,
   repHi,
   prescribedLoad,
+  loadUnknown = false,
   pending,
   error,
   onCancel,
@@ -119,7 +135,9 @@ export function SetLogSheet({
           >
             −
           </button>
-          <span className="training-numpad__load-value num">{formatAmount(load, 'POUNDS')}</span>
+          <span className="training-numpad__load-value num">
+            {loadUnknown && load === 0 ? '—' : formatAmount(load, 'POUNDS')}
+          </span>
           <button
             type="button"
             className="training-numpad__step"
@@ -129,6 +147,14 @@ export function SetLogSheet({
             +
           </button>
         </div>
+        {/* Ticket 112's own cue, verbatim -- shown only while the load
+            readout above is still blank, never once a weight has been
+            picked (then the stepper's own value speaks for itself). */}
+        {loadUnknown && load === 0 && (
+          <p className="training-numpad__load-cue">
+            Pick a weight you finish with 2–3 reps left.
+          </p>
+        )}
 
         {error && <p className="row-error">Couldn't save that set — try again.</p>}
 

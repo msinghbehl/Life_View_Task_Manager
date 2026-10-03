@@ -72,6 +72,12 @@ export interface TrainingScenario {
   programs?: unknown[];
   /** Start the mock already mid-Session instead of at the preview. */
   openSessionId?: number;
+  /** Override the Card's own Slots (default `DEFAULT_SLOTS`) -- ticket
+   * 112b's ramp-in specs need a Slot seeded at `load: 0` (unknown)
+   * alongside the two ordinary ones, without disturbing every existing
+   * spec that never passes this and still gets `DEFAULT_SLOTS` exactly
+   * as before. */
+  slots?: typeof DEFAULT_SLOTS;
   /** Seed logged sets by `prescribed_set_id` (see `psIdForSlot`), as if
    * logged before the page loaded. */
   initialLogged?: Record<number, LoggedEntry[]>;
@@ -87,6 +93,7 @@ export interface TrainingScenario {
 
 export async function mockTraining(page: Page, scenario: TrainingScenario = {}) {
   let sessionId: number | null = scenario.openSessionId ?? null;
+  const slots = scenario.slots ?? DEFAULT_SLOTS;
   const loggedByPrescribed: Record<number, LoggedEntry[]> = structuredClone(
     scenario.initialLogged ?? {},
   );
@@ -107,7 +114,7 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
   }
 
   function currentOpenDetail() {
-    const exercises = DEFAULT_SLOTS.map((slot) => {
+    const exercises = slots.map((slot) => {
       const prescribed = prescribedSetFromSlot(slot);
       const logged = (loggedByPrescribed[prescribed.id] ?? []).map((s, i) => ({
         id: 5000 + prescribed.id * 10 + i,
@@ -151,7 +158,12 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
   });
 
   await page.route('**/sessions/today*', (route) =>
-    route.fulfill({ json: sessionId != null ? currentOpenDetail() : DEFAULT_PREVIEW }),
+    route.fulfill({
+      json:
+        sessionId != null
+          ? currentOpenDetail()
+          : { status: 'preview' as const, card: DEFAULT_PREVIEW.card, slots },
+    }),
   );
 
   await page.route('**/sessions', (route) => {

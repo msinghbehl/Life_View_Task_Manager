@@ -51,6 +51,8 @@ from api_routes.motivation import router as motivation_router
 from api_routes.pinning import router as pinning_router
 from api_routes.sweep import router as sweep_router
 from api_routes.task_versions import router as task_versions_router
+from api_routes.training_coverage import router as training_coverage_router
+from api_routes.training_equipment import router as training_equipment_router
 from api_routes.training_exercises import router as training_exercises_router
 from api_routes.training_programs import router as training_programs_router
 from api_routes.training_progression import router as training_progression_router
@@ -145,6 +147,8 @@ app.include_router(training_programs_router)
 app.include_router(training_slots_router)
 app.include_router(training_sessions_router)
 app.include_router(training_progression_router)
+app.include_router(training_equipment_router)
+app.include_router(training_coverage_router)
 
 
 @app.middleware("http")

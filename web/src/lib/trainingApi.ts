@@ -32,9 +32,40 @@ export interface SlotSummary {
   rep_lo: number;
   rep_hi: number;
   /** A scaled integer (LVTM-0007) -- 22.5 lb is `225`. Never divide this
-   * by hand; go through `formatAmount(load, 'POUNDS')` (lib/units.ts). */
+   * by hand; go through `formatAmount(load, 'POUNDS')` (lib/units.ts).
+   * `0` means **unknown**, never a real target -- ticket 112's ramp-in
+   * seed (every Slot in the one seeded Program starts at `load = 0`).
+   * Render through `loadIsUnknown`/the Slot's own logged history, never
+   * as `formatAmount(0, 'POUNDS')` ("0 lb" reads as a real target, which
+   * is the one lie this ticket exists to prevent). */
   load: number;
+  /** A scaled integer load-jump override, or `null` for "no override --
+   * fall back to the equipment-class default, or `needs_increment` if
+   * that table doesn't know either" (`core/progression_rule.py`'s own
+   * `resolve_increment_kind`). Never guess a value for this client-side;
+   * `null` is a real, displayable state. */
+  increment: number | null;
   deleted: boolean;
+}
+
+export interface CardWithSlots {
+  id: number;
+  program_id: number;
+  name: string;
+  position: number;
+  deleted: boolean;
+  slots: SlotSummary[];
+}
+
+/** `GET /programs/{id}`'s shape -- a Program's own summary plus its live
+ * Cards, each with its own live Slots embedded. The one place this app
+ * can resolve "which live Slot id backs this (card_id, exercise_id)
+ * pair" -- `prescribed_set` carries no `slot_id` of its own (frozen off
+ * `(card_id, exercise_id)` at session-open time, `core/progression.py`'s
+ * own docstring), so the increment-editing prompt (ticket 112b) reads
+ * this to find the Slot it needs to `PATCH`. */
+export interface ProgramDetail extends ProgramSummary {
+  cards: CardWithSlots[];
 }
 
 export interface PrescribedSet {
@@ -116,6 +147,41 @@ export interface ExerciseDetail {
   deleted: boolean;
 }
 
+/** One exercise's slice of `GET /sessions/{id}/progression` (ticket 108;
+ * surfaced to the UI in ticket 112b). `status: 'needs_increment'` is the
+ * one this phase renders as a prompt -- "earned a jump, but the smallest
+ * real jump for this equipment isn't known" (`core/progression_rule.py`'s
+ * own `resolve_increment_kind`, never re-derived here). */
+export interface ExerciseProgression {
+  exercise_id: number;
+  exercise_name: string;
+  prescribed_set_id: number;
+  status: 'hold' | 'progress' | 'needs_increment';
+  reason: string;
+  increments: number;
+  next_load: number | null;
+  next_rep_lo: number;
+  next_rep_hi: number;
+  next_target_reps: number;
+  basis: { reps: number[]; rir: 0 | 1 | 3 | null };
+  summary: string;
+  e1rm: number | null;
+  pr_e1rm: number | null;
+}
+
+export interface SessionProgression {
+  session_id: number;
+  exercises: ExerciseProgression[];
+}
+
+/** One of the 12 fixed `exercise.equipment` classes and whether the
+ * apartment-gym inventory (ticket 112a) currently has it (`core.equipment`
+ * -- consulted live, never versioned, LVTM-0024's test). */
+export interface EquipmentRow {
+  equipment: string;
+  available: boolean;
+}
+
 /** `GET /exercises/{id}`'s `images` are `yuhonas/free-exercise-db` paths
  * relative to that repo's own `exercises/` directory (confirmed against a
  * seeded row's `images_json` -- `data/README.md` undersells this as
@@ -131,8 +197,63 @@ export function exerciseImageUrl(relativePath: string): string {
   return `${EXERCISE_IMAGE_ROOT}${relativePath}`;
 }
 
+/** One `GET /coverage` muscle row (ticket 110). `band` is `null` for an
+ * unbanded support muscle (`forearms`/`neck`/`traps`/`lower back`/
+ * `abductors`/`adductors`) -- reported, never scored (ADR 0035's
+ * amendment). */
+export interface CoverageItem {
+  muscle: string;
+  /** Weighted weekly-equivalent sets: primary 1.0, secondary 0.5 (a
+   * declared convention -- see `secondary_weight_note` on the response
+   * this item lives in, never hardcode "0.5" again at a render site
+   * without that note alongside it). */
+  weekly_sets: number;
+  status: 'below_mv' | 'maintaining' | 'in_band' | 'above_mav' | 'unbanded';
+  banded: boolean;
+  band: { mv: number; mev: number; mav: number } | null;
+}
+
+export type CoverageWindow = '7d' | '30d';
+
+export interface CoverageResponse {
+  program_id: number;
+  window: CoverageWindow;
+  /** Always `0.5` -- sent as data, not just prose, so a render site can
+   * assert it rather than hardcode it. */
+  secondary_weight: number;
+  secondary_weight_note: string;
+  items: CoverageItem[];
+}
+
+export interface SwapCandidate {
+  id: number;
+  slug: string;
+  name: string;
+  equipment: string | null;
+}
+
+export interface SwapSuggestionResponse {
+  muscle: string;
+  secondary_weight_note: string;
+  items: SwapCandidate[];
+}
+
 export const trainingApi = {
   programs: () => api.get<ProgramSummary[]>('/programs'),
+  /** ⚠️ `GET /coverage/{muscle}`'s sibling route is a GET and never
+   * writes (`api_routes/training_coverage.py`'s own docstring, asserted
+   * directly in `tests/test_api_coverage.py`) -- the swap it returns is
+   * an offer, never applied from here (ADR 0035). */
+  coverage: (programId: number, window: CoverageWindow) =>
+    api.get<CoverageResponse>(`/coverage?program_id=${programId}&window=${window}`),
+  suggestSwap: (muscle: string) =>
+    api.get<SwapSuggestionResponse>(`/coverage/swap?muscle=${encodeURIComponent(muscle)}`),
+  /** `GET /programs/{id}`'s own Cards-with-Slots shape (ticket 107c's
+   * existing route) -- fetched here only to resolve a live Slot's id for
+   * a given `(card_id, exercise_id)` pair, since `prescribed_set` carries
+   * no `slot_id` of its own. No new server route for this; see
+   * `ProgramDetail`'s own docstring. */
+  programDetail: (programId: number) => api.get<ProgramDetail>(`/programs/${programId}`),
   todaySession: (programId: number) =>
     api.get<TodaySessionResponse>(`/sessions/today?program_id=${programId}`),
   openSession: (programId: number) =>
@@ -151,4 +272,18 @@ export const trainingApi = {
     }),
   finishSession: (sessionId: number) => api.post<{ ok: true }>(`/sessions/${sessionId}/finish`),
   exercise: (exerciseId: number) => api.get<ExerciseDetail>(`/exercises/${exerciseId}`),
+  sessionProgression: (sessionId: number) =>
+    api.get<SessionProgression>(`/sessions/${sessionId}/progression`),
+  /** The one existing prescription-editing route (`api_routes/training_
+   * slots.py`), reused here for exactly one field: writing a Slot's own
+   * `increment` override once the "what's the smallest jump on this
+   * machine?" prompt (ticket 112b) has an answer. `increment` is already
+   * a scaled int (LVTM-0007) by the time it reaches here -- `parseAmount`
+   * (lib/units.ts) does that conversion at the call site, never this
+   * file. */
+  editSlotIncrement: (slotId: number, increment: number) =>
+    api.patch<{ ok: true }>(`/slots/${slotId}`, { increment }),
+  equipment: () => api.get<EquipmentRow[]>('/equipment'),
+  setEquipmentAvailable: (equipment: string, available: boolean) =>
+    api.patch<EquipmentRow>(`/equipment/${equipment}`, { available }),
 };

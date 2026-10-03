@@ -5,11 +5,19 @@ import type { SlotSummary } from '../../lib/trainingApi';
 
 function PreviewSlotRow({ slot }: { slot: SlotSummary }) {
   const { data: exercise } = useExerciseDetail(slot.exercise_id);
+  // `load === 0` means unknown (ticket 112's ramp-in seed), never a real
+  // zero -- showing "0.0 lb" here would be read as a real target before
+  // the lifter has ever picked up the exercise. The preview has no
+  // logged-set history of its own to check (no Session is open yet), so
+  // `slot.load` alone is the whole signal.
+  const loadUnknown = slot.load === 0;
   return (
     <li>
       <span className="row-name">{exercise?.name ?? `Exercise ${slot.exercise_id}`}</span>
       <span className="row-age num">
-        {slot.target_sets} × {slot.rep_lo}-{slot.rep_hi} @ {formatAmount(slot.load, 'POUNDS')}
+        {loadUnknown
+          ? `${slot.target_sets} × ${slot.rep_lo}-${slot.rep_hi} — weight TBD`
+          : `${slot.target_sets} × ${slot.rep_lo}-${slot.rep_hi} @ ${formatAmount(slot.load, 'POUNDS')}`}
       </span>
     </li>
   );

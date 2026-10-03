@@ -113,6 +113,16 @@
   color: var(--accent);
 }
 
+/* Ticket 112's ramp-in cue -- shown only while the load readout above is
+ * still blank ("—"), never once a real weight has been picked. */
+.training-numpad__load-cue {
+  margin: 0 0 14px;
+  text-align: center;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--ink2);
+}
+
 /* ── ⓘ form sheet ─────────────────────────────────────────────────── */
 .training-info__name {
   font-size: 17px;

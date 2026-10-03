@@ -1,13 +1,37 @@
 """The minimal weekly-sets-per-muscle fold needed to test ticket 112's
 seeded Program against LVTM-0035's volume band.
 
-⚠️ **This is not ticket 110.** Full Coverage -- the Area-page panel, a
-`window` parameter, the swap suggestion, suggesting a replacement
-exercise from the equipment inventory -- is 110's job. This module
-computes only what ticket 112's own regression test needs: "does every
-banded muscle clear MEV on the Program as seeded", so the seed can be
-proven correct in a test rather than eyeballed. If 110 later supersedes
-this module, that is expected, not a regression.
+⚠️ **Ticket 110 grew its own real surface into `core/coverage_logged.py`,
+a sibling module, rather than here.** The two answer different questions
+and this file's own functions are unchanged by that growth:
+
+- `weekly_coverage`/`audit_program` (here, 112a) ask "does the Program's
+  own *prescription* clear the band" -- a static property of the
+  template, projected forward as `target_sets * card_weekly_frequency`.
+  `tests/test_coverage.py`'s seeded-Program regression suite exercises
+  exactly this, proving ticket 112's seed is sound on paper before a
+  single Session has ever been logged.
+- `logged_coverage`/`audit_coverage` (`core/coverage_logged.py`, 110) ask
+  the real question instead -- "what did the band actually see this
+  week/month" -- by folding over **finished Sessions' logged sets**, per
+  that ticket's own fold definition. `GET /coverage` and the Area-page
+  panel both read that module, not this one.
+
+Kept as two files rather than one past this project's ~300-line
+convention (CLAUDE.md), mirroring `core/programs.py`/`core/slots.py`'s
+own split for the identical reason.
+
+## The band is not uniform across all 17 dataset muscles
+
+Ticket 112's pre-verification found `forearms`/`neck`/`traps`/
+`lower back`/`abductors`/`adductors` are support muscles trained only
+indirectly by design -- banding them makes `forearms 2.0` read "BELOW MV"
+forever, a permanent false alarm. `BANDED_MUSCLES` is the 11 primary
+trained groups the band actually applies to; everything else is still
+reported (`weekly_coverage` returns every muscle the Program touches) but
+never classified as below/above anything. This refines LVTM-0035's "one
+seeded default band per muscle group" sentence -- amended in the ADR
+itself, 2026-10-01, to record this split.
 
 ## The fold, per LVTM-0035
 
@@ -28,16 +52,6 @@ Habit whose Cards don't divide evenly; all three fall back to "assume
 each Card runs once a week", which is correct for the seeded Program and
 explicitly not a general solution (see `_card_weekly_frequency`'s own
 docstring).
-
-## The band is not uniform across all 17 dataset muscles
-
-Ticket 112's pre-verification found `forearms`/`neck`/`traps`/
-`lower back`/`abductors`/`adductors` are support muscles trained only
-indirectly by design -- banding them makes `forearms 2.0` read "BELOW MV"
-forever, a permanent false alarm. `BANDED_MUSCLES` is the 11 primary
-trained groups the band actually applies to; everything else is still
-reported (`weekly_coverage` returns every muscle the Program touches) but
-never classified as below/above anything.
 
 All Fraction arithmetic throughout -- never a float -- matching
 `core.versions`'s own rule for any derived figure this system treats as

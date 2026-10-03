@@ -113,18 +113,78 @@
   border-color: var(--accent);
 }
 
-/* ⊘ not available here -- a visible stub (ticket 112 wires it), not a
- * faked control. Dimmer than an ordinary disabled state reads elsewhere
- * so it does not look like a temporary loading flicker. */
+/* ⊘ not available here -- wired (ticket 112b). `:disabled` now means only
+ * "this exercise needs no equipment to turn off" (a `body only` movement),
+ * never "not wired up yet". Dimmer than the ordinary button state so it
+ * still reads as structurally inert, not a loading flicker. */
 .training-exercise__tool:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* A class marked unavailable -- amber marks the lifter's own action
+ * (LVTM-0028), never `--bad` (not a breach). */
+.training-exercise__tool[aria-pressed='true'] {
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+  background: color-mix(in oklch, var(--accent) 14%, var(--bg2));
 }
 
 .training-exercise__target {
   margin: 6px 0 12px;
   font-size: 13px;
   color: var(--ink3);
+}
+
+/* `load = 0` is unknown, never a real "0 lb" (ticket 112's ramp-in) --
+ * italic is the whole visual difference; expected, not `--bad`. */
+.training-exercise__target[data-load='unknown'] {
+  font-style: italic;
+}
+
+/* The ⊘ control's own feedback line -- what changed, and that it reverses. */
+.training-equipment-note {
+  margin: -6px 0 12px;
+  font-size: 12px;
+  color: var(--ink2);
+}
+
+/* ── `needs_increment` prompt (ticket 108's gap, surfaced here) ──────── */
+.training-increment-prompt {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+}
+
+.training-increment-prompt__copy {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  line-height: 1.4;
+}
+
+.training-increment-prompt__row {
+  display: flex;
+  gap: 8px;
+}
+
+.training-increment-prompt__input {
+  flex: 1;
+  min-height: 40px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.training-increment-prompt__input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
 }
 
 /* ── Set chips ────────────────────────────────────────────────────

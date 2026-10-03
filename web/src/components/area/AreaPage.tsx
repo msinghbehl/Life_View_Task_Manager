@@ -21,6 +21,7 @@ import { useAreaName } from '../../hooks/useAreas';
 import { loggedAmount, loggedFillFraction, type StreakPanelItem } from '../../lib/types';
 import { todayIso, windowSince } from '../../lib/dates';
 import { TrainEntryLink } from '../training/TrainEntryLink';
+import { CoveragePanel } from './CoveragePanel';
 
 /**
  * ⚠️ ONE component for every Area (LVTM-0017) — `Fitness` and Area #7
@@ -129,6 +130,9 @@ export function AreaPage() {
             active training Program, so five of six Areas show nothing
             extra here). */}
         <TrainEntryLink areaId={areaId} className="train-entry--area" />
+        {/* Ticket 110: renders iff this Area has a live, active training
+            Program (LVTM-0017) -- nothing extra for five of six Areas. */}
+        <CoveragePanel areaId={areaId} />
         <section className="section" aria-labelledby="area-gauges-heading">
           <h2 className="eyebrow" id="area-gauges-heading">
             <span>Allowances</span>

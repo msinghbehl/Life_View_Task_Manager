@@ -1,6 +1,11 @@
+import { useMemo } from 'react';
 import { ExerciseBlock } from './ExerciseBlock';
-import { useFinishSession } from '../../hooks/useTraining';
-import type { SessionDetail } from '../../lib/trainingApi';
+import {
+  useFinishSession,
+  useProgramDetail,
+  useSessionProgression,
+} from '../../hooks/useTraining';
+import type { ExerciseProgression, SessionDetail } from '../../lib/trainingApi';
 
 interface OpenSessionProps {
   programId: number;
@@ -20,6 +25,29 @@ interface OpenSessionProps {
  */
 export function OpenSession({ programId, detail, onFinished }: OpenSessionProps) {
   const finish = useFinishSession(programId);
+  const { data: progression } = useSessionProgression(detail.session.id);
+  const { data: programDetail } = useProgramDetail(programId);
+
+  // Keyed by `prescribed_set_id` -- `session_progression` (core/progression
+  // .py) already keys its own per-exercise results that way, and every
+  // `ExerciseBlock` already has its own `prescribed_set.id` in hand.
+  const progressionByPrescribedSet = useMemo(() => {
+    const map = new Map<number, ExerciseProgression>();
+    for (const row of progression?.exercises ?? []) map.set(row.prescribed_set_id, row);
+    return map;
+  }, [progression]);
+
+  // Resolves a live Slot's own id for `(card_id, exercise_id)` -- the one
+  // thing `prescribed_set` never carries (`core/progression.py`'s own
+  // docstring), needed to `PATCH /slots/{slot_id}` from the
+  // `needs_increment` prompt.
+  const slotIdByCardExercise = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const card of programDetail?.cards ?? []) {
+      for (const slot of card.slots) map.set(`${card.id}:${slot.exercise_id}`, slot.id);
+    }
+    return map;
+  }, [programDetail]);
 
   return (
     <>
@@ -30,6 +58,10 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
             exercise={exercise}
             programId={programId}
             sessionId={detail.session.id}
+            progression={progressionByPrescribedSet.get(exercise.prescribed_set.id)}
+            slotId={slotIdByCardExercise.get(
+              `${detail.session.card_id}:${exercise.prescribed_set.exercise_id}`,
+            )}
           />
         ))}
       </ul>
