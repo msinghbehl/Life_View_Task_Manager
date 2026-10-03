@@ -10,12 +10,20 @@ on a hard day; a count of things you did cannot fall because the day went
 badly. The economy already has outcome measures and they live elsewhere
 (`core.heatmap`, `core.economy_fold`) — nothing here duplicates them.
 
-⚠️ **`consistency_multiplier` is a MEASURE, never a price.** It uses
-LVTM-0030's curve, `min(1.01^s, 2)`, but that ADR is deliberately
-**not implemented**: no XP anywhere is scaled by it. So every caller must
-render it as "how consistent you have been", never as "what your effort
-is worth" — the second is a claim about XP and would be false. The name
-says `measure` for that reason and must keep saying it.
+⚠️ **The consistency curve has ONE owner, and it is not this module.**
+When ticket 105 wrote these folds, LVTM-0030 was designed but
+unimplemented, so the curve was reproduced here with a note saying it
+must be deleted the moment `core.economy_price` took ownership. Ticket 59
+then shipped it (`core.economy_price.consistency`,
+`CONSISTENCY_RATE`), and this module now imports it rather than keeping
+a second copy to drift against — exactly as that note instructed.
+
+⚠️ The figure is therefore no longer merely decorative: XP genuinely
+compounds with a streak now. The display wording stays "consistency"
+rather than "worth" anyway, because this fold reads **current** streaks
+across every Habit while `price` reads the streak *entered* for one
+period — the two numbers are close but not the same, and claiming one is
+the other would be a new false precision in place of the old one.
 
 ⚠️ **Nothing here is stored** (LVTM-0006). These are folds over the same
 completion log the streaks and heatmap read, so a morning message can
@@ -31,20 +39,17 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
 
-#: LVTM-0030's curve. ⚠️ Reproduced here for DISPLAY only -- if that ADR
-#: is ever implemented, `core.economy_price` becomes the one owner and
-#: this constant must be deleted rather than left to drift beside it.
-_CONSISTENCY_STEP = Fraction(101, 100)
-_CONSISTENCY_CAP = Fraction(2)
-
+from core.economy_price import consistency as economy_consistency
 
 def consistency_of(streak: int) -> Fraction:
     """`min(1.01^streak, 2)` -- LVTM-0030's curve, reaching the cap at 70.
 
-    ⚠️ A pure function of a streak length. It prices nothing."""
-    if streak <= 0:
-        return Fraction(1)
-    return min(_CONSISTENCY_STEP**streak, _CONSISTENCY_CAP)
+    ⚠️ Delegates to `core.economy_price.consistency`, the ONE owner, so
+    this module cannot drift from the curve the economy actually prices
+    with. It was a local copy only while LVTM-0030 was unimplemented, and
+    that copy's own note said to delete it the day ownership moved — which
+    ticket 59 did."""
+    return economy_consistency(streak)
 
 
 @dataclass(frozen=True)

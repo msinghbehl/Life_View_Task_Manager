@@ -181,18 +181,35 @@ class TestConsistencyIsAMeasureNotAPrice:
                 assert "xp" not in low, line
                 assert "worth" not in low, line
 
-    def test_no_xp_is_actually_scaled_by_it(self, conn):
-        """⚠️ The claim above is only honest while this holds. If
-        LVTM-0030 is implemented, this test must be deleted and the
-        wording revisited — not quietly left passing."""
+    def test_xp_now_really_does_compound(self, conn):
+        """⚠️ Replaces `test_no_xp_is_actually_scaled_by_it`, which
+        asserted the opposite and whose own body said it must be deleted
+        the day LVTM-0030 shipped. Ticket 59 shipped it.
+
+        ⚠️ That test was ALSO passing for the wrong reason by then:
+        `price` gained `streak_entered: int = 0`, so calling it without
+        the argument gave `Consistency(0) = 1` on both sides and compared
+        equal — green, while asserting something that had become false.
+        The argument is passed explicitly here so the test cannot go
+        quiet the same way again."""
         from core.economy_price import price
         from core.xp_rates import EconomyEntityKind
 
         h = _daily(conn, "Gym")
         _run(conn, h, [START + timedelta(days=i) for i in range(20)])
-        flat = price(conn, EconomyEntityKind.HABIT, h, START, True)
-        later = price(conn, EconomyEntityKind.HABIT, h, START + timedelta(days=19), True)
-        assert flat == later, "a streak must not yet change the price"
+        day_one = price(conn, EconomyEntityKind.HABIT, h, START, True, 0)
+        day_twenty = price(conn, EconomyEntityKind.HABIT, h, START, True, 20)
+        assert day_twenty > day_one
+        assert day_twenty == day_one * consistency_of(20)
+
+    def test_this_module_keeps_no_second_copy_of_the_curve(self, conn):
+        """⚠️ `core.economy_price` is the one owner. A local constant
+        here would drift silently the first time the curve was retuned."""
+        import core.effort as effort
+        from core.economy_price import consistency
+
+        assert not hasattr(effort, "_CONSISTENCY_STEP")
+        assert effort.consistency_of(33) == consistency(33)
 
     def test_it_is_none_before_any_streak_exists(self, conn):
         assert consistency_measure(conn, TODAY) is None

@@ -54,6 +54,7 @@ def create_entry(
     note: str | None = None,
     *,
     source: Source,
+    log_group: str | None = None,
 ) -> int:
     """Record an Entry against one or more Allowances -- never an Item,
     and never against zero Allowances (CONTEXT.md "Entry"): there is no
@@ -142,9 +143,9 @@ def create_entry(
 
     with conn:
         cursor = conn.execute(
-            "INSERT INTO entry (amount, unit, occurred_on, note, source) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (amount, unit.value, occurred_on.isoformat(), note, source.value),
+            "INSERT INTO entry (amount, unit, occurred_on, note, source, log_group) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (amount, unit.value, occurred_on.isoformat(), note, source.value, log_group),
         )
         entry_id = cursor.lastrowid
         if entry_id is None:
@@ -167,7 +168,7 @@ def create_entry(
     return entry_id
 
 
-def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> None:
+def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> list[int]:
     """Void an Entry (CONTEXT.md "Void") -- never hard-deleted. Every
     Allowance it was linked to re-folds `Remaining` and `best_streak`
     from here on; voiding moves both linked gauges back fully, never
@@ -182,21 +183,48 @@ def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> None:
     Entry, so it stays held-never-lowered; a void does the opposite
     kind of edit and needs the opposite rule."""
     row = conn.execute(
-        "SELECT id, occurred_on FROM entry WHERE id = ? AND voided_at IS NULL", (entry_id,)
+        "SELECT id, occurred_on, log_group FROM entry WHERE id = ? AND voided_at IS NULL",
+        (entry_id,),
     ).fetchone()
     if row is None:
         raise ValueError(f"no live entry id={entry_id}")
 
+    # ⚠️ Ticket 107. One food capture writes two or three Entries -- the
+    # calories, the protein, and any linked COUNT. They are one ACT, so
+    # undoing it must undo all of them; voiding only the row the user
+    # happened to tap left the other two on the day and the gauges
+    # disagreeing with each other.
+    #
+    # ⚠️ The `IS NOT NULL` guard is load-bearing. Every pre-0028 Entry and
+    # every manual single-Allowance one carries NULL, and `log_group =
+    # NULL` would match none of them in SQL -- but a careless rewrite to
+    # `IS` semantics would match them ALL and void the entire history on
+    # one tap.
+    group = row["log_group"]
+    if group is not None:
+        siblings = [
+            int(r["id"])
+            for r in conn.execute(
+                "SELECT id FROM entry WHERE log_group = ? AND voided_at IS NULL",
+                (group,),
+            )
+        ]
+    else:
+        siblings = [entry_id]
+
     linked_allowance_ids = [
         r["allowance_id"]
         for r in conn.execute(
-            "SELECT allowance_id FROM entry_allowance WHERE entry_id = ?", (entry_id,)
+            f"SELECT DISTINCT allowance_id FROM entry_allowance "
+            f"WHERE entry_id IN ({','.join('?' * len(siblings))})",
+            siblings,
         ).fetchall()
     ]
 
     conn.execute(
-        "UPDATE entry SET voided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-        (entry_id,),
+        f"UPDATE entry SET voided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+        f"WHERE id IN ({','.join('?' * len(siblings))})",
+        siblings,
     )
     conn.commit()
 
@@ -214,6 +242,11 @@ def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> None:
     # is the one the Entry belonged to, which is what the coaching-note
     # regeneration needs to re-read.
     on_correction(conn, today, date.fromisoformat(row["occurred_on"]))
+    # ⚠️ Returns what was ACTUALLY voided, which for a food log is two or
+    # three rows, not one. The caller needs it to say so -- a UI that
+    # reported "removed" after silently taking three gauges down would be
+    # the same surprise in the opposite direction.
+    return sorted(siblings)
 
 
 def list_entries_on(conn: sqlite3.Connection, day: date) -> list[dict[str, object]]:

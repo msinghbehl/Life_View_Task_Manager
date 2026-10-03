@@ -8,6 +8,7 @@ per ticket 33's rule that each write has exactly one implementation.
 from __future__ import annotations
 
 import sqlite3
+import uuid
 from datetime import date
 from fractions import Fraction
 
@@ -63,6 +64,12 @@ def write_food_entries(
     precisely the omission ticket 97 exists to close."""
     receipts: list[Receipt] = []
     note = f"{quantity_text} x {food_label}"
+    # ⚠️ Ticket 107. One capture, one group -- stamped HERE, at the one
+    # place a food write happens, so the calories, the protein and every
+    # linked COUNT share it and `core.entries.void_entry` can undo the
+    # whole act. Without it, removing a logged item removed a third of
+    # it and left the gauges disagreeing.
+    log_group = uuid.uuid4().hex
 
     nutrition = ((calories_amount, Unit.CALORIES), (protein_amount, Unit.GRAMS))
     for amount, unit in nutrition:
@@ -71,7 +78,7 @@ def write_food_entries(
             continue
         entry_id = create_entry(
             conn, amount, unit, occurred_on, allowance_ids, today,
-            note=note, source=Source.BOT,
+            note=note, source=Source.BOT, log_group=log_group,
         )
         names = []
         lines = []
@@ -89,7 +96,7 @@ def write_food_entries(
     # way the loop above sweeps CALORIES would post every coffee against
     # brushing too. Only an explicit link writes here.
     receipts.extend(
-        _write_linked_entries(conn, food_id, quantity_text, note, occurred_on, today)
+        _write_linked_entries(conn, food_id, quantity_text, note, occurred_on, today, log_group)
     )
     return receipts
 
@@ -101,6 +108,7 @@ def _write_linked_entries(
     note: str,
     occurred_on: date,
     today: date,
+    log_group: str | None = None,
 ) -> list[Receipt]:
     """One Entry per Allowance this food declares a link to, scaled by
     the logged quantity. Skips a link whose Allowance has not started by
@@ -116,7 +124,7 @@ def _write_linked_entries(
             continue
         entry_id = create_entry(
             conn, amount, unit, occurred_on, (allowance_id,), today,
-            note=note, source=Source.BOT,
+            note=note, source=Source.BOT, log_group=log_group,
         )
         allowance = get_allowance_or_raise(conn, allowance_id)
         rem = remaining(conn, allowance_id, today)

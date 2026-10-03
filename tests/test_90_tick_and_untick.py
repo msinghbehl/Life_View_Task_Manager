@@ -98,6 +98,13 @@ class TestTickingAHabit:
 
 
 class TestTakingBackAnEntry:
+    """⚠️ `DELETE /entries/{id}` answers **200 with a body**, not 204,
+    since ticket 113: one food capture writes two or three Entries and
+    voiding any of them voids the whole log, so the response has to say
+    how many actually went. A 204 cannot carry that, and a UI that moved
+    three gauges on one tap without saying so would be the same surprise
+    as the bug 113 fixed, in the other direction."""
+
     def _log(self, client, aid: int, amount: str) -> int:
         r = client.post(
             "/entries",
@@ -113,7 +120,7 @@ class TestTakingBackAnEntry:
         client = client_factory(today=TODAY)
         eid = self._log(client, aid, "2")
         assert remaining(conn, aid, TODAY) == 0
-        assert client.delete(f"/entries/{eid}").status_code == 204
+        assert client.delete(f"/entries/{eid}").status_code == 200
         assert remaining(conn, aid, TODAY) == 2
 
     def test_the_row_survives(self, conn, client_factory):
@@ -140,7 +147,7 @@ class TestTakingBackAnEntry:
         aid = _cap(conn)
         client = client_factory(today=TODAY)
         eid = self._log(client, aid, "1")
-        assert client.delete(f"/entries/{eid}").status_code == 204
+        assert client.delete(f"/entries/{eid}").status_code == 200
         assert client.delete(f"/entries/{eid}").status_code == 400
 
     def test_only_the_named_entry_goes(self, conn, client_factory):

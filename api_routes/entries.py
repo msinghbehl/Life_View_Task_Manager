@@ -131,12 +131,12 @@ def nutrition_route(
     return nutrition_logged_on(conn, day)
 
 
-@router.delete("/{entry_id}", status_code=204)
+@router.delete("/{entry_id}")
 def void_entry_route(
     entry_id: int,
     conn: sqlite3.Connection = Depends(get_conn),
     today: date = Depends(get_today),
-) -> None:
+) -> dict[str, object]:
     """Void one Entry -- the undo for a mis-logged amount (ticket 90).
 
     ⚠️ **Void, not delete.** `Remaining`, the Breach verdict, the heatmap
@@ -144,12 +144,21 @@ def void_entry_route(
     re-folds every figure it ever touched, immediately and without a
     repair step (LVTM-0026). The row itself stays (LVTM-0002).
 
+    ⚠️ **Ticket 113 — this voids the whole food log, not one row.** A
+    single capture writes two or three Entries (calories, protein, and
+    any linked COUNT) and nothing used to tie them together, so removing
+    a logged coffee removed a THIRD of it: the Coffee cap came back to 3
+    while 100 calories of it stayed on the day. The response says how
+    many rows actually went, so the UI can report it rather than quietly
+    moving three gauges on one tap.
+
     ⚠️ This is the counterpart the gauge row never had: `+` could add but
     nothing could take back, so a mis-tap or a wrong quantity could only
     be fixed from a terminal. An affordance that can only ever increase a
     number is not an affordance for logging, it is one for regret.
     """
     try:
-        void_entry(conn, entry_id, today)
+        voided = void_entry(conn, entry_id, today)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"voided": voided, "count": len(voided)}
