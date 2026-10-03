@@ -134,7 +134,7 @@ export function AreaPage() {
             row itself renders nothing for any Area with no linked,
             active training Program, so five of six Areas show nothing
             extra here). */}
-        <TrainEntryLink areaId={areaId} className="train-entry--area" />
+        <TrainEntryLink areaId={areaId} className="train-entry--area" withBlockReview />
         {/* Ticket 110: renders iff this Area has a live, active training
             Program (LVTM-0017) -- nothing extra for five of six Areas. */}
         <CoveragePanel areaId={areaId} />

@@ -129,6 +129,24 @@
   margin-left: 4px;
 }
 
+/* Ticket 113: two distinct series (monthly / Block Review), never one
+ * merged current/superseded list -- see CoachingArchive.tsx's own
+ * docstring for the bug this structure replaces. */
+.coaching-archive__series + .coaching-archive__series {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule-faint);
+}
+
+.coaching-archive__series-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink2);
+  margin: 0 0 8px;
+}
+
 .coaching-archive__note {
   font-size: 13.5px;
   color: var(--ink2);

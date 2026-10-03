@@ -35,10 +35,28 @@
 .train-entry--area {
   display: flex;
   justify-content: center;
-  margin: 0 16px 18px;
+  margin: 0 16px 10px;
   padding: 12px;
   font-size: 12.5px;
   min-height: 44px;
+}
+
+/* Ticket 113's "Block review →" link -- a secondary, smaller affordance
+ * sitting below the primary "Train →" banner, never equal visual weight
+ * (the same reasoning `Button`'s own `secondary` variant documents: an
+ * equal-weight pair reads as "two normal ways to do the same thing"). */
+.train-entry--secondary {
+  display: flex;
+  justify-content: center;
+  margin: 0 16px 18px;
+  font-size: 11px;
+  color: var(--ink2);
+  border-color: var(--rule);
+}
+
+.train-entry--secondary:hover,
+.train-entry--secondary:focus-visible {
+  background: var(--bg2);
 }
 
 /* ── Preview (no open Session yet) ───────────────────────────────── */

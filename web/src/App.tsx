@@ -7,6 +7,7 @@ import { AreasHub } from './components/areas/AreasHub';
 import { AreaPage } from './components/area/AreaPage';
 import { InboxPage } from './components/inbox/InboxPage';
 import { TrainPage } from './components/training/TrainPage';
+import { BlockReviewPage } from './components/training/BlockReviewPage';
 import { CreateEntityForm } from './components/forms/CreateEntityForm';
 import { SweepPreview } from './components/curation/SweepPreview';
 import { MotivationLibrary } from './components/curation/MotivationLibrary';
@@ -60,6 +61,7 @@ function App() {
         * Today's act surface nor Growth's review surface (LVTM-0017/
         * LVTM-0020), so the three-slot bottom bar gets no fourth slot. */}
       <Route path="/train" element={<TrainPage />} />
+      <Route path="/block-review" element={<BlockReviewPage />} />
       <Route path="/create" element={<CreateEntityForm />} />
       <Route path="/curate/sweep" element={<SweepPreview />} />
       <Route path="/curate/motivation" element={<MotivationLibrary />} />

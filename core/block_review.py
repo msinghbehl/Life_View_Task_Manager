@@ -67,6 +67,24 @@ class BlockReviewResult:
     diff: list[dict] = field(default_factory=list)
 
 
+def find_weight_goal_id(conn: sqlite3.Connection) -> int | None:
+    """The live Goal measured in POUNDS -- ticket 113's "named weight
+    Goal" (70's own `assess_data_gate` requires one), resolved by unit
+    alone, mirroring `_find_calorie_allowance_id` just below: this is a
+    single-user system, so a unit lookup is unambiguous and there is at
+    most one to find. Public (unlike that sibling helper) because the
+    HTTP surface (`api_routes/training_block_review.py`) and the nightly
+    tick (`notifier_ops/nightly.py`) both need the SAME resolution rather
+    than two copies that could silently drift apart. `None` if no such
+    Goal exists yet, in which case a caller must not call
+    `assess_data_gate`/`generate_block_review` at all -- there is nothing
+    to measure a weight shortfall against."""
+    row = conn.execute(
+        "SELECT id FROM goal_live WHERE unit = 'POUNDS' ORDER BY id LIMIT 1"
+    ).fetchone()
+    return int(row["id"]) if row is not None else None
+
+
 def _find_calorie_allowance_id(conn: sqlite3.Connection) -> int | None:
     """The live Allowance measured in CALORIES -- resolved by unit, the
     same assumption `core.food_allowances.AUTOMATIC_UNITS` already

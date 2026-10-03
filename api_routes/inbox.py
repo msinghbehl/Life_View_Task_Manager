@@ -4,10 +4,16 @@ queue (`web/src/lib/gapApi.ts::unclassifiedApi`).
 ⚠️ **Design decision: Retry is NOT wired to the classifier from this
 process.** `bot_ops.unclassified_ops.retry_unclassified` needs a
 `ModelCaller` -- a live OpenRouter call, built by
-`telegram_client.make_model_caller` -- and today **this API process
-makes zero model calls**; `bot.py`'s long-poll loop is the only thing
-that ever classifies a message. Three separate reasons converged on
-this, not just "it wasn't wired up yet":
+`telegram_client.make_model_caller`. ⚠️ **Updated by ticket 113**: this
+API process is no longer a zero-model-call process -- `api_routes
+/deps.py::get_model_caller` now backs the Block Review's `generate`
+route, the one deliberate exception, with its own full reasoning in
+that dependency's docstring. The claim below is narrower than it once
+was: `bot.py`'s long-poll loop remains the only thing that ever
+classifies a captured message (the specific job Retry would also be
+doing), not the only thing that ever calls a model at all. Three
+separate reasons converged on keeping Retry itself unwired, not just
+"it wasn't wired up yet":
 
 1. **LVTM-0009 ("the bot records events; the web UI configures")** is
    about *which side of the system a write belongs on*, not merely

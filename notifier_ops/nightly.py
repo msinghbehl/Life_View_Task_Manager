@@ -17,10 +17,11 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 from bot_ops.classifier import ModelCaller
+from core.block_review import find_weight_goal_id, generate_block_review
 from notifier_ops import coaching, schedule
 from notifier_ops.checkin import build_checkin
 from notifier_ops.last_call import build_last_call
@@ -40,6 +41,12 @@ class NightlyResult:
     reminders_sent: int
     coaching_note_generated: bool
     regenerations_processed: int
+    # Ticket 113. Count of Programs whose Block Review actually fired
+    # tonight (cadence due AND the data gate cleared) -- almost always
+    # `0`, since the gate refusing is this feature's normal state for
+    # weeks (see `_run_block_reviews`'s own docstring). Never drives a
+    # push either way; LVTM-0015 makes a review a fact, not a question.
+    block_reviews_generated: int
 
 
 def _send_checkin(sender: Sender, push: CheckinPush) -> None:
@@ -58,6 +65,41 @@ def _send_last_call(sender: Sender, push: LastCallPush) -> None:
 
 def _send_reminder(sender: Sender, push: ReminderPush) -> None:
     sender.send(push.text, keyboard=push.keyboard, silent=False)
+
+
+def _run_block_reviews(conn: sqlite3.Connection, today: date, model: ModelCaller) -> int:
+    """Ticket 113's cadence half of the nightly tick: for every live,
+    ACTIVE Program, ask `core.block_review.generate_block_review`
+    whether tonight is its Block boundary. Almost always a silent
+    no-op -- `block_should_end` is false most nights, and even once it
+    fires the data gate is this feature's documented normal-for-weeks
+    refusal (CLAUDE.md's own framing). Either way this function returns
+    with NOTHING sent: a Block Review is a fact (LVTM-0015), so there is
+    no push to build here even on the night it actually generates, and
+    a `"refused"` gate must never surface as an error -- it is business
+    as usual, not a failure this tick should log or alarm on.
+
+    Reads `program.active` directly (the plain, denormalized column),
+    never `core.program_active.resolve_active_as_of` -- this is "is this
+    Program active RIGHT NOW, tonight", the same live-read use
+    `core.program_active`'s own docstring sanctions, not a closed-period
+    fold asking what was true as of some past date.
+
+    If no weight Goal exists yet (`find_weight_goal_id` returns `None`),
+    there is nothing to gate against for ANY Program, so this returns 0
+    without touching `training_block` at all -- no Block is even
+    lazily opened for a Program nothing can yet review."""
+    weight_goal_id = find_weight_goal_id(conn)
+    if weight_goal_id is None:
+        return 0
+
+    program_rows = conn.execute("SELECT id FROM program_live WHERE active = 1").fetchall()
+    generated = 0
+    for row in program_rows:
+        result = generate_block_review(conn, int(row["id"]), weight_goal_id, model, today)
+        if result.status == "generated":
+            generated += 1
+    return generated
 
 
 def run_nightly_checks(conn: sqlite3.Connection, now: datetime, sender: Sender, model: ModelCaller) -> NightlyResult:
@@ -93,10 +135,13 @@ def run_nightly_checks(conn: sqlite3.Connection, now: datetime, sender: Sender, 
 
     regenerated = coaching.process_due_regenerations(conn, now.date(), model)
 
+    block_reviews_generated = _run_block_reviews(conn, now.date(), model)
+
     return NightlyResult(
         checkin_sent=checkin_sent,
         last_call_sent=last_call_sent,
         reminders_sent=len(reminder_pushes),
         coaching_note_generated=coaching_generated,
         regenerations_processed=len(regenerated),
+        block_reviews_generated=block_reviews_generated,
     )

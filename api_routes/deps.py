@@ -37,7 +37,11 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
+import httpx
+
+from bot_ops.classifier import ModelCaller
 from core.db import run_migrations
+from telegram_client import make_model_caller
 
 DB_PATH_ENV_VAR = "LVTM_DB_PATH"
 DEFAULT_DB_PATH = "lifeview.db"
@@ -97,3 +101,26 @@ def get_today() -> date:
     """The real wall-clock date -- see this module's own docstring for
     why this is the one legitimate call site in the whole codebase."""
     return date.today()  # noqa: DTZ011 -- the one deliberate exception, see module docstring
+
+
+def get_model_caller() -> Iterator[ModelCaller]:
+    """⚠️ Ticket 113's one deliberate exception to `api_routes/inbox.py`'s
+    documented "today this API process makes zero model calls" (that
+    docstring describes the state *before* this phase, not an
+    invariant this module must also uphold). The Block Review's
+    generate route is the one place this HTTP process calls an LLM
+    directly, prose mode (`json_mode=False`, matching `bot.py`'s own
+    `prose_model` -- this is free text, not the classifier's
+    `response_format: json_object`, and an OpenAI-family fallback model
+    400s outright on that combination, see `telegram_client
+    .call_openrouter`'s own docstring).
+
+    A request-scoped `httpx.Client`, same shape as `get_conn` --
+    `generate_block_review` calls the model at most once per request,
+    so there is no reason to keep a long-lived client around for this
+    process. Tests override this dependency directly
+    (`fastapi_app.dependency_overrides[get_model_caller]`), exactly like
+    `get_conn`/`get_today`, so no real OpenRouter call is ever made from
+    a test."""
+    with httpx.Client() as client:
+        yield make_model_caller(client, json_mode=False)

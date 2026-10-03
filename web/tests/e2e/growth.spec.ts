@@ -158,3 +158,48 @@ test.describe('the Forgone breakdown (ticket 76)', () => {
     await expect(page.getByRole('button', { name: /what caused this/i })).toHaveCount(0);
   });
 });
+
+test.describe('the coaching archive (ticket 113)', () => {
+  test('a monthly note and a Block Review note render together, distinguishably', async ({ page }) => {
+    // ⚠️ The fitness note is the MORE RECENT row by `created_at` -- this
+    // is exactly the case that used to bury the monthly note under "N
+    // superseded notes" (picking one globally-newest "current" row
+    // across BOTH series). Both must now read as fully current, each in
+    // its own labelled series.
+    await mockApi(page, {
+      coachingNotes: [
+        {
+          id: 2,
+          period_key: 'fitness-5',
+          body: "Bench earned a jump; deload wasn't triggered.",
+          created_at: '2026-02-16T03:00:00.000Z',
+          current: true,
+        },
+        {
+          id: 1,
+          period_key: '2026-01',
+          body: "January's monthly note.",
+          created_at: '2026-02-01T03:00:00.000Z',
+          current: true,
+        },
+      ],
+    });
+    await page.goto('/growth');
+
+    const monthly = page.getByTestId('coaching-archive-monthly');
+    const fitness = page.getByTestId('coaching-archive-fitness');
+    await expect(monthly).toContainText("January's monthly note.");
+    await expect(fitness).toContainText("Bench earned a jump");
+    // Neither reads as superseded -- no "Show N superseded notes" toggle
+    // in either series.
+    await expect(monthly.getByRole('button')).toHaveCount(0);
+    await expect(fitness.getByRole('button')).toHaveCount(0);
+  });
+
+  test('an empty archive shows two distinct empty states, not one', async ({ page }) => {
+    await mockApi(page, { coachingNotes: [] });
+    await page.goto('/growth');
+    await expect(page.getByTestId('coaching-archive-monthly')).toContainText('Nothing generated yet');
+    await expect(page.getByTestId('coaching-archive-fitness')).toContainText('Nothing generated yet');
+  });
+});

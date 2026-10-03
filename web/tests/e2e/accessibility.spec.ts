@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mockApi, setTheme, DAY_USD_GAUGE } from './fixtures';
+import { mockBlockReview } from './blockReviewFixtures';
 
 const PAGES = ['/', '/growth', '/areas', '/areas/1', '/inbox', '/create?kind=goal'];
 
@@ -15,6 +16,29 @@ for (const theme of ['light', 'dark'] as const) {
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
   }
+
+  // Ticket 113's own two primary states: the refusal (the one this page
+  // shows for weeks against the real database) and the generated note
+  // with its diff-confirmation form.
+  test(`axe: no violations on /block-review refusal state (${theme})`, async ({ page }) => {
+    await mockBlockReview(page, { due: false, gateOk: false });
+    await page.goto('/block-review?program_id=1');
+    await setTheme(page, theme);
+    await page.reload();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+
+  test(`axe: no violations on /block-review generated+diff state (${theme})`, async ({ page }) => {
+    await mockBlockReview(page, { due: true, gateOk: true });
+    await page.goto('/block-review?program_id=1');
+    await setTheme(page, theme);
+    await page.reload();
+    await page.getByRole('button', { name: 'Generate review' }).click();
+    await expect(page.getByTestId('block-review-note')).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
 }
 
 test('bottom nav is fully keyboard-reachable and focus stays visible', async ({ page }) => {
