@@ -52,7 +52,11 @@ from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowances import has_started_by
 from core.pause_visibility import pause_days_in_window
-from core.habit_streak import current_period_progress, live_completion_dates
+from core.habit_streak import (
+    current_period,
+    current_period_progress,
+    live_completion_dates,
+)
 from core.habit_streak import is_paused_on as habit_is_paused_on
 from core.periods import format_day
 from core.allowance_log import best_streak as allowance_best_streak
@@ -334,6 +338,19 @@ def streak_panel(
                 # already prices it at `min(actual, target)` -- LVTM-0014's
                 # "recorded and displayed but never priced".
                 entry["done_today"] = viewing.isoformat() in live_completion_dates(conn, entity_id)
+                # ⚠️ Ticket 116. The boundary, not just the progress. An
+                # n-per-week Habit's week is anchored to its own
+                # start_date (LVTM-0008), so two Habits created on
+                # different weekdays reset on different days — and
+                # neither matches the Sunday-start week that weekly
+                # Allowances and the heatmap use. All deliberate, and
+                # none of it was on screen: the row read `4/3` with no
+                # hint of when the 3 resets, which is what made a
+                # considered difference look like a bug.
+                period = current_period(conn, entity_id, viewing)
+                if period is not None:
+                    entry["period_end"] = period.end.isoformat()
+                    entry["period_resets_on"] = (period.end + timedelta(days=1)).isoformat()
             else:
                 entry["current_streak"] = allowance_current_streak(conn, entity_id, viewing)
                 entry["shields_held"] = allowance_shields_held(conn, entity_id, viewing)

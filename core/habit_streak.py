@@ -232,6 +232,34 @@ def settled_open_period_outcome(
     return outcome_for_period(True, day_period, pauses)
 
 
+def current_period(
+    conn: sqlite3.Connection, habit_id: int, as_of_date: date
+) -> Period | None:
+    """The period `as_of_date` falls in, or `None` when nothing is due —
+    a Habit that has not started, or an unscheduled weekday.
+
+    ⚠️ Ticket 116. Exists so the **boundary** can be shown, not just the
+    progress: an n-per-week Habit's week is anchored to its own
+    `start_date` (LVTM-0008), so two Habits created on different weekdays
+    reset on different days, and neither matches the Sunday-start week
+    that weekly Allowances and the heatmap use. That is deliberate and
+    well-argued, but it was entirely invisible on screen — the row said
+    `4/3` and nothing about when the 3 resets.
+
+    ⚠️ `current_period_progress` is defined in terms of THIS function
+    rather than repeating the period-selection rules. Two copies of
+    "which period does this date fall in" is precisely the shape of
+    duplication this codebase keeps getting bitten by."""
+    versions = schedule_versions_for(conn, habit_id)
+    if not has_started_by(versions, as_of_date):
+        return None
+    if ScheduleKind(versions[0]["schedule_kind"]) is ScheduleKind.WEEKDAY_SET:
+        weekdays = parse_weekdays(resolve_as_of(versions, as_of_date)["weekdays"])
+        return weekday_period(as_of_date, weekdays)
+    habit = get_habit_or_raise(conn, habit_id)
+    return anchored_week_period(as_of_date, date.fromisoformat(habit["anchor_date"]))
+
+
 def current_period_progress(
     conn: sqlite3.Connection, habit_id: int, as_of_date: date
 ) -> tuple[str, int, int]:
@@ -268,12 +296,12 @@ def current_period_progress(
         )
 
     if ScheduleKind(versions[0]["schedule_kind"]) is ScheduleKind.WEEKDAY_SET:
-        weekdays = parse_weekdays(resolve_as_of(versions, as_of_date)["weekdays"])
-        if weekday_period(as_of_date, weekdays) is None:
+        if current_period(conn, habit_id, as_of_date) is None:
             return "day", 0, 0
         return "day", (1 if as_of_date.isoformat() in completions else 0), 1
 
-    week = anchored_week_period(as_of_date, date.fromisoformat(habit["anchor_date"]))
+    week = current_period(conn, habit_id, as_of_date)
+    assert week is not None  # n-per-week always has a period once started
     required = int(resolve_as_of(versions, week.start)["n_per_week"])  # type: ignore[arg-type]
     done = sum(
         1

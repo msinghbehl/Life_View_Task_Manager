@@ -27,7 +27,7 @@ from bot_ops.receipts import PendingConfirmation, Receipt
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.areas import get_area
 from core.goals import GoalKind, create_goal
-from core.habits import ScheduleKind, create_habit
+from core.habits import ScheduleKind, create_habit, week_anchor_notice
 from core.units import Unit
 
 _WEEKDAY_LABELS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -53,6 +53,40 @@ def _schedule_line(op: CreateOperation) -> str:
     return f"Schedule (permanent): {op.n_per_week}× per week"
 
 
+def _week_anchor_lines(
+    conn: sqlite3.Connection, op: CreateOperation, start: date | None
+) -> list[str]:
+    """⚠️ Ticket 116. An n-per-week Habit's week is anchored to its
+    `start_date` and `anchor_date` is **never editable afterwards**, so
+    creating one on a Thursday fixes its week as Thu..Wed forever. This
+    docstring's own module says a prompt must name every permanent field
+    in full (LVTM-0029) — this one was not named, and the day it lands on
+    is decided by nothing but which day you happened to send the message.
+
+    The mismatch line is shown only when it IS a mismatch: telling
+    someone their first Habit disagrees with no one is noise."""
+    # ⚠️ No wall-clock fallback. `build_create_confirmation` is always
+    # called with `proposed_date=today` and `confirm_create` writes the
+    # Habit with that same date, so the prompt describes the anchor the
+    # creation will actually use. Inventing a date here with
+    # `date.today()` would both break this module's no-wall-clock rule
+    # and risk describing a different week than the one written.
+    if start is None:
+        return []
+    notice = week_anchor_notice(conn, ScheduleKind(op.schedule_kind), start)
+    if notice is None:
+        return []
+    lines = [f"Week (permanent): resets {notice.resets_on}s"]
+    if notice.differs:
+        others = (
+            f"your other weekly habits reset {notice.others_reset_on}s"
+            if notice.others_reset_on
+            else "your other weekly habits reset on other days"
+        )
+        lines.append(f"⚠️ {others} — this one would not line up with them.")
+    return lines
+
+
 def build_create_confirmation(
     conn: sqlite3.Connection, op: CreateOperation, proposed_date: date | None = None
 ) -> PendingConfirmation:
@@ -69,6 +103,7 @@ def build_create_confirmation(
         lines = [
             f'Create Habit "{op.name}" in {area}?',
             _schedule_line(op),
+            *_week_anchor_lines(conn, op, proposed_date),
             _PERMANENCE_WARNING,
         ]
     elif op.commitment_kind is CommitmentKind.ALLOWANCE:

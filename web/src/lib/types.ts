@@ -141,6 +141,16 @@ export interface StreakPanelItem {
    * freeze button whose use is invisible IS the save-from-slip-up button
    * it was meant not to be. */
   frozen_days_30d?: number;
+  /** Habit only, `window=today`: the last day of the period in force,
+   * and the day the next one begins (ticket 116).
+   *
+   * ⚠️ An n-per-week Habit's week is anchored to its own `start_date`
+   * (LVTM-0008), so two Habits created on different weekdays reset on
+   * different days, and neither matches the Sunday-start week that
+   * weekly Allowances and the heatmap use. The row has to say so — `4/3`
+   * alone makes a deliberate difference look like a bug. */
+  period_end?: string;
+  period_resets_on?: string;
   current_streak?: number;
   shields_held?: number;
   best_streak?: number;

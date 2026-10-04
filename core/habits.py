@@ -21,6 +21,7 @@ needs "today" takes it as an explicit `today: date` parameter.
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 from collections.abc import Iterable
 from datetime import date
 from enum import Enum
@@ -295,3 +296,66 @@ def correct_schedule(
         else today
     )
     on_correction_range(conn, today, window_start, window_end)
+
+
+@dataclass(frozen=True)
+class WeekAnchorNotice:
+    """What an about-to-be-created n-per-week Habit's week will look like,
+    and whether it will match the ones already there (ticket 116).
+
+    ⚠️ Informational, never a refusal. An anchor on any weekday is legal
+    and often what someone wants; the defect was that the choice was
+    being made silently by the calendar on the day you happened to create
+    the Habit, and `anchor_date` can never be changed afterwards."""
+
+    resets_on: str
+    """Weekday name the new Habit's week will reset on, e.g. `Monday`."""
+
+    others_reset_on: str | None
+    """The weekday every existing n-per-week Habit resets on, or `None`
+    when there are none or they already disagree among themselves."""
+
+    conflicting: tuple[str, ...]
+    """Names of existing n-per-week Habits that reset on a different day."""
+
+    @property
+    def differs(self) -> bool:
+        return bool(self.conflicting)
+
+
+def week_anchor_notice(
+    conn: sqlite3.Connection, schedule_kind: ScheduleKind, start_date: date
+) -> WeekAnchorNotice | None:
+    """`None` for anything but an n-per-week Habit — a weekday-set Habit
+    has no week to anchor, and an Allowance's week is fixed and
+    Sunday-start (LVTM-0008), so neither can drift.
+
+    ⚠️ Exists because `anchor_date` is set once from `start_date` and is
+    **permanent**: `create_habit` writes it and nothing edits it. So the
+    week a Habit runs on is decided by which day you happened to create
+    it, forever — and LVTM-0029 requires a creation prompt to name every
+    permanent field in full. This one was not named."""
+    if schedule_kind is not ScheduleKind.N_PER_WEEK:
+        return None
+
+    resets_on = start_date.strftime("%A")
+    rows = conn.execute(
+        """
+        SELECT h.name, h.anchor_date FROM habit_live h
+        JOIN habit_schedule_version v ON v.habit_id = h.id
+        WHERE v.schedule_kind = 'n_per_week'
+        GROUP BY h.id
+        ORDER BY h.id
+        """
+    ).fetchall()
+
+    existing = {
+        str(r["name"]): date.fromisoformat(r["anchor_date"]).strftime("%A") for r in rows
+    }
+    conflicting = tuple(name for name, day in existing.items() if day != resets_on)
+    distinct = set(existing.values())
+    return WeekAnchorNotice(
+        resets_on=resets_on,
+        others_reset_on=next(iter(distinct)) if len(distinct) == 1 else None,
+        conflicting=conflicting,
+    )

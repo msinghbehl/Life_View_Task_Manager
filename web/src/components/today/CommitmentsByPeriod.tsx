@@ -11,6 +11,31 @@ import { todayIso } from '../../lib/dates';
 import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
 import { bufferBandStart, loggedAmount, loggedFillFraction } from '../../lib/types';
 import { TrainEntryLink } from '../training/TrainEntryLink';
+import type { StreakPanelItem } from '../../lib/types';
+
+/** `· resets Mon` for a weekly Habit (ticket 116).
+ *
+ * ⚠️ An n-per-week Habit's week is anchored to its own `start_date`
+ * (LVTM-0008), so two Habits created on different weekdays reset on
+ * different days — and neither matches the Sunday-start week that weekly
+ * Allowances and the heatmap use. That is deliberate and it was
+ * invisible: the row said `4/3` and nothing about when the 3 resets, so a
+ * considered design read as a bug.
+ *
+ * ⚠️ Only for `week` rows. A daily Habit resets at midnight like
+ * everything else; saying so on every row would bury the one case where
+ * it matters.
+ *
+ * ⚠️ Parsed as LOCAL midnight, never `new Date(iso)`, which is UTC and
+ * would name the wrong weekday west of Greenwich — the defect ticket 56
+ * fixed in `todayIso`, which this suite has already re-learned once.
+ */
+function resetsSuffix(h: StreakPanelItem): string {
+  if (h.cadence !== 'week' || !h.period_resets_on) return '';
+  const d = new Date(`${h.period_resets_on}T00:00:00`);
+  return ` · resets ${d.toLocaleDateString(undefined, { weekday: 'short' })}`;
+}
+
 
 /**
  * Today's commitments, grouped by **cadence** rather than by entity type
@@ -320,7 +345,7 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                                session, and clamping it would hide the
                                very thing the user could not log. */
                             h.cadence === 'week'
-                            ? `${done}/${required}`
+                            ? `${done}/${required}${resetsSuffix(h)}`
                             : complete
                               ? `✓ ${h.current_streak ?? 0}d`
                               : `${h.current_streak ?? 0}d`}
