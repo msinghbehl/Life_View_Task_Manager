@@ -1,5 +1,14 @@
 # 107 — The workout log and the frozen Session
 
+Status: ✅ **SHIPPED 2026-10-03** — `e682ff1` `70ba3a3` `0d7dc1b` `941426c`
+
+> The Exercise library (584 rows), the Program/Card/Slot model with the frozen prescription, 24 HTTP routes, and the `/train` grid.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **ready-for-agent** — designed 2026-09-27, grilled with the user
 Resolves: [71](./71-design-ingesting-a-workout-log-the-user-keeps-elsewhere.md)
 Settles: [LVTM-0032](../../docs/adr/0032-a-session-freezes-the-next-card-in-the-rotation.md)

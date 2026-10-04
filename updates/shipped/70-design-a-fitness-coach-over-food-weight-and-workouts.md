@@ -1,5 +1,14 @@
 # 70 — Design: a fitness coach over food, weight and workouts
 
+Status: ✅ **SHIPPED 2026-10-03** — `8d31840` `a7907b3`
+
+> ⚠️ **Now fully resolved.** The workout half shipped as 113, and 113's prompt also carries the food and weight series — average logged calories with ticket 69's buffer named as a lower bound, plus the weight trend. The coach this ticket asked for exists; it refuses until its data gate is met.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **PARTLY RESOLVED 2026-09-27**. The workout half is designed and
 carved out into [113 — The block review](./113-the-block-review.md); the
 food/weight half stays here, still gated on data.

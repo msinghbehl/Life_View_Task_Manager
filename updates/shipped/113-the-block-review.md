@@ -1,5 +1,14 @@
 # 113 — The block review
 
+Status: ✅ **SHIPPED 2026-10-03** — `8d31840` `a7907b3`
+
+> The block review: gate, cadence, prose, and the ✅-gated Program diff. ⚠️ The gate ships LIVE and refuses until roughly November — today it reads `not enough data yet: 22 of 28 days of weigh-ins, 0 of 8 sessions`. ⚠️ Exposed a real pre-existing bug in the Growth coaching archive, which picked one globally-newest note across every `period_key`.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **needs-data** — designed 2026-09-27, gated
 Resolves the workout half of [70](./70-design-a-fitness-coach-over-food-weight-and-workouts.md)
 Depends on: **107, 108, 109, 110, 112** — and on a Set log with real history

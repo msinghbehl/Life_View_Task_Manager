@@ -60,6 +60,57 @@ argument. Tasks are not, because they compute it in SQL.
   instant is correct. Only the places a UTC *date* is used as a domain day
   are wrong.
 
+## ✅ Blast radius, measured 2026-10-03 — step 1 is DONE
+
+The ticket's step 1 said to establish the blast radius before touching
+anything. It has been measured, read-only, against the live database.
+
+**The exposure is small and bounded: 14 completed Items in total, all with a
+`completed_on`.** Every one of them landed on a day carrying substantial other
+activity (28–37 Entries and 10–12 Habit completions each), so **none shows the
+isolated-dead-day signature** a UTC-rollover artifact would leave.
+
+⚠️ **But the risk window is provably reachable for this user.** Completion
+*times* are not stored, so the direct test is impossible — however `created_at`
+is a UTC instant and can be converted:
+
+```
+item 11   created 2026-09-13T03:07:15Z  =  20:07 Pacific on 2026-09-12
+          completed_on = 2026-09-12          <- the CORRECT Pacific date
+
+item  8   created 2026-09-12T22:26:21Z  =  15:26 Pacific on 2026-09-12
+          completed_on = 2026-09-13          <- a later day, unremarkable
+```
+
+Item 11 was created at **8pm Pacific**, squarely inside the 17:00–24:00 window
+where UTC has already rolled over, which proves the user is active in that
+window. Its `completed_on` nevertheless reads the correct Pacific day — so on
+the evidence available **no live completion demonstrably exhibits the bug**,
+while the condition that triggers it demonstrably occurs.
+
+**What this means for the fix:**
+
+1. ⚠️ **Do not write a data repair.** There is no identified wrong row, and a
+   speculative repair would be a Correction that re-folds the economy and may
+   lower `xp_high_water` — changing real history to fix a defect nothing shows.
+   Fix the write path; leave the 14 existing rows alone.
+2. The fix is therefore **forward-only and cheap**: inject `today`, add the
+   `completed_on > today` refusal `core.habit_log.record_completion` already
+   has, and grep every remaining `strftime('%Y-%m-%d', 'now')` for a UTC
+   *domain day* (a UTC *instant* is fine).
+3. ⚠️ **Re-measure before shipping.** This radius is 14 items as of
+   2026-10-03. The window is reachable, so the count of genuinely-wrong rows
+   can only grow while the bug is live.
+
+The identical bug was found and fixed in new code during the training build —
+`core.programs.create_program` established `program_active_version` with SQL
+`strftime('now')` and a Program created after 17:00 Pacific established on
+*tomorrow*, so `resolve_active_as_of(its own creation date)` raised. See
+`tests/test_program_active.py`'s establishment class for the shape of the
+regression test, including why it anchors years in the past: asserting against
+"today" makes the test pass for the 17 hours a day the two zones agree, and a
+test that cannot fail most of the time is not coverage.
+
 ## ⚠️ Verify before fixing, because a fix moves history
 
 Do not change the write and walk away. The existing rows were written under

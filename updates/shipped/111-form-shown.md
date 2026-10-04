@@ -1,5 +1,14 @@
 # 111 — Form, shown
 
+Status: ✅ **SHIPPED 2026-10-03** — `0758028`
+
+> The form panel. ⚠️ Fixed a real bug shipped in 107d: `images_json` holds paths relative to the upstream repo, so every exercise image would have 404'd.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **ready-for-agent** — designed 2026-09-27
 Depends on: **107** (the Exercise library is seeded there)
 

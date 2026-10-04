@@ -1,5 +1,14 @@
 # 59 — Design: sustained consistency earns no more than day one
 
+Status: ✅ **SHIPPED 2026-10-03** — `235334f`
+
+> Consistency re-prices the unit inside `price`, on both branches. `PricedEvent.xp` is now a `Fraction` with `round_xp` as the single rounding boundary. ⚠️ Broke two things outside its own file set, because `Fraction` is not bindable by sqlite3: `core/sweep.py` (a real failing test) and `notifier_ops/period_close.py` (latent). Both fixed.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **ready-for-agent** — designed 2026-09-19, not yet built
 Raised by: the user
 Decision: [LVTM-0030](../../docs/adr/0030-consistency-re-prices-the-unit.md)

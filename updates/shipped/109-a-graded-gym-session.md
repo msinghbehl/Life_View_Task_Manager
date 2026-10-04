@@ -1,5 +1,14 @@
 # 109 — A graded gym session
 
+Status: ✅ **SHIPPED 2026-10-03** — `2d6abeb`
+
+> Session completeness re-prices the Gym unit. ⚠️ **An Opus validator BLOCKED the first implementation** after 42 mutants: `void_session` had no repair hook and could RAISE XP — deleting the record of a bad session gave full marks. Both defects fixed and verified.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **ready-for-agent** — designed 2026-09-27
 Settles: [LVTM-0034](../../docs/adr/0034-session-completeness-re-prices-the-habits-unit.md)
 Depends on: **107**

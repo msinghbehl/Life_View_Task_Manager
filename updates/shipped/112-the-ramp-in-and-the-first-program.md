@@ -1,5 +1,14 @@
 # 112 — The ramp-in and the first Program
 
+Status: ✅ **SHIPPED 2026-10-03** — `aa52545` `b8a90e1`
+
+> The equipment inventory and the seeded Program. ⚠️ **This ticket's own acceptance criterion was wrong and was corrected**: demanding MEV produced a 13-exercise, 80–115 minute beginner session and made the band generate the Program. Now MV with a session-length ceiling.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **ready-for-agent** — designed 2026-09-27
 Depends on: **107**, and reads 110's audit
 

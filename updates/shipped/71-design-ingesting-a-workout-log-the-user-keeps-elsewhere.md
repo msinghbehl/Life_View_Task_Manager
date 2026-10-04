@@ -1,5 +1,14 @@
 # 71 — Design: ingesting a workout log the user keeps elsewhere
 
+Status: ✅ **SHIPPED 2026-10-03** — `e682ff1` `70ba3a3`
+
+> Superseded by 107. Its premise inverted (the app prescribes and the user logs in place) and its "an imported workout earns nothing" constraint was deliberately overturned by LVTM-0034.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **RESOLVED 2026-09-27** — superseded by
 [107](./107-the-workout-log-and-the-frozen-session.md), which is ready-for-agent.
 

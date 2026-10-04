@@ -1,5 +1,14 @@
 # 69 — Design: a daily calorie buffer for what never gets logged
 
+Status: ✅ **SHIPPED 2026-10-03** — `292fb51`
+
+> The buffer COUNTS. ⚠️ **Fired on the live database 2026-10-03**: Calories (allowance 1) carries a 150-calorie buffer effective **2026-10-04**, at the next boundary so days already eaten are not re-judged. Verified: 10-02 and 10-03 resolve buffer 0 and are untouched; 10-04 onward reads 2350 remaining on an empty day.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **DECIDED 2026-09-29 — ready-for-agent.** The user chose **C, counting**:
 the buffer counts toward the verdict, not merely toward the drawing.
 

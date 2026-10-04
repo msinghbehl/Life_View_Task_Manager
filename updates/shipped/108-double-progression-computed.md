@@ -1,5 +1,14 @@
 # 108 — Double progression, computed
 
+Status: ✅ **SHIPPED 2026-10-03** — `54133c4` `d12b061`
+
+> Double progression as a fold, no LLM. ⚠️ Shipped functionally inert and was completed immediately: 17 of the 27 seeded Slots read `needs_increment` forever until migration `0033` added the per-Slot override.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **ready-for-agent** — designed 2026-09-27
 Settles: [LVTM-0033](../../docs/adr/0033-progression-is-a-fold-not-a-coach.md)
 Depends on: **107**

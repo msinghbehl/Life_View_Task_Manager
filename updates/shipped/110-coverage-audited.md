@@ -1,5 +1,14 @@
 # 110 — Coverage, audited
 
+Status: ✅ **SHIPPED 2026-10-03** — `b8a90e1`
+
+> Weekly sets per muscle as a fold, audited against a band. ⚠️ **LVTM-0035 amended twice** with the code: support muscles are reported but unbanded, and MEV is a target to grow into rather than a gate.
+>
+> Part of the strength-training build; the full commit table and the
+> live state are in [TRAINING-BUILD.md](../shipped/TRAINING-BUILD.md).
+
+Original status below.
+
 Status: **ready-for-agent** — designed 2026-09-27
 Settles: [LVTM-0035](../../docs/adr/0035-the-volume-band-audits-the-program-it-never-generates-it.md)
 Depends on: **107**
