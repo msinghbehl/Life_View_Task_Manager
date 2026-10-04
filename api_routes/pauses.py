@@ -32,7 +32,11 @@ from core.allowance_log import add_pause as add_allowance_pause
 from core.allowance_log import void_pause as void_allowance_pause
 from core.habit_log import add_pause as add_habit_pause
 from core.habit_log import void_pause as void_habit_pause
-from core.pause_visibility import pause_days_in_window
+from core.pause_visibility import (
+    pause_days_in_month,
+    pause_days_in_window,
+    pause_month_history,
+)
 from core.sources import Source
 
 router = APIRouter(tags=["pauses"])
@@ -159,8 +163,19 @@ def pause_history(
     window = pause_days_in_window(
         conn, entity_kind, entity_id, today - timedelta(days=days - 1), today
     )
+    # ⚠️ Ticket 117. The trend is the point. A monthly count that resets
+    # with no previous bucket in view hands you a clean slate on the 1st,
+    # which is the save-from-slip-up softening ticket 98 refused — the
+    # history is what pays for the reset.
+    history = pause_month_history(conn, entity_kind, entity_id, today, months=6)
     return {
         "frozen_days": window.days,
         "window_days": window.window_days,
         "reasons": list(window.reasons),
+        "this_month": pause_days_in_month(
+            conn, entity_kind, entity_id, today.year, today.month
+        ).days,
+        "months": [
+            {"month": m.month, "days": m.days, "reasons": list(m.reasons)} for m in history
+        ],
     }

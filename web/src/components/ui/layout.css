@@ -707,3 +707,52 @@
   font-size: 9.5px;
   color: var(--bad);
 }
+
+/* ── Freeze trend (ticket 117) ──────────────────────────────────────
+   ⚠️ What pays for the monthly reset. A count that clears on the 1st is
+   legible but forgiving — eight freezes on 30 September read as zero on
+   1 October — and ticket 98 built that count precisely so freezing could
+   not be invisible. The previous months sitting beside the current one
+   remove the clean slate, at the moment of the decision rather than in a
+   report nobody opens.
+
+   Deliberately tiny and unlabelled: it is context for a choice, not a
+   chart. `--accent` because a freeze is YOUR OWN activity (LVTM-0028),
+   never `--bad` — freezing is legitimate and this must not read as a
+   telling-off. */
+.freeze-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.freeze-trend__count {
+  font-size: 9.5px;
+  font-family: var(--font-num);
+  color: var(--accent);
+}
+
+.freeze-trend__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.freeze-trend__bar {
+  display: inline-flex;
+  align-items: flex-end;
+  width: 3px;
+  height: 100%;
+}
+
+/* A month with zero frozen days still draws a 1px floor, so the strip
+   reads as six months rather than as however many were non-zero. */
+.freeze-trend__bar i {
+  display: block;
+  width: 100%;
+  height: max(1px, var(--h));
+  background: var(--accent);
+  border-radius: 1px;
+}

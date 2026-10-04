@@ -63,6 +63,17 @@ export interface RemainingGaugeItem {
   paused: boolean;
   /** Days frozen in the last 30 (ticket 98) — see `StreakPanelItem`. */
   frozen_days_30d?: number;
+  /** Days frozen in the current CALENDAR month (ticket 117). The 30-day
+   * figure never resets — it only drops days off the back — so "when
+   * does this clear?" had no answer. */
+  frozen_days_this_month?: number;
+  /** The last day of the period in force and the day the next begins
+   * (ticket 117). ⚠️ An Allowance week is a FIXED Sunday-start calendar
+   * week while an n-per-week Habit anchors to its own start day
+   * (LVTM-0008); on a Sunday the two are maximally out of phase, so both
+   * rows have to say it or the difference reads as a bug. */
+  period_end?: string;
+  period_resets_on?: string;
   pinned: boolean;
 }
 
@@ -151,6 +162,8 @@ export interface StreakPanelItem {
    * alone makes a deliberate difference look like a bug. */
   period_end?: string;
   period_resets_on?: string;
+  /** Days frozen in the current calendar month (ticket 117). */
+  frozen_days_this_month?: number;
   current_streak?: number;
   shields_held?: number;
   best_streak?: number;

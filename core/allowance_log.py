@@ -174,6 +174,22 @@ def _period_for(allowance: sqlite3.Row, d: date) -> Period:
     return calendar_month_period(d)
 
 
+def current_period(conn: sqlite3.Connection, allowance_id: int, day: date) -> Period:
+    """The period `day` falls in for this Allowance.
+
+    ⚠️ Ticket 117. Public so the gauge can show **when it resets**, the
+    same way a weekly Habit row now does (116). The two genuinely differ
+    — an Allowance week is a fixed Sunday-start calendar week while an
+    n-per-week Habit anchors to its own start day (LVTM-0008) — and on a
+    Sunday they are maximally out of phase: the Habit week is closing
+    while the Allowance week has just opened. That is correct and it was
+    invisible, which is what made it read as a bug.
+
+    ⚠️ Delegates to `_period_for`, the existing single statement of the
+    rule, rather than restating it."""
+    return _period_for(get_allowance_or_raise(conn, allowance_id), day)
+
+
 def is_paused_on(conn: sqlite3.Connection, allowance_id: int, day: date) -> bool:
     """Whether the period containing `day` is covered by a pause — this
     Allowance's own, or a whole-day freeze (ticket 87).

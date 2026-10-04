@@ -327,7 +327,7 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                         day={day}
                         name={h.name}
                         paused={!!h.paused}
-                        frozenDays30d={h.frozen_days_30d}
+                        frozenDaysThisMonth={h.frozen_days_this_month}
                       />
                       )}
                       <span className="row-age num">
@@ -390,6 +390,7 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                     remaining={g.remaining}
                     unit={g.unit}
                     period={g.period}
+                    resetsOn={g.period_resets_on}
                     breached={g.breached}
                     paused={g.paused}
                     pace={g.pace}
@@ -409,7 +410,7 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                         day={day}
                         name={g.name}
                         paused={!!g.paused}
-                        frozenDays30d={g.frozen_days_30d}
+                        frozenDaysThisMonth={g.frozen_days_this_month}
                       />
                       )
                     }

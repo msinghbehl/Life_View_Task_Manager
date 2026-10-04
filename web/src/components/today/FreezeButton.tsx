@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useFreezeCommitment } from '../../hooks/useCommitmentEdits';
+import { FreezeTrend } from './FreezeTrend';
 
 interface FreezeButtonProps {
   kind: 'habit' | 'allowance';
@@ -9,9 +10,14 @@ interface FreezeButtonProps {
   /** Already frozen for this day — the control says so and stops
    * offering, rather than silently writing a second overlapping pause. */
   paused: boolean;
-  /** Days frozen in the last 30. ⚠️ Rendered on the control itself once
-   * it stops being rare (ticket 98) — see the component doc. */
-  frozenDays30d?: number;
+  /** Days frozen in the current CALENDAR month (ticket 117).
+   *
+   * ⚠️ Replaces the trailing-30-day figure this control used to show.
+   * That one never RESET — it only dropped days off the back — so "when
+   * does this clear?" had no answer at all. The month answers it; the
+   * trend in the confirm step is what stops the answer being a clean
+   * slate on the 1st (ticket 98's count exists to be uncomfortable). */
+  frozenDaysThisMonth?: number;
 }
 
 /** Above this many frozen days in 30, the count renders on the button
@@ -42,8 +48,10 @@ const VISIBLE_AT = 3;
  *    edit. Freezing a closed day is a Correction and lives elsewhere
  *    (ticket 84). This component never re-derives that rule — it is not
  *    rendered for a past day, and the server refuses anyway.
- * 2. **The count.** `frozenDays30d` surfaces how often this has been
- *    pressed, right next to the streak it protected.
+ * 2. **The count.** `frozenDaysThisMonth` surfaces how often this has
+ *    been pressed, right next to the streak it protected — and the
+ *    confirm step shows the months before it, so a reset never means a
+ *    clean slate (ticket 117).
  *
  * ⚠️ The reason is asked for, but not *required*. A mandatory field
  * guarantees a sentence, not an honest one — and it would train the
@@ -56,7 +64,7 @@ export function FreezeButton({
   day,
   name,
   paused,
-  frozenDays30d,
+  frozenDaysThisMonth,
 }: FreezeButtonProps) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -70,7 +78,15 @@ export function FreezeButton({
     );
   }
 
-  const often = (frozenDays30d ?? 0) >= VISIBLE_AT;
+  // ⚠️ Ticket 117. The CALENDAR month, not the trailing 30 days.
+  //
+  // ⚠️ A reset buys legibility at a price: eight freezes on 30 September
+  // read as zero on 1 October, and a count that clears itself is exactly
+  // the save-from-slip-up softening ticket 98 refused. The price is paid
+  // by the trend — the confirm step below shows last month beside this
+  // one, so the slate is never actually clean while you are deciding.
+  const thisMonth = frozenDaysThisMonth ?? 0;
+  const often = thisMonth >= VISIBLE_AT;
 
   if (!open) {
     return (
@@ -91,7 +107,7 @@ export function FreezeButton({
           ❄
         </span>
         <span className="freeze__label">freeze</span>
-        {often && <span className="freeze__count">{frozenDays30d}/30d</span>}
+        {often && <span className="freeze__count">{thisMonth} this mo</span>}
       </button>
     );
   }
@@ -114,11 +130,11 @@ export function FreezeButton({
       {/* ⚠️ Shown at the moment of the decision, not buried in a history
           screen. "You have frozen this 6 times in 30 days" is only
           useful while you can still change your mind. */}
-      {(frozenDays30d ?? 0) > 0 && (
-        <span className="freeze-confirm__count">
-          {frozenDays30d} already frozen in 30d
-        </span>
-      )}
+      {/* ⚠️ Last month beside this one, at the moment of the decision
+          (ticket 117). The month reset is only honest while the previous
+          bucket is in view — otherwise the 1st hands you a clean slate,
+          which is the thing ticket 98 exists to prevent. */}
+      <FreezeTrend kind={kind} entityId={entityId} thisMonth={thisMonth} />
       <button
         type="button"
         className="freeze freeze--go"

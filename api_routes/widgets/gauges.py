@@ -51,7 +51,7 @@ from api_routes.empty_state import (
 from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowances import has_started_by
-from core.pause_visibility import pause_days_in_window
+from core.pause_visibility import pause_days_in_month, pause_days_in_window
 from core.habit_streak import (
     current_period,
     current_period_progress,
@@ -59,6 +59,7 @@ from core.habit_streak import (
 )
 from core.habit_streak import is_paused_on as habit_is_paused_on
 from core.periods import format_day
+from core.allowance_log import current_period as allowance_current_period
 from core.allowance_log import best_streak as allowance_best_streak
 from core.allowance_log import check_breach
 from core.allowance_log import current_bound as allowance_current_bound
@@ -192,6 +193,24 @@ def remaining_gauge(
                 "frozen_days_30d": pause_days_in_window(
                     conn, "allowance", row["id"], viewing - timedelta(days=29), viewing
                 ).days,
+                # ⚠️ Ticket 117. The rolling window never RESETS — it just
+                # drops days off the back — so "when does this clear?" had
+                # no answer. The calendar month answers it, and the
+                # history beside it is what keeps a clean slate on the 1st
+                # from softening the count ticket 98 put there on purpose.
+                "frozen_days_this_month": pause_days_in_month(
+                    conn, "allowance", row["id"], viewing.year, viewing.month
+                ).days,
+                # ⚠️ The same boundary a weekly Habit row got in 116. An
+                # Allowance week is a FIXED Sunday-start calendar week
+                # while a Habit week anchors to its own start day
+                # (LVTM-0008); on a Sunday the two are maximally out of
+                # phase, and saying so on both is the only way that reads
+                # as design rather than as a bug.
+                "period_end": allowance_current_period(conn, row["id"], viewing).end.isoformat(),
+                "period_resets_on": (
+                    allowance_current_period(conn, row["id"], viewing).end + timedelta(days=1)
+                ).isoformat(),
                 "pinned": bool(row["pinned"]),
             }
         )
@@ -310,6 +329,10 @@ def streak_panel(
             # drift from the pauses it counts.
             "frozen_days_30d": pause_days_in_window(
                 conn, entity_kind, entity_id, viewing - timedelta(days=29), viewing
+            ).days,
+            # ⚠️ Ticket 117 — see the gauge's twin above.
+            "frozen_days_this_month": pause_days_in_month(
+                conn, entity_kind, entity_id, viewing.year, viewing.month
             ).days,
         }
         if window == "today":

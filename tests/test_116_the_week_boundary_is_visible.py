@@ -201,3 +201,119 @@ class TestCreationNamesTheAnchor:
         prompt = build_create_confirmation(conn, op, proposed_date=date(2026, 10, 5)).prompt_text
         assert "resets Mondays" in prompt
         assert "line up" not in prompt
+
+
+class TestTheAllowanceSaysItToo:
+    """Ticket 117 — the other half of the same question. With only the
+    Habit row saying when it resets, the difference between the two
+    streams was still half-invisible."""
+
+    def test_a_weekly_allowance_reports_its_sunday_boundary(self, conn, client_factory):
+        from core.allowance_log import AllowancePeriod, Direction
+        from core.allowances import create_allowance
+        from core.units import Unit
+
+        create_allowance(
+            conn, _area(conn), "Dining out", Direction.CAP, AllowancePeriod.WEEK,
+            Unit.COUNT, 2, date(2026, 9, 1),
+        )
+        r = client_factory(today=SUNDAY).get("/widgets/remaining-gauge?all_areas=true")
+        assert r.status_code == 200, r.text
+        row = next(i for i in r.json()["items"] if i["name"] == "Dining out")
+        # Sunday-start: today OPENS the allowance week, and it runs to Saturday.
+        assert row["period_end"] == "2026-10-10"
+        assert row["period_resets_on"] == "2026-10-11"
+
+    def test_the_two_streams_disagree_on_the_same_sunday(self, conn, client_factory):
+        """⚠️ The user's whole question, asserted. On 2026-10-04 the Habit
+        week ENDS and the Allowance week BEGINS — both correct
+        (LVTM-0008), and unreadable until both rows said so."""
+        from core.allowance_log import AllowancePeriod, Direction
+        from core.allowances import create_allowance
+        from core.units import Unit
+
+        _weekly(conn, "Gym", date(2026, 9, 7))
+        create_allowance(
+            conn, _area(conn), "Dining out", Direction.CAP, AllowancePeriod.WEEK,
+            Unit.COUNT, 2, date(2026, 9, 1),
+        )
+        client = client_factory(today=SUNDAY)
+        habit = next(
+            i for i in client.get(
+                "/widgets/streak-panel?all_areas=true&entity_kind=habit&window=today"
+            ).json()["items"] if i["name"] == "Gym"
+        )
+        gauge = next(
+            i for i in client.get("/widgets/remaining-gauge?all_areas=true").json()["items"]
+            if i["name"] == "Dining out"
+        )
+        assert habit["period_end"] == "2026-10-04"      # today is its LAST day
+        assert gauge["period_end"] == "2026-10-10"      # today is its FIRST
+        assert habit["period_resets_on"] != gauge["period_resets_on"]
+
+
+class TestTheFreezeCountResetsOnAMonth:
+    """Ticket 117. The old figure was a trailing 30 days, which never
+    reset — it only dropped days off the back, so "when does this clear?"
+    had no answer."""
+
+    def _freeze(self, conn, habit_id: int, day: date) -> None:
+        from core.habit_log import add_pause
+        from core.sources import Source
+
+        add_pause(conn, habit_id, day, day, day, "rest", source=Source.SCRIPT)
+
+    def test_it_counts_the_calendar_month_not_the_last_30_days(self, conn):
+        from core.pause_visibility import pause_days_in_month, pause_days_in_window
+
+        h = _weekly(conn, "Gym", date(2026, 8, 1))
+        for d in (date(2026, 9, 28), date(2026, 9, 29), date(2026, 10, 2)):
+            self._freeze(conn, h, d)
+        assert pause_days_in_month(conn, "habit", h, 2026, 10).days == 1
+        # the trailing window still sees all three — they are different questions
+        assert pause_days_in_window(
+            conn, "habit", h, date(2026, 9, 5), date(2026, 10, 4)
+        ).days == 3
+
+    def test_the_month_history_includes_the_empty_months(self, conn):
+        """⚠️ A trend with the zeroes stripped out is a list of bad
+        months, not a trend."""
+        from core.pause_visibility import pause_month_history
+
+        h = _weekly(conn, "Gym", date(2026, 8, 1))
+        self._freeze(conn, h, date(2026, 9, 28))
+        history = pause_month_history(conn, "habit", h, SUNDAY, months=3)
+        assert [m.month for m in history] == ["2026-08", "2026-09", "2026-10"]
+        assert [m.days for m in history] == [0, 1, 0]
+
+    def test_the_history_route_carries_the_trend(self, conn, client_factory):
+        h = _weekly(conn, "Gym", date(2026, 8, 1))
+        self._freeze(conn, h, date(2026, 9, 28))
+        body = client_factory(today=SUNDAY).get(f"/habit/{h}/pause-history?days=30").json()
+        assert body["this_month"] == 0
+        assert any(m["month"] == "2026-09" and m["days"] == 1 for m in body["months"])
+
+    def test_the_widgets_carry_the_monthly_count(self, conn, client_factory):
+        h = _weekly(conn, "Gym", date(2026, 8, 1))
+        self._freeze(conn, h, date(2026, 10, 2))
+        row = next(
+            i for i in client_factory(today=SUNDAY).get(
+                "/widgets/streak-panel?all_areas=true&entity_kind=habit&window=today"
+            ).json()["items"] if i["name"] == "Gym"
+        )
+        assert row["frozen_days_this_month"] == 1
+
+    def test_a_month_with_no_freezes_reads_zero_not_missing(self, conn):
+        from core.pause_visibility import pause_days_in_month
+
+        h = _weekly(conn, "Gym", date(2026, 8, 1))
+        assert pause_days_in_month(conn, "habit", h, 2026, 10).days == 0
+
+    def test_december_rolls_into_january(self, conn):
+        """The month arithmetic crosses a year boundary — the one place a
+        hand-rolled month walk usually breaks."""
+        from core.pause_visibility import pause_month_history
+
+        h = _weekly(conn, "Gym", date(2026, 8, 1))
+        history = pause_month_history(conn, "habit", h, date(2027, 1, 15), months=3)
+        assert [m.month for m in history] == ["2026-11", "2026-12", "2027-01"]

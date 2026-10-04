@@ -107,3 +107,61 @@ def pause_days_in_window(
         window_days=(until - since).days + 1,
         reasons=tuple(reasons),
     )
+
+
+@dataclass(frozen=True)
+class PauseMonth:
+    """One calendar month's frozen days, for the trend (ticket 117)."""
+
+    month: str
+    """`YYYY-MM`."""
+
+    days: int
+    reasons: tuple[str, ...]
+
+
+def _month_bounds(year: int, month: int) -> tuple[date, date]:
+    start = date(year, month, 1)
+    end = (
+        date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    ) - timedelta(days=1)
+    return start, end
+
+
+def pause_days_in_month(
+    conn: sqlite3.Connection, entity_kind: str, entity_id: int, year: int, month: int
+) -> PauseWindow:
+    """Frozen days inside one calendar month.
+
+    ⚠️ A calendar month is **not** the trailing-30-day window
+    `pause_days_in_window` computes, and the difference matters at the
+    decision moment. A rolling window never resets — it just drops days
+    off the back — so "when does this clear?" has no answer. A calendar
+    month answers it, at the cost of a clean slate on the 1st: eight
+    freezes on 30 September read as zero on 1 October.
+
+    That cost is why `pause_month_history` exists and why the confirm
+    step shows last month beside this one (ticket 117). A count that
+    resets without the previous bucket in view is the
+    save-from-slip-up softening ticket 98 refused."""
+    start, end = _month_bounds(year, month)
+    return pause_days_in_window(conn, entity_kind, entity_id, start, end)
+
+
+def pause_month_history(
+    conn: sqlite3.Connection, entity_kind: str, entity_id: int, until: date, months: int = 6
+) -> list[PauseMonth]:
+    """The last `months` calendar months, oldest first, including any
+    with zero — a trend with the empty months removed is not a trend, it
+    is a list of bad months."""
+    if months < 1:
+        raise ValueError("months must be at least 1")
+    out: list[PauseMonth] = []
+    year, month = until.year, until.month
+    for _ in range(months):
+        window = pause_days_in_month(conn, entity_kind, entity_id, year, month)
+        out.append(
+            PauseMonth(month=f"{year:04d}-{month:02d}", days=window.days, reasons=window.reasons)
+        )
+        year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+    return list(reversed(out))

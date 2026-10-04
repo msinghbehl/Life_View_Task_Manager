@@ -186,7 +186,15 @@ class TestTheReasonIsRecordedNeverFolded:
         client.post(f"/habits/{habit}/pause", json={"day": "2026-09-20", "reason": "travelling"})
         r = client.get(f"/habit/{habit}/pause-history?days=30")
         assert r.status_code == 200, r.text
-        assert r.json() == {"frozen_days": 1, "window_days": 30, "reasons": ["travelling"]}
+        # ⚠️ Asserts the fields this test is ABOUT, not the whole
+        # envelope. Ticket 117 added `this_month` and `months` and an
+        # exact-dict comparison failed for a purely additive change —
+        # a test that breaks when nothing it describes has changed costs
+        # more than it catches.
+        body = r.json()
+        assert body["frozen_days"] == 1
+        assert body["window_days"] == 30
+        assert body["reasons"] == ["travelling"]
 
     def test_source_has_no_default(self, conn, habit):
         """Ticket 58's convention: a caller that has not thought about

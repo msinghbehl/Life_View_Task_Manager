@@ -153,10 +153,21 @@ export interface FreezePayload {
   reason?: string;
 }
 
+export interface PauseMonth {
+  month: string;
+  days: number;
+  reasons: string[];
+}
+
 export interface PauseHistory {
   frozen_days: number;
   window_days: number;
   reasons: string[];
+  /** Days frozen in the current calendar month, and the last six months
+   * oldest-first including the empty ones (ticket 117) — a trend with
+   * the zeroes stripped out is a list of bad months, not a trend. */
+  this_month: number;
+  months: PauseMonth[];
 }
 
 /**
