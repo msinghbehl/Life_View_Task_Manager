@@ -11,7 +11,7 @@ import { todayIso } from '../../lib/dates';
 import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
 import { bufferBandStart, loggedAmount, loggedFillFraction } from '../../lib/types';
 import { TrainEntryLink } from '../training/TrainEntryLink';
-import type { StreakPanelItem } from '../../lib/types';
+import type { RemainingGaugeItem, StreakPanelItem } from '../../lib/types';
 
 /** `· resets Mon` for a weekly Habit (ticket 116).
  *
@@ -30,6 +30,50 @@ import type { StreakPanelItem } from '../../lib/types';
  * would name the wrong weekday west of Greenwich — the defect ticket 56
  * fixed in `todayIso`, which this suite has already re-learned once.
  */
+/** `· resets Sun` for a whole Allowance group (ticket 118).
+ *
+ * ⚠️ Every Allowance in a period group shares one fixed calendar
+ * boundary, so this is stated once per group rather than once per row.
+ * Returns nothing when the group disagrees — which cannot happen today
+ * and must not silently claim otherwise if it ever does.
+ *
+ * ⚠️ `day` says nothing: it resets every midnight like everything else,
+ * and naming a weekday there implies it were weekly — the error shipped
+ * in 117 as `Fruit servings · day · resets Mon`. */
+function gaugeResetLabel(gauges: RemainingGaugeItem[]): string {
+  const period = gauges[0]?.period;
+  if (!period || period === 'day') return '';
+  const resets = new Set(gauges.map((g) => g.period_resets_on).filter(Boolean));
+  if (resets.size !== 1) return '';
+  const iso = [...resets][0] as string;
+  // Local midnight, never `new Date(iso)` — UTC would name the wrong day
+  // west of Greenwich (the defect ticket 56 fixed in `todayIso`).
+  const d = new Date(`${iso}T00:00:00`);
+  const when =
+    period === 'month'
+      ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      : d.toLocaleDateString(undefined, { weekday: 'short' });
+  return ` · resets ${when}`;
+}
+
+/** `· resets Mon` for a whole Habit group, when they agree (ticket 118).
+ *
+ * ⚠️ Unlike an Allowance, an n-per-week Habit's week is anchored to its
+ * OWN start_date (LVTM-0008), so two Habits really can reset on
+ * different days. When they all agree — the normal case, and true of
+ * every Habit here — stating it once on the heading beats repeating it
+ * on six rows. When they disagree the heading says nothing and each row
+ * carries its own, because a heading that spoke for all of them would
+ * then be lying about some. */
+function habitGroupResetLabel(habits: StreakPanelItem[]): string {
+  const weekly = habits.filter((h) => h.cadence === 'week' && h.period_resets_on);
+  if (weekly.length === 0) return '';
+  const resets = new Set(weekly.map((h) => h.period_resets_on));
+  if (resets.size !== 1) return '';
+  const d = new Date(`${[...resets][0]}T00:00:00`);
+  return ` · resets ${d.toLocaleDateString(undefined, { weekday: 'short' })}`;
+}
+
 function resetsSuffix(h: StreakPanelItem): string {
   if (h.cadence !== 'week' || !h.period_resets_on) return '';
   const d = new Date(`${h.period_resets_on}T00:00:00`);
@@ -243,7 +287,12 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
             {isOpen && groupHabits.length > 0 && (
               <>
                 <p className="subhead">
-                  <span>Habits</span>
+                  {/* ⚠️ Ticket 118 — stated once here when every weekly
+                      Habit in the group agrees, instead of suffixed onto
+                      each of six identical rows. Falls back to per-row
+                      the moment they diverge (see
+                      `habitGroupResetLabel`). */}
+                  <span>Habits{habitGroupResetLabel(groupHabits)}</span>
                   <span className="num">
                     {habitsDone}/{habitsDue} done
                   </span>
@@ -345,7 +394,9 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                                session, and clamping it would hide the
                                very thing the user could not log. */
                             h.cadence === 'week'
-                            ? `${done}/${required}${resetsSuffix(h)}`
+                            ? `${done}/${required}${
+                                habitGroupResetLabel(groupHabits) ? '' : resetsSuffix(h)
+                              }`
                             : complete
                               ? `✓ ${h.current_streak ?? 0}d`
                               : `${h.current_streak ?? 0}d`}
@@ -360,7 +411,15 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
             {isOpen && groupGauges.length > 0 && (
               <>
                 <p className="subhead">
-                  <span>Allowances</span>
+                  {/* ⚠️ Ticket 118. The reset belongs HERE, not on each
+                      row. Every Allowance in a period group shares the
+                      same fixed calendar boundary (LVTM-0008), so the
+                      row repeated one fact N times — and
+                      `.gauge-row__per` is a 34px two-line column, so the
+                      third token overflowed into the FREEZE button and
+                      rendered `RESETS NOV 1FREEZE`. A heading has the
+                      room the row does not. */}
+                  <span>Allowances{gaugeResetLabel(groupGauges)}</span>
                   <span className="num">
                     {/* Every Allowance is now countable, so the ratio
                         covers the whole list and needs no qualifier —
@@ -390,7 +449,6 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                     remaining={g.remaining}
                     unit={g.unit}
                     period={g.period}
-                    resetsOn={g.period_resets_on}
                     breached={g.breached}
                     paused={g.paused}
                     pace={g.pace}

@@ -7,15 +7,6 @@ interface GaugeRowProps {
   remaining: number;
   unit: string;
   period: string;
-  /** The day this Allowance's period next begins (ticket 117), rendered
-   * as `· resets Sun`.
-   *
-   * ⚠️ An Allowance week is a FIXED Sunday-start calendar week while an
-   * n-per-week Habit anchors to its own start day (LVTM-0008). On a
-   * Sunday the two are maximally out of phase — the Habit week closing,
-   * the Allowance week opening — and with neither row saying so, a
-   * deliberate difference read as a bug. Both now say it. */
-  resetsOn?: string;
   breached: boolean;
   /** Not owed today — this Allowance's own pause, or a whole-day freeze.
    *
@@ -63,40 +54,11 @@ interface GaugeRowProps {
 
 /** 12 D8 / LVTM-0028: a gauge is a dense row, never a card. Name column
  * fixed at 104px so `Discretionary` never truncates to `Discretion…`. */
-/** The reset label, in the unit the period actually resets on
- * (ticket 117).
- *
- * ⚠️ The shape of the answer differs per period, and a single format is
- * wrong for two of the three:
- *
- *   day    nothing   — it resets every midnight like everything else;
- *                      naming a weekday would imply it were weekly
- *   week   `Sun`     — the weekday IS the fact (Sunday-start, LVTM-0008)
- *   month  `Nov 1`   — the date is the fact; `resets Sun` for 2026-11-01
- *                      is true and useless
- *
- * A first draft rendered a weekday for all three and shipped
- * `Fruit servings · day · resets Mon`, which says the opposite of the
- * truth.
- *
- * ⚠️ Parsed as LOCAL midnight, never `new Date(iso)`, which is UTC and
- * would name the wrong day west of Greenwich — the defect ticket 56
- * fixed in `todayIso` and this codebase has now re-learned twice. */
-function resetsLabel(period: string, iso?: string): string {
-  if (!iso || period === 'day') return '';
-  const d = new Date(`${iso}T00:00:00`);
-  if (period === 'month') {
-    return ` · resets ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
-  }
-  return ` · resets ${d.toLocaleDateString(undefined, { weekday: 'short' })}`;
-}
-
 export function GaugeRow({
   name,
   remaining,
   unit,
   period,
-  resetsOn,
   breached,
   paused = false,
   pace,
@@ -182,9 +144,6 @@ export function GaugeRow({
       </span>
       <span className="gauge-row__per">
         {period}
-        {resetsLabel(period, resetsOn) && (
-          <span className="gauge-row__resets">{resetsLabel(period, resetsOn)}</span>
-        )}
         {/* ⚠️ A Cap and a Floor rendered identically — same amber bar
             filling left to right, same number beside it — so nothing on
             the row said whether you were spending toward a limit or

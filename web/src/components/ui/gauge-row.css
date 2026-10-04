@@ -173,12 +173,3 @@
 .gauge-row[data-state='met'] .gauge-row__done {
   color: var(--good);
 }
-
-/* ⚠️ Ticket 117 — the reset day, same as a weekly Habit row carries.
-   Muted and secondary: it is orientation, not a figure, so it must not
-   compete with `remaining`. Wraps rather than widening the row, which a
-   390px phone has no room for (ticket 115). */
-.gauge-row__resets {
-  color: var(--ink3);
-  white-space: nowrap;
-}
