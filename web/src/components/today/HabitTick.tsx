@@ -5,9 +5,15 @@ interface HabitTickProps {
   day: string;
   done: boolean;
   name: string;
-  /** Nothing is due — an unscheduled weekday, or a paused/frozen period.
-   * No control at all, rather than one that would log against a period
-   * the system is not counting. */
+  /** Nothing is SCHEDULED — an unscheduled weekday, or a Habit that has
+   * not started. No control at all, because there is no period to log
+   * against.
+   *
+   * ⚠️ **Not the same as paused** (ticket 115). A paused or frozen period
+   * exists and is merely not owed; LVTM-0024's "met wins over paused"
+   * means logging it still closes MET and still earns, so it keeps its
+   * tick. Conflating the two blanked the control on every rest day and
+   * made a rest day the one day you could not log anything. */
   notDue: boolean;
 }
 

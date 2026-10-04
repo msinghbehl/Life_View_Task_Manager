@@ -38,6 +38,19 @@ export default defineConfig({
   ],
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // ⚠️ Ticket 115. Every project here was a DESKTOP viewport, on an app
+    // whose CLAUDE.md says "mobile-first -- the iPhone is a primary
+    // viewing surface". The suite had therefore never once rendered the
+    // app at phone width, which is why a row overflowing a 390px screen
+    // and pushing the `+` button off-screen shipped unnoticed.
+    //
+    // Scoped to the specs that assert layout rather than every spec, so
+    // the run time cost lands only where the viewport is the point.
+    {
+      name: 'mobile',
+      use: { ...devices['iPhone 13'] },
+      testMatch: /(mobile|today)\.spec\.ts$/,
+    },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /\.visual\.spec\.ts$/ },
     { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /\.visual\.spec\.ts$/ },
   ],

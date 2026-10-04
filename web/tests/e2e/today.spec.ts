@@ -430,8 +430,18 @@ test.describe('ticking a Habit and taking back an Entry (ticket 90)', () => {
     await expect.poll(() => method).toBe('DELETE');
   });
 
-  test('a paused Habit gets no control at all', async ({ page }) => {
-    // Never a control that would log against a period nothing is counting.
+  test('a paused Habit KEEPS its control', async ({ page }) => {
+    // ⚠️ Reversed by ticket 115, deliberately. This asserted
+    // `toHaveCount(0)` — written when "paused" and "not scheduled" were
+    // treated as one thing. They are not (LVTM-0022), and LVTM-0024's
+    // "met wins over paused" means a paused period logged anyway still
+    // closes MET and still earns.
+    //
+    // Folding them together blanked the tick on every rest day, so the
+    // one thing a rest day promises — "I still want to do some of these
+    // and earn from it" — was the one thing it prevented. The blank slot
+    // belongs to `period_required === 0` alone, which the sibling test
+    // in `mobile`/`today` now pins separately.
     await mockApi(page, {
       habitsToday: {
         items: [{ ...habitsWithOneDone.items[0], paused: true }],
@@ -439,7 +449,7 @@ test.describe('ticking a Habit and taking back an Entry (ticket 90)', () => {
       },
     });
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /Bath/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Bath/ })).toHaveCount(1);
   });
 
   test('a gauge row can show what was logged, and remove one', async ({ page }) => {
@@ -490,4 +500,36 @@ test.describe('ticking a Habit and taking back an Entry (ticket 90)', () => {
     await expect(row.locator('.gauge-row__add')).toHaveCount(1);
     await expect(row.locator('.gauge-row__entries')).toHaveCount(1);
   });
+});
+
+
+test('a paused habit keeps its tick — a rest day is not an unscheduled day', async ({ page }) => {
+  // ⚠️ Ticket 115. `notDue={notDue || h.paused}` blanked the control on
+  // every rest day, so the one thing a rest day promises — "I still want
+  // to do some of these and earn from it" (LVTM-0024, met wins over
+  // paused) — was the one thing it prevented. `required: 0` still gets
+  // the blank slot, because then there is no period to log against at
+  // all; the two must not collapse into one (LVTM-0022).
+  await mockApi(page, {
+    habitsToday: {
+      items: [
+        { entity_kind: 'habit', entity_id: 1, name: 'Rest day habit', area_id: 1, pinned: false,
+          breached: false, paused: true, current_streak: 4, shields_held: 0,
+          cadence: 'day', period_done: 0, period_required: 1, done_today: false },
+        { entity_kind: 'habit', entity_id: 2, name: 'Unscheduled habit', area_id: 1, pinned: false,
+          breached: false, paused: false, current_streak: 0, shields_held: 0,
+          cadence: 'day', period_done: 0, period_required: 0, done_today: false },
+      ],
+      empty: null,
+    },
+  });
+  await page.goto('/');
+
+  const paused = page.locator('.rows > li', { hasText: 'Rest day habit' });
+  await expect(paused.locator('button.task-check')).toHaveCount(1);
+  await expect(paused.locator('.row-paused')).toHaveCount(1);
+
+  const unscheduled = page.locator('.rows > li', { hasText: 'Unscheduled habit' });
+  await expect(unscheduled.locator('button.task-check')).toHaveCount(0);
+  await expect(unscheduled.locator('.task-check--none')).toHaveCount(1);
 });

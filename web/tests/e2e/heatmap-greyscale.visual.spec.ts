@@ -36,9 +36,22 @@ const ALL_SIX_SERVER_STATES = [
  * Pacific, never `toISOString()`: the app's own `todayIso()` is Pacific
  * (LVTM-0008), so a UTC month would desync every evening after 5pm — the
  * defect ticket 56 fixed, and one this suite has already hit once. */
-const thisMonth = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Los_Angeles',
-}).format(new Date()).slice(0, 7);
+/** ⚠️ A FIXED instant, not `new Date()` (ticket 115).
+ *
+ * Deriving the month from the real clock fixed the drift this file's
+ * header describes — a hard-coded August fixture rendering zero cells —
+ * and introduced a different one in its place: the calendar's weekday
+ * columns shift every month, so the SCREENSHOT changed on 2026-10-01
+ * even though nothing in the app did. The snapshot was captured in
+ * September; the suite went red on the 1st for the turn of a month.
+ *
+ * Freezing the page clock satisfies both constraints at once: the
+ * fixture and the rendered month agree (the original fix), and the
+ * layout is identical every run forever (the new one). The date is
+ * Pacific-safe by construction because it is noon UTC — no evening
+ * rollover (LVTM-0008, the defect ticket 56 fixed). */
+export const FIXED_INSTANT = new Date('2026-09-15T12:00:00Z');
+const thisMonth = '2026-09';
 
 const SIX_DAYS_THIS_MONTH = ALL_SIX_SERVER_STATES.map((state, i) => ({
   date: `${thisMonth}-0${i + 1}`,
@@ -46,6 +59,9 @@ const SIX_DAYS_THIS_MONTH = ALL_SIX_SERVER_STATES.map((state, i) => ({
 }));
 
 test('all six Mark states resolve to six distinct shape encodings, not just six colours', async ({ page }) => {
+  // ⚠️ Before `goto`, or the app reads the real clock on first render
+  // and picks a different month than the fixture describes.
+  await page.clock.setFixedTime(FIXED_INSTANT);
   await mockApi(page, {
     heatmap: {
       items: SIX_DAYS_THIS_MONTH,
@@ -88,6 +104,9 @@ test('all six Mark states resolve to six distinct shape encodings, not just six 
 });
 
 test('heatmap stays legible fully desaturated (greyscale)', async ({ page }) => {
+  // ⚠️ Before `goto`, or the app reads the real clock on first render
+  // and picks a different month than the fixture describes.
+  await page.clock.setFixedTime(FIXED_INSTANT);
   await mockApi(page, {
     heatmap: {
       items: SIX_DAYS_THIS_MONTH,

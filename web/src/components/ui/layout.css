@@ -600,6 +600,54 @@
   transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease;
 }
 
+.freeze__glyph {
+  /* Hidden at comfortable widths — the word says it better. */
+  display: none;
+}
+
+.freeze__label,
+.freeze__count {
+  white-space: nowrap;
+}
+
+.freeze__count::before {
+  content: ' · ';
+}
+
+/* ⚠️ Ticket 115 — the row must fit a phone. With the word "freeze"
+   spelled out, the gauge row measured 419px against a 390px iPhone
+   viewport and pushed `.gauge-row__add` off the right edge, so the one
+   control you reach for most needed a horizontal drag to reach.
+
+   Below this width the control keeps its glyph and its 30-day count and
+   drops only the word. The count is deliberately NOT what gets dropped:
+   it is the half that makes freezing honest (ticket 98). */
+@media (max-width: 430px) {
+  .freeze__glyph {
+    display: inline;
+  }
+
+  .freeze__label {
+    /* Not `display: none` — the accessible name still needs it for a
+       screen reader, and `aria-label` on the button already carries the
+       full sentence. Clipped, not removed. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .freeze {
+    padding: 1px 4px;
+  }
+
+  .gauge-row {
+    gap: 7px;
+  }
+}
+
 .freeze:hover,
 .freeze:focus-visible {
   color: var(--ink);

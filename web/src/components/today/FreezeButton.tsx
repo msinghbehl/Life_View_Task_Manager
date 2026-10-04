@@ -80,7 +80,18 @@ export function FreezeButton({
         aria-label={`Freeze "${name}" for ${day}`}
         onClick={() => setOpen(true)}
       >
-        freeze{often ? ` · ${frozenDays30d}/30d` : ''}
+        {/* ⚠️ Ticket 115. The word is its own element so a narrow
+          * viewport can drop it and keep the glyph: with the label, this
+          * control pushed the row to 419px on a 390px screen and the `+`
+          * — the row's primary affordance — ended up off-screen. The
+          * count stays visible at every width, because hiding the thing
+          * that makes freezing honest (ticket 98) to save pixels would
+          * trade the wrong one away. */}
+        <span className="freeze__glyph" aria-hidden="true">
+          ❄
+        </span>
+        <span className="freeze__label">freeze</span>
+        {often && <span className="freeze__count">{frozenDays30d}/30d</span>}
       </button>
     );
   }

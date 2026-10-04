@@ -252,15 +252,25 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                           does (ticket 50), so the two kinds of "done"
                           share one column and the page scans down a
                           single line of checkboxes rather than two. A
-                          paused or unscheduled period gets the blank
-                          slot, never a control that would log against a
-                          period nothing is counting. */}
+                          period that is not SCHEDULED gets the blank
+                          slot, because there is no period to log against.
+
+                          ⚠️ A PAUSED period is not that (ticket 115). It
+                          exists, it is simply not owed — and LVTM-0024's
+                          "met wins over paused" means logging it still
+                          closes MET and still earns. Folding `paused`
+                          into `notDue` removed the tick on every rest
+                          day, so the one thing a rest day explicitly
+                          promises ("I still want to do some of these and
+                          earn from it") was the one thing it prevented.
+                          This is LVTM-0022's `nothing_due != paused`
+                          applied to the control. */}
                       <HabitTick
                         habitId={h.entity_id}
                         day={day}
                         done={doneToday}
                         name={h.name}
-                        notDue={notDue || !!h.paused}
+                        notDue={notDue}
                       />
                       <span className="row-name">{h.name}</span>
                       {/* Ticket 107: the one named entry point into
