@@ -56,6 +56,26 @@ export function useFreezeCommitment(kind: 'habit' | 'allowance', id: number) {
   });
 }
 
+/**
+ * Un-freeze one Habit or Allowance (ticket 119).
+ *
+ * ⚠️ The counterpart `FreezeButton` never had. It rendered a static
+ * `<span>frozen</span>` — a state with no way out — which is the same
+ * one-way affordance ticket 90 was raised to remove from the gauge row
+ * (`+` could add and nothing could take back), reintroduced by ticket 98
+ * one component over.
+ */
+export function useUnfreezeCommitment(kind: 'habit' | 'allowance', id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pauseId: number) =>
+      kind === 'habit'
+        ? pauseApi.unfreezeHabit(id, pauseId)
+        : pauseApi.unfreezeAllowance(id, pauseId),
+    onSuccess: () => refreshEverythingADayTouches(queryClient),
+  });
+}
+
 /** Void one logged Entry. */
 export function useVoidEntry() {
   const queryClient = useQueryClient();

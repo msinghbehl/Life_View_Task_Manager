@@ -67,6 +67,15 @@ export interface RemainingGaugeItem {
    * figure never resets — it only drops days off the back — so "when
    * does this clear?" had no answer. */
   frozen_days_this_month?: number;
+
+  /** Why it is paused, and whether this row can undo it (ticket 119).
+   * ⚠️ `pause_undoable_here` is computed server-side: three different
+   * things pause a period and only an own pause is voidable here, so a
+   * client re-deriving it would drift from `core`'s rule. */
+  pause_id?: number | null;
+  pause_undoable_here?: boolean;
+  pause_day_frozen?: boolean;
+  pause_rest_day?: boolean;
   /** The last day of the period in force and the day the next begins
    * (ticket 117). ⚠️ An Allowance week is a FIXED Sunday-start calendar
    * week while an n-per-week Habit anchors to its own start day
@@ -164,6 +173,15 @@ export interface StreakPanelItem {
   period_resets_on?: string;
   /** Days frozen in the current calendar month (ticket 117). */
   frozen_days_this_month?: number;
+  /** Why it is paused, and whether this row can undo it (ticket 119).
+   * ⚠️ `pause_undoable_here` is computed server-side: three different
+   * things pause a period and only an own pause is voidable here, so a
+   * client re-deriving it would drift from `core`. */
+  pause_id?: number | null;
+  pause_undoable_here?: boolean;
+  pause_day_frozen?: boolean;
+  pause_rest_day?: boolean;
+
   current_streak?: number;
   shields_held?: number;
   best_streak?: number;

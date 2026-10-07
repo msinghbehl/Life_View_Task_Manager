@@ -165,3 +165,75 @@ def pause_month_history(
         )
         year, month = (year - 1, 12) if month == 1 else (year, month - 1)
     return list(reversed(out))
+
+
+@dataclass(frozen=True)
+class PauseCause:
+    """Why a commitment is not owed on a day, and whether that can be
+    undone from its own row (ticket 119).
+
+    ⚠️ Three different things make a period "paused" and they are NOT
+    interchangeable:
+
+      - its **own pause** — voidable here, and the only undoable one;
+      - a **whole-day freeze** (`day_freeze`, ticket 83) — undone for the
+        whole day, not for one commitment;
+      - a **rest-day rule** (ticket 103) — a standing weekday rule, undone
+        by changing the rule.
+
+    All three are reported, not just the first match. A row that offered
+    "unfreeze" while a rest-day rule ALSO covered the day would void the
+    pause, leave the row still frozen, and look broken — the control
+    would have done exactly what it said and nothing would have changed.
+    """
+
+    own_pause_id: int | None
+    day_frozen: bool
+    rest_day: bool
+
+    @property
+    def paused(self) -> bool:
+        return self.own_pause_id is not None or self.day_frozen or self.rest_day
+
+    @property
+    def undoable_here(self) -> bool:
+        """⚠️ Only when its own pause is the SOLE cause. Otherwise voiding
+        it changes nothing visible, which is worse than offering no
+        control at all (CLAUDE.md: a false success asserts a change that
+        never happened)."""
+        return self.own_pause_id is not None and not self.day_frozen and not self.rest_day
+
+
+def pause_cause_on(
+    conn: sqlite3.Connection, entity_kind: str, entity_id: int, day: date
+) -> PauseCause:
+    """Every reason `day` is not owed for this commitment."""
+    from core.day_freeze import is_frozen
+    from core.periods import Period
+    from core.rest_days import period_is_rest, rest_weekdays_on
+
+    try:
+        table, column = _TABLE[entity_kind]
+    except KeyError:
+        raise ValueError(
+            f"entity_kind must be one of {sorted(_TABLE)}, not {entity_kind!r}"
+        ) from None
+
+    row = conn.execute(
+        f"""
+        SELECT id FROM {table}
+        WHERE {column} = ? AND voided_at IS NULL
+          AND paused_from <= ?
+          AND (paused_until IS NULL OR paused_until >= ?)
+        ORDER BY id DESC LIMIT 1
+        """,
+        (entity_id, day.isoformat(), day.isoformat()),
+    ).fetchone()
+
+    return PauseCause(
+        own_pause_id=int(row["id"]) if row else None,
+        day_frozen=is_frozen(conn, day),
+        # ⚠️ A rest day excuses only a period that IS that day (ticket
+        # 103), so the single-day period is the right thing to test.
+        rest_day=period_is_rest(Period(start=day, end=day), rest_weekdays_on(conn, day)),
+    )

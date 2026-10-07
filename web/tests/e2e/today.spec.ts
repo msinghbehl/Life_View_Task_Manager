@@ -533,3 +533,48 @@ test('a paused habit keeps its tick — a rest day is not an unscheduled day', a
   await expect(unscheduled.locator('button.task-check')).toHaveCount(0);
   await expect(unscheduled.locator('.task-check--none')).toHaveCount(1);
 });
+
+test('a frozen habit offers a way out, and only when this row can take it', async ({ page }) => {
+  // ⚠️ Ticket 119. `FreezeButton` rendered a static `<span>frozen</span>`
+  // — a state with no way out. That is the one-way affordance ticket 90
+  // removed from the gauge row, reintroduced by 98 one component over.
+  //
+  // ⚠️ The control appears only when this row's OWN pause is the sole
+  // cause. Frozen by the standing rest-day rule, voiding it would change
+  // nothing visible, so the row says which it is instead of offering a
+  // button that lies.
+  let deleted: string | null = null;
+  await page.route('**/habits/*/pause/*', (route) => {
+    deleted = route.request().url();
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await mockApi(page, {
+    habitsToday: {
+      items: [
+        { entity_kind: 'habit', entity_id: 7, name: 'Own pause', area_id: 1, pinned: false,
+          breached: false, paused: true, current_streak: 4, shields_held: 0, cadence: 'day',
+          period_done: 0, period_required: 1, done_today: false,
+          pause_id: 16, pause_undoable_here: true, pause_day_frozen: false, pause_rest_day: false },
+        { entity_kind: 'habit', entity_id: 8, name: 'Rest day one', area_id: 1, pinned: false,
+          breached: false, paused: true, current_streak: 4, shields_held: 0, cadence: 'day',
+          period_done: 0, period_required: 1, done_today: false,
+          pause_id: null, pause_undoable_here: false, pause_day_frozen: false, pause_rest_day: true },
+      ],
+      empty: null,
+    },
+  });
+  await page.goto('/');
+
+  const own = page.locator('.rows > li', { hasText: 'Own pause' });
+  const undo = own.getByRole('button', { name: /Un-freeze "Own pause"/ });
+  await expect(undo).toHaveCount(1);
+
+  // ⚠️ The rest-day row gets NO button — asserting only that the first
+  // row has one would pass for a control rendered on both.
+  const rest = page.locator('.rows > li', { hasText: 'Rest day one' });
+  await expect(rest.getByRole('button', { name: /Un-freeze/ })).toHaveCount(0);
+  await expect(rest).toContainText('rest day');
+
+  await undo.click();
+  await expect.poll(() => deleted).toContain('/habits/7/pause/16');
+});

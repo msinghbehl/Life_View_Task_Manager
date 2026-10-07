@@ -756,3 +756,20 @@
   background: var(--accent);
   border-radius: 1px;
 }
+
+/* ⚠️ Ticket 119 — `frozen` is a control, not a label. It was a static
+   span: a state with no way out, which is the one-way affordance ticket
+   90 removed from the gauge row and 98 reintroduced one component over.
+
+   Styled as the resting `freeze` control is, not as a destructive
+   action: un-freezing a mistake is ordinary, and `--bad` is reserved for
+   breaches and the alert zone (LVTM-0028). */
+.freeze--undo {
+  cursor: pointer;
+}
+
+.freeze--undo:hover,
+.freeze--undo:focus-visible {
+  color: var(--ink);
+  border-color: var(--rule);
+}

@@ -376,6 +376,10 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                         day={day}
                         name={h.name}
                         paused={!!h.paused}
+                        pauseId={h.pause_id}
+                        pauseUndoableHere={h.pause_undoable_here}
+                        pauseDayFrozen={h.pause_day_frozen}
+                        pauseRestDay={h.pause_rest_day}
                         frozenDaysThisMonth={h.frozen_days_this_month}
                       />
                       )}
@@ -468,6 +472,10 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                         day={day}
                         name={g.name}
                         paused={!!g.paused}
+                        pauseId={g.pause_id}
+                        pauseUndoableHere={g.pause_undoable_here}
+                        pauseDayFrozen={g.pause_day_frozen}
+                        pauseRestDay={g.pause_rest_day}
                         frozenDaysThisMonth={g.frozen_days_this_month}
                       />
                       )

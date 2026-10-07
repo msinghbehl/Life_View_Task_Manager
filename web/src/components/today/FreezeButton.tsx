@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useFreezeCommitment } from '../../hooks/useCommitmentEdits';
+import { useFreezeCommitment, useUnfreezeCommitment } from '../../hooks/useCommitmentEdits';
 import { FreezeTrend } from './FreezeTrend';
 
 interface FreezeButtonProps {
@@ -10,6 +10,21 @@ interface FreezeButtonProps {
   /** Already frozen for this day — the control says so and stops
    * offering, rather than silently writing a second overlapping pause. */
   paused: boolean;
+  /** The pause covering this day, when the commitment's OWN pause is what
+   * covers it (ticket 119). `null` when it is frozen for another reason. */
+  pauseId?: number | null;
+  /** Whether that pause is the SOLE reason, i.e. whether voiding it here
+   * would actually unfreeze anything.
+   *
+   * ⚠️ Computed server-side, never re-derived from the flags below. A
+   * client copy of the rule would drift from `core`'s. */
+  pauseUndoableHere?: boolean;
+  /** Frozen because the whole day is (ticket 83) — undone for the day,
+   * not for one commitment. */
+  pauseDayFrozen?: boolean;
+  /** Frozen by the standing rest-day rule (ticket 103) — undone by
+   * changing the rule, not this row. */
+  pauseRestDay?: boolean;
   /** Days frozen in the current CALENDAR month (ticket 117).
    *
    * ⚠️ Replaces the trailing-30-day figure this control used to show.
@@ -64,16 +79,55 @@ export function FreezeButton({
   day,
   name,
   paused,
+  pauseId,
+  pauseUndoableHere,
+  pauseDayFrozen,
+  pauseRestDay,
   frozenDaysThisMonth,
 }: FreezeButtonProps) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const freeze = useFreezeCommitment(kind, entityId);
+  const unfreeze = useUnfreezeCommitment(kind, entityId);
 
   if (paused) {
+    // ⚠️ Ticket 119. This was a static `<span>frozen</span>` — a state
+    // with no way out. That is the one-way affordance ticket 90 was
+    // raised to remove from the gauge row, reintroduced one component
+    // over: you could freeze by mistake and the only undo was a
+    // terminal.
+    //
+    // ⚠️ The control appears ONLY when this row's own pause is the sole
+    // cause. Frozen by a whole-day freeze or by the standing rest-day
+    // rule, voiding it would change nothing visible — so the row says
+    // which it is instead of offering a button that lies.
+    if (pauseUndoableHere && pauseId != null) {
+      return (
+        <button
+          type="button"
+          className="freeze freeze--on freeze--undo"
+          aria-label={`Un-freeze "${name}" for ${day}`}
+          disabled={unfreeze.isPending}
+          title={unfreeze.isError ? "Couldn't un-freeze that — try again" : undefined}
+          onClick={() => unfreeze.mutate(pauseId)}
+        >
+          {unfreeze.isPending ? '…' : 'frozen ✕'}
+        </button>
+      );
+    }
+    const why = pauseRestDay ? 'rest day' : pauseDayFrozen ? 'day frozen' : 'frozen';
     return (
-      <span className="freeze freeze--on" title={`"${name}" is frozen for ${day}`}>
-        frozen
+      <span
+        className="freeze freeze--on"
+        title={
+          pauseRestDay
+            ? `"${name}" is not due — ${day} is a rest day. Change the rule to alter that.`
+            : pauseDayFrozen
+              ? `"${name}" is not due — the whole of ${day} is frozen.`
+              : `"${name}" is frozen for ${day}`
+        }
+      >
+        {why}
       </span>
     );
   }
