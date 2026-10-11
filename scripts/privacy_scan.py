@@ -93,9 +93,30 @@ def scan(db_path: Path) -> dict[str, list[str]]:
     return found
 
 
+def unpushed_commit_messages(upstream: str) -> str:
+    """Every commit message not yet published.
+
+    ⚠️ A second surface entirely, and the first version of this script
+    missed it: scrubbing the working tree left 31 private names sitting
+    in commit messages, and the scan reported "no private names found".
+    A guard that gives a false all-clear is worse than no guard, because
+    it is believed."""
+    try:
+        return subprocess.run(
+            ["git", "log", "--format=%B", f"{upstream}..HEAD"],
+            cwd=REPO, capture_output=True, text=True, check=True,
+        ).stdout
+    except subprocess.CalledProcessError:
+        return ""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
+    parser.add_argument(
+        "--upstream", default="origin/main",
+        help="what counts as already published, for the commit-message scan",
+    )
     args = parser.parse_args()
 
     if not args.db.exists():
@@ -104,8 +125,15 @@ def main() -> int:
 
     found = scan(args.db)
     files = len(tracked_text_files())
-    if not found:
-        print(f"  scanned {files} tracked files — no private names found")
+
+    # ⚠️ Commit messages are rewritten only by rewriting history, which
+    # is a far heavier act than editing a file — so they are reported
+    # separately rather than mixed into the file list.
+    log = unpushed_commit_messages(args.upstream)
+    in_messages = sorted(n for n in private_names(args.db) if n in log)
+
+    if not found and not in_messages:
+        print(f"  scanned {files} tracked files and the unpushed log — nothing found")
         return 0
 
     print(f"  scanned {files} tracked files\n")
@@ -115,8 +143,16 @@ def main() -> int:
             print(f"      {p}")
         if len(paths) > 4:
             print(f"      … and {len(paths) - 4} more")
-    print(f"\n  {len(found)} private name(s) in tracked files. Rename them, or")
-    print("  add genuinely generic ones to ALWAYS_FINE (see the docstring).")
+    if found:
+        print(f"\n  {len(found)} private name(s) in tracked files. Rename them, or")
+        print("  add genuinely generic ones to ALWAYS_FINE (see the docstring).")
+    if in_messages:
+        print(f"\n  ⚠️ {len(in_messages)} private name(s) in UNPUSHED COMMIT MESSAGES:")
+        for n in in_messages[:8]:
+            print(f"      {n}")
+        if len(in_messages) > 8:
+            print(f"      … and {len(in_messages) - 8} more")
+        print("  Editing files does not touch these — only rewriting history does.")
     return 1
 
 

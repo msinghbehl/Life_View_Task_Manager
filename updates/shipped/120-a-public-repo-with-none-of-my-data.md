@@ -62,17 +62,23 @@ It found three things the hand-written map missed, on its very first run:
 
 ⚠️ **The `goal` table was never enumerated.** My map covered
 habit/allowance/food and simply forgot goals — which are the most
-sensitive rows in the database: `Total comp $300K`, `Reach L62`,
-`Rating >=100 at next review`, `Role at a frontier AI lab`. Only two
-reached the repo, and that was luck, not design. The scan reads *every*
-table, which is why it caught what a hand-written list could not.
+sensitive rows in the whole database: target compensation, employer
+level, performance-review score, the kind of job being looked for. Only
+two reached the repo, and that was luck, not design. The scan reads
+*every* table, which is why it caught what a hand-written list could
+not.
 
-⚠️ **A replacement that contained its own original.**
-`fried chicken piece (50g)` → `fried chicken piece (50g) ` — mapped to
-itself plus a trailing space, so the name never left. **Then I made the
-identical mistake again** one pass later with
-`Lose 15 lbs` → `Lose 15 lbs (example)`. The scan failed both times;
-pass three asserts `old not in new` before writing.
+⚠️ **And this write-up re-introduced six of them.** The first draft
+quoted those goals verbatim as examples of what had been scrubbed, and
+the scan flagged the ticket itself. Documentation of a secret that
+quotes the secret is not documentation, it is a copy — describe the
+shape, never the value.
+
+⚠️ **A replacement that contained its own original.** One food name
+was mapped to itself plus a trailing space, so it never left. **Then I
+made the identical mistake again** one pass later, mapping a goal to
+itself with ` (example)` appended. The scan failed both times; pass
+three asserts `old not in new` before writing.
 
 Two self-inflicted instances of one bug, in one sitting, both caught only
 because the guard existed. That is the argument for the guard.
