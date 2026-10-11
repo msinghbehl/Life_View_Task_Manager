@@ -16,7 +16,7 @@ Two reports. **One defect.**
 every live Allowance measured in calories gets the calories. That works
 because the unit identifies the Allowance.
 
-It does not work for COUNT. `Coffee` (cap 3/day) and `Brushing` (floor
+It does not work for COUNT. `Caffeine` (cap 3/day) and `Teeth` (floor
 2/day) are both COUNT/day, and nothing about the number 5 says which one
 a plate of egg whites belongs to. A food row carried nutrition and
 nothing else, so there was **no fact to read** — and the decision fell to
@@ -25,13 +25,13 @@ the classifier, per message, unanchored.
 Measured against the live database, four trials each:
 
 ```
-"5 egg whites"               -> invented ENTRY 5 COUNT -> Brushing  2/4
-"office coffee"              -> omitted  ENTRY 1 COUNT -> Coffee    4/4
-"had a coffee at the office" -> omitted  ENTRY 1 COUNT -> Coffee    3/4
+"5 egg whites"               -> invented ENTRY 5 COUNT -> Teeth  2/4
+"office coffee"              -> omitted  ENTRY 1 COUNT -> Caffeine    4/4
+"had a coffee at the office" -> omitted  ENTRY 1 COUNT -> Caffeine    3/4
 ```
 
-Entry #488 (`5 COUNT -> Brushing`, source `bot`, no note) drove the
-Brushing floor to **−3** on 2026-09-20. Voided as a Correction
+Entry #488 (`5 COUNT -> Teeth`, source `bot`, no note) drove the
+Teeth floor to **−3** on 2026-09-20. Voided as a Correction
 (LVTM-0025); `remaining` went −3 → 2.
 
 ## The fix
@@ -65,10 +65,10 @@ by whether the food actually declares the link:
 | case | ruling | why |
 |---|---|---|
 | **linked** | drop silently | the link already wrote it; a second Entry double-counts and there is nothing to ask |
-| **not linked** | a **Question**, never a write | the Brushing case — a refusal teaches, a wrong silent write asserts |
+| **not linked** | a **Question**, never a write | the Teeth case — a refusal teaches, a wrong silent write asserts |
 
 ⚠️ **Why not simply delete every echo.** "2 fruits" could legitimately be
-a food op *and* a real `Fruit servings` count. A blanket drop would trade
+a food op *and* a real `Fruit portions` count. A blanket drop would trade
 a wrong write for a wrong **omission**, which is worse because nothing
 announces it. Pinned by four tests under `TestWhatMustSurvive` — a
 different amount, an Entry carrying a note, a batch with no food, and an
@@ -89,30 +89,30 @@ full suite                           3177 passed
 Re-measured against the live classifier after the change:
 
 ```
-"5 egg whites"                0/4 Brushing inventions   (was 2/4)
-"office coffee"               link writes Coffee 4/4    (was 0/4)
+"5 egg whites"                0/4 Teeth inventions   (was 2/4)
+"office coffee"               link writes Caffeine 4/4    (was 0/4)
 "had a coffee at the office"  model still echoes 4/4 -> guard drops it
 ```
 
 ⚠️ That last row is the case that justifies the two-tier guard. The model
-now emits a *correct* Coffee entry — which, after the link, is a
+now emits a *correct* Caffeine entry — which, after the link, is a
 duplicate. Without the guard this ticket would have replaced an
 undercount with a double count.
 
-End to end, one message now writes three Entries and leaves Brushing
+End to end, one message now writes three Entries and leaves Teeth
 alone:
 
 ```
 ✅ Entry #500 100 CALORIES → Calories    Calories  1371 left
 ✅ Entry #501   3 GRAMS    → Protein     Protein     63 left
-✅ Entry #502   1 COUNT    → Coffee      Coffee       2 left
+✅ Entry #502   1 COUNT    → Caffeine      Caffeine       2 left
 ```
 
 ## Links seeded
 
 ```
-#42 Home coffee   -> #12 Coffee, 1 per portion
-#43 Office coffee -> #12 Coffee, 1 per portion
+#42 Caffeine at home   -> #12 Caffeine, 1 per portion
+#43 Workplace coffee -> #12 Caffeine, 1 per portion
 ```
 
 Managed with `scripts/foods.py link|unlink|links`.

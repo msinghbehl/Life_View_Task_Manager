@@ -25,9 +25,9 @@ def _area(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT id FROM area WHERE label = 'Personal'").fetchone()["id"]
 
 
-def _future_daily_habit(conn: sqlite3.Connection, name: str = "Night brush") -> int:
+def _future_daily_habit(conn: sqlite3.Connection, name: str = "Brush (evening)") -> int:
     """Every day of the week, starting tomorrow — exactly the shape the
-    Brushing migration needed."""
+    Teeth migration needed."""
     return create_habit(
         conn,
         _area(conn),
@@ -111,7 +111,7 @@ class TestTheWidgetThatActuallyBroke:
             "/widgets/streak-panel?all_areas=true&entity_kind=habit&window=today"
         )
         assert r.status_code == 200, r.text
-        row = next(i for i in r.json()["items"] if i["name"] == "Night brush")
+        row = next(i for i in r.json()["items"] if i["name"] == "Brush (evening)")
         assert row["period_required"] == 0
 
     def test_today_still_renders_every_other_habit(self, conn, client_factory):
@@ -127,7 +127,7 @@ class TestTheWidgetThatActuallyBroke:
         )
         assert r.status_code == 200
         names = [i["name"] for i in r.json()["items"]]
-        assert "Already running" in names and "Night brush" in names
+        assert "Already running" in names and "Brush (evening)" in names
 
     @pytest.mark.parametrize("window", ["today", "30d"])
     def test_both_windows_survive(self, conn, client_factory, window):

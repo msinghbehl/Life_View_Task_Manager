@@ -27,7 +27,7 @@ So the reason is stored, displayed, and **never folded**.
 
 A paused period is skipped outright by the economy
 (`core/economy_habit_units.py:160`) and `banked` is not reset. Measured
-on the real `Morning skincare` freeze earlier the same day:
+on the real `Morning routine` freeze earlier the same day:
 
 | you freeze a day you… | cost |
 |---|---|
@@ -114,5 +114,5 @@ Verified against the live server after migration:
 ```
 POST /habits/16/pause {"day":"2026-09-18"}  -> 400 "already closed … Correction"
 POST /habits/16/pause {"day":"2026-09-27"}  -> 201, DELETE -> 204
-streak-panel  Morning skincare  paused=True  frozen_days_30d=1
+streak-panel  Morning routine  paused=True  frozen_days_30d=1
 ```

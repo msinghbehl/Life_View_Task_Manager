@@ -289,7 +289,7 @@ So a **Goal is the composition unit**. It renders as one block:
 │  [chart with Pace line]              │   ← if measured (13 D6)
 │  ─────────────────────────────────── │
 │  serving it                          │
-│    Weigh in daily      ▪▪▪▪▪□▪  14d  │   ← linked Habit
+│    Log weight daily      ▪▪▪▪▪□▪  14d  │   ← linked Habit
 │    Calories ≤ 2100     ▪▪▪□▪▪▪  27/30│   ← linked Allowance
 │    Negotiate a raise         [Work]  │   ← contributing item (D7)
 └──────────────────────────────────────┘

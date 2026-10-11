@@ -8,18 +8,18 @@
 -- day") was decided by the classifier, per message, with nothing
 -- anchoring it. Measured over four trials each against the live DB:
 --
---     "5 egg whites"              -> invented ENTRY 5 COUNT -> Brushing   2/4
---     "office coffee"             -> omitted  ENTRY 1 COUNT -> Coffee     4/4
---     "had a coffee at the office"-> omitted  ENTRY 1 COUNT -> Coffee     3/4
+--     "5 egg whites"              -> invented ENTRY 5 COUNT -> Teeth   2/4
+--     "office coffee"             -> omitted  ENTRY 1 COUNT -> Caffeine     4/4
+--     "had a coffee at the office"-> omitted  ENTRY 1 COUNT -> Caffeine     3/4
 --
 -- Both faces are the same defect. The model was asked to decide, per
 -- message, something that is a property of the FOOD -- so it invented
--- links that do not exist (entry #488 drove the Brushing floor to -3 on
+-- links that do not exist (entry #488 drove the Teeth floor to -3 on
 -- 2026-09-20) and omitted the one that does.
 --
 -- This table states the fact once, on the food, where it belongs. After
--- it, "office coffee" writes Coffee 1 every single time and "5 egg
--- whites" cannot write Brushing at all, because the decision is no
+-- it, "office coffee" writes Caffeine 1 every single time and "5 egg
+-- whites" cannot write Teeth at all, because the decision is no
 -- longer the model's to make. CLAUDE.md's standing rule: a rule stated
 -- in a prompt is a request, a rule stated in code is a rule.
 --

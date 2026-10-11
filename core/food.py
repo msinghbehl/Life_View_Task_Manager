@@ -102,12 +102,12 @@ def lookup_by_name_or_alias(conn: sqlite3.Connection, query: str) -> sqlite3.Row
     # that silently meant "the oldest food wins".
     #
     # Found in use: "chicken breast" matches both `Just Bare Chicken
-    # Breast` (110 cal / 24 g, id 7) and `MSFT Grilled Chicken Breast`
+    # Breast` (110 cal / 24 g, id 7) and `Canteen grilled chicken breast`
     # (190 cal / 28 g, id 10). The user meant the second and the log
     # recorded the first, twice, with no signal that a choice had been
     # made at all. A generic alias on an older row quietly steals every
-    # later, more specific food -- `protein shake` on `ON Protein` does
-    # the same to `Nurri Protein Shake`.
+    # later, more specific food -- `protein shake` on `Whey protein` does
+    # the same to `Bottled protein shake`.
     #
     # Wrong nutrition written silently is worse than a question: the
     # gauge is a fold over these Entries, so it is wrong from then on and
@@ -134,7 +134,7 @@ _BARE_COUNT_PORTION = re.compile(r"^\d+(?:\.\d+)?$")
 def _reject_bare_count_portion(portion: str) -> None:
     """A portion may describe ONE unit, never several (ticket 91).
 
-    ⚠️ `Egg Whites` was stored with the portion `"5"` and 125 cal — the
+    ⚠️ `Egg white` was stored with the portion `"5"` and 125 cal — the
     figures for *five* whites. Logging "egg whites 5" then multiplied by
     the quantity a second time and recorded **625 cal / 125 g protein**:
     five whites logged as twenty-five.

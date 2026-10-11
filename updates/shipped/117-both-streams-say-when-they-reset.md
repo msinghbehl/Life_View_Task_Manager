@@ -26,7 +26,7 @@ actually clean while you are choosing.
 The trend is real already:
 
 ```
-Fruit servings   05:0  06:0  07:0  08:0  09:3  10:1
+Fruit portions   05:0  06:0  07:0  08:0  09:3  10:1
 ```
 
 ⚠️ The history keeps its **empty months**. A trend with the zeroes
@@ -42,7 +42,7 @@ difference the user originally asked about was still half-invisible.
 A first draft rendered a weekday for every Allowance and shipped:
 
 ```
-Fruit servings · day · resets Mon
+Fruit portions · day · resets Mon
 ```
 
 A daily Allowance resets **every midnight** — naming a weekday says the

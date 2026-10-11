@@ -16,8 +16,8 @@
 -- That is defensible for a one-off ("I was travelling Thursday"). Applied
 -- every Saturday it is catastrophic: every week contains a Saturday, so
 -- every n-per-week Habit and every weekly/monthly Allowance would be
--- permanently excused. Gym, Walk 5,000+ steps, Go to the office, Cook
--- dinner and Call Mom would never be owed again.
+-- permanently excused. Gym, Daily steps, Go to the workplace, Cook
+-- dinner and Call family would never be owed again.
 --
 -- So a rest day excuses **only a period that IS that single day** -- a
 -- day-cadence Habit, a day-period Allowance. A week that merely contains

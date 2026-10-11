@@ -214,12 +214,12 @@ class TestTheAllowanceSaysItToo:
         from core.units import Unit
 
         create_allowance(
-            conn, _area(conn), "Dining out", Direction.CAP, AllowancePeriod.WEEK,
+            conn, _area(conn), "Eating out", Direction.CAP, AllowancePeriod.WEEK,
             Unit.COUNT, 2, date(2026, 9, 1),
         )
         r = client_factory(today=SUNDAY).get("/widgets/remaining-gauge?all_areas=true")
         assert r.status_code == 200, r.text
-        row = next(i for i in r.json()["items"] if i["name"] == "Dining out")
+        row = next(i for i in r.json()["items"] if i["name"] == "Eating out")
         # Sunday-start: today OPENS the allowance week, and it runs to Saturday.
         assert row["period_end"] == "2026-10-10"
         assert row["period_resets_on"] == "2026-10-11"
@@ -234,7 +234,7 @@ class TestTheAllowanceSaysItToo:
 
         _weekly(conn, "Gym", date(2026, 9, 7))
         create_allowance(
-            conn, _area(conn), "Dining out", Direction.CAP, AllowancePeriod.WEEK,
+            conn, _area(conn), "Eating out", Direction.CAP, AllowancePeriod.WEEK,
             Unit.COUNT, 2, date(2026, 9, 1),
         )
         client = client_factory(today=SUNDAY)
@@ -245,7 +245,7 @@ class TestTheAllowanceSaysItToo:
         )
         gauge = next(
             i for i in client.get("/widgets/remaining-gauge?all_areas=true").json()["items"]
-            if i["name"] == "Dining out"
+            if i["name"] == "Eating out"
         )
         assert habit["period_end"] == "2026-10-04"      # today is its LAST day
         assert gauge["period_end"] == "2026-10-10"      # today is its FIRST

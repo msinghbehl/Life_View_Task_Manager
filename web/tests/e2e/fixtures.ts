@@ -80,7 +80,7 @@ export const DAY_USD_GAUGE = {
   items: [
     {
       ...DEFAULT_GAUGE_ITEM,
-      name: 'Dining out $',
+      name: 'Eating out spend',
       period: 'day',
       unit: 'USD',
     },
@@ -219,7 +219,7 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
         forgone_xp: 60,
         items: [
           {
-            entity_kind: 'allowance', entity_id: 4, name: 'Coffee', area_id: 1,
+            entity_kind: 'allowance', entity_id: 4, name: 'Caffeine', area_id: 1,
             on: '2026-08-31', xp: 60, units: 1,
             period_start: '2026-08-25', period_end: '2026-08-31',
             headline: 'Logged 2 against a cap of 1.17.',

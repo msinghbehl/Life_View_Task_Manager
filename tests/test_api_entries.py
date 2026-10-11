@@ -31,7 +31,7 @@ def test_log_entry_against_multiple_allowances_moves_remaining(
     conn: sqlite3.Connection, client_factory
 ):
     a1 = _make_allowance(conn, "Takeout", 5000)
-    a2 = _make_allowance(conn, "Coffee", 3000)
+    a2 = _make_allowance(conn, "Caffeine", 3000)
     client: TestClient = client_factory(today=TODAY)
 
     response = client.post(

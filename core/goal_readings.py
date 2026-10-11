@@ -162,7 +162,7 @@ def measured_goals_awaiting_reading(
 
     ⚠️ The link is data, never a hard-coded name. A Habit serves a Goal
     through `goal_link` (LVTM-0019, "a Goal absorbs what serves it"), so
-    "Weigh in" prompts for a weight because it is *linked to* the weight
+    "Log weight" prompts for a weight because it is *linked to* the weight
     Goal -- not because anything matches on the word "weigh". Link a
     different Habit and it prompts instead, with no code change.
 

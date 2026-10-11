@@ -47,14 +47,14 @@ class TestNutritionGrouping:
         assert rows[0] == {"food": "Banana", "quantity": 2.0, "calories": 242, "protein_g": 2}
 
     def test_only_food_entries_appear(self, conn):
-        """⚠️ The whole point of the rewrite. Fluids, coffee counts and
+        """⚠️ The whole point of the rewrite. Water, coffee counts and
         toothbrushings are real Entries and must NOT be here -- listing
         everything made the view too noisy to check against what you
         remember eating."""
         cal, pro = _allowances(conn)
         area = conn.execute("SELECT id FROM area WHERE label = 'Fitness'").fetchone()["id"]
         fluids = create_allowance(
-            conn, area, "Fluids", Direction.FLOOR, AllowancePeriod.DAY,
+            conn, area, "Water", Direction.FLOOR, AllowancePeriod.DAY,
             Unit.FLUID_OUNCES, 100, DAY,
         )
         _eat(conn, cal, pro, "1 x Banana", 121, 1)

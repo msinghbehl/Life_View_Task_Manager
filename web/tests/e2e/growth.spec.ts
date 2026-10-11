@@ -107,7 +107,7 @@ test.describe('the Forgone breakdown (ticket 76)', () => {
 
     const detail = page.getByTestId('forgone-detail');
     await expect(detail).toBeVisible();
-    await expect(detail).toContainText('Coffee');
+    await expect(detail).toContainText('Caffeine');
     await expect(detail).toContainText('2026-08-25');
     // The arithmetic the verdict used -- not a vague "you went over".
     await expect(detail).toContainText('Logged 2 against a cap of 1.17');

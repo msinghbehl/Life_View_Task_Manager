@@ -25,7 +25,7 @@ class TestFindWeightGoalId:
         this Goal would no longer be found, failing the `== goal_id`
         assertion with `None`."""
         goal_id = create_goal(
-            conn, _area_id(conn), "Lose 15 lbs", GoalKind.OPEN_ENDED,
+            conn, _area_id(conn), "Reach target weight", GoalKind.OPEN_ENDED,
             unit=Unit.POUNDS, measure_kind=MeasureKind.LEVEL, start_value=2150, target_value=2000,
         )
         assert find_weight_goal_id(conn) == goal_id
@@ -36,7 +36,7 @@ class TestFindWeightGoalId:
         from core.goals import delete_goal
 
         goal_id = create_goal(
-            conn, _area_id(conn), "Lose 15 lbs", GoalKind.OPEN_ENDED,
+            conn, _area_id(conn), "Reach target weight", GoalKind.OPEN_ENDED,
             unit=Unit.POUNDS, measure_kind=MeasureKind.LEVEL, start_value=2150, target_value=2000,
         )
         delete_goal(conn, goal_id)

@@ -51,7 +51,7 @@ Not because a month is a nice round number — because **the weight series
 is two points old**:
 
 ```
-goal_reading -> Goal 3 "Lose 15 lbs"   (2150 -> 2000, POUNDS)
+goal_reading -> Goal 3 "Reach target weight"   (2150 -> 2000, POUNDS)
   2026-09-11   217.0 lb
   2026-09-12   215.0 lb
 ```
@@ -111,7 +111,7 @@ plateaued" is a **fact**. It is not answerable, so it cannot be a
 Check-in line's job and it must not become a fourth push kind. It belongs
 on a **surface**:
 
-- inside the **Goal block** for `Lose 15 lbs`
+- inside the **Goal block** for `Reach target weight`
   ([LVTM-0019](../../docs/adr/0019-a-goal-absorbs-what-serves-it.md): a
   Goal absorbs what serves it — the weight chart is already there), or
 - in **Growth**'s coaching archive, next to the existing monthly note.

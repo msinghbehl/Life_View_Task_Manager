@@ -58,7 +58,7 @@ def _area(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def habit(conn: sqlite3.Connection) -> int:
     return create_habit(
-        conn, _area(conn), "Night skincare", ScheduleKind.WEEKDAY_SET,
+        conn, _area(conn), "Evening routine", ScheduleKind.WEEKDAY_SET,
         date(2026, 9, 1), weekdays=[0, 1, 2, 3, 4, 5, 6],
     )
 
@@ -66,7 +66,7 @@ def habit(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def floor(conn: sqlite3.Connection) -> int:
     return create_allowance(
-        conn, _area(conn), "Fruit servings", Direction.FLOOR, AllowancePeriod.DAY,
+        conn, _area(conn), "Fruit portions", Direction.FLOOR, AllowancePeriod.DAY,
         Unit.COUNT, 2, date(2026, 9, 1),
     )
 
@@ -124,7 +124,7 @@ class TestTheReportedButton:
         answer = parse_checkin_callback(f"checkin:last_call_habit:habit:{habit}:2026-09-21:done")
         reply = answer_checkin(conn, answer, TODAY)
         assert _completions(conn, habit) == ["2026-09-21"]
-        assert "Night skincare" in reply and "streak" in reply
+        assert "Evening routine" in reply and "streak" in reply
 
     def test_skip_writes_nothing(self, conn, habit):
         """⚠️ Deliberately not a freeze. "Skip tonight" tapped at 9pm,

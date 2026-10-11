@@ -1,8 +1,8 @@
 """A size word attached to the UNIT is kept (ticket 95).
 
-> *"3 small to medium sized slices of chili chicken bread toast"*
+> *"3 small to medium sized slices of chicken toast"*
 
-classified as `'chili chicken bread toast' x3` — "small to medium sized"
+classified as `'chicken toast' x3` — "small to medium sized"
 dropped — so the lookup assumed a large slice with 80 g of chicken and
 priced it at 320 cal each.
 
@@ -43,7 +43,7 @@ class TestTheRuleIsStated:
 
     def test_the_worked_example_is_the_real_failure(self, conn):
         p = _prompt(conn)
-        assert "small to medium sized slices of chili chicken bread toast" in p
+        assert "small to medium sized slices of chicken toast" in p
         assert "assume a large slice with 80g of" in p
 
     @pytest.mark.parametrize("unit", ["slices", "pieces", "bowl"])

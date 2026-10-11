@@ -32,7 +32,7 @@ def _weekly_cap(conn: sqlite3.Connection) -> int:
     return create_allowance(
         conn,
         area_id=conn.execute("SELECT id FROM area LIMIT 1").fetchone()["id"],
-        name="Masturbation",
+        name="Private weekly cap",
         direction=Direction.CAP,
         period=AllowancePeriod.WEEK,
         unit=Unit.COUNT,
@@ -66,7 +66,7 @@ class TestTheUnderlyingRepeat:
         for offset in range(1, 8):
             day = date(2026, 9, 12) + timedelta(days=offset)
             facts = broken_streak_lines(conn, day, asked_today=set())
-            assert any("Masturbation" in f.text for f in facts), day
+            assert any("Private weekly cap" in f.text for f in facts), day
 
     def test_every_one_of_them_carries_the_same_dedupe_key(self, conn):
         """⚠️ The load-bearing property. Keyed on the closed period's
@@ -132,5 +132,5 @@ class TestTheCheckinSendsItOnce:
         later = "\n".join(
             _checkin_text(conn, date(2026, 9, 20) + timedelta(days=o)) for o in range(0, 3)
         )
-        assert "Masturbation" in later
+        assert "Private weekly cap" in later
         assert was_sent(conn, STREAK_BROKE_KIND, aid, "2026-09-13") is True

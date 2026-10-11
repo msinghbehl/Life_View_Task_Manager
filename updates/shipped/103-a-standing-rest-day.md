@@ -41,7 +41,7 @@ That is defensible for a one-off — *"I was travelling Thursday"*. Applied
 **every** Saturday it is ruinous: every week contains a Saturday, so
 every n-per-week Habit and every weekly/monthly Allowance would be
 permanently excused and could never be owed again. Gym, Walk 5,000+
-steps, Go to the office, Cook dinner and Call Mom would all quietly
+steps, Go to the workplace, Cook a meal and Call family would all quietly
 retire.
 
 So the rule is:
@@ -59,9 +59,9 @@ and a freeze, and it is mutation-tested.
 Verified against the live database for Sat 2026-10-03:
 
 ```
-11 daily Habits        -> excused    (Bowl of salad, Night skincare, Bath, ...)
- 6 daily Allowances    -> excused    (Calories, Fruit servings, Coffee, ...)
- 6 weekly Habits       -> STILL OWED (Gym, Walk 5,000+ steps, Go to the office, ...)
+11 daily Habits        -> excused    (Eat a salad, Evening routine, Bath, ...)
+ 6 daily Allowances    -> excused    (Calories, Fruit portions, Caffeine, ...)
+ 6 weekly Habits       -> STILL OWED (Gym, Daily steps, Go to the workplace, ...)
 ```
 
 ⚠️ A daily **Cap** breached on a rest day is excused too, not just an

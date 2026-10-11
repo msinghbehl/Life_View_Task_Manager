@@ -111,7 +111,7 @@ def build_voice_reading_confirmation(
     ⚠️ The certainty test is imported, never re-implemented. A first pass
     carried its own copy here and drifted: it proposed a write to whichever
     Goal the *name* matched while the operation still carried the
-    classifier's original `goal_id`, so the prompt promised "Savings Fund"
+    classifier's original `goal_id`, so the prompt promised "Monthly saving Fund"
     and the ✅ then wrote nothing and asked again. 36 D4 requires that
     voice can never propose a write typed capture would refuse, and one
     shared implementation is the only way to keep that true.

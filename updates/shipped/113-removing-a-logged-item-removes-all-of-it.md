@@ -18,12 +18,12 @@ within ~50ms and that was all.
 So the undo removed a **third** of the thing:
 
 ```
-841  1 COUNT    -> Coffee     VOIDED 23:17:36   (the user's undo)
+841  1 COUNT    -> Caffeine     VOIDED 23:17:36   (the user's undo)
 839  100 CAL    -> Calories   still live        (orphaned)
 840  3 GRAMS    -> Protein    still live        (orphaned)
 ```
 
-The Coffee cap read a correct 3 while 400 calories of coffee sat on a day
+The Caffeine cap read a correct 3 while 400 calories of coffee sat on a day
 that had had 300. The same user had already hand-voided a Chobani
 calories/protein pair **64 minutes apart** — the workaround that proves
 the gap was being felt before it was reported.
@@ -55,7 +55,7 @@ with the reason rather than the number.
 ## Today's state, repaired
 
 ```
-Coffee      3 of 3     (was already correct)
+Caffeine      3 of 3     (was already correct)
 Calories    the orphaned 100 cal and 3 g removed
 ```
 

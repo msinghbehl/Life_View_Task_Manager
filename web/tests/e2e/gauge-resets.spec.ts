@@ -12,7 +12,7 @@ import { mockApi } from './fixtures';
  * repeating one fact N times in the narrowest cell on the page.
  *
  * ⚠️ A first draft rendered a weekday for every period and shipped
- * `Fruit servings · day · resets Mon` — a daily Allowance resets every
+ * `Fruit portions · day · resets Mon` — a daily Allowance resets every
  * midnight, so naming a weekday says the opposite of the truth. And
  * `resets Sun` for a MONTHLY one (2026-11-01 happens to be a Sunday) is
  * true and useless: the date is the fact there.

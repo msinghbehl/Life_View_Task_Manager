@@ -3,8 +3,8 @@
 Status: **shipped**
 Asked for by: the user, 2026-09-19
 
-> *"I eat Dave's multigrain bread, which is somewhat more heavy. I think
-> we need to log in a specific Dave's multigrain bread's calories so that
+> *"I eat Dave's wholegrain bread, which is somewhat more heavy. I think
+> we need to log in a specific Dave's wholegrain bread's calories so that
 > we are more accurate."*
 
 Follows [91](./91-bug-a-portion-that-was-a-count-not-a-serving.md), which
@@ -41,17 +41,17 @@ the cookies in 81.
 ## What changed
 
 ```
-#36  Dave's Killer Bread Whole Grains & Seeds
+#36  Seeded wholegrain bread
      "1 slice (45g), per label"   110 cal · 6 g
      aliases: daves killer bread, dave's killer bread, killer bread,
-              daves bread, multigrain bread, whole grains and seeds
+              daves bread, wholegrain bread, whole grains and seeds
 ```
 
-⚠️ The generic `#14 multigrain bread` is **retired**, not left beside it.
-Two live rows both answering to "multigrain bread" would hit ticket 61's
+⚠️ The generic `#14 wholegrain bread` is **retired**, not left beside it.
+Two live rows both answering to "wholegrain bread" would hit ticket 61's
 ambiguity guard and turn every bread log into a question — and the user
 eats this bread, so the plain phrase should resolve to it. Verified:
-`multigrain bread`, `daves killer bread` and `killer bread` all resolve
+`wholegrain bread`, `daves killer bread` and `killer bread` all resolve
 to `#36`.
 
 ⚠️ `per label` is in the portion text on purpose. Ticket 82 established

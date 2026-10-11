@@ -71,7 +71,7 @@ class CloseFact:
     ⚠️ These lines used to be bare strings, and both repeated **daily**.
     `all_last_closes` returns each entity's *most recently closed* period,
     which for a weekly Allowance is the same period for seven days
-    running -- so "💔 Masturbation's streak broke on 2026-09-12" was sent
+    running -- so "💔 Private weekly cap's streak broke on 2026-09-12" was sent
     every morning from the 13th to the 19th.
 
     A fact repeated after it stops being news is worse than one never

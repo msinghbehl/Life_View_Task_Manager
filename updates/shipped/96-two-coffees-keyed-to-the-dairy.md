@@ -17,7 +17,7 @@ The question assumes cup size is the variable to model. It is not.
 brewed black coffee, 8 fl oz  ->   2 cal   (USDA)
 ```
 
-Coffee is free. **Every calorie in a cup of coffee comes from what goes
+Caffeine is free. **Every calorie in a cup of coffee comes from what goes
 in it**, so a 12 oz cup and a 16 oz cup of the same drink differ by
 1-2 cal — below the noise floor of every other estimate in the food
 table. Keying rows to cup size would add rows, add lookup ambiguity, and
@@ -38,9 +38,9 @@ collapse to one row each, and no size handling was built.
 ## The rows
 
 ```
-#41  Darigold FIT bottle   1 bottle                         170 cal, 14 g
-#42  Home coffee           1 mug + 1 whole bottle           173 cal, 14.3 g
-#43  Office coffee         12 oz cup, 8 oz coffee + ~2.5 oz  100 cal, 2.5 g
+#41  Protein milk bottle   1 bottle                         170 cal, 14 g
+#42  Caffeine at home           1 mug + 1 whole bottle           173 cal, 14.3 g
+#43  Workplace coffee         12 oz cup, 8 oz coffee + ~2.5 oz  100 cal, 2.5 g
 ```
 
 `#41` is the label, read directly, and stands alone so the bottle is
@@ -86,10 +86,10 @@ ambiguous and **asks** rather than guessing, which is correct — it now
 genuinely names four different drinks.
 
 ```
-'office coffee' / 'coffee at office' / 'work coffee'  -> Office coffee
-'home coffee'   / 'coffee at home'                    -> Home coffee
-'darigold'      / 'darigold bottle'                   -> Darigold FIT bottle
-'coffee'  -> ASKS (coffee latte, decaf coffee latte, Home coffee, Office coffee)
+'office coffee' / 'coffee at office' / 'work coffee'  -> Workplace coffee
+'home coffee'   / 'coffee at home'                    -> Caffeine at home
+'darigold'      / 'darigold bottle'                   -> Protein milk bottle
+'coffee'  -> ASKS (latte, decaf latte, Caffeine at home, Workplace coffee)
 ```
 
 No `darigold` token appears in `#42`'s name or aliases, deliberately:

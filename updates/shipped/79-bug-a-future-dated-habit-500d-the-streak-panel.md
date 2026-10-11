@@ -1,14 +1,14 @@
 # 79 — Bug: a future-dated Habit 500'd the streak panel
 
 Status: **shipped**
-Found while doing the user's Brushing migration, 2026-09-13
+Found while doing the user's Teeth migration, 2026-09-13
 
 > *"I also think we should change brushing from allowance to habit, I
 > think we split it like skincare, morning brush and night brush."*
 
 ## The migration itself
 
-`Brushing` was an **Allowance** — `floor 2/day, COUNT` — not a Habit,
+`Teeth` was an **Allowance** — `floor 2/day, COUNT` — not a Habit,
 which is why the habit check the night before missed it entirely.
 
 `direction` and `period` are **not editable** (CLAUDE.md: *"archive and
@@ -17,12 +17,12 @@ both is not a number"*), and an Allowance can never become a Habit at all.
 So the only path is archive-and-recreate:
 
 ```
-allowance #11 Brushing      archived_from 2026-09-14
-habit     #21 Morning brush weekday_set 0-6, from 2026-09-14
-habit     #22 Night brush   weekday_set 0-6, from 2026-09-14
+allowance #11 Teeth      archived_from 2026-09-14
+habit     #21 Brush (morning) weekday_set 0-6, from 2026-09-14
+habit     #22 Brush (evening)   weekday_set 0-6, from 2026-09-14
 ```
 
-Mirrors `Morning skincare`/`Night skincare` (#15/#16) exactly — same Area
+Mirrors `Morning routine`/`Evening routine` (#15/#16) exactly — same Area
 (Personal), same `weekday_set 0,1,2,3,4,5,6`.
 
 ⚠️ **Dated tomorrow, deliberately.** The user still had one brush
@@ -100,7 +100,7 @@ one passing says nothing about the other.
 
 ## What the migration costs, stated plainly
 
-- **Streaks restart at zero.** Brushing's `best_streak` of 6 stays with
+- **Streaks restart at zero.** Teeth's `best_streak` of 6 stays with
   the archived Allowance; the two Habits begin fresh. Inherent to
   archive-and-recreate — there is no continuity to carry across, which is
   exactly why the field is refused rather than versioned.

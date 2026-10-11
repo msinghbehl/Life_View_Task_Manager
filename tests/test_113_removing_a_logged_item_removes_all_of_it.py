@@ -11,11 +11,11 @@ them together; they shared a `note` and a `created_at` within ~50ms and
 that was all. So the undo removed a **third** of the thing. Observed on
 the live database, 2026-10-02:
 
-    841  1 COUNT    -> Coffee     VOIDED 23:17:36   (the user's undo)
+    841  1 COUNT    -> Caffeine     VOIDED 23:17:36   (the user's undo)
     839  100 CAL    -> Calories   still live        (orphaned)
     840  3 GRAMS    -> Protein    still live        (orphaned)
 
-The Coffee cap read a correct 3 while 400 calories of coffee sat on a day
+The Caffeine cap read a correct 3 while 400 calories of coffee sat on a day
 that had had 300. The same user had already hand-voided a Chobani
 calories/protein pair 64 minutes apart — the workaround that proves it.
 """
@@ -61,14 +61,14 @@ def protein(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def coffee_cap(conn: sqlite3.Connection) -> int:
     return create_allowance(
-        conn, _area(conn), "Coffee", Direction.CAP, AllowancePeriod.DAY,
+        conn, _area(conn), "Caffeine", Direction.CAP, AllowancePeriod.DAY,
         Unit.COUNT, 3, date(2026, 9, 1),
     )
 
 
 @pytest.fixture
 def office_coffee(conn: sqlite3.Connection, coffee_cap: int) -> int:
-    food = create_food(conn, "Office coffee", "1 x 12 oz cup", 100, 2500)
+    food = create_food(conn, "Workplace coffee", "1 x 12 oz cup", 100, 2500)
     link_food_to_allowance(conn, food, coffee_cap, 1)
     return food
 
@@ -84,7 +84,7 @@ class TestTheReportedBug:
         """⚠️ The bug in one assertion, from the COUNT row the user
         actually tapped."""
         receipts = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         assert len(receipts) == 3, "calories, protein and the linked count"
         count_entry = receipts[-1].entity_id
@@ -101,7 +101,7 @@ class TestTheReportedBug:
     ):
         """Whichever row the drawer happened to show, the act is one act."""
         receipts = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         void_entry(conn, receipts[0].entity_id, TODAY)
         assert _live(conn) == 0
@@ -112,7 +112,7 @@ class TestTheReportedBug:
         """⚠️ The UI needs this. Moving three gauges on one tap without
         saying so is the same surprise in the other direction."""
         receipts = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         voided = void_entry(conn, receipts[0].entity_id, TODAY)
         assert len(voided) == 3
@@ -121,7 +121,7 @@ class TestTheReportedBug:
         self, conn, calories, protein, coffee_cap, office_coffee, client_factory
     ):
         receipts = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         r = client_factory(today=TODAY).delete(f"/entries/{receipts[0].entity_id}")
         assert r.status_code == 200, r.text
@@ -135,10 +135,10 @@ class TestOnlyThatLogGoes:
         self, conn, calories, protein, coffee_cap, office_coffee
     ):
         first = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         void_entry(conn, first[0].entity_id, TODAY)
         assert remaining(conn, coffee_cap, TODAY) == 2
@@ -151,10 +151,10 @@ class TestOnlyThatLogGoes:
         """⚠️ Precisely what a `(note, created_at)` heuristic would have
         got wrong, and the reason this is an explicit id instead."""
         a = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         b = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         groups = {
             conn.execute("SELECT log_group FROM entry WHERE id = ?", (r[0].entity_id,)).fetchone()[0]
@@ -192,7 +192,7 @@ class TestTheNullTrap:
             conn, 500, Unit.CALORIES, TODAY, (calories,), TODAY, source=Source.WEB
         )
         logged = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         void_entry(conn, logged[0].entity_id, TODAY)
         assert remaining(conn, calories, TODAY) == 2000, "the manual 500 survives"
@@ -205,7 +205,7 @@ class TestVoidingTwiceIsStillRefused:
         """CLAUDE.md: a write that changes nothing must never report
         success."""
         receipts = write_food_entries(
-            conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
+            conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=office_coffee
         )
         void_entry(conn, receipts[0].entity_id, TODAY)
         with pytest.raises(ValueError, match="no live entry"):

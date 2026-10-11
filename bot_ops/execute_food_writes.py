@@ -92,7 +92,7 @@ def write_food_entries(
 
     # ⚠️ The links the FOOD declares, never a unit sweep. A COUNT
     # Allowance cannot be resolved from its unit the way calories can --
-    # `Coffee` and `Brushing` are both COUNT/day -- so sweeping COUNT the
+    # `Caffeine` and `Teeth` are both COUNT/day -- so sweeping COUNT the
     # way the loop above sweeps CALORIES would post every coffee against
     # brushing too. Only an explicit link writes here.
     receipts.extend(

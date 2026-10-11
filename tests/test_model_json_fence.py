@@ -79,7 +79,7 @@ class TestACoreRefusalReachesTheUser:
 
         area_id = conn.execute("SELECT id FROM area WHERE label='Fitness'").fetchone()["id"]
         counted = create_allowance(
-            conn, area_id, "Dining out", Direction.CAP, AllowancePeriod.WEEK,
+            conn, area_id, "Eating out", Direction.CAP, AllowancePeriod.WEEK,
             Unit.COUNT, 2, date(2026, 9, 1),
         )
 
@@ -87,7 +87,7 @@ class TestACoreRefusalReachesTheUser:
             conn,
             [EntryOperation(
                 amount=4000, unit="USD", occurred_on="2026-09-07",
-                allowance_ids=(counted,), candidate_names=("Dining out",),
+                allowance_ids=(counted,), candidate_names=("Eating out",),
             )],
             date(2026, 9, 7),
         )
@@ -108,7 +108,7 @@ class TestACoreRefusalReachesTheUser:
 
         area_id = conn.execute("SELECT id FROM area WHERE label='Fitness'").fetchone()["id"]
         counted = create_allowance(
-            conn, area_id, "Dining out", Direction.CAP, AllowancePeriod.WEEK,
+            conn, area_id, "Eating out", Direction.CAP, AllowancePeriod.WEEK,
             Unit.COUNT, 2, date(2026, 9, 1),
         )
 
@@ -117,7 +117,7 @@ class TestACoreRefusalReachesTheUser:
             [
                 EntryOperation(
                     amount=4000, unit="USD", occurred_on="2026-09-07",
-                    allowance_ids=(counted,), candidate_names=("Dining out",),
+                    allowance_ids=(counted,), candidate_names=("Eating out",),
                 ),
                 ItemOperation(body="call the dentist", item_kind="Task", area_id=area_id),
             ],

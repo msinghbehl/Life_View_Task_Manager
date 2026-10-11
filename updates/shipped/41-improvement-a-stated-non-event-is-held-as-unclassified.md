@@ -145,7 +145,7 @@ remainder in the ticket rather than half-doing it.
 
 ## D4 (43) — the coffee inconsistency: prompt nudge only, no test
 
-`"2 coffees today"` logged an Entry against the Coffee cap; `"3 coffees,
+`"2 coffees today"` logged an Entry against the Caffeine cap; `"3 coffees,
 bad day"` did that *and* proposed adding coffee to the food table at 2
 calories. Same substance, different handling.
 

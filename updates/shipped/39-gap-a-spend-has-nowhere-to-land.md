@@ -23,13 +23,13 @@ system has no way to record it.
 
 ## The actual question
 
-Dining out has **two** quantities worth capping and they are not
+Eating out has **two** quantities worth capping and they are not
 substitutable: *how often* (a habit-formation limit) and *how much*
 (a budget limit). One Allowance can express one of them.
 
 Three options:
 
-1. **Add a second Allowance** — `Dining out $` (cap, week, USD)
+1. **Add a second Allowance** — `Eating out spend` (cap, week, USD)
    alongside the existing occurrence cap. Both then resolve from one
    message: *"$40 on dinner out"* writes an occurrence **and** an amount.
    ⚠️ Check whether the classifier will target both from one message, or
@@ -63,7 +63,7 @@ not a defect.
 Applied to the live database via `scripts/allowances.py`:
 
 ```
-added #14  Dining out $ (Financial, cap per week) 100.00 USD from 2026-09-07
+added #14  Eating out spend (Financial, cap per week) 100.00 USD from 2026-09-07
 ```
 
 Rehearsed on a `VACUUM INTO` copy first, then applied, with a backup at
@@ -76,9 +76,9 @@ actually reach **both** Allowances from one message, or merely relocate
 the ambiguity. It reaches both:
 
 ```
-"$40 on dinner out"   -> ✅ 40.00 USD → Dining out $   (60.00 left)
-                         ✅ 1 COUNT   → Dining out     (1 left)
-"dinner out tonight"  -> ✅ 1 COUNT   → Dining out     (0 left)
+"$40 on dinner out"   -> ✅ 40.00 USD → Eating out spend   (60.00 left)
+                         ✅ 1 COUNT   → Eating out     (1 left)
+"dinner out tonight"  -> ✅ 1 COUNT   → Eating out     (0 left)
 ```
 
 A message carrying an amount records the money and the occurrence; one

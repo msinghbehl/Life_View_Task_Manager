@@ -66,7 +66,7 @@ class TestTheRetry:
         """⚠️ This test used to assert the opposite — that an `unknown`
         was never re-asked — and that was wrong in practice.
 
-        "butter chicken biryani" came back unknown on three spellings
+        "chicken rice dish" came back unknown on three spellings
         running, not because it is unrecognisable but because it has no
         label and no standard serving, which is true of most of what
         anyone actually eats. One push-back naming the way out
@@ -79,7 +79,7 @@ class TestTheRetry:
                 return json.dumps({"unknown": True})
             return json.dumps({"portion": "half a plate", "calories": 820, "protein_mg": 28_000})
 
-        result = _lookup_nutrition("butter chicken biryani", "1", model)
+        result = _lookup_nutrition("chicken rice dish", "1", model)
         assert result is not None and result["calories"] == 820
         assert "Decompose" in prompts[1]
 

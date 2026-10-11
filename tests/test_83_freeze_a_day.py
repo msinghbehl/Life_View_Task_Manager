@@ -47,7 +47,7 @@ def _daily_habit(conn: sqlite3.Connection, name: str = "Bath") -> int:
     )
 
 
-def _daily_floor(conn: sqlite3.Connection, name: str = "Fluids") -> int:
+def _daily_floor(conn: sqlite3.Connection, name: str = "Water") -> int:
     return create_allowance(
         conn, area_id=_area(conn), name=name, direction=Direction.FLOOR,
         period=AllowancePeriod.DAY, unit=Unit.COUNT, bound_amount=2,

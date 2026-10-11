@@ -9,7 +9,7 @@ Reported by: the user, 2026-09-13, from real use
 ## What actually caused the user's 10
 
 ```
-allowance #4 "Masturbation"   cap · week
+allowance #4 "Private weekly cap"   cap · week
 bound versions:  1 from 2026-09-07,  2 from 2026-09-12
 entries:         1 on 2026-09-10,    1 on 2026-09-12
 week Sep 6–12, clamped to Sep 7–12 (the system started Sep 7)

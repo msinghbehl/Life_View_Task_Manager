@@ -104,12 +104,12 @@ full suite                               3225 passed
 Simulated against the live database:
 
 ```
-Q: "Night brush" closes un-met tonight unless you log it now.
+Q: "Brush (evening)" closes un-met tonight unless you log it now.
      ✅ Done now      -> checkin:last_call_habit:habit:22:2026-09-21:done  parses=True
      ⏭ Skip tonight  -> checkin:last_call_habit:habit:22:2026-09-21:skip  parses=True
 
 tapping '⏭ Skip tonight':
-  👍 Left "Night brush" alone — tonight closes as it stands.
+  👍 Left "Brush (evening)" alone — tonight closes as it stands.
 ```
 
 ## Left open

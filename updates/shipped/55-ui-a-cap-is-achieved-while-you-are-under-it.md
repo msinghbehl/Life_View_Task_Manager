@@ -43,10 +43,10 @@ Verified across the range, reading the shipped stylesheet's computed
 colours rather than assuming them:
 
 ```
-Coffee (fresh, 3 of 3 left)   3      bar   0%   GREEN
-Coffee (2 of 3 used)          1      bar  67%   GREEN
-Coffee (exactly at the cap)   0      bar 100%   GREEN   <- equal counts
-Coffee (over)                +2      bar 100%   RED
+Caffeine (fresh, 3 of 3 left)   3      bar   0%   GREEN
+Caffeine (2 of 3 used)          1      bar  67%   GREEN
+Caffeine (exactly at the cap)   0      bar 100%   GREEN   <- equal counts
+Caffeine (over)                +2      bar 100%   RED
 Protein (under the floor)    66 g    bar  56%   amber   <- not yet
 Protein (met and exceeded)  +20 g    bar 100%   GREEN
 ```

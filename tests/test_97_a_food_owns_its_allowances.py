@@ -10,11 +10,11 @@ so whether a food ALSO counts against a COUNT Allowance was decided by
 the classifier, per message. Measured against the live database, four
 trials each:
 
-    "5 egg whites"               -> invented ENTRY 5 COUNT -> Brushing  2/4
-    "office coffee"              -> omitted  ENTRY 1 COUNT -> Coffee    4/4
-    "had a coffee at the office" -> omitted  ENTRY 1 COUNT -> Coffee    3/4
+    "5 egg whites"               -> invented ENTRY 5 COUNT -> Teeth  2/4
+    "office coffee"              -> omitted  ENTRY 1 COUNT -> Caffeine    4/4
+    "had a coffee at the office" -> omitted  ENTRY 1 COUNT -> Caffeine    3/4
 
-`Coffee` and `Brushing` are both COUNT/day, so -- unlike CALORIES, which
+`Caffeine` and `Teeth` are both COUNT/day, so -- unlike CALORIES, which
 `write_food_entries` resolves from the unit alone -- nothing about the
 number 5 says which Allowance it belongs to. With no fact to read, the
 model guessed, in both directions.
@@ -50,7 +50,7 @@ def _area(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def coffee_cap(conn: sqlite3.Connection) -> int:
     return create_allowance(
-        conn, _area(conn), "Coffee", Direction.CAP, AllowancePeriod.DAY,
+        conn, _area(conn), "Caffeine", Direction.CAP, AllowancePeriod.DAY,
         Unit.COUNT, 3, date(2026, 9, 1),
     )
 
@@ -58,19 +58,19 @@ def coffee_cap(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def brushing_floor(conn: sqlite3.Connection) -> int:
     return create_allowance(
-        conn, _area(conn), "Brushing", Direction.FLOOR, AllowancePeriod.DAY,
+        conn, _area(conn), "Teeth", Direction.FLOOR, AllowancePeriod.DAY,
         Unit.COUNT, 2, date(2026, 9, 1),
     )
 
 
 @pytest.fixture
 def coffee_food(conn: sqlite3.Connection) -> int:
-    return create_food(conn, "Office coffee", "1 x 12 oz cup", 100, 2500)
+    return create_food(conn, "Workplace coffee", "1 x 12 oz cup", 100, 2500)
 
 
 @pytest.fixture
 def egg_whites(conn: sqlite3.Connection) -> int:
-    return create_food(conn, "Egg Whites", "1 egg white (33g)", 25, 5000)
+    return create_food(conn, "Egg white", "1 egg white (33g)", 25, 5000)
 
 
 def _count_entries(conn: sqlite3.Connection, allowance_id: int) -> list[sqlite3.Row]:
@@ -86,25 +86,25 @@ def _count_entries(conn: sqlite3.Connection, allowance_id: int) -> list[sqlite3.
 
 
 class TestTheOmission:
-    """The `Coffee` half — 4 of 4 trials dropped it."""
+    """The `Caffeine` half — 4 of 4 trials dropped it."""
 
     def test_a_linked_food_writes_its_count(self, conn, coffee_cap, coffee_food):
         link_food_to_allowance(conn, coffee_food, coffee_cap, 1)
-        write_food_entries(conn, "Office coffee", "1", 100, 3, TODAY, TODAY, food_id=coffee_food)
+        write_food_entries(conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY, food_id=coffee_food)
         rows = _count_entries(conn, coffee_cap)
         assert [r["amount"] for r in rows] == [1]
 
     def test_the_count_scales_with_quantity(self, conn, coffee_cap, coffee_food):
         """Three coffees is three against the cap, not one."""
         link_food_to_allowance(conn, coffee_food, coffee_cap, 1)
-        write_food_entries(conn, "Office coffee", "3", 300, 8, TODAY, TODAY, food_id=coffee_food)
+        write_food_entries(conn, "Workplace coffee", "3", 300, 8, TODAY, TODAY, food_id=coffee_food)
         assert [r["amount"] for r in _count_entries(conn, coffee_cap)] == [3]
 
     def test_an_unlinked_food_writes_no_count(self, conn, coffee_cap, egg_whites):
         """⚠️ The other direction, and the reason this is a LINK rather
         than a sweep over every COUNT Allowance: egg whites must not
         touch the coffee cap just because both speak COUNT."""
-        write_food_entries(conn, "Egg Whites", "5", 125, 25, TODAY, TODAY, food_id=egg_whites)
+        write_food_entries(conn, "Egg white", "5", 125, 25, TODAY, TODAY, food_id=egg_whites)
         assert _count_entries(conn, coffee_cap) == []
 
     def test_omitting_food_id_writes_no_count(self, conn, coffee_cap, coffee_food):
@@ -112,19 +112,19 @@ class TestTheOmission:
         silently skips every link, which is the omission this ticket
         closes — so it must be visible in a test, not discovered later."""
         link_food_to_allowance(conn, coffee_cap and coffee_food, coffee_cap, 1)
-        write_food_entries(conn, "Office coffee", "1", 100, 3, TODAY, TODAY)
+        write_food_entries(conn, "Workplace coffee", "1", 100, 3, TODAY, TODAY)
         assert _count_entries(conn, coffee_cap) == []
 
 
 class TestTheInvention:
-    """The `Brushing` half — 2 of 4 trials invented it."""
+    """The `Teeth` half — 2 of 4 trials invented it."""
 
     def test_an_echoed_count_against_an_unlinked_allowance_is_refused(
         self, conn, brushing_floor, egg_whites
     ):
         """The exact reproduced operation pair, verbatim."""
         ops = [
-            FoodOperation(food_name="Egg Whites", quantity="5", occurred_on="2026-09-20"),
+            FoodOperation(food_name="Egg white", quantity="5", occurred_on="2026-09-20"),
             EntryOperation(
                 amount=5, unit="COUNT", occurred_on="2026-09-20",
                 allowance_ids=(brushing_floor,), candidate_names=(), note=None,
@@ -133,14 +133,14 @@ class TestTheInvention:
         kept, questions = partition_echoed_entries(conn, ops)
         assert [type(o).__name__ for o in kept] == ["FoodOperation"]
         assert len(questions) == 1
-        assert "Brushing" in questions[0].text
+        assert "Teeth" in questions[0].text
 
     def test_it_is_a_question_not_a_silent_drop(self, conn, brushing_floor, egg_whites):
         """⚠️ Load-bearing. Silently deleting the operation would trade a
         wrong write for a wrong omission, and nothing would announce it.
         CLAUDE.md: a refusal teaches, a false success asserts."""
         ops = [
-            FoodOperation(food_name="Egg Whites", quantity="5", occurred_on="2026-09-20"),
+            FoodOperation(food_name="Egg white", quantity="5", occurred_on="2026-09-20"),
             EntryOperation(
                 amount=5, unit="COUNT", occurred_on="2026-09-20",
                 allowance_ids=(brushing_floor,), candidate_names=(), note=None,
@@ -155,7 +155,7 @@ class TestTheInvention:
         would double-count — and there is nothing to ask about."""
         link_food_to_allowance(conn, coffee_food, coffee_cap, 1)
         ops = [
-            FoodOperation(food_name="Office coffee", quantity="1", occurred_on="2026-09-20"),
+            FoodOperation(food_name="Workplace coffee", quantity="1", occurred_on="2026-09-20"),
             EntryOperation(
                 amount=1, unit="COUNT", occurred_on="2026-09-20",
                 allowance_ids=(coffee_cap,), candidate_names=(), note=None,
@@ -173,7 +173,7 @@ class TestWhatMustSurvive:
     def test_a_different_amount_is_left_alone(self, conn, brushing_floor, egg_whites):
         """"5 egg whites and I brushed twice" — 2 is its own fact."""
         ops = [
-            FoodOperation(food_name="Egg Whites", quantity="5", occurred_on="2026-09-20"),
+            FoodOperation(food_name="Egg white", quantity="5", occurred_on="2026-09-20"),
             EntryOperation(
                 amount=2, unit="COUNT", occurred_on="2026-09-20",
                 allowance_ids=(brushing_floor,), candidate_names=(), note=None,
@@ -184,7 +184,7 @@ class TestWhatMustSurvive:
 
     def test_an_entry_with_a_note_is_left_alone(self, conn, brushing_floor, egg_whites):
         ops = [
-            FoodOperation(food_name="Egg Whites", quantity="5", occurred_on="2026-09-20"),
+            FoodOperation(food_name="Egg white", quantity="5", occurred_on="2026-09-20"),
             EntryOperation(
                 amount=5, unit="COUNT", occurred_on="2026-09-20",
                 allowance_ids=(brushing_floor,), candidate_names=(), note="brushed",
@@ -207,10 +207,10 @@ class TestWhatMustSurvive:
         """An Entry with no allowance_ids is `_execute_entry`'s job to
         ask about — this guard must not swallow it first."""
         ops = [
-            FoodOperation(food_name="Egg Whites", quantity="5", occurred_on="2026-09-20"),
+            FoodOperation(food_name="Egg white", quantity="5", occurred_on="2026-09-20"),
             EntryOperation(
                 amount=5, unit="COUNT", occurred_on="2026-09-20",
-                allowance_ids=(), candidate_names=("Brushing",), note=None,
+                allowance_ids=(), candidate_names=("Teeth",), note=None,
             ),
         ]
         kept, questions = partition_echoed_entries(conn, ops)

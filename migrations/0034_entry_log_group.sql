@@ -10,11 +10,11 @@
 -- So removing a logged item removed a THIRD of it. Observed on
 -- 2026-10-02:
 --
---     841  1 COUNT    -> Coffee     VOIDED 23:17:36   (the user's undo)
+--     841  1 COUNT    -> Caffeine     VOIDED 23:17:36   (the user's undo)
 --     839  100 CAL    -> Calories   still live        (orphaned)
 --     840  3 GRAMS    -> Protein    still live        (orphaned)
 --
--- The Coffee cap read correctly at 3 while 400 calories of coffee stayed
+-- The Caffeine cap read correctly at 3 while 400 calories of coffee stayed
 -- on the day. The same user had already hand-voided a Chobani
 -- calories/protein pair 64 minutes apart, hunting the halves down one at
 -- a time -- the workaround that proves the gap.

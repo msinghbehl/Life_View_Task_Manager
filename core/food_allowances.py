@@ -9,8 +9,8 @@ COUNT/day, and nothing about the number 5 says which one a plate of egg
 whites belongs to.
 
 With no fact to read, that decision fell to the classifier, per message.
-It got it wrong in both directions -- inventing a link to `Brushing` for
-"5 egg whites" (2 of 4 trials) and omitting the real `Coffee` link for
+It got it wrong in both directions -- inventing a link to `Teeth` for
+"5 egg whites" (2 of 4 trials) and omitting the real `Caffeine` link for
 "office coffee" (4 of 4). A rule stated in a prompt is a request; a rule
 stated here is a rule.
 
@@ -63,7 +63,7 @@ def link_food_to_allowance(
             f"{allowance['name']!r} is measured in {unit.value}, which every food "
             "already writes automatically from its own nutrition -- linking it "
             "would count the same amount twice. Link only COUNT-style "
-            "Allowances a food consumes on top of its nutrition, e.g. Coffee."
+            "Allowances a food consumes on top of its nutrition, e.g. Caffeine."
         )
     if units_per_portion < 0:
         raise ValueError("units_per_portion must not be negative")

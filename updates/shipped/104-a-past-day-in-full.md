@@ -66,7 +66,7 @@ half of LVTM-0020 it belongs to.
 The request said "snapshot" and this deliberately is not one
 (LVTM-0006). It shows the day **as it stands now** — after any Backfill
 or Correction since — not as it looked at the time. Visible in the probe:
-`Home coffee` appears in Sept 20's log although that food row was not
+`Caffeine at home` appears in Sept 20's log although that food row was not
 created until that evening, and Gym reads 4/3 because of completions
 logged later.
 
@@ -96,8 +96,8 @@ Against the live database, one endpoint, two days:
 
 ```
                     2026-09-20                    today
-Bowl of salad   done=True   1/1  streak=13    done=False  0/1  streak=16
-Weigh in        done=True   1/1  streak=14    done=True   1/1  streak=21
+Eat a salad   done=True   1/1  streak=13    done=False  0/1  streak=16
+Log weight        done=True   1/1  streak=14    done=True   1/1  streak=21
 Gym             done=False  4/3  streak= 2    done=False  4/3  streak= 3
 ```
 

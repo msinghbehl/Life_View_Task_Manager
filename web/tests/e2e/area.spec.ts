@@ -40,7 +40,7 @@ test('the create affordance stays visible once a section is populated, not just 
       items: [
         {
           goal_id: 1,
-          name: 'Lose 10lbs',
+          name: 'Reach goal weight',
           area_id: 1,
           kind: 'open_ended',
           status: 'active',

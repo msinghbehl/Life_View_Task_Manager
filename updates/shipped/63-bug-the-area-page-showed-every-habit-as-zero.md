@@ -39,8 +39,8 @@ reads as *that did not register*.
 An absent figure renders as an em dash, never a fabricated `0`.
 
 ```
-Walk 5,000+ steps  2/3     (was 0d)
+Daily steps  2/3     (was 0d)
 Gym                2/3     (was 0d)
-Bowl of salad      1d      (was 0d)
-Weigh in           ✓ 2d    (was 0d)
+Eat a salad      1d      (was 0d)
+Log weight           ✓ 2d    (was 0d)
 ```

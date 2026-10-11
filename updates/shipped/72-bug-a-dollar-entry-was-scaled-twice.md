@@ -11,8 +11,8 @@ Reported by: the user, 2026-09-12, from real use
 ## What was stored
 
 ```
-entry 213   330000 USD   -> Dining out $   (voided by the user)
-entry 214   330000 USD   -> Dining out $
+entry 213   330000 USD   -> Eating out spend   (voided by the user)
+entry 214   330000 USD   -> Eating out spend
 ```
 
 `330000` is **$3,300.00**. `$33.00` is `3300`
@@ -88,7 +88,7 @@ client side of a contract.
 ## Live data
 
 Backed up (`lifeview-20260912-114454-pre-dining-fix.db`), voided 214, and
-re-logged $33 as entry 215 (`3300`). `Dining out $` is a **weekly** cap
+re-logged $33 as entry 215 (`3300`). `Eating out spend` is a **weekly** cap
 and now reads **$54.00 of $100.00** — $21 on the 10th plus this $33.
 Entry 213 was already voided by the user.
 

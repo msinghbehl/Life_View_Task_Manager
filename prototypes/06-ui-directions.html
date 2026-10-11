@@ -562,7 +562,7 @@ const CLEAN = {
     {name:"Protein",       f:.55, num:"62 g",       per:"day", state:"under", floor:true}
   ],
   habits:[
-    {name:"Weigh in daily", strip:["met","met","met","met","met","miss","met"], meta:"14d"},
+    {name:"Log weight daily", strip:["met","met","met","met","met","miss","met"], meta:"14d"},
     {name:"Read 20 min",    strip:["met","met","met","met","met","met","met"],  meta:"31d"}
   ],
   due:[{name:"Send the vendor invoice", badge:"Financial"}],
@@ -582,17 +582,17 @@ const BAD = {
     {mark:"⚠", txt:"Deep-clean the garage", age:"3d"}
   ],
   gauges:[
-    {name:"Dining out",    f:1.14, num:money(-1400), per:"mo",  state:"breach"},
+    {name:"Eating out",    f:1.14, num:money(-1400), per:"mo",  state:"breach"},
     {name:"Alcohol",       f:1.40, num:"−2",         per:"wk",  state:"breach"},
     {name:"Calories",      f:.91,  num:"180",        per:"day", state:"under"},
     {name:"Screen time",   f:.86,  num:"42 m",       per:"day", state:"under"},
     {name:"Discretionary", f:.71,  num:money(6200),  per:"mo",  state:"under", pace:.77},
     {name:"Steps",         f:.69,  num:"3,100",      per:"day", state:"under", floor:true},
-    {name:"Coffee",        f:.66,  num:"1",          per:"day", state:"under"},
+    {name:"Caffeine",        f:.66,  num:"1",          per:"day", state:"under"},
     {name:"Protein",       f:.55,  num:"62 g",       per:"day", state:"under", floor:true}
   ],
   habits:[
-    {name:"Weigh in daily", strip:["met","miss","miss","met","met","met","miss"], meta:"3d"},
+    {name:"Log weight daily", strip:["met","miss","miss","met","met","met","miss"], meta:"3d"},
     {name:"Gym 3×/week",    strip:["met","none","none","shield","none","miss","none"], meta:"at risk"},
     {name:"Read 20 min",    strip:["miss","miss","met","miss","miss","miss","miss"], meta:"0d"}
   ],
@@ -729,12 +729,12 @@ function heatScreen(){
       <div class="daysheet">
         <h3>Thursday, 21 August</h3>
         <ul>
-          <li><i class="mk" data-s="met"></i><span class="name">Weigh in daily</span><span class="meta">met</span></li>
+          <li><i class="mk" data-s="met"></i><span class="name">Log weight daily</span><span class="meta">met</span></li>
           <li><i class="mk" data-s="met"></i><span class="name">Calories ≤ 2,100</span><span class="meta">1,940</span></li>
           <li><i class="mk" data-s="miss"></i><span class="name">Read 20 min</span><span class="meta">missed</span></li>
           <li><i class="mk" data-s="met"></i><span class="name">Submit the expense report</span><span class="meta">done</span></li>
         </ul>
-        <p class="over">3 of 4 required. Dining out ran $14.00 over its month — recorded, never priced.</p>
+        <p class="over">3 of 4 required. Eating out ran $14.00 over its month — recorded, never priced.</p>
       </div>
     </section>
   </div>
@@ -776,7 +776,7 @@ function areaScreen(){
         <div class="serving">
           <h4>Serving it</h4>
           <ul class="rows">
-            <li><span class="name">Weigh in daily</span>${strip(["met","met","met","met","met","miss","met"])}<span class="meta">14d</span></li>
+            <li><span class="name">Log weight daily</span>${strip(["met","met","met","met","met","miss","met"])}<span class="meta">14d</span></li>
             <li><span class="name">Calories ≤ 2,100</span>${strip(["met","met","met","shield","met","met","met"])}<span class="meta">27/30</span></li>
             <li><span class="name">Buy a squat rack</span><span class="badge">Financial</span></li>
           </ul>

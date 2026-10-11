@@ -3,9 +3,9 @@
 ⚠️ **The reproduced bug.** Asked to classify "5 egg whites", the model
 emitted the correct `FoodOperation` **and**, in 2 of 4 trials, an
 `EntryOperation(amount=5, unit=COUNT, allowance_ids=(11,))` -- 11 being
-`Brushing`, which has nothing whatever to do with egg whites. It drove
-the Brushing floor to -3 for the day. The mirror failure is the same
-defect: "office coffee" omitted the `Coffee` count in 4 of 4 trials.
+`Teeth`, which has nothing whatever to do with egg whites. It drove
+the Teeth floor to -3 for the day. The mirror failure is the same
+defect: "office coffee" omitted the `Caffeine` count in 4 of 4 trials.
 
 `core.food_allowances` fixes the omission by moving the decision out of
 the prompt and onto the food row. This module closes the other half: once
@@ -14,7 +14,7 @@ echoes a food's quantity is either a duplicate of what the link already
 wrote, or an invention. Neither may be written.
 
 ⚠️ **Why an echo is not simply deleted in every case.** "2 fruits" could
-legitimately produce a food op AND a real `Fruit servings` count, and a
+legitimately produce a food op AND a real `Fruit portions` count, and a
 rule that silently dropped every echo would lose it -- trading a wrong
 write for a wrong *omission*, which is worse because nothing announces
 it. So the two cases are separated by whether the food actually declares
@@ -22,7 +22,7 @@ the link:
 
   - **linked** -> drop silently. The link already wrote this exact
     Entry; a second one double-counts, and there is nothing to ask.
-  - **not linked** -> a Question, never a write. This is the Brushing
+  - **not linked** -> a Question, never a write. This is the Teeth
     case, and CLAUDE.md's standing rule is that a refusal teaches while a
     wrong silent write is the worst outcome of the three.
 

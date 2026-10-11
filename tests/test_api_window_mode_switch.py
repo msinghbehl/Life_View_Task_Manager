@@ -35,7 +35,7 @@ def _area_id(conn: sqlite3.Connection, label: str) -> int:
 def _make_allowance(conn: sqlite3.Connection) -> int:
     area_id = _area_id(conn, "Financial")
     allowance_id = create_allowance(
-        conn, area_id, "Dining out", Direction.CAP, AllowancePeriod.DAY,
+        conn, area_id, "Eating out", Direction.CAP, AllowancePeriod.DAY,
         Unit.USD, 2000, date(2024, 1, 1),
     )
     create_entry(conn, 500, Unit.USD, date(2024, 1, 1), [allowance_id], today=date(2024, 1, 1), source=Source.SCRIPT)

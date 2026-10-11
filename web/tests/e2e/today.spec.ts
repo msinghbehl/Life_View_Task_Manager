@@ -457,7 +457,7 @@ test.describe('ticking a Habit and taking back an Entry (ticket 90)', () => {
     await mockApi(page, {
       gauges: {
         items: [
-          { allowance_id: 12, name: 'Coffee', area_id: 1, direction: 'cap', period: 'day',
+          { allowance_id: 12, name: 'Caffeine', area_id: 1, direction: 'cap', period: 'day',
             unit: 'COUNT', remaining: 1, bound: 2, pace: null, breached: false, paused: false,
             pinned: false },
         ],
@@ -465,7 +465,7 @@ test.describe('ticking a Habit and taking back an Entry (ticket 90)', () => {
       },
       dayEntries: [
         { id: 501, amount: 1, unit: 'COUNT', note: 'morning', created_at: '2026-09-19T08:00:00Z',
-          allowance_id: 12, allowance_name: 'Coffee' },
+          allowance_id: 12, allowance_name: 'Caffeine' },
       ],
     });
     await page.route('**/entries/501', (route) => {
@@ -478,7 +478,7 @@ test.describe('ticking a Habit and taking back an Entry (ticket 90)', () => {
     // request per gauge and bury the page.
     await expect(page.locator('.entries-list')).toHaveCount(0);
 
-    await page.getByRole('button', { name: /Show what was logged against Coffee/ }).click();
+    await page.getByRole('button', { name: /Show what was logged against Caffeine/ }).click();
     await expect(page.locator('.entries-list')).toBeVisible();
     await expect(page.locator('.entries-list')).toContainText('morning');
 

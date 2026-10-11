@@ -15,7 +15,7 @@ put $500 into savings
 produced two writes and this reply:
 
 ```
-✅ Entry #14 500.00 USD → Savings / Savings  0.00 left
+✅ Entry #14 500.00 USD → Monthly saving / Monthly saving  0.00 left
 📈 Clear the credit card: 500.00 USD (99% to target)
 ```
 

@@ -97,7 +97,7 @@ model never reached the validator:
 ```
 'butter chicken biriyani'               -> {"unknown": true}
 'half a plate butter chicken biriyani'  -> {"unknown": true}
-'butter chicken biryani'                -> {"unknown": true}
+'chicken rice dish'                -> {"unknown": true}
 ```
 
 The prompt was the problem, and it was mine. It said *"prefer the

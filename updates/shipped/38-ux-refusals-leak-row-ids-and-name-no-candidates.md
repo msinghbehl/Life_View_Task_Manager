@@ -22,7 +22,7 @@ them and has no way to resolve them from a phone. These read as internal
 errors that leaked, which undermines the confidence the rest of the
 receipt language works hard to build.
 
-They should read `your "Dining out" Allowance` and `Gym`. The names are
+They should read `your "Eating out" Allowance` and `Gym`. The names are
 already loaded at the point the message is built.
 
 Source: these strings come from `core/` refusals (`core/entries.py`,

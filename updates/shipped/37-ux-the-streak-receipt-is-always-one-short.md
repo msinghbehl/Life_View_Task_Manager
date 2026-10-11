@@ -11,11 +11,11 @@ one lower than the user had actually achieved. A daily Habit completed
 seven days running, measured on the seventh day:
 
 ```
-2026-09-07 Mon -> ✅ Read 5+ pages done — streak 0
-2026-09-08 Tue -> ✅ Read 5+ pages done — streak 1
-2026-09-09 Wed -> ✅ Read 5+ pages done — streak 2
+2026-09-07 Mon -> ✅ Read a few pages done — streak 0
+2026-09-08 Tue -> ✅ Read a few pages done — streak 1
+2026-09-09 Wed -> ✅ Read a few pages done — streak 2
 ...
-2026-09-13 Sun -> ✅ Read 5+ pages done — streak 6
+2026-09-13 Sun -> ✅ Read a few pages done — streak 6
 ```
 
 Seven days done. The bot says six. And **the very first completion of a

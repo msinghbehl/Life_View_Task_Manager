@@ -4,14 +4,14 @@
 right — I added water, tea and milk to make this milk tea, I would say
 milk was about 8oz."*
 
-    food 'tea with milk'  "1 cup (240ml) tea with milk"  20 cal · 1 g
+    food 'milk tea'  "1 cup (240ml) milk tea"  20 cal · 1 g
 
 The number was not absurd; it was right for a *splash* of milk. The user's
 drink was 8 oz of milk — one whole `Milk` portion by their own table
 (240 ml, 160 cal, 8 g), so ~162 cal and 8 g.
 
 ⚠️ The confirmation gate worked exactly as designed and still did not
-help: the ✅ prompt showed "1 cup (240ml) tea with milk", which never says
+help: the ✅ prompt showed "1 cup (240ml) milk tea", which never says
 **how much of it is milk**. The one number that decided the answer was the
 one the user could not see. A gate you cannot review is not a gate.
 """
@@ -25,14 +25,14 @@ from bot_ops.operations import FoodOperation
 
 class TestThePromptDemandsTheAssumption:
     def test_it_asks_for_the_recipe_to_be_stated(self):
-        prompt = _build_lookup_prompt("tea with milk")
+        prompt = _build_lookup_prompt("milk tea")
         assert "assumption" in prompt.lower()
 
     def test_it_shows_the_milk_tea_failure_as_the_worked_example(self):
         """⚠️ The example is the real, reported failure rather than an
         invented one — a rule with a concrete counter-example attached is
         the one that survives a model swap."""
-        prompt = _build_lookup_prompt("tea with milk")
+        prompt = _build_lookup_prompt("milk tea")
         assert "how much of it is milk" in prompt
         assert "8 oz milk" in prompt
 
@@ -58,7 +58,7 @@ class TestTheAssumptionReachesTheUser:
         """⚠️ The counterfactual, asserted deliberately: with the OLD
         portion text the confirmation contains no milk quantity at all,
         which is precisely why tapping ✅ could not catch it."""
-        pending = self._confirmation("1 cup (240ml) tea with milk")
+        pending = self._confirmation("1 cup (240ml) milk tea")
         assert "oz" not in pending.prompt_text.lower().split("milk tea")[-1]
         assert "8 oz" not in pending.prompt_text
 

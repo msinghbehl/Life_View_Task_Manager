@@ -33,7 +33,7 @@ SELECT COUNT(*) FROM motivation_shown;   ->  0
 
 Ticket 105 then made it worse rather than better: the reflection now
 carries derived history in more detail, so the morning said *"16 things
-on Sep 22 — your biggest day yet"* and *"🔥 Weigh in: 21 days running —
+on Sep 22 — your biggest day yet"* and *"🔥 Log weight: 21 days running —
 your best ever"* in consecutive lines, while the quote still got nothing.
 
 ## The fix
@@ -71,7 +71,7 @@ notifications_sent  backfill_habit @ 2026-09-28T08:00
 ```
 
 The second would have **silently suppressed** tomorrow's real "Did you
-actually do Cook dinner?" question. Both future-dated rows were deleted
+actually do Cook a meal?" question. Both future-dated rows were deleted
 after a backup. Previews belong on a `VACUUM INTO` copy; this one did not
 get one.
 
@@ -80,11 +80,11 @@ get one.
 ```
 === MORNING ===
   ☀️ Good morning.
-  ? Did you actually do "Cook dinner" on 2026-09-27?
+  ? Did you actually do "Cook a meal" on 2026-09-27?
   Level 12 · day 22.
   16 things on Sep 22 — your biggest day yet.
   Consistency 1.15× across 16 habits — 23% compounded on
-    Weigh in, Boots.dev coding session, Bath.
+    Log weight, Coding practice, Bath.
   💬 You just can't beat the person who never gives up. — Babe Ruth
 ```
 

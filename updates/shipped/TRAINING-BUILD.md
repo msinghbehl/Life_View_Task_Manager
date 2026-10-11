@@ -486,5 +486,5 @@ weight 3 is **×1.5**. Corrected with the user; the ticket's prose is still
 wrong and says "defaults to 1".
 
 ⚠️ Also wrong in the 109 worker's report: it claimed Fitness holds 8 Habits. It
-holds **4** (Walk 5,000+, Gym, Bowl of salad, Weigh in), so its Area-share
+holds **4** (Walk 5,000+, Gym, Eat a salad, Log weight), so its Area-share
 impact analysis is overstated. Measure the real chart; do not repeat the claim.

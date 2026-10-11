@@ -84,7 +84,7 @@ def _run_session(conn: sqlite3.Connection, program_id: int, occurred_on: date, *
 
 def _weight_goal(conn: sqlite3.Connection) -> int:
     return create_goal(
-        conn, _area_id(conn), "Lose 15 lbs", GoalKind.OPEN_ENDED,
+        conn, _area_id(conn), "Reach target weight", GoalKind.OPEN_ENDED,
         unit=Unit.POUNDS, measure_kind=MeasureKind.LEVEL, start_value=2150, target_value=2000,
     )
 

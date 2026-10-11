@@ -16,7 +16,7 @@ never the day you were actually having.
 Each Allowance row now carries the logged amount under the remaining one:
 
 ```
-Calories   ▓▓▁▁▁▁▁▁   1,464 cal      Fluids   ▓▓▓▓▓▓▓▁    7 oz
+Calories   ▓▓▁▁▁▁▁▁   1,464 cal      Water   ▓▓▓▓▓▓▓▁    7 oz
                     1,036 cal in                        93 oz in
 ```
 

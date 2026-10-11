@@ -1,6 +1,6 @@
 """A looked-up portion describes ONE of the food, never the order (81).
 
-⚠️ Reported as *"I sent a voice note saying small simple cookies 4 and I
+⚠️ Reported as *"I sent a voice note saying small plain cookies 4 and I
 think it multiplied it by 4 twice."* It did:
 
     food 'cookie'  portion "4 medium chocolate chip cookies"  560 cal

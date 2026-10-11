@@ -36,7 +36,7 @@ class TestTodayIsNotYetAFailure:
         """The reported bug. A streak built and then a day still in
         progress must not charge a break."""
         start = date(2026, 9, 1)
-        habit_id = _daily(conn, "Read 5+ pages", start)
+        habit_id = _daily(conn, "Read a few pages", start)
         for i in range(6):  # 09-01 .. 09-06, a real streak
             log_completion(conn, habit_id, start + timedelta(days=i), start + timedelta(days=i), source=Source.SCRIPT)
 
@@ -49,7 +49,7 @@ class TestTodayIsNotYetAFailure:
         breaking a streak free, which is the opposite defect and would
         quietly delete LVTM-0014's whole penalty."""
         start = date(2026, 9, 1)
-        habit_id = _daily(conn, "Read 5+ pages", start)
+        habit_id = _daily(conn, "Read a few pages", start)
         for i in range(6):
             log_completion(conn, habit_id, start + timedelta(days=i), start + timedelta(days=i), source=Source.SCRIPT)
 

@@ -147,7 +147,7 @@ def void_entry_route(
     ⚠️ **Ticket 113 — this voids the whole food log, not one row.** A
     single capture writes two or three Entries (calories, protein, and
     any linked COUNT) and nothing used to tie them together, so removing
-    a logged coffee removed a THIRD of it: the Coffee cap came back to 3
+    a logged coffee removed a THIRD of it: the Caffeine cap came back to 3
     while 100 calories of it stayed on the day. The response says how
     many rows actually went, so the UI can report it rather than quietly
     moving three gauges on one tap.

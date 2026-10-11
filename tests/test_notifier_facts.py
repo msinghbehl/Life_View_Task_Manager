@@ -95,7 +95,7 @@ class TestPace:
 
     def test_a_day_allowance_never_produces_a_pace_warning(self, conn: sqlite3.Connection):
         allowance_id = create_allowance(
-            conn, _area_id(conn, "Financial"), "Coffee", Direction.CAP, AllowancePeriod.DAY,
+            conn, _area_id(conn, "Financial"), "Caffeine", Direction.CAP, AllowancePeriod.DAY,
             Unit.USD, 500, date(2026, 8, 1),
         )
         from core.entries import create_entry

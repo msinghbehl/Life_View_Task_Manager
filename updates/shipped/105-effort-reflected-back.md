@@ -84,13 +84,13 @@ the stakes was not what was asked for.
   Level 12 · day 21.
   16 things on Sep 22 — your biggest day yet.
   Consistency 1.14× across 17 habits — 23% compounded on
-    Weigh in, Boots.dev coding session, Bath.
+    Log weight, Coding practice, Bath.
 
 === EVENING ===
   🌙 Last call.
-  ? "Cook dinner" closes un-met tonight unless you log it now.
-  You showed up. 12 things today: Weigh in, Morning brush,
-    AI PM learning, Call Mom, Cook dinner, and 7 more.
+  ? "Cook a meal" closes un-met tonight unless you log it now.
+  You showed up. 12 things today: Log weight, Brush (morning),
+    Study session, Call family, Cook a meal, and 7 more.
   That is 273 since Sep 7.
 ```
 

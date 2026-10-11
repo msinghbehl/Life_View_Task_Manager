@@ -51,7 +51,7 @@ def _build_lookup_prompt(food_name: str) -> str:
     by the quantity a second time and logged **2240 calories** for four
     small cookies (ticket 81).
 
-    It cut both ways: `butter chicken biryani` at quantity 0.75 came back
+    It cut both ways: `chicken rice dish` at quantity 0.75 came back
     as *"0.75 of a restaurant serving"*, so the 0.75 was applied twice and
     the meal was UNDER-counted — and that food row now permanently means
     three-quarters of a serving, so logging one whole serving later
@@ -74,12 +74,12 @@ ONLY a single JSON object of this shape:
   assumption.** For anything mixed, home-made or built to order, the
   recipe IS the answer, and a portion that hides it cannot be checked by
   the person who made it:
-    BAD  "1 cup (240ml) tea with milk"        -- how much of it is milk?
+    BAD  "1 cup (240ml) milk tea"        -- how much of it is milk?
     GOOD "1 x 12 oz milk tea (8 oz milk)"
     BAD  "1 bowl of curry"
     GOOD "1 bowl chicken curry (~150g chicken, 1/2 cup coconut sauce)"
   The user reads this line before tapping to confirm; it is the only
-  chance they have to catch a recipe that is not theirs. "tea with milk"
+  chance they have to catch a recipe that is not theirs. "milk tea"
   was estimated as a splash and logged 20 calories for a drink that was
   really 8 oz of milk -- 162.
 - "calories" is the WHOLE-CALORIE count for exactly that one portion.
@@ -97,7 +97,7 @@ ONLY a single JSON object of this shape:
   ingredient, but a dish without either is still entirely estimable.
 - **For a composite or home-style dish, decompose it.** Break it into its
   main components, size each one for the stated portion, and add them up.
-  "Half a plate of butter chicken biryani" is roughly a cup of cooked
+  "Half a plate of chicken rice dish" is roughly a cup of cooked
   basmati, a few ounces of chicken thigh, and a cream-and-butter
   tomato sauce -- each of those is a number you know. Reason it through,
   then report the total.
@@ -245,7 +245,7 @@ def _lookup_nutrition(
                 raise ValueError("food lookup response was not a JSON object")
             if payload.get("unknown"):
                 # ⚠️ Push back ONCE before accepting it. An over-cautious
-                # refusal is its own failure: "butter chicken biryani"
+                # refusal is its own failure: "chicken rice dish"
                 # came back unknown three spellings running, not because
                 # it is unrecognisable but because it has no label and no
                 # standard serving -- which is true of most of what

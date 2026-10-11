@@ -46,7 +46,7 @@ Now:
 
 ```
 Pause Allowance #13 "Protein" until 2026-09-18 (inclusive)?
-Pause Allowance #5 "Dining out" INDEFINITELY, with no end date?
+Pause Allowance #5 "Eating out" INDEFINITELY, with no end date?
 ```
 
 ⚠️ `inclusive` is stated because *"until the 18th"* can mean through it or
@@ -95,9 +95,9 @@ isolated — only the two named Allowances change:
 
 ```
 Protein          met      ← already over its floor today
-Fruit servings   paused
+Fruit portions   paused
 Calories         met
-Fluids           met
+Water           met
 ```
 
 ⚠️ `Protein` reading **`met` rather than `paused`** is not a miss: the

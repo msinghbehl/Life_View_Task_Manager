@@ -152,11 +152,11 @@ class TestTheEveningOnABlankDay:
     def test_a_day_with_work_names_what_you_did(self, conn):
         """Specific beats generic — a list of real things is evidence,
         and evidence decays more slowly than praise."""
-        a, b = _daily(conn, "Gym"), _daily(conn, "Read 5+ pages")
+        a, b = _daily(conn, "Gym"), _daily(conn, "Read a few pages")
         _run(conn, a, [TODAY])
         _run(conn, b, [TODAY])
         text = " ".join(evening_reflection(conn, TODAY))
-        assert "Gym" in text and "Read 5+ pages" in text
+        assert "Gym" in text and "Read a few pages" in text
 
 
 class TestConsistencyIsAMeasureNotAPrice:

@@ -203,7 +203,7 @@ class Test5GaugeNamesStartDateWhenAllowancesExistButNotStarted:
         create_allowance(
             conn,
             area_id=area_id,
-            name="Coffee",
+            name="Caffeine",
             direction=Direction.CAP,
             period=AllowancePeriod.DAY,
             unit=Unit.COUNT,
@@ -245,7 +245,7 @@ class Test5GaugeNamesStartDateWhenAllowancesExistButNotStarted:
         conditionals this rendered "1 Allowance start sMon 7 Sep."."""
         area_id = create_area(conn, "Fitness", "Fitness area")
         create_allowance(
-            conn, area_id=area_id, name="Coffee", direction=Direction.CAP,
+            conn, area_id=area_id, name="Caffeine", direction=Direction.CAP,
             period=AllowancePeriod.DAY, unit=Unit.COUNT, bound_amount=3,
             start_date=date(2026, 9, 7),
         )
@@ -291,7 +291,7 @@ class TestFoundInReview:
         "2 Allowances start Mon 7 Sep." -- which is simply untrue of the
         second. Name the number scheduled and when the first arrives."""
         area_id = create_area(conn, "Fitness", "Fitness area")
-        for name, start in (("Coffee", date(2026, 9, 7)), ("Water", date(2026, 9, 14))):
+        for name, start in (("Caffeine", date(2026, 9, 7)), ("Water", date(2026, 9, 14))):
             create_allowance(
                 conn, area_id=area_id, name=name, direction=Direction.CAP,
                 period=AllowancePeriod.DAY, unit=Unit.COUNT, bound_amount=3,

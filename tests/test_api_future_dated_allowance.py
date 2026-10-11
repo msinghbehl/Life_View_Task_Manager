@@ -32,7 +32,7 @@ def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
 
 def _future_allowance(conn: sqlite3.Connection) -> int:
     return create_allowance(
-        conn, _area_id(conn), "Fluids", Direction.FLOOR,
+        conn, _area_id(conn), "Water", Direction.FLOOR,
         AllowancePeriod.DAY, Unit.FLUID_OUNCES, 100, NEXT_MONDAY,
     )
 
@@ -83,7 +83,7 @@ class TestTheWidgetsSurviveIt:
             "/widgets/remaining-gauge", params={"area_id": _area_id(conn)}
         ).json()["items"]
 
-        assert [i["name"] for i in items] == ["Fluids"]
+        assert [i["name"] for i in items] == ["Water"]
         assert items[0]["remaining"] == 100
         assert items[0]["bound"] == 100
 

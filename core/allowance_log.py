@@ -373,7 +373,7 @@ def period_outcomes_for(
             outcomes.append(RawOutcome.PAUSED)
         elif period_is_rest(period, rest_weekdays_on(conn, period.start)):
             # ⚠️ Ticket 103. Excuses a DAY-period Allowance (Calories,
-            # Fruit servings) on a rest day, and deliberately not a
+            # Fruit portions) on a rest day, and deliberately not a
             # week/month one -- every week contains a Saturday, so a
             # standing rule would otherwise excuse them all forever.
             outcomes.append(RawOutcome.PAUSED)

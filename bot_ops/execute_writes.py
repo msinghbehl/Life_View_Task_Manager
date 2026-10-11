@@ -217,7 +217,7 @@ def _execute_completion(conn: sqlite3.Connection, op: CompletionOperation, today
     text = completion_receipt_text(habit["name"], completed_on, today, streak)
 
     # ⚠️ A measurement Habit that records no measurement is a tick with no
-    # data behind it. "Weigh in" was completed on four consecutive days
+    # data behind it. "Log weight" was completed on four consecutive days
     # and `goal_reading` stayed empty, so the weight Goal still read its
     # start value and its chart had nothing to draw.
     #

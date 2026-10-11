@@ -1,7 +1,7 @@
 # 68 — A compound dish was split into its fillings
 
 Status: shipped 2026-09-12
-Reported by: the user — *"I tried 1 bacon, egg and cheese burrito and it broke the foods down individually rather than a combined one"*
+Reported by: the user — *"I tried 1 breakfast burrito and it broke the foods down individually rather than a combined one"*
 
 ## What it logged
 
@@ -30,8 +30,8 @@ a list of fillings, so it split on punctuation.
 ```
 "eggs and a banana"                -> 2 foods (two things eaten)
 "a coffee and a protein bar"       -> 2 foods
-"bacon, egg and cheese burrito"    -> 1 food, named in full
-"sausage, egg and cheese sandwich" -> 1 food, named in full
+"breakfast burrito"    -> 1 food, named in full
+"breakfast sandwich" -> 1 food, named in full
 "chicken and rice bowl"            -> 1 food
 ```
 
@@ -48,10 +48,10 @@ Verified after the change — compound dishes stay whole, genuine lists
 still split:
 
 ```
-'1 bacon, egg and cheese burrito'     -> ['bacon, egg and cheese burrito']
-'1 sausage, egg and cheese sandwich'  -> ['sausage, egg and cheese sandwich']
+'1 breakfast burrito'     -> ['breakfast burrito']
+'1 breakfast sandwich'  -> ['breakfast sandwich']
 '2 eggs and a banana'                 -> ['Egg', 'Banana']
-'a coffee and a protein bar'          -> ['coffee latte', 'Protein Bar Crunch']
+'a coffee and a protein bar'          -> ['latte', 'Crunchy bar']
 ```
 
 ## D2 — a stronger model, for nutrition only
@@ -71,7 +71,7 @@ call where reasoning maps straight onto number accuracy.
 ⚠️ **Honest measurement: the prompt fix did the work, not the model.**
 
 ```
-                 bacon, egg and cheese burrito
+                 breakfast burrito
   before              263 cal · 19 g   (split, tortilla missing)
   haiku, fixed        520 cal · 18 g
   sonnet-5, fixed     600 cal · 31 g
@@ -85,7 +85,7 @@ presenting as the fix.
 
 > *"and also kept logging in brushing too"*
 
-Checked every Brushing Entry ever written. They run exactly **two per
+Checked every Teeth Entry ever written. They run exactly **two per
 day**, matching the floor of 2/day, and **today has none at all** — the
 food messages produced only Food operations when replayed. Nothing
 spurious found. Flagging rather than silently closing it: if it happens

@@ -7,8 +7,8 @@ Reported by: the user — *"it wrongly added microsoft grilled chicken with 24 g
 ## What happened
 
 Two servings of the work cafeteria's chicken were logged as
-**Just Bare Chicken Breast** (110 cal / 24 g) instead of
-**MSFT Grilled Chicken Breast** (190 cal / 28 g). Nothing indicated a
+**Plain chicken breast** (110 cal / 24 g) instead of
+**Canteen grilled chicken breast** (190 cal / 28 g). Nothing indicated a
 choice had been made.
 
 ## Two causes
@@ -25,7 +25,7 @@ rather than silence.
 
 A generic alias on an older row steals every later, more specific food —
 `chicken breast` on food 7 does it to food 10, and `protein shake` on
-`ON Protein` does it to `Nurri Protein Shake`.
+`Whey protein` does it to `Bottled protein shake`.
 
 **2. `microsoft` was not an alias at all.** Only `msft` was, so the
 phrase matched nothing and would have gone to an external lookup.

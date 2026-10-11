@@ -42,7 +42,7 @@ perfectly reasonable. Both halves are required:
 ```
 🎤 "logged thirty ounces of water"
 
-Log 30 FLUID_OUNCES against Fluids (Fitness)?
+Log 30 FLUID_OUNCES against Water (Fitness)?
 Leaves 70 oz of 100 today.
         [ ✅ Run ]   [ ❌ Cancel ]
 ```
@@ -55,7 +55,7 @@ deliberately does not clean it up, which is what makes this possible.
 This is the half the user actually asked for: *"whether the given voice
 update should go into a task, goal, habit or allowance."* The prompt must
 state the entity **kind, name and Area**, because that is what catches a
-write resolved against the wrong target. `Fluids (Fitness)`, not `#3`.
+write resolved against the wrong target. `Water (Fitness)`, not `#3`.
 
 ## D4 — One batch, one prompt per operation
 

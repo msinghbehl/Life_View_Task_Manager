@@ -5,7 +5,7 @@
 
 ```
 said:    "around 50g per piece", 3 pieces
-learned: "fried chicken boneless"  ->  1 piece (~100g), 320 cal
+learned: "boneless fried chicken"  ->  1 piece (~100g), 320 cal
 logged:  3 x 320                   =   960 cal · 75 g
 ```
 
@@ -43,7 +43,7 @@ class TestTheRuleIsStated:
         """⚠️ The reported case, not an invented one — a rule carrying a
         concrete counter-example is the one that survives a model swap."""
         p = _prompt(conn)
-        assert "fried chicken piece (50g)" in p
+        assert "fried chicken portion (50g) " in p
         assert "a 100g piece is DOUBLE a 50g one" in p
 
     def test_it_says_why_dropping_it_is_unrecoverable(self, conn):
@@ -54,7 +54,7 @@ class TestTheRuleIsStated:
     def test_inventing_a_qualifier_is_forbidden(self, conn):
         p = _prompt(conn)
         assert "Never invent a qualifier that was not said" in p
-        assert "is not \"fried chicken boneless\"" in p
+        assert "is not \"boneless fried chicken\"" in p
 
     @pytest.mark.parametrize("example", ["8oz", "500ml", "30g"])
     def test_weight_volume_and_size_are_all_covered(self, conn, example):

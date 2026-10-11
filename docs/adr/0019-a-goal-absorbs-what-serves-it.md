@@ -17,7 +17,7 @@ linked appears there and nowhere else.**
 │  [chart with Pace line]              │   measured Goal — 13 D6
 │  ─────────────────────────────────── │
 │  serving it                          │
-│    Weigh in daily      ▪▪▪▪▪□▪  14d  │   linked Habit — 13 D5
+│    Log weight daily      ▪▪▪▪▪□▪  14d  │   linked Habit — 13 D5
 │    Calories ≤ 2100     ▪▪▪□▪▪▪  27/30│   linked Allowance — 10 D11
 │    Negotiate a raise         [Work]  │   contributing item — 02 D4
 └──────────────────────────────────────┘

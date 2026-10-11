@@ -14,7 +14,7 @@ UI    <span>frozen</span>                     ✗ not a control at all
 ```
 
 The capability existed and there was **no way to reach it from the app**.
-`AI PM learning` was frozen for 2026-10-06 (own pause #16, reason "early
+`Study session` was frozen for 2026-10-06 (own pause #16, reason "early
 sleep") and the only undo was a terminal.
 
 ## ⚠️ I reintroduced the exact bug I was asked to remove

@@ -11,7 +11,7 @@ The pause had worked exactly as asked:
 
 ```
 allowance_pause  Protein         2026-09-18 → 2026-09-18
-allowance_pause  Fruit servings  2026-09-18 → 2026-09-18
+allowance_pause  Fruit portions  2026-09-18 → 2026-09-18
 ```
 
 …and `Today` said nothing. The rows rendered normally, the bars filled
@@ -93,7 +93,7 @@ pins `1/1 ok` with one of two gauges paused.
   snapshot re-baselining needed — the default fixtures have nothing
   paused, so nothing moved.
 - Confirmed live over the tailnet against the user's **real** pauses:
-  `Protein paused=True`, `Fruit servings paused=True`, everything else
+  `Protein paused=True`, `Fruit portions paused=True`, everything else
   `False`.
 
 ## Also answered

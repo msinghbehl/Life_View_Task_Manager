@@ -21,7 +21,7 @@ python scripts/entries.py --date 2026-09-09 log \
 ```
 
 ```
-  logged entry #1: 12.00 USD on 2026-09-09 against Savings
+  logged entry #1: 12.00 USD on 2026-09-09 against Monthly saving
 ```
 
 `--on YYYY-MM-DD` backdates it. Backfilling is expected and never

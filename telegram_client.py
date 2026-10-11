@@ -36,7 +36,7 @@ OPENROUTER_MODEL_ENV_VAR = "OPENROUTER_MODEL"
 # The nutrition lookup is different on both axes: it fires only for a food
 # not already in the table (rare, and rarer over time as the table fills),
 # and it is the one call where reasoning quality maps straight onto number
-# accuracy -- decomposing "half a plate of butter chicken biryani" into
+# accuracy -- decomposing "half a plate of chicken rice dish" into
 # rice, chicken and sauce is exactly the kind of work a stronger model
 # does better. Narrow scope, real payoff.
 #

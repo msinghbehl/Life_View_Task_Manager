@@ -5,8 +5,8 @@
 
 It did:
 
-    food  'Egg Whites'   portion "5"    125 cal · 25 g   (the figures for FIVE)
-    entry 5 x Egg Whites                625 cal · 125 g  (five logged as twenty-five)
+    food  'Egg white'   portion "5"    125 cal · 25 g   (the figures for FIVE)
+    entry 5 x Egg white                625 cal · 125 g  (five logged as twenty-five)
 
 ⚠️ **This is the row ticket 81's own audit looked straight at and waved
 through.** That audit asked *"does the portion lead with a number other
@@ -33,12 +33,12 @@ TODAY = date(2026, 9, 19)
 class TestTheGuard:
     def test_a_bare_count_portion_is_refused(self, conn):
         with pytest.raises(ValueError, match="bare count"):
-            create_food(conn, "Egg Whites", "5", 125, 25_000)
+            create_food(conn, "Egg white", "5", 125, 25_000)
 
     def test_the_message_says_what_to_write_instead(self, conn):
         """A refusal that does not teach is just a wall."""
         with pytest.raises(ValueError) as exc:
-            create_food(conn, "Egg Whites", "5", 125, 25_000)
+            create_food(conn, "Egg white", "5", 125, 25_000)
         assert "multiplied twice" in str(exc.value)
         assert "one unit" in str(exc.value)
 
@@ -62,14 +62,14 @@ class TestTheGuard:
         """⚠️ The table is written from three places — the classifier's
         lookup, `scripts/foods.py`, and a CSV import — so a guard on one
         guards nothing. It lives in `core`, which all three go through."""
-        fid = create_food(conn, "Egg Whites", "1 egg white", 25, 5_000)
+        fid = create_food(conn, "Egg white", "1 egg white", 25, 5_000)
         with pytest.raises(ValueError, match="bare count"):
             edit_food(conn, fid, portion="5")
 
 
 class TestTheArithmeticItProtects:
     def test_one_unit_scales_honestly(self, conn):
-        fid = create_food(conn, "Egg Whites", "1 egg white", 25, 5_000)
+        fid = create_food(conn, "Egg white", "1 egg white", 25, 5_000)
         cals, protein = resolve_food_to_entries(conn, fid, Fraction(5))
         assert (cals, protein) == (125, 25)
 
@@ -79,9 +79,9 @@ class TestTheArithmeticItProtects:
         which is the point."""
         conn.execute(
             "INSERT INTO food (name, portion, calories, protein_mg) VALUES (?, ?, ?, ?)",
-            ("Egg Whites", "5", 125, 25_000),
+            ("Egg white", "5", 125, 25_000),
         )
-        fid = conn.execute("SELECT id FROM food WHERE name = 'Egg Whites'").fetchone()["id"]
+        fid = conn.execute("SELECT id FROM food WHERE name = 'Egg white'").fetchone()["id"]
         cals, _ = resolve_food_to_entries(conn, fid, Fraction(5))
         assert cals == 625  # five whites logged as twenty-five
 

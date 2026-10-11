@@ -13,8 +13,8 @@ python scripts/allowances.py list
 ```
   id  name             area       direction  period  unit          bound             status
   1   Calories         Fitness    cap        day     CALORIES      2500 CALORIES     starts 2026-09-07
-  3   Fluids           Fitness    floor      day     FLUID_OUNCES  100 FLUID_OUNCES  starts 2026-09-07
-  6   Savings          Financial  floor      month   USD           500.00 USD        starts 2026-09-07
+  3   Water           Fitness    floor      day     FLUID_OUNCES  100 FLUID_OUNCES  starts 2026-09-07
+  6   Monthly saving          Financial  floor      month   USD           500.00 USD        starts 2026-09-07
 ```
 
 - **cap** — a ceiling. Going over is a **Breach**.
@@ -26,12 +26,12 @@ that date, and that is not an error — it is simply not due.
 ## Add one
 
 ```bash
-python scripts/allowances.py add "Coffee budget" --area Financial \
+python scripts/allowances.py add "Caffeine budget" --area Financial \
     --cap --period week --unit USD --amount 25.00 --from 2026-09-07
 ```
 
 ```
-  added #14  Coffee budget (Financial, cap per week) 25.00 USD from 2026-09-07
+  added #14  Caffeine budget (Financial, cap per week) 25.00 USD from 2026-09-07
 ```
 
 You type `25.00`; it is stored as `2500` — an integer count of cents.
@@ -47,14 +47,14 @@ three-day streak it had not earned.
 ## Rename, re-file, archive
 
 ```bash
-python scripts/allowances.py rename 14 "Coffee spend"
+python scripts/allowances.py rename 14 "Caffeine spend"
 python scripts/allowances.py refile 14 --area Personal
 python scripts/allowances.py archive 14 --from 2026-09-30
 ```
 
 ```
-  #14: 'Coffee budget' -> 'Coffee spend'
-  #14 Coffee spend: archived from 2026-09-30 (stays due before that date)
+  #14: 'Caffeine budget' -> 'Caffeine spend'
+  #14 Caffeine spend: archived from 2026-09-30 (stays due before that date)
 ```
 
 **Archive is not delete.** It stops being due *from that date onward* and
@@ -129,7 +129,7 @@ python scripts/allowances.py rm 14
 ```
 
 ```
-  retired #14 Coffee spend (soft-deleted -- the row is still there)
+  retired #14 Caffeine spend (soft-deleted -- the row is still there)
 ```
 
 Prompts first; `-y` skips it. Soft-delete, so the row and its Entries

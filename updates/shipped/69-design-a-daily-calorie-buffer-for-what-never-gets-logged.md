@@ -140,7 +140,7 @@ already been rewritten.
 1. **Does the buffer count toward the verdict, or only draw?** (Above.
    Everything else follows from this.)
 2. **Per-Allowance, or global?** It plainly belongs on Calories. It
-   plainly does not belong on Protein, Coffee or Dining Out. So it is a
+   plainly does not belong on Protein, Caffeine or Dining Out. So it is a
    per-Allowance field that will be set on exactly one Allowance — which
    is weak evidence it is really a *property of Calories* rather than a
    general feature.

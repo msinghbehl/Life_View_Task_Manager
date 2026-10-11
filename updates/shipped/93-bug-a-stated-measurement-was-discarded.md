@@ -8,7 +8,7 @@ Reported by: the user, 2026-09-19, from real use
 
 ```
 said:     "around 50g per piece", 3 pieces
-learned:  "fried chicken boneless"  ->  1 piece (~100g), 320 cal
+learned:  "boneless fried chicken"  ->  1 piece (~100g), 320 cal
 logged:   3 x 320                   =   960 cal · 75 g
 correct:  3 x 165                   =   495 cal · 41 g
 ```
@@ -38,7 +38,7 @@ reported case as the worked example:
 
 ```
 "fried chicken around 50g per piece, 3 pieces"
-    -> food_name "fried chicken piece (50g)", quantity "3"
+    -> food_name "fried chicken portion (50g) ", quantity "3"
        (NOT "fried chicken" x3 -- a 100g piece is DOUBLE a 50g one,
         and nothing later knows which was eaten)
 "8oz steak"  ->  "steak (8oz)"
@@ -46,12 +46,12 @@ reported case as the worked example:
 
 …and inventing a qualifier is forbidden outright.
 
-Verified live, stable 3/3: `'fried chicken piece (50g)' x3`, and the
-confirmation now reads *"per 1 fried chicken piece (50g)"* — ticket 82's
+Verified live, stable 3/3: `'fried chicken portion (50g) ' x3`, and the
+confirmation now reads *"per 1 fried chicken portion (50g) "* — ticket 82's
 rule making the assumption reviewable before the ✅.
 
 ⚠️ **The invented name persisted until its food row was retired.** The
-classifier kept answering `fried chicken boneless` because `#37` was in
+classifier kept answering `boneless fried chicken` because `#37` was in
 the known-foods list — the same poisoning ticket 81 hit with `cookie`.
 Worth restating as a standing rule: **a wrong food row keeps producing
 the wrong answer long after the prompt is fixed, so retiring it is part
@@ -59,7 +59,7 @@ of the fix, not cleanup afterwards.**
 
 ## Live data
 
-- `#37 fried chicken boneless` retired.
+- `#37 boneless fried chicken` retired.
 - Entries 470/471 voided; re-logged at **495 cal / 41 g**.
 - Today: 1621 cal / 131 g.
 

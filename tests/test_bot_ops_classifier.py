@@ -205,7 +205,7 @@ class TestClassifyMessageParsing:
         assert item.due_date == "2026-08-14"
 
     def test_500_into_savings_yields_two_operations_not_one(self, conn: sqlite3.Connection):
-        savings_id = _allowance(conn, "Savings")
+        savings_id = _allowance(conn, "Monthly saving")
         goal_id = _measured_goal(conn, "Emergency fund")
 
         raw = json.dumps(

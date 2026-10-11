@@ -42,7 +42,7 @@ def _area(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def habit(conn: sqlite3.Connection) -> int:
     return create_habit(
-        conn, _area(conn), "AI PM learning", ScheduleKind.WEEKDAY_SET,
+        conn, _area(conn), "Study session", ScheduleKind.WEEKDAY_SET,
         date(2026, 9, 1), weekdays=[0, 1, 2, 3, 4, 5, 6],
     )
 
@@ -70,7 +70,7 @@ class TestItCanBeUndone:
         row = next(
             i for i in client_factory(today=TUESDAY).get(
                 "/widgets/streak-panel?all_areas=true&entity_kind=habit&window=today"
-            ).json()["items"] if i["name"] == "AI PM learning"
+            ).json()["items"] if i["name"] == "Study session"
         )
         assert row["paused"] is True
         assert row["pause_id"] == pid
@@ -120,14 +120,14 @@ class TestItWorksForAllowancesToo:
         from core.units import Unit
 
         aid = create_allowance(
-            conn, _area(conn), "Fruit servings", Direction.FLOOR, AllowancePeriod.DAY,
+            conn, _area(conn), "Fruit portions", Direction.FLOOR, AllowancePeriod.DAY,
             Unit.COUNT, 2, date(2026, 9, 1),
         )
         pid = add_allowance_pause(conn, aid, TUESDAY, TUESDAY, TUESDAY, None, source=Source.SCRIPT)
         row = next(
             i for i in client_factory(today=TUESDAY).get(
                 "/widgets/remaining-gauge?all_areas=true"
-            ).json()["items"] if i["name"] == "Fruit servings"
+            ).json()["items"] if i["name"] == "Fruit portions"
         )
         assert row["pause_id"] == pid
         assert row["pause_undoable_here"] is True

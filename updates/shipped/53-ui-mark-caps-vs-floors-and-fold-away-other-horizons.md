@@ -15,10 +15,10 @@ Checked before changing anything:
 
 ```
 Calories   cap    day   2500 CALORIES
-Coffee     cap    day   3 COUNT
-Brushing   floor  day   2 COUNT
-Fluids     floor  day   100 FLUID_OUNCES
-Fruit servings   floor  day   3 COUNT
+Caffeine     cap    day   3 COUNT
+Teeth   floor  day   2 COUNT
+Water     floor  day   100 FLUID_OUNCES
+Fruit portions   floor  day   3 COUNT
 Protein    floor  day   150 GRAMS
 ```
 

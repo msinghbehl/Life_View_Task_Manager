@@ -11,11 +11,11 @@ live Habit — logged a completion on two days of the run and returned
 **zero operations** on a third.
 
 ```
-2026-09-07  read 5 pages before bed  ->  ✅ Read 5+ pages done — streak 1
-2026-09-08  read 5 pages             ->  ✅ Read 5+ pages done — streak 2
+2026-09-07  read 5 pages before bed  ->  ✅ Read a few pages done — streak 1
+2026-09-08  read 5 pages             ->  ✅ Read a few pages done — streak 2
 2026-09-09  read 5 pages before bed  ->  (no operations)
-2026-09-10  read 5 pages             ->  ✅ Read 5+ pages done — streak 1
-2026-09-11  read 5 pages before bed  ->  ✅ Read 5+ pages done — streak 2
+2026-09-10  read 5 pages             ->  ✅ Read a few pages done — streak 1
+2026-09-11  read 5 pages before bed  ->  ✅ Read a few pages done — streak 2
 ```
 
 Note the streak resetting to 1 on 09-10: the dropped day broke a run of

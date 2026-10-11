@@ -21,17 +21,17 @@ daily allowance it belongs next to.
 
 ## The streak was correct, and that was the problem
 
-`Gym` and `Walk 5,000+ steps` are both **3× per week**. One completion
+`Gym` and `Daily steps` are both **3× per week**. One completion
 does not settle the week, so
 [37](37-ux-the-streak-receipt-is-always-one-short.md) D2 correctly leaves
 the streak at 0 until the third:
 
 ```
 habit                  schedule   done wk  settled  streak
-Walk 5,000+ steps      3x/week    1        False    0
+Daily steps      3x/week    1        False    0
 Gym                    3x/week    1        False    0
-Weigh in               daily      1        True     1
-Morning skincare       daily      1        True     1
+Log weight               daily      1        True     1
+Morning routine       daily      1        True     1
 ```
 
 Nothing is broken. But "streak 0" is a true and useless thing to tell
@@ -77,7 +77,7 @@ figures and adds no new one.
 
 ```
 TODAY       15   daily habits + daily allowances
-THIS WEEK    9   Gym 1/3, Walk 5,000+ steps 1/3, + weekly allowances
+THIS WEEK    9   Gym 1/3, Daily steps 1/3, + weekly allowances
 THIS MONTH   5   monthly allowances only
 ```
 

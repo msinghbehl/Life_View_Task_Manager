@@ -57,7 +57,7 @@ def _task(conn: sqlite3.Connection, body: str = "Negotiate a raise") -> int:
 
 
 def _habit(conn: sqlite3.Connection) -> int:
-    return create_habit(conn, _area_id(conn), "Weigh in daily", ScheduleKind.WEEKDAY_SET, date(2026, 8, 3), weekdays={0, 1, 2, 3, 4, 5, 6})
+    return create_habit(conn, _area_id(conn), "Log weight daily", ScheduleKind.WEEKDAY_SET, date(2026, 8, 3), weekdays={0, 1, 2, 3, 4, 5, 6})
 
 
 def _allowance(conn: sqlite3.Connection) -> int:

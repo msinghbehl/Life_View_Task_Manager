@@ -69,7 +69,7 @@ class TestTheStreakPanelReportsTheDayItWasAsked(object):
     @pytest.fixture
     def habit(self, conn: sqlite3.Connection) -> int:
         h = create_habit(
-            conn, _area(conn), "Weigh in", ScheduleKind.WEEKDAY_SET, date(2026, 9, 1),
+            conn, _area(conn), "Log weight", ScheduleKind.WEEKDAY_SET, date(2026, 9, 1),
             weekdays=[0, 1, 2, 3, 4, 5, 6],
         )
         # A clean run ending ON the past day, then a gap, so today and
@@ -86,7 +86,7 @@ class TestTheStreakPanelReportsTheDayItWasAsked(object):
             url += f"&as_of={as_of}"
         r = client.get(url)
         assert r.status_code == 200, r.text
-        return next(i for i in r.json()["items"] if i["name"] == "Weigh in")
+        return next(i for i in r.json()["items"] if i["name"] == "Log weight")
 
     def test_without_as_of_it_reports_today(self, conn, habit, client_factory):
         assert self._row(client_factory(today=TODAY))["done_today"] is False
@@ -170,7 +170,7 @@ class TestBothWindowsAgreeOnWhichDay:
     @pytest.fixture
     def habit(self, conn: sqlite3.Connection) -> int:
         h = create_habit(
-            conn, _area(conn), "Read 5+ pages", ScheduleKind.WEEKDAY_SET,
+            conn, _area(conn), "Read a few pages", ScheduleKind.WEEKDAY_SET,
             date(2026, 9, 1), weekdays=[0, 1, 2, 3, 4, 5, 6],
         )
         log_completion(conn, h, PAST, TODAY, source=Source.SCRIPT)
@@ -182,7 +182,7 @@ class TestBothWindowsAgreeOnWhichDay:
             url += f"&as_of={as_of}"
         r = client.get(url)
         assert r.status_code == 200, r.text
-        row = next(i for i in r.json()["items"] if i["name"] == "Read 5+ pages")
+        row = next(i for i in r.json()["items"] if i["name"] == "Read a few pages")
         return row["period_outcomes"]
 
     def test_the_30d_window_ends_at_the_viewed_day(self, conn, habit, client_factory):

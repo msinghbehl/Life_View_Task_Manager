@@ -24,7 +24,7 @@
 -- `ORDER BY effective_from, id` (`core/allowance_buffer.py`).
 --
 -- ⚠️ Unlike `allowance_bound_version`, an Allowance is NOT guaranteed to
--- ever have a row here. Most Allowances (Protein, Coffee, Dining Out...)
+-- ever have a row here. Most Allowances (Protein, Caffeine, Dining Out...)
 -- never get a buffer at all, and Calories itself had none until this
 -- ticket's own CLI call establishes one. A read with no version in force
 -- resolves to buffer 0 (`core.allowance_buffer.resolve_buffer_as_of`),

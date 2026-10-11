@@ -16,20 +16,20 @@ from core.food import create_food
 
 class TestKnownFoodsAreListed:
     def test_the_prompt_names_every_live_food(self, conn: sqlite3.Connection):
-        create_food(conn, name="Nurri Protein Shake", portion="1 can",
+        create_food(conn, name="Bottled protein shake", portion="1 can",
                     calories=150, protein_mg=30000, aliases="nurri,nurri shake")
-        create_food(conn, name="ON Protein", portion="1 scoop",
+        create_food(conn, name="Whey protein", portion="1 scoop",
                     calories=120, protein_mg=24000, aliases="protein shake")
 
         prompt = build_prompt(load_context(conn), "had a shake", date(2026, 9, 8))
-        assert "Nurri Protein Shake" in prompt
-        assert "ON Protein" in prompt
+        assert "Bottled protein shake" in prompt
+        assert "Whey protein" in prompt
 
     def test_the_prompt_carries_no_nutrition_figures(self, conn: sqlite3.Connection):
         """⚠️ The guard that keeps 34 D5 intact. If calories reach the
         prompt the model can invent them, which is the whole reason
         resolution happens at write time."""
-        create_food(conn, name="Nurri Protein Shake", portion="1 can",
+        create_food(conn, name="Bottled protein shake", portion="1 can",
                     calories=150, protein_mg=30000, aliases="nurri")
         prompt = build_prompt(load_context(conn), "had a shake", date(2026, 9, 8))
         assert "30000" not in prompt

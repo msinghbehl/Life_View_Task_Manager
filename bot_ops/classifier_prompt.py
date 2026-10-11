@@ -181,7 +181,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
   are already emitting a "food" op, that food's own row decides which
   COUNT Allowances it consumes -- you do not, and you must not guess.
     "5 egg whites"  -> the food op ALONE.
-        NOT also an entry of 5 COUNT against Brushing (or any other
+        NOT also an entry of 5 COUNT against Teeth (or any other
         COUNT Allowance). The 5 is how many egg whites, nothing more.
     "office coffee" -> the food op ALONE.
         The coffee count is written from the food row, automatically.
@@ -228,7 +228,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
   ⚠️ **Size and style words are qualifiers too -- keep them.** They are
   not decoration; they are most of the calorie difference:
 
-    "small simple cookies"  -> "small plain cookie"  (NOT "cookie":
+    "small plain cookies"  -> "small plain cookie"  (NOT "cookie":
                                a small plain one is a fraction of a
                                large chocolate-chip one)
     "large latte"           -> "large latte"
@@ -239,9 +239,9 @@ Each element has a "type" field, one of "item", "entry", "completion",
   which is exactly what the lookup needs, and it is dropped far too
   easily because it reads like packaging:
 
-    "3 small to medium sized slices of chili chicken bread toast"
+    "3 small to medium sized slices of chicken toast"
         -> food_name "small-to-medium slice of chili chicken bread
-           toast", quantity "3"     (NOT "chili chicken bread toast":
+           toast", quantity "3"     (NOT "chicken toast":
            dropping it had the lookup assume a large slice with 80g of
            chicken, 320 cal, where the person said small)
     "3 small slices of garlic bread" -> "small slice of garlic bread" x3
@@ -256,7 +256,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
   is the one thing nothing downstream can recover once dropped:
 
     "fried chicken around 50g per piece, 3 pieces"
-        -> food_name "fried chicken piece (50g)", quantity "3"
+        -> food_name "fried chicken portion (50g) ", quantity "3"
            (NOT "fried chicken" x3 -- a 100g piece is DOUBLE a 50g one,
             and nothing later knows which was eaten)
     "8oz steak"            -> "steak (8oz)"
@@ -264,7 +264,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
     "two 30g protein bars" -> "protein bar (30g)", quantity "2"
 
   ⚠️ **Never invent a qualifier that was not said.** "fried chicken"
-  is not "fried chicken boneless" -- adding a word narrows the food to
+  is not "boneless fried chicken" -- adding a word narrows the food to
   something the person did not describe, and it is looked up as though
   they had. Keep every word they used; add none. "quantity" is how many of that food/portion, as a decimal
   string ("0.5" for half). ⚠️ NEVER estimate or invent calories/protein
@@ -273,7 +273,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
   food/drink EATEN.
 
   ⚠️ **A compound dish name is ONE food, not a list of its fillings.**
-  "bacon, egg and cheese burrito" is a burrito -- one thing, one
+  "breakfast burrito" is a burrito -- one thing, one
   operation, named in full. Splitting it into bacon + egg + cheese loses
   the tortilla entirely and prices the parts at raw-ingredient sizes, so
   the total lands far under what was actually eaten.
@@ -282,8 +282,8 @@ Each element has a "type" field, one of "item", "entry", "completion",
 
     "eggs and a banana"                -> 2 foods (two things eaten)
     "a coffee and a protein bar"       -> 2 foods
-    "bacon, egg and cheese burrito"    -> 1 food, named in full
-    "sausage, egg and cheese sandwich" -> 1 food, named in full
+    "breakfast burrito"    -> 1 food, named in full
+    "breakfast sandwich" -> 1 food, named in full
     "chicken and rice bowl"            -> 1 food
     "two rotis with dal"               -> 1 food
 
@@ -300,10 +300,10 @@ Each element has a "type" field, one of "item", "entry", "completion",
     * a `completion`, if a Habit below names that food
     * an `entry`, if a COUNT Allowance below counts that food
 
-  "I ate a banana"        -> food(banana) AND entry(1 COUNT -> Fruit servings)
-  "I ate salad"           -> food(salad)  AND completion("Bowl of salad")
+  "I ate a banana"        -> food(banana) AND entry(1 COUNT -> Fruit portions)
+  "I ate salad"           -> food(salad)  AND completion("Eat a salad")
   "2 bananas and a salad" -> food(banana, 2), entry(2 COUNT -> Fruit
-                             servings), food(salad), completion("Bowl of salad")
+                             servings), food(salad), completion("Eat a salad")
 
   This reverses an earlier instruction to suppress the food operation
   when a COUNT Allowance matched. That was wrong: a banana's *fruit

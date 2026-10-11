@@ -10,7 +10,7 @@ Reported by: the user, 2026-09-17, from real use
 ## What was stored
 
 ```
-#32 'tea with milk'   "1 cup (240ml) tea with milk"   20 cal · 1.0 g
+#32 'milk tea'   "1 cup (240ml) milk tea"   20 cal · 1.0 g
 ```
 
 ⚠️ **That number was not absurd — it was right for a *splash* of milk.**
@@ -32,7 +32,7 @@ An unknown food is never written on the model's say-so — it is proposed,
 and written only on a ✅ that shows the numbers and the portion in full
 (04 D4/D5). That gate did its job here. The prompt read:
 
-> `Looked up (per 1 cup (240ml) tea with milk): 20 cal, 1 g protein`
+> `Looked up (per 1 cup (240ml) milk tea): 20 cal, 1 g protein`
 
 and there is **nothing in that line a person could have caught**. The one
 number that decided the answer — how much of it is milk — is the one the
@@ -49,7 +49,7 @@ The lookup prompt now requires the portion to state the assumption its
 numbers rest on, whenever there is one:
 
 ```
-BAD  "1 cup (240ml) tea with milk"        -- how much of it is milk?
+BAD  "1 cup (240ml) milk tea"        -- how much of it is milk?
 GOOD "1 x 12 oz milk tea (8 oz milk)"
 BAD  "1 bowl of curry"
 GOOD "1 bowl chicken curry (~150g chicken, 1/2 cup coconut sauce)"
@@ -63,7 +63,7 @@ Verified against the live model — and note the third line, which is the
 one that shows it has not simply become verbose:
 
 ```
-tea with milk  → "1 cup (240ml) tea with milk (assumed 1 tbsp/15ml milk)"  27 cal
+milk tea  → "1 cup (240ml) milk tea (assumed 1 tbsp/15ml milk)"  27 cal
 chicken curry  → "1 bowl chicken curry (~150g chicken thigh, 1.5 cups sauce…)"
 banana         → "1 medium banana (118g)"
 ```
@@ -79,7 +79,7 @@ milk" is exactly what the user needed to see before tapping ✅.
 - Added aliases `milk tea`, `chai`, so the drink resolves however it is
   said. The re-log then hit the table directly with **no lookup call at
   all** — the alias doing its job.
-- Voided entries 405/406, re-logged as 413/414 (+ 12 fl oz to Fluids).
+- Voided entries 405/406, re-logged as 413/414 (+ 12 fl oz to Water).
 - Past Entries elsewhere are untouched; they stored their own resolved
   amounts.
 

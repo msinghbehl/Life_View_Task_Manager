@@ -99,11 +99,11 @@ class TestLastCall:
         whole push. Suppressing everything would be a worse bug than the
         original nagging."""
         paused = _floor(conn, "Protein", AllowancePeriod.DAY)
-        _floor(conn, "Fluids", AllowancePeriod.DAY)
+        _floor(conn, "Water", AllowancePeriod.DAY)
         add_pause(conn, paused, TODAY, TODAY, TODAY, source=Source.SCRIPT)
         names = _names_in_last_call(conn, TODAY)
         assert not any("Protein" in n for n in names)
-        assert any("Fluids" in n for n in names)
+        assert any("Water" in n for n in names)
 
     def test_the_pause_does_not_silence_tomorrow(self, conn):
         aid = _floor(conn, "Protein", AllowancePeriod.DAY)
@@ -130,7 +130,7 @@ class TestTheStructuralGuard:
 
     def _populate(self, conn: sqlite3.Connection) -> None:
         _floor(conn, "Protein", AllowancePeriod.DAY)
-        _floor(conn, "Fluids", AllowancePeriod.DAY)
+        _floor(conn, "Water", AllowancePeriod.DAY)
         _floor(conn, "Weekly protein", AllowancePeriod.WEEK)
         _daily_habit(conn, "Bath")
         _daily_habit(conn, "Read")

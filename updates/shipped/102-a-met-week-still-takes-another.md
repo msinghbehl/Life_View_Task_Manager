@@ -68,12 +68,12 @@ tsc + build                                                      clean
 Against the live database, the six Habits from the report:
 
 ```
-Walk 5,000+ steps      3/3  done_today=False  -> ADD
+Daily steps      3/3  done_today=False  -> ADD
 Gym                    3/3  done_today=False  -> ADD
-Cook dinner            3/5  done_today=False  -> ADD
-Go to the office       3/3  done_today=False  -> ADD
-Office task completed  2/2  done_today=False  -> ADD
-Call Mom               2/3  done_today=False  -> ADD
+Cook a meal            3/5  done_today=False  -> ADD
+Go to the workplace       3/3  done_today=False  -> ADD
+Workplace task  2/2  done_today=False  -> ADD
+Call family               2/3  done_today=False  -> ADD
 ```
 
 ⚠️ A note for whoever writes the next test here: weeks are **anchored to

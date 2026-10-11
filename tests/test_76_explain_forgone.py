@@ -88,11 +88,11 @@ class TestRowsAlwaysReconcile:
 
 class TestAllowanceExplanation:
     def test_it_names_the_entity_the_day_and_the_arithmetic(self, conn):
-        aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
+        aid = _weekly_cap(conn, "Caffeine", 1, date(2026, 9, 7))
         create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         (row,) = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
 
-        assert row.name == "Coffee"
+        assert row.name == "Caffeine"
         assert row.entity_kind == "allowance"
         assert row.entity_id == aid
         assert row.xp > 0
@@ -102,7 +102,7 @@ class TestAllowanceExplanation:
         assert row.period_start is not None and row.period_end is not None
 
     def test_an_unchanged_bound_carries_no_mid_period_note(self, conn):
-        aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
+        aid = _weekly_cap(conn, "Caffeine", 1, date(2026, 9, 7))
         create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         (row,) = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
         assert row.note is None
@@ -110,7 +110,7 @@ class TestAllowanceExplanation:
     def test_a_whole_bound_is_not_rendered_with_decimals(self, conn):
         """`cap of 1` reads as a fact; `cap of 1.00` implies a precision
         that isn't there and invites "why is it a decimal?"."""
-        aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
+        aid = _weekly_cap(conn, "Caffeine", 1, date(2026, 9, 7))
         create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         (row,) = explain_forgone(conn, date(2026, 9, 1), date(2026, 9, 21), date(2026, 9, 21))
         assert "1.00" not in row.headline
@@ -224,7 +224,7 @@ class TestWindowValidation:
 
 class TestForgoneDetailRoute:
     def test_it_returns_rows_and_a_total_that_agree(self, conn, client_factory):
-        aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
+        aid = _weekly_cap(conn, "Caffeine", 1, date(2026, 9, 7))
         create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         r = client_factory(today=date(2026, 9, 21)).get(
             "/economy/forgone-detail?since=2026-09-01&until=2026-09-21"
@@ -233,7 +233,7 @@ class TestForgoneDetailRoute:
         body = r.json()
         assert body["forgone_xp"] > 0
         assert sum(i["xp"] for i in body["items"]) == body["forgone_xp"]
-        assert body["items"][0]["name"] == "Coffee"
+        assert body["items"][0]["name"] == "Caffeine"
         assert "Logged 2" in body["items"][0]["headline"]
 
     def test_it_matches_the_lost_forgone_headline_the_page_already_shows(
@@ -242,7 +242,7 @@ class TestForgoneDetailRoute:
         """⚠️ The two endpoints feed the same card. If they could
         disagree, expanding the card would contradict the number the user
         just read on it."""
-        aid = _weekly_cap(conn, "Coffee", 1, date(2026, 9, 7))
+        aid = _weekly_cap(conn, "Caffeine", 1, date(2026, 9, 7))
         create_entry(conn, 2, Unit.COUNT, date(2026, 9, 9), [aid], date(2026, 9, 9), source=Source.SCRIPT)
         client = client_factory(today=date(2026, 9, 21))
         q = "since=2026-09-01&until=2026-09-21"

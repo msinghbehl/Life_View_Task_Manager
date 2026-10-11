@@ -40,8 +40,8 @@ change only.
 ## D2 — the same food classifies two different ways
 
 ```
-2026-09-08  "2 coffees today"    → Entry to the Coffee cap. No food lookup.
-2026-09-27  "3 coffees, bad day" → Entry to the Coffee cap,
+2026-09-08  "2 coffees today"    → Entry to the Caffeine cap. No food lookup.
+2026-09-27  "3 coffees, bad day" → Entry to the Caffeine cap,
                                    PLUS a food-table proposal for "coffee"
                                    (2 cal, 0 g protein per cup)
 ```

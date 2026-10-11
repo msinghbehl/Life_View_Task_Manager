@@ -9,11 +9,11 @@ Reported by: the user — *"I tried the nurri protein shake in telegram and it s
 lookup, and the lookup was fine:
 
 ```
-lookup_by_name_or_alias("nurri protein shake") -> Nurri Protein Shake   ✓
+lookup_by_name_or_alias("nurri protein shake") -> Bottled protein shake   ✓
 ```
 
 The classifier never sent that string. It sent **`"protein shake"`** —
-which is an *exact alias* of `ON Protein`, so the lookup resolved it
+which is an *exact alias* of `Whey protein`, so the lookup resolved it
 correctly to the wrong food.
 
 ```
@@ -54,9 +54,9 @@ is how two servings of chicken sat at 110 cal for a day.
 ## Verified through the real capture path
 
 ```
-"nurri protein shake 1 can"   ->  150 cal · 30 g   (Nurri Protein Shake)
-"microsoft grilled chicken"   ->  190 cal · 28 g   (MSFT Grilled Chicken Breast)
-"a protein shake"             ->  still ON Protein — correct, it is that alias
+"nurri protein shake 1 can"   ->  150 cal · 30 g   (Bottled protein shake)
+"microsoft grilled chicken"   ->  190 cal · 28 g   (Canteen grilled chicken breast)
+"a protein shake"             ->  still Whey protein — correct, it is that alias
 "2 eggs and a banana"         ->  Egg, Banana
 ```
 

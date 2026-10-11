@@ -3,9 +3,9 @@
 Status: **shipped**
 Found while logging for the user, 2026-09-20
 
-> *"3 small to medium sized slices of chili chicken bread toast"*
+> *"3 small to medium sized slices of chicken toast"*
 
-classified as `'chili chicken bread toast' x3`. The size went missing, so
+classified as `'chicken toast' x3`. The size went missing, so
 the lookup assumed a large slice — **80 g of chicken, 320 cal each**.
 
 ## ⚠️ Two earlier rules should have covered this and neither did
@@ -33,7 +33,7 @@ With the size carried, the lookup returned a portion that **stated its own
 contradiction**:
 
 ```
-"1 slice chili chicken bread toast (~90g, estimated as 2 slices white
+"1 slice chicken toast (~90g, estimated as 2 slices white
  bread + 40g cooked chicken + 1 tbsp chili sauce + 0.5 tbsp butter)"
 ```
 

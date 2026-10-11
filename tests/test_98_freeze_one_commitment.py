@@ -50,7 +50,7 @@ def _area(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def habit(conn: sqlite3.Connection) -> int:
     return create_habit(
-        conn, _area(conn), "Morning skincare", ScheduleKind.WEEKDAY_SET,
+        conn, _area(conn), "Morning routine", ScheduleKind.WEEKDAY_SET,
         date(2026, 9, 1), weekdays=[0, 1, 2, 3, 4, 5, 6],
     )
 
@@ -58,7 +58,7 @@ def habit(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def allowance(conn: sqlite3.Connection) -> int:
     return create_allowance(
-        conn, _area(conn), "Fruit servings", Direction.FLOOR, AllowancePeriod.DAY,
+        conn, _area(conn), "Fruit portions", Direction.FLOOR, AllowancePeriod.DAY,
         Unit.COUNT, 2, date(2026, 9, 1),
     )
 
@@ -159,7 +159,7 @@ class TestVisibilityIsTheDeterrent:
         client.post(f"/habits/{habit}/pause", json={"day": "2026-09-20", "reason": "sick"})
         r = client.get("/widgets/streak-panel?all_areas=true&entity_kind=habit&window=today")
         assert r.status_code == 200, r.text
-        row = next(i for i in r.json()["items"] if i["name"] == "Morning skincare")
+        row = next(i for i in r.json()["items"] if i["name"] == "Morning routine")
         assert row["frozen_days_30d"] == 1
         assert row["paused"] is True
 

@@ -39,7 +39,7 @@ import type { RemainingGaugeItem, StreakPanelItem } from '../../lib/types';
  *
  * ⚠️ `day` says nothing: it resets every midnight like everything else,
  * and naming a weekday there implies it were weekly — the error shipped
- * in 117 as `Fruit servings · day · resets Mon`. */
+ * in 117 as `Fruit portions · day · resets Mon`. */
 function gaugeResetLabel(gauges: RemainingGaugeItem[]): string {
   const period = gauges[0]?.period;
   if (!period || period === 'day') return '';

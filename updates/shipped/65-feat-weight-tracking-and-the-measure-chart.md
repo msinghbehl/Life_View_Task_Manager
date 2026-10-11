@@ -34,7 +34,7 @@ returns the measured Goals a Habit **serves** (`goal_link`, LVTM-0019 —
 
 Nothing matches on the word "weigh". Link a different Habit to a measured
 Goal and it prompts instead, with no code change — a test pins exactly
-that by asking an *unlinked* Habit still called "Weigh in" and asserting
+that by asking an *unlinked* Habit still called "Log weight" and asserting
 silence.
 
 ⚠️ It returns nothing once the day has a Reading, so saying the number in
@@ -50,9 +50,9 @@ receipt for free. Completing the Habit is the write; the question travels
 on its receipt:
 
 ```
-✅ Weigh in done — streak 5
+✅ Log weight done — streak 5
 
-📏 What did it read? Reply with the number for Lose 15 lbs (pounds).
+📏 What did it read? Reply with the number for Reach target weight (pounds).
 ```
 
 No fourth push kind, no scheduler, no state to remember.

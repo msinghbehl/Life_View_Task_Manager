@@ -90,7 +90,7 @@ past alone.
 
 - 3072 Python tests pass (10 new), ruff clean.
 - Against the user's **real** data: `Protein at_risk=False`,
-  `Fruit servings at_risk=False` — tonight's Last Call will leave both
+  `Fruit portions at_risk=False` — tonight's Last Call will leave both
   alone.
 
 ## The general rule this ticket earns

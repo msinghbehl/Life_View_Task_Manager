@@ -3,7 +3,7 @@
 Status: **shipped**
 Reported by: the user, 2026-09-17, from real use
 
-> *"I had just sent a Telegram voice note saying small simple cookies 4
+> *"I had just sent a Telegram voice note saying small plain cookies 4
 > and I think it multiplied it by 4 twice, and I don't think it's the
 > right calories and protein for 4 small plain cookies."*
 
@@ -69,7 +69,7 @@ row would carry that wrong identity into every future log.
 
 ## The second fault: the qualifiers were dropped
 
-The classifier turned *"small simple cookies"* into `cookie`, and the
+The classifier turned *"small plain cookies"* into `cookie`, and the
 lookup duly estimated a **medium chocolate-chip** one. Ticket 68's rule
 ("never drop a qualifier to reach a generic name") was framed around
 **brands** — "nurri protein shake" is not "protein shake" — and size and
@@ -78,7 +78,7 @@ difference between a small plain cookie and a large chocolate-chip one.
 
 Extended, and verified: *"a large latte"* now keeps `large`.
 
-⚠️ `small simple cookies 4` still resolved to `cookie` until food #33 was
+⚠️ `small plain cookies 4` still resolved to `cookie` until food #33 was
 retired — the bad row was in the known-foods list, so the classifier
 matched it. **A wrong food row poisons every later capture of that food**,
 which is a good reason to retire one rather than leave it.
@@ -88,7 +88,7 @@ which is a good reason to retire one rather than leave it.
 - Voided entries 408/409 (2240 cal), retired food #33.
 - Re-logged through the real bot path: *"per 1 small simple cookie (30g):
   140 cal, 2 g"* → **560 cal for 4**. The arithmetic is now right.
-- Corrected food #21 `butter chicken biryani` to a full serving
+- Corrected food #21 `chicken rice dish` to a full serving
   (860 cal / 24 g, derived as `645 ÷ 0.75` from its own earlier estimate,
   not re-invented). ⚠️ Past Entries are deliberately untouched — they
   stored their own resolved amounts, and only the user knows how much was

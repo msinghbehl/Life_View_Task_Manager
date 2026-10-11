@@ -91,7 +91,7 @@ def _weight_goal(conn: sqlite3.Connection) -> int:
     return create_goal(
         conn,
         _area_id(conn),
-        "Lose 15 lbs",
+        "Reach target weight",
         GoalKind.OPEN_ENDED,
         unit=Unit.POUNDS,
         measure_kind=MeasureKind.LEVEL,

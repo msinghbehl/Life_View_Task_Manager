@@ -62,7 +62,7 @@ def gym(conn: sqlite3.Connection) -> int:
 @pytest.fixture
 def daily(conn: sqlite3.Connection) -> int:
     return create_habit(
-        conn, _area(conn), "Night brush", ScheduleKind.WEEKDAY_SET, date(2026, 9, 1),
+        conn, _area(conn), "Brush (evening)", ScheduleKind.WEEKDAY_SET, date(2026, 9, 1),
         weekdays=[0, 1, 2, 3, 4, 5, 6],
     )
 
@@ -135,13 +135,13 @@ class TestTheDailyCaseMustNotRegress:
     as it did."""
 
     def test_an_untouched_daily_habit_reads_not_done(self, conn, daily, client_factory):
-        row = _row(client_factory(today=TODAY), "Night brush")
+        row = _row(client_factory(today=TODAY), "Brush (evening)")
         assert row["done_today"] is False
         assert (row["period_done"], row["period_required"]) == (0, 1)
 
     def test_a_ticked_daily_habit_agrees_with_its_period(self, conn, daily, client_factory):
         log_completion(conn, daily, TODAY, TODAY, source=Source.SCRIPT)
-        row = _row(client_factory(today=TODAY), "Night brush")
+        row = _row(client_factory(today=TODAY), "Brush (evening)")
         assert row["done_today"] is True
         assert row["period_done"] >= row["period_required"]
 

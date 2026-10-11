@@ -37,7 +37,7 @@ def _habit(conn: sqlite3.Connection) -> int:
 
 def _cap(conn: sqlite3.Connection) -> int:
     return create_allowance(
-        conn, area_id=_area(conn), name="Coffee", direction=Direction.CAP,
+        conn, area_id=_area(conn), name="Caffeine", direction=Direction.CAP,
         period=AllowancePeriod.DAY, unit=Unit.COUNT, bound_amount=2,
         start_date=date(2026, 9, 1),
     )

@@ -60,7 +60,7 @@ def saturdays_off(conn: sqlite3.Connection) -> None:
 @pytest.fixture
 def daily(conn: sqlite3.Connection) -> int:
     return create_habit(
-        conn, _area(conn), "Night skincare", ScheduleKind.WEEKDAY_SET,
+        conn, _area(conn), "Evening routine", ScheduleKind.WEEKDAY_SET,
         date(2026, 9, 1), weekdays=[0, 1, 2, 3, 4, 5, 6],
     )
 
@@ -123,7 +123,7 @@ class TestAWeekIsNotARestDay:
 
     def test_a_weekly_allowance_is_not_excused_either(self, conn, saturdays_off):
         cap = create_allowance(
-            conn, _area(conn), "Masturbation", Direction.CAP, AllowancePeriod.WEEK,
+            conn, _area(conn), "Private weekly cap", Direction.CAP, AllowancePeriod.WEEK,
             Unit.COUNT, 1, date(2026, 9, 1),
         )
         create_entry(conn, 3, Unit.COUNT, SAT, (cap,), SAT, source=Source.SCRIPT)
@@ -137,7 +137,7 @@ class TestAWeekIsNotARestDay:
 class TestDayPeriodAllowancesAreExcused:
     def test_a_daily_floor_missed_on_a_rest_day_does_not_fail(self, conn, saturdays_off):
         floor = create_allowance(
-            conn, _area(conn), "Fruit servings", Direction.FLOOR, AllowancePeriod.DAY,
+            conn, _area(conn), "Fruit portions", Direction.FLOOR, AllowancePeriod.DAY,
             Unit.COUNT, 2, date(2026, 9, 1),
         )
         outcomes = allowance_outcomes(conn, floor, SUN)

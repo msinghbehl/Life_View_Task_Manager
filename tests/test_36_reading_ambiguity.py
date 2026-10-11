@@ -66,7 +66,7 @@ class TestReadingAmbiguity:
         # Setup: two USD-measured Goals
         _measured_goal(
             conn,
-            name="Savings Fund",
+            name="Monthly saving Fund",
             start=0,
             target=50000,
             measure_kind=MeasureKind.SUM,
@@ -90,7 +90,7 @@ class TestReadingAmbiguity:
             goal_id=debt_goal_id,
             amount=50000,  # $500.00
             occurred_on="2026-09-18",
-            goal_name="Investment",  # Matches neither "Savings Fund" nor "Clear the credit card"
+            goal_name="Investment",  # Matches neither "Monthly saving Fund" nor "Clear the credit card"
         )
         result = execute_operations(conn, [op], date(2026, 9, 18))
 
@@ -152,7 +152,7 @@ class TestReadingAmbiguity:
         # Setup: two USD Goals
         savings_goal_id = _measured_goal(
             conn,
-            name="Savings Fund",
+            name="Monthly saving Fund",
             start=0,
             target=50000,
             measure_kind=MeasureKind.SUM,
@@ -171,7 +171,7 @@ class TestReadingAmbiguity:
             goal_id=savings_goal_id,
             amount=10000,  # $100.00
             occurred_on="2026-09-18",
-            goal_name="Savings",  # corroborates "Savings Fund"
+            goal_name="Monthly saving",  # corroborates "Monthly saving Fund"
         )
         result = execute_operations(conn, [op], date(2026, 9, 18))
 
@@ -197,7 +197,7 @@ class TestReadingAmbiguity:
         cause: a Reading landing on a Goal nobody unambiguously named.
         It must ask, and write nothing."""
         savings_goal_id = _measured_goal(
-            conn, name="Savings Fund", start=0, target=50000,
+            conn, name="Monthly saving Fund", start=0, target=50000,
             measure_kind=MeasureKind.SUM, unit=Unit.USD,
         )
         debt_goal_id = _measured_goal(
@@ -210,7 +210,7 @@ class TestReadingAmbiguity:
             goal_id=debt_goal_id,      # the classifier picked the debt Goal
             amount=50000,
             occurred_on="2026-09-18",
-            goal_name="Savings",        # but the message named the other one
+            goal_name="Monthly saving",        # but the message named the other one
         )
         result = execute_operations(conn, [op], date(2026, 9, 18))
 
@@ -239,7 +239,7 @@ class TestReadingAmbiguity:
         allowance_id = create_allowance(
             conn,
             _area_id(conn),
-            "Savings",
+            "Monthly saving",
             Direction.FLOOR,
             AllowancePeriod.MONTH,
             Unit.USD,
@@ -248,7 +248,7 @@ class TestReadingAmbiguity:
         )
         _measured_goal(
             conn,
-            name="Savings Fund",
+            name="Monthly saving Fund",
             start=0,
             target=100000,
             measure_kind=MeasureKind.SUM,
@@ -278,7 +278,7 @@ class TestReadingAmbiguity:
                 goal_id=debt_goal_id,
                 amount=50000,  # $500.00
                 occurred_on="2026-09-18",
-                goal_name="Investment",  # Matches neither "Savings Fund" nor "Clear the credit card"
+                goal_name="Investment",  # Matches neither "Monthly saving Fund" nor "Clear the credit card"
             ),
         ]
 
@@ -366,7 +366,7 @@ class TestSharedGuardAcrossPaths:
         from bot_ops.execute_writes import _execute_reading
 
         _measured_goal(
-            conn, name="Savings Fund", start=0, target=50000,
+            conn, name="Monthly saving Fund", start=0, target=50000,
             measure_kind=MeasureKind.SUM, unit=Unit.USD,
         )
         debt_id = _measured_goal(
@@ -376,7 +376,7 @@ class TestSharedGuardAcrossPaths:
 
         # classifier picked the debt Goal; the message named the other one
         op = ReadingOperation(
-            goal_id=debt_id, amount=50000, occurred_on="2026-09-18", goal_name="Savings"
+            goal_id=debt_id, amount=50000, occurred_on="2026-09-18", goal_name="Monthly saving"
         )
 
         assert build_voice_reading_confirmation(conn, op, "put $500 into savings") is None
