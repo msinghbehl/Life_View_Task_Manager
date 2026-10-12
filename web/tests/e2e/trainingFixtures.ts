@@ -203,7 +203,11 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
   });
 
   await page.route('**/exercises/*', (route) => {
-    const id = Number(route.request().url().split('/').pop());
-    return route.fulfill({ json: exerciseDetail(id) });
+    const last = route.request().url().split('/').pop() ?? '';
+    // Ticket 123: `/train` now also reads `GET /exercises/unavailable` (a
+    // list, not a detail). Default: nothing flagged. `mockAvailability`
+    // (availabilityFixtures.ts), registered later, overrides this.
+    if (last === 'unavailable') return route.fulfill({ json: [] });
+    return route.fulfill({ json: exerciseDetail(Number(last)) });
   });
 }

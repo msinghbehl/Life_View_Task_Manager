@@ -53,6 +53,7 @@ from api_routes.sweep import router as sweep_router
 from api_routes.task_versions import router as task_versions_router
 from api_routes.training_block_review import router as training_block_review_router
 from api_routes.training_coverage import router as training_coverage_router
+from api_routes.training_availability import router as training_availability_router
 from api_routes.training_equipment import router as training_equipment_router
 from api_routes.training_exercises import router as training_exercises_router
 from api_routes.training_programs import router as training_programs_router
@@ -144,6 +145,7 @@ app.include_router(lists_widgets_router)
 app.include_router(gauges_widgets_router)
 app.include_router(goals_widgets_router)
 app.include_router(economy_widgets_router)
+app.include_router(training_availability_router)
 app.include_router(training_exercises_router)
 app.include_router(training_programs_router)
 app.include_router(training_slots_router)

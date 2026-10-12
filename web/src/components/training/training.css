@@ -113,6 +113,7 @@
 }
 
 .training-exercise__tool {
+  position: relative;
   min-width: 32px;
   min-height: 32px;
   border: 1px solid var(--rule);
@@ -125,22 +126,28 @@
   justify-content: center;
 }
 
+/* 40px hit area without growing the 32px chrome (ticket 123: the ⊘ is
+ * tapped standing at a machine). */
+.training-exercise__tool::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
 .training-exercise__tool:hover:not(:disabled),
 .training-exercise__tool:focus-visible:not(:disabled) {
   color: var(--accent);
   border-color: var(--accent);
 }
 
-/* ⊘ not available here -- wired (ticket 112b). `:disabled` now means only
- * "this exercise needs no equipment to turn off" (a `body only` movement),
- * never "not wired up yet". Dimmer than the ordinary button state so it
- * still reads as structurally inert, not a loading flicker. */
+/* `:disabled` is only the in-flight write now (ticket 123 made ⊘
+ * per-exercise, so no exercise is structurally un-flaggable). */
 .training-exercise__tool:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-/* A class marked unavailable -- amber marks the lifter's own action
+/* An exercise marked unavailable -- amber marks the lifter's own action
  * (LVTM-0028), never `--bad` (not a breach). */
 .training-exercise__tool[aria-pressed='true'] {
   border-color: var(--accent-strong);

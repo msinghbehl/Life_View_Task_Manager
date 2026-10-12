@@ -182,6 +182,18 @@ export interface EquipmentRow {
   available: boolean;
 }
 
+/** One exercise the user has flagged "not available at my gym" (ticket
+ * 123, `core.exercise_availability`). A live planning aid -- never read by
+ * a closed-period fold, never rewrites a frozen Session. */
+export interface UnavailableExercise {
+  exercise_id: number;
+  name: string;
+  equipment: string | null;
+  /** ISO date the exercise was flagged. */
+  noted_on: string;
+  note: string | null;
+}
+
 /** `GET /exercises/{id}`'s `images` are `yuhonas/free-exercise-db` paths
  * relative to that repo's own `exercises/` directory (confirmed against a
  * seeded row's `images_json` -- `data/README.md` undersells this as
@@ -286,4 +298,10 @@ export const trainingApi = {
   equipment: () => api.get<EquipmentRow[]>('/equipment'),
   setEquipmentAvailable: (equipment: string, available: boolean) =>
     api.patch<EquipmentRow>(`/equipment/${equipment}`, { available }),
+  unavailableExercises: () => api.get<UnavailableExercise[]>('/exercises/unavailable'),
+  setExerciseUnavailable: (exerciseId: number, unavailable: boolean) =>
+    api.patch<{ exercise_id: number; unavailable: boolean }>(
+      `/exercises/${exerciseId}/availability`,
+      { unavailable },
+    ),
 };

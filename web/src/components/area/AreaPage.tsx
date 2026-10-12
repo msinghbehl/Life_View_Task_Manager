@@ -27,6 +27,7 @@ import {
 import { todayIso, windowSince } from '../../lib/dates';
 import { TrainEntryLink } from '../training/TrainEntryLink';
 import { CoveragePanel } from './CoveragePanel';
+import { UnavailableExercises } from './UnavailableExercises';
 
 /**
  * ⚠️ ONE component for every Area (LVTM-0017) — `Fitness` and Area #7
@@ -138,6 +139,9 @@ export function AreaPage() {
         {/* Ticket 110: renders iff this Area has a live, active training
             Program (LVTM-0017) -- nothing extra for five of six Areas. */}
         <CoveragePanel areaId={areaId} />
+        {/* Ticket 123: exercises flagged unavailable at this gym -- quiet,
+            empty-renders-nothing. */}
+        <UnavailableExercises areaId={areaId} />
         <section className="section" aria-labelledby="area-gauges-heading">
           <h2 className="eyebrow" id="area-gauges-heading">
             <span>Allowances</span>

@@ -1,10 +1,9 @@
 import { useState } from 'react';
+import { useSetExerciseUnavailable, useUnavailableExercises } from '../../hooks/useExerciseAvailability';
 import { formatAmount, parseAmount } from '../../lib/units';
 import {
-  useEquipment,
   useExerciseDetail,
   useLogSet,
-  useSetEquipmentAvailable,
   useSetRir,
   useSetSlotIncrement,
 } from '../../hooks/useTraining';
@@ -71,8 +70,8 @@ export function ExerciseBlock({
   const logSet = useLogSet(programId, sessionId);
   const setRir = useSetRir(programId, sessionId);
   const setIncrement = useSetSlotIncrement();
-  const toggleEquipment = useSetEquipmentAvailable();
-  const { data: equipmentRows } = useEquipment();
+  const toggleAvailability = useSetExerciseUnavailable();
+  const { data: unavailableRows } = useUnavailableExercises();
 
   const [loggingSetNo, setLoggingSetNo] = useState<number | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -89,9 +88,10 @@ export function ExerciseBlock({
   const loadUnknown = set.load === 0 && lastLogged == null;
   const effectiveLoad = lastLogged ? lastLogged.load : set.load;
 
-  const equipmentAvailable = equipmentClass
-    ? (equipmentRows?.find((row) => row.equipment === equipmentClass)?.available ?? true)
-    : true;
+  // Per-exercise (ticket 123), not per equipment class: flagging is a note
+  // for later -- this Session's frozen Slot below keeps rendering either way
+  // (LVTM-0032).
+  const exerciseUnavailable = unavailableRows?.some((r) => r.exercise_id === set.exercise_id) ?? false;
 
   const needsIncrement = progression?.status === 'needs_increment';
   let parsedIncrement: number | null = null;
@@ -122,19 +122,20 @@ export function ExerciseBlock({
           <button
             type="button"
             className="training-exercise__tool"
-            aria-pressed={equipmentClass != null && !equipmentAvailable}
-            disabled={equipmentClass == null || toggleEquipment.isPending}
+            aria-pressed={exerciseUnavailable}
+            disabled={toggleAvailability.isPending}
             aria-label={
-              equipmentClass == null
-                ? `${name} needs no equipment to mark unavailable`
-                : equipmentAvailable
-                  ? `Mark ${equipmentClass} not available here`
-                  : `${equipmentClass} is marked unavailable -- tap to make it available again`
+              exerciseUnavailable
+                ? `${name} is marked unavailable at my gym -- tap to bring it back`
+                : `Mark ${name} not available at my gym`
             }
-            title={equipmentClass == null ? 'This exercise needs no equipment' : undefined}
             onClick={() =>
-              equipmentClass &&
-              toggleEquipment.mutate({ equipment: equipmentClass, available: !equipmentAvailable })
+              toggleAvailability.mutate({
+                exerciseId: set.exercise_id,
+                unavailable: !exerciseUnavailable,
+                name,
+                equipment: equipmentClass,
+              })
             }
           >
             ⊘
@@ -147,15 +148,15 @@ export function ExerciseBlock({
           : `${set.target_sets} × ${set.rep_lo}-${set.rep_hi} @ ${formatAmount(effectiveLoad, 'POUNDS')}`}
       </p>
 
-      {equipmentClass && toggleEquipment.isSuccess && toggleEquipment.variables?.equipment === equipmentClass && (
-        <p className="training-equipment-note">
-          {toggleEquipment.variables.available
-            ? `${equipmentClass} marked available again.`
-            : `${equipmentClass} marked unavailable here — tap ⊘ again to bring it back.`}
+      {toggleAvailability.isSuccess && toggleAvailability.variables?.exerciseId === set.exercise_id && (
+        <p className="training-equipment-note" role="status">
+          {toggleAvailability.variables.unavailable
+            ? `${name} marked unavailable here — tap ⊘ again to bring it back.`
+            : `${name} marked available again.`}
         </p>
       )}
-      {equipmentClass && toggleEquipment.isError && toggleEquipment.variables?.equipment === equipmentClass && (
-        <p className="row-error">Couldn't update equipment — try again.</p>
+      {toggleAvailability.isError && toggleAvailability.variables?.exerciseId === set.exercise_id && (
+        <p className="row-error">Couldn't update {name} — try again.</p>
       )}
 
       <ul className="training-chips" aria-label={`Sets for ${name}`}>

@@ -1,0 +1,42 @@
+/* Ticket 123's quiet "Not at my gym" list. A planning note, not a failure:
+ * no `--bad`, no amber fill (LVTM-0028). Dates are figures, so `.num`
+ * (IBM Plex Mono, tabular). */
+
+.unavailable-exercises__equipment {
+  flex: none;
+  color: var(--ink3);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.unavailable-exercises__date {
+  flex: none;
+  color: var(--ink3);
+  font-size: 11px;
+}
+
+.unavailable-exercises__restore {
+  flex: none;
+  appearance: none;
+  position: relative;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+}
+
+/* 44px-tall hit area without growing the quiet row. */
+.unavailable-exercises__restore::after {
+  content: '';
+  position: absolute;
+  inset: -10px -4px;
+}
+
+.unavailable-exercises__restore:hover:not(:disabled),
+.unavailable-exercises__restore:focus-visible {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
