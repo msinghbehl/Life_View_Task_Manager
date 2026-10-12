@@ -35,6 +35,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 
 from core.allowance_buffer import buffer_version_pairs, resolve_buffer_as_of
+from core.week_start import is_clipped, week_period_for
 from core.allowances import (
     AllowancePeriod,
     Direction,
@@ -165,12 +166,15 @@ def _live_pauses(conn: sqlite3.Connection, allowance_id: int) -> list[tuple[date
 # ---------------------------------------------------------------------------
 
 
-def _period_for(allowance: sqlite3.Row, d: date) -> Period:
+def _period_for(conn: sqlite3.Connection, allowance: sqlite3.Row, d: date) -> Period:
+    """⚠️ Takes `conn` since ticket 122: the WEEK boundary is versioned
+    (`core.week_start`), so it can no longer be computed from the date
+    alone."""
     kind = AllowancePeriod(allowance["period"])
     if kind is AllowancePeriod.DAY:
         return calendar_day_period(d)
     if kind is AllowancePeriod.WEEK:
-        return calendar_week_period(d)
+        return week_period_for(conn, d)
     return calendar_month_period(d)
 
 
@@ -187,7 +191,7 @@ def current_period(conn: sqlite3.Connection, allowance_id: int, day: date) -> Pe
 
     ⚠️ Delegates to `_period_for`, the existing single statement of the
     rule, rather than restating it."""
-    return _period_for(get_allowance_or_raise(conn, allowance_id), day)
+    return _period_for(conn, get_allowance_or_raise(conn, allowance_id), day)
 
 
 def is_paused_on(conn: sqlite3.Connection, allowance_id: int, day: date) -> bool:
@@ -206,7 +210,7 @@ def is_paused_on(conn: sqlite3.Connection, allowance_id: int, day: date) -> bool
     the bar says what you did, this says whether it was owed.
     """
     allowance = get_allowance_or_raise(conn, allowance_id)
-    period = _period_for(allowance, day)
+    period = _period_for(conn, allowance, day)
     # ⚠️ Ticket 103 — see `core.habit_streak.is_paused_on` for why this
     # is ORed in here rather than added to the pause intervals.
     if period_is_rest(period, rest_weekdays_on(conn, period.start)):
@@ -264,7 +268,7 @@ def remaining(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> 
     buffer counts toward the verdict rather than merely decorating the
     gauge (ticket 69 Q1)."""
     allowance = get_allowance_or_raise(conn, allowance_id)
-    period = _period_for(allowance, as_of_date)
+    period = _period_for(conn, allowance, as_of_date)
     bound = current_bound(conn, allowance_id, as_of_date)
     consumed = _consumed_in_period(conn, allowance_id, period)
     buffer = current_buffer(conn, allowance_id, as_of_date)
@@ -280,7 +284,7 @@ def pace(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> Fract
     allowance = get_allowance_or_raise(conn, allowance_id)
     if AllowancePeriod(allowance["period"]) is AllowancePeriod.DAY:
         return None
-    period = _period_for(allowance, as_of_date)
+    period = _period_for(conn, allowance, as_of_date)
     days_left = (period.end - as_of_date).days + 1
     return Fraction(remaining(conn, allowance_id, as_of_date), days_left)
 
@@ -349,10 +353,20 @@ def period_outcomes_for(
     pauses = _live_pauses(conn, allowance_id)
 
     outcomes: list[RawOutcome] = []
-    period = _period_for(allowance, creation_date)
+    period = _period_for(conn, allowance, creation_date)
     while period.end < as_of_date:
         if archived_from is not None and period.start >= archived_from:
             break
+
+        # ⚠️ Ticket 122. A period CLIPPED by a week-start change is not a
+        # week and must not be judged as one. Freezing it does not help:
+        # LVTM-0024's "met wins over paused" means a Cap with nothing
+        # logged closes MET regardless, so a one-day remnant would book
+        # a free week and inflate the streak. The honest answer is no
+        # verdict at all -- those days belong to no judgeable period.
+        if is_clipped(allowance, period):
+            period = _period_for(conn, allowance, period.end + timedelta(days=1))
+            continue
 
         # Trims only the first period, when the Allowance was created
         # mid-period -- every later period already starts at or after
@@ -380,7 +394,7 @@ def period_outcomes_for(
         else:
             outcomes.append(RawOutcome.FAILED)
 
-        period = _period_for(allowance, period.end + timedelta(days=1))
+        period = _period_for(conn, allowance, period.end + timedelta(days=1))
 
     return outcomes
 

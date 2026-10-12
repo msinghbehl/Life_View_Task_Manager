@@ -37,6 +37,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 
 from core.allowance_log import period_outcomes_for
+from core.week_start import is_clipped, week_period_for
 from core.allowances import (
     AllowancePeriod,
     bound_versions_for,
@@ -68,17 +69,23 @@ class AllowanceEconomyFold:
     breaks: tuple[PricedEvent, ...]
 
 
-def _period_for(allowance: sqlite3.Row, d: date) -> Period:
+def _period_for(conn: sqlite3.Connection, allowance: sqlite3.Row, d: date) -> Period:
     """Trivial calendar-kind dispatch, not "period-walking logic" --
     reimplemented rather than importing `core.allowance_log`'s private
     `_period_for` of the same shape, since reaching into another
     module's leading-underscore name is worse than six lines of pure
-    calendar arithmetic with zero domain judgment in it."""
+    calendar arithmetic with zero domain judgment in it.
+
+    ⚠️ **That premise expired in ticket 122.** The WEEK branch now reads
+    a versioned boundary (`core.week_start`), which is domain judgment,
+    not arithmetic — so all three copies delegate to the one resolver.
+    Three copies of a boundary rule is how two surfaces come to disagree
+    about which week it is."""
     kind = AllowancePeriod(allowance["period"])
     if kind is AllowancePeriod.DAY:
         return calendar_day_period(d)
     if kind is AllowancePeriod.WEEK:
-        return calendar_week_period(d)
+        return week_period_for(conn, d)
     return calendar_month_period(d)
 
 
@@ -97,12 +104,21 @@ def _allowance_period_grid(
     )
 
     periods: list[Period] = []
-    period = _period_for(allowance, creation_date)
+    period = _period_for(conn, allowance, creation_date)
     while period.end < as_of_date:
         if archived_from is not None and period.start >= archived_from:
             break
+        # ⚠️ Ticket 122. A period CLIPPED by a week-start change is not a
+        # week and must not be judged as one. Freezing it does not help:
+        # LVTM-0024's "met wins over paused" means a Cap with nothing
+        # logged closes MET regardless, so a one-day remnant would book
+        # a free week and inflate the streak. The honest answer is no
+        # verdict at all -- the days belong to no judgeable period.
+        if is_clipped(allowance, period):
+            period = _period_for(conn, allowance, period.end + timedelta(days=1))
+            continue
         periods.append(period)
-        period = _period_for(allowance, period.end + timedelta(days=1))
+        period = _period_for(conn, allowance, period.end + timedelta(days=1))
     return periods
 
 

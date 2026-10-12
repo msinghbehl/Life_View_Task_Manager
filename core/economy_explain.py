@@ -33,6 +33,7 @@ from datetime import date
 from fractions import Fraction
 
 from core.allowance_buffer import buffer_version_pairs
+from core.week_start import week_period_for
 from core.allowance_log import (
     AllowancePeriod,
     Direction,
@@ -88,11 +89,12 @@ class ForgoneReason:
     note: str | None
 
 
-def _period_for(period_kind: AllowancePeriod, d: date) -> Period:
+def _period_for(conn: sqlite3.Connection, period_kind: AllowancePeriod, d: date) -> Period:
+    """⚠️ Takes `conn` since ticket 122 — see `core.allowance_log`'s twin."""
     if period_kind is AllowancePeriod.DAY:
         return calendar_day_period(d)
     if period_kind is AllowancePeriod.WEEK:
-        return calendar_week_period(d)
+        return week_period_for(conn, d)
     return calendar_month_period(d)
 
 
@@ -126,7 +128,7 @@ def _explain_allowance(conn: sqlite3.Connection, entity_id: int, on: date) -> tu
     if not versions:
         return ("Logged more than this Allowance permitted.", None, None)
 
-    period = _period_for(AllowancePeriod(row["period"]), on)
+    period = _period_for(conn, AllowancePeriod(row["period"]), on)
     creation = min(d for d, _ in versions)
     judged = Period(start=max(period.start, creation), end=period.end)
 
