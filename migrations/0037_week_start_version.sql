@@ -11,9 +11,9 @@
 -- ⚠️ **The boundary is a fold input, so changing it in place rewrites
 -- history.** Measured on the live database before building this:
 --
---     Masturbation   Sun-start  met met FAIL FAIL
+--     Weekly cap A   Sun-start  met met FAIL FAIL
 --                    Mon-start  FAIL met met FAIL
---     Dining out     Sun-start  met met FAIL FAIL
+--     Weekly cap B   Sun-start  met met FAIL FAIL
 --                    Mon-start  met met met FAIL
 --
 -- Two of three Allowances get different CLOSED verdicts, and streaks,

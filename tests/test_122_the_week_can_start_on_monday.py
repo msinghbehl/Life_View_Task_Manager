@@ -12,8 +12,8 @@ this user's week is Monday-Sunday.
 before building this, two of three Allowances got different CLOSED
 verdicts under a Monday boundary:
 
-    Masturbation   Sun  met met FAIL FAIL  ->  Mon  FAIL met met FAIL
-    Dining out     Sun  met met FAIL FAIL  ->  Mon  met met met FAIL
+    Weekly cap A   Sun  met met FAIL FAIL  ->  Mon  FAIL met met FAIL
+    Weekly cap B   Sun  met met FAIL FAIL  ->  Mon  met met met FAIL
 
 Streaks, XP and the heatmap all move with those. Hence a version table
 rather than a changed constant (LVTM-0024).

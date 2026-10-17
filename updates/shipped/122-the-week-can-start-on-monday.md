@@ -20,9 +20,9 @@ matching their calendar.
 Measured on the live database before writing anything:
 
 ```
-Masturbation   Sun-start  met met FAIL FAIL
+Weekly cap A   Sun-start  met met FAIL FAIL
                Mon-start  FAIL met met FAIL
-Dining out     Sun-start  met met FAIL FAIL
+Weekly cap B   Sun-start  met met FAIL FAIL
                Mon-start  met met met FAIL
 ```
 
@@ -47,7 +47,7 @@ The plan — the user's own suggestion, and a good one — was to freeze the
 gap day. It was applied to all three Allowances and **changed nothing**:
 
 ```
-Masturbation   paused_today=True   last closed verdict: met
+Weekly cap A   paused_today=True   last closed verdict: met
 ```
 
 LVTM-0024's **"met wins over paused"** means a Cap with nothing logged
