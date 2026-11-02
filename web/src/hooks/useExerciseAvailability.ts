@@ -37,6 +37,5 @@ export function useSetExerciseUnavailable() {
     onError: (_err, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(UNAVAILABLE_KEY, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: UNAVAILABLE_KEY }),
   });
 }

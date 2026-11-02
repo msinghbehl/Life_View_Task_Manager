@@ -1,6 +1,6 @@
 import './forms.css';
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { entryApi } from '../../lib/gapApi';
@@ -44,7 +44,6 @@ export function LogEntrySheet({
   allowanceUnit,
   areaAllowances,
 }: LogEntrySheetProps) {
-  const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<number | null>(allowanceId ?? null);
   const [amountText, setAmountText] = useState('');
   const [occurredOn, setOccurredOn] = useState(todayIso());
@@ -75,11 +74,7 @@ export function LogEntrySheet({
         note: note || undefined,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['remaining-gauge'] });
-      queryClient.invalidateQueries({ queryKey: ['heatmap'] });
-      onClose();
-    },
+    onSuccess: onClose,
   });
 
   const handleSubmit = (e: React.FormEvent) => {

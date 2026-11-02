@@ -51,19 +51,15 @@ export function useTodaySession(programId: number | undefined) {
 }
 
 export function useOpenSession(programId: number) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => trainingApi.openSession(programId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: todaySessionKey(programId) }),
-  });
+  return useMutation({ mutationFn: () => trainingApi.openSession(programId) });
 }
 
 /** Append one logged set, optimistically -- the chip fills and the
  * footer's count moves the instant you confirm, and both roll back to
  * the server's own last-known state if the write fails (requirement:
  * "a tap that silently does nothing at the gym is worse than an
- * error"). `onSettled` always refetches so set_no/ids end up exactly
- * what the server assigned, never the optimistic placeholder. */
+ * error"). Every write's refetch (`lib/queryClient.ts`) then replaces
+ * set_no/ids with what the server assigned, never the optimistic placeholder. */
 export function useLogSet(programId: number, sessionId: number | undefined) {
   const queryClient = useQueryClient();
   const queryKey = todaySessionKey(programId);
@@ -118,7 +114,6 @@ export function useLogSet(programId: number, sessionId: number | undefined) {
     onError: (_err, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 }
 
@@ -152,16 +147,11 @@ export function useSetRir(programId: number, sessionId: number | undefined) {
     onError: (_err, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 }
 
-export function useFinishSession(programId: number) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (sessionId: number) => trainingApi.finishSession(sessionId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: todaySessionKey(programId) }),
-  });
+export function useFinishSession() {
+  return useMutation({ mutationFn: (sessionId: number) => trainingApi.finishSession(sessionId) });
 }
 
 /** The Exercise behind one `prescribed_set`/Slot -- fetched eagerly
@@ -197,17 +187,12 @@ export function useSessionProgression(sessionId: number | undefined) {
  * the `needs_increment` prompt by ticket 112b). Not optimistic -- unlike
  * `useLogSet`/`useSetRir`, nothing on screen shows a provisional "done"
  * state before the server confirms; the prompt just shows its own
- * pending/error state and disappears once the invalidated refetch of
+ * pending/error state and disappears once the post-write refetch of
  * `/sessions/{id}/progression` confirms the Slot no longer needs one. */
 export function useSetSlotIncrement() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ slotId, increment }: { slotId: number; increment: number }) =>
       trainingApi.editSlotIncrement(slotId, increment),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['training', 'progression'] });
-      queryClient.invalidateQueries({ queryKey: ['training', 'program-detail'] });
-    },
   });
 }
 
@@ -279,6 +264,5 @@ export function useSetEquipmentAvailable() {
     onError: (_err, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 }

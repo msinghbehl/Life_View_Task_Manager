@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { blockReviewApi } from '../lib/blockReviewApi';
 
 function blockReviewKey(programId: number) {
@@ -23,25 +23,14 @@ export function useBlockReviewStatus(programId: number | undefined) {
  * real latency, so the UI shows its own pending state rather than
  * pretending a note already exists. */
 export function useGenerateBlockReview(programId: number) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => blockReviewApi.generate(programId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: blockReviewKey(programId) }),
-  });
+  return useMutation({ mutationFn: () => blockReviewApi.generate(programId) });
 }
 
-/** Applies the confirmed, per-Slot-selected diff. Invalidates both the
- * Block Review status (its own `note`/`gate` may now point at a fresh,
- * not-yet-due Block) and the Program detail (`useProgramDetail`'s own
- * query key -- the Slots this just wrote live there). */
+/** Applies the confirmed, per-Slot-selected diff. The Block Review status
+ * and the Program detail both move; `lib/queryClient.ts` refreshes them. */
 export function useApplyBlockReview(programId: number) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (selectedSlotIds: number[]) =>
       blockReviewApi.apply(programId, true, selectedSlotIds),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: blockReviewKey(programId) });
-      queryClient.invalidateQueries({ queryKey: ['training', 'program-detail', programId] });
-    },
   });
 }

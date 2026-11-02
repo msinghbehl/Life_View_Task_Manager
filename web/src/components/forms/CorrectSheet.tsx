@@ -1,6 +1,6 @@
 import './forms.css';
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { versionApi } from '../../lib/gapApi';
@@ -35,7 +35,6 @@ interface CorrectSheetProps {
  * ⚠️ NOT_YET_ON_SERVER: `PATCH /{kind}s/{id}/versions/{versionId}`.
  */
 export function CorrectSheet({ entityKind, entityId, versionId, currentValue, unit, onClose }: CorrectSheetProps) {
-  const queryClient = useQueryClient();
   const [value, setValue] = useState(
     unit ? formatAmountForInput(Number(currentValue), unit) : currentValue,
   );
@@ -48,10 +47,7 @@ export function CorrectSheet({ entityKind, entityId, versionId, currentValue, un
         version_id: versionId,
         value: unit ? String(parseAmount(value, unit)) : value,
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`${entityKind}-versions`, entityId] });
-      onClose();
-    },
+    onSuccess: onClose,
   });
 
   return (

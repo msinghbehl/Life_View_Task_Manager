@@ -24,7 +24,7 @@ interface OpenSessionProps {
  * running `N of M sets` count and the Finish action.
  */
 export function OpenSession({ programId, detail, onFinished }: OpenSessionProps) {
-  const finish = useFinishSession(programId);
+  const finish = useFinishSession();
   const { data: progression } = useSessionProgression(detail.session.id);
   const { data: programDetail } = useProgramDetail(programId);
 

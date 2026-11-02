@@ -1,6 +1,6 @@
 import './forms.css';
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { versionApi, type SupersedePayload } from '../../lib/gapApi';
@@ -39,7 +39,6 @@ interface SupersedeSheetProps {
  * ⚠️ NOT_YET_ON_SERVER: `POST /{kind}s/{id}/versions` (lib/gapApi.ts).
  */
 export function SupersedeSheet({ entityKind, entityId, field, currentValue, granularity, unit, onClose }: SupersedeSheetProps) {
-  const queryClient = useQueryClient();
   const [value, setValue] = useState(
     unit ? formatAmountForInput(Number(currentValue), unit) : currentValue,
   );
@@ -53,10 +52,7 @@ export function SupersedeSheet({ entityKind, entityId, field, currentValue, gran
         field,
         value: unit ? String(parseAmount(value, unit)) : value,
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`${entityKind}-versions`, entityId] });
-      onClose();
-    },
+    onSuccess: onClose,
   });
 
   return (

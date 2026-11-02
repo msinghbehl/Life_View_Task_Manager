@@ -1,7 +1,7 @@
 import './curation.css';
 import '../ui/layout.css';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { motivationApi, type MotivationItem } from '../../lib/gapApi';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
@@ -23,7 +23,6 @@ import { EmptyState } from '../ui/EmptyState';
  */
 export function MotivationLibrary() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { data, isError } = useQuery({
     queryKey: ['motivation'],
     queryFn: () => motivationApi.list(),
@@ -32,7 +31,6 @@ export function MotivationLibrary() {
 
   const retire = useMutation({
     mutationFn: (id: number) => motivationApi.retire(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['motivation'] }),
   });
 
   const items = (data ?? []).filter((m) => !m.retired);

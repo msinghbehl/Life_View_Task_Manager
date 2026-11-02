@@ -1,7 +1,7 @@
 import './areas.css';
 import '../ui/layout.css';
 import { Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useAreas } from '../../hooks/useAreas';
 import { pinningApi } from '../../lib/viewsApi';
 import { EmptyState } from '../ui/EmptyState';
@@ -15,12 +15,10 @@ import { EmptyState } from '../ui/EmptyState';
  */
 export function AreasHub() {
   const { data: areas } = useAreas();
-  const queryClient = useQueryClient();
 
   const togglePin = useMutation({
     mutationFn: ({ id, pinned }: { id: number; pinned: boolean }) =>
       pinningApi.setPinned('area', id, pinned),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['areas'] }),
   });
 
   const pinned = (areas ?? []).filter((a) => a.pinned);

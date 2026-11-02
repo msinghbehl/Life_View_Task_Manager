@@ -1,7 +1,7 @@
 import './inbox.css';
 import '../ui/layout.css';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useUnclassified } from '../../hooks/useGaps';
 import { useQueueCount } from '../../hooks/useWidgets';
 import { EmptyState } from '../ui/EmptyState';
@@ -35,25 +35,19 @@ import { useState } from 'react';
  */
 export function InboxPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { data: unclassified } = useUnclassified();
   const { data: unsorted } = useQueueCount({ all_areas: true });
 
   const [keeping, setKeeping] = useState<{ id: number; rawText: string } | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['gap', 'unclassified'] });
 
   const keep = useMutation({
     mutationFn: (v: { id: number; kind: string; body: string; area_id: number | null }) =>
       unclassifiedApi.keep(v.id, { kind: v.kind, body: v.body, area_id: v.area_id }),
-    onSuccess: () => {
-      setKeeping(null);
-      refresh();
-    },
+    onSuccess: () => setKeeping(null),
   });
 
   const dismiss = useMutation({
     mutationFn: (id: number) => unclassifiedApi.dismiss(id),
-    onSuccess: refresh,
   });
 
   const unclassifiedCount = unclassified?.length ?? 0;

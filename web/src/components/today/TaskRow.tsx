@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useAreaName } from '../../hooks/useAreas';
 import { itemsApi } from '../../lib/gapApi';
 
@@ -30,41 +30,16 @@ interface TaskRowProps {
  * two actions it is supposed to have instead.
  */
 
-/** ⚠️ One definition, used by both mutations.
- *
- * These keys must match `hooks/useWidgets.ts` EXACTLY, and the completion
- * path shipped with `['widget']` — which matched no list query at all
- * (only `NutritionTodaySection`'s unrelated `['widget','nutrition']`), so
- * the write landed, nothing refetched, and the row sat unchanged until a
- * manual reload. An invalidation key is a hand-typed string with nothing
- * to check it against: `tsc` is clean either way and the failure is
- * visible only in a browser. Writing the list twice would be the obvious
- * way to reintroduce exactly that, which is why it lives here once.
- * See updates/shipped/73-bug-completing-a-task-never-refreshed-the-page.md. */
-function invalidateItemViews(queryClient: QueryClient) {
-  queryClient.invalidateQueries({ queryKey: ['filtered-list'] }); // both task lists
-  queryClient.invalidateQueries({ queryKey: ['heatmap'] }); // the day's Mark
-  queryClient.invalidateQueries({ queryKey: ['progression-badge'] }); // Level/XP
-  queryClient.invalidateQueries({ queryKey: ['gap'] }); // Growth's XP figures
-  queryClient.invalidateQueries({ queryKey: ['widget', 'nutrition'] });
-}
-
 export function TaskRow({ id, body, areaId, completable, done = false }: TaskRowProps) {
   const areaName = useAreaName(areaId);
-  const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const complete = useMutation({
     mutationFn: () => itemsApi.complete(id),
-    // Both the due-today list and the dateless one can contain this row,
-    // and completing it changes the heatmap and XP folds too, so refetch
-    // the widgets rather than surgically removing one row.
-    onSuccess: () => invalidateItemViews(queryClient),
   });
 
   const remove = useMutation({
     mutationFn: () => itemsApi.remove(id),
-    onSuccess: () => invalidateItemViews(queryClient),
   });
 
   return (
