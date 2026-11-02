@@ -188,7 +188,7 @@ class TestTheNullTrap:
     def test_a_grouped_and_an_ungrouped_entry_never_mix(
         self, conn, calories, protein, coffee_cap, office_coffee
     ):
-        manual = create_entry(
+        create_entry(
             conn, 500, Unit.CALORIES, TODAY, (calories,), TODAY, source=Source.WEB
         )
         logged = write_food_entries(

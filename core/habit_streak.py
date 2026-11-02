@@ -279,7 +279,7 @@ def current_period_progress(
     nothing is due, which is different from due-and-unmet (LVTM-0022's
     own distinction) and must not be drawn as an unfinished obligation.
     """
-    habit = get_habit_or_raise(conn, habit_id)
+    get_habit_or_raise(conn, habit_id)  # raises for an unknown Habit
     versions = schedule_versions_for(conn, habit_id)
     completions = live_completion_dates(conn, habit_id)
 

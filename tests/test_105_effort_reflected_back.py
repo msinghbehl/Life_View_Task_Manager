@@ -15,7 +15,6 @@ import sqlite3
 from datetime import date, timedelta
 from fractions import Fraction
 
-import pytest
 
 from core.effort import (
     comeback_days,

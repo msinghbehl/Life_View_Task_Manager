@@ -48,7 +48,6 @@ from core.periods import (
     Period,
     calendar_day_period,
     calendar_month_period,
-    calendar_week_period,
 )
 from core.sources import Source
 from core.repair_hooks import on_pause_change

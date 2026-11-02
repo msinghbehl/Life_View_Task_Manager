@@ -25,7 +25,6 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-import pytest
 
 from core.habit_log import ScheduleKind
 from core.habit_streak import current_period, current_period_progress

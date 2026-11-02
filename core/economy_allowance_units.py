@@ -55,7 +55,6 @@ from core.periods import (
     Period,
     calendar_day_period,
     calendar_month_period,
-    calendar_week_period,
 )
 from core.xp_rates import EconomyEntityKind
 

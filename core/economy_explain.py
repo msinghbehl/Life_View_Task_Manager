@@ -41,7 +41,6 @@ from core.allowance_log import (
     bound_versions_for,
     calendar_day_period,
     calendar_month_period,
-    calendar_week_period,
 )
 from core.economy_fold import forgone_events
 from core.economy_price import round_xp

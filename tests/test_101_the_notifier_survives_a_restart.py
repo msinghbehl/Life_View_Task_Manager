@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import sqlite3
 
-import pytest
 
 from bot_ops.offset import get_chat_id, get_last_offset, set_chat_id, set_last_offset
 
