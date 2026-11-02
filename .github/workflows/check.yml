@@ -1,5 +1,6 @@
 # Runs scripts/check.sh -- the same command you run locally -- on every push
-# and pull request. The privacy scan skips itself here (it needs the private
+# and pull request, after a vite build so the tests that need web/dist run
+# instead of skipping. The privacy scan skips itself here (it needs the private
 # lifeview.db, which never leaves your machine); Playwright stays local
 # because its visual baselines are darwin screenshots.
 name: check
@@ -35,6 +36,14 @@ jobs:
       - name: Install web dependencies
         working-directory: web
         run: npm ci
+
+      # Safe here and only here: a runner has no live app serving web/dist.
+      # Without a build, the SPA-shell tests in test_api_spa_fallback.py and
+      # test_80_api_is_never_cached.py skip silently. Never add this to
+      # check.sh -- locally, web/dist is what launchd serves to your phone.
+      - name: Build the SPA shell the server tests serve
+        working-directory: web
+        run: npx vite build
 
       - name: Run every check
         run: scripts/check.sh
