@@ -127,6 +127,18 @@ page errors or 5xx. Full suite 3953 passed, plus the one intended xfail (125).
 - **Item 2 found a second breach** (`bot_ops/transcribe.py`). The first
   layering test could not see it, because it imports `httpx` directly.
 
+### First real cutover attempt (2026-11-02)
+
+Failed at step 1, before anything was stopped or moved. Its safety
+snapshot used `--tier daily`, and the 3am job had already written that
+day's `lifeview-daily-<date>.db`, which `VACUUM INTO` will not overwrite.
+The sandbox test never caught it because its backup dir started empty.
+Fixed: `core.backup.labelled_snapshot` writes
+`lifeview-pre-cutover-<date>-<time>.db`, and refuses tier names. Cutover
+now also refuses an app that is not exactly `main`, since a fix reaches
+the app only through `setup`. Both are tested against the failing case,
+and mutants of each fail.
+
 ### Remaining
 
 1. **The cutover itself** (item 1). It touches launchd and the live

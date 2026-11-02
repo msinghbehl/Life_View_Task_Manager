@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core.backup import restore, snapshot
+from core.backup import labelled_snapshot, restore, snapshot
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,7 +29,13 @@ def main(argv: list[str] | None = None) -> int:
     snap = subparsers.add_parser("snapshot", help="Write a VACUUM INTO snapshot")
     snap.add_argument("db_path")
     snap.add_argument("backup_dir")
-    snap.add_argument("--tier", default="daily", choices=["daily", "weekly", "monthly"])
+    kind = snap.add_mutually_exclusive_group()
+    kind.add_argument("--tier", default="daily", choices=["daily", "weekly", "monthly"])
+    kind.add_argument(
+        "--label",
+        help="a one-off snapshot named for why it was taken, e.g. pre-cutover "
+        "(stamped to the second, so it never collides with a tier file)",
+    )
 
     rest = subparsers.add_parser("restore", help="Restore a snapshot")
     rest.add_argument("backup_path")
@@ -38,7 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "snapshot":
-        dest = snapshot(args.db_path, args.backup_dir, tier=args.tier)
+        if args.label:
+            dest = labelled_snapshot(args.db_path, args.backup_dir, args.label)
+        else:
+            dest = snapshot(args.db_path, args.backup_dir, tier=args.tier)
         sys.stderr.write(f"wrote {dest}\n")
     elif args.command == "restore":
         dest = restore(args.backup_path, args.restore_to)

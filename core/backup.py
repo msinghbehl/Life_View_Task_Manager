@@ -13,6 +13,7 @@ exactly one place.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import sqlite3
 from datetime import date, datetime
@@ -49,6 +50,40 @@ def snapshot(
     backup_dir.mkdir(parents=True, exist_ok=True)
     stamp = (on_date or datetime.now(_PACIFIC).date()).strftime("%Y%m%d")
     dest = backup_dir / f"lifeview-{tier}-{stamp}.db"
+
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute("VACUUM INTO ?", (str(dest),))
+    finally:
+        conn.close()
+    return dest
+
+
+_LABEL = re.compile(r"[a-z0-9][a-z0-9-]*")
+
+
+def labelled_snapshot(
+    db_path: str | Path,
+    backup_dir: str | Path,
+    label: str,
+    *,
+    at: datetime | None = None,
+) -> Path:
+    """A one-off snapshot taken before a risky act, named for why it was
+    taken and stamped to the second: `lifeview-{label}-YYYYMMDD-HHMMSS.db`,
+    the same shape as the hand-made ones already in the backup dir.
+
+    ⚠️ Never a tier name. `scripts/deploy.sh cutover` first took its safety
+    snapshot as `daily`, which collided with the 3am job's file for the
+    same day, and `VACUUM INTO` refuses to overwrite, so the cutover died
+    before it began. A tier file belongs to the retention schedule; a
+    one-off must never be able to take its name."""
+    if not _LABEL.fullmatch(label) or label in VALID_TIERS:
+        raise ValueError(f"backup label must be lowercase words joined by '-', not a tier: {label!r}")
+    backup_dir = Path(backup_dir)
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = (at or datetime.now(_PACIFIC)).strftime("%Y%m%d-%H%M%S")
+    dest = backup_dir / f"lifeview-{label}-{stamp}.db"
 
     conn = sqlite3.connect(db_path)
     try:

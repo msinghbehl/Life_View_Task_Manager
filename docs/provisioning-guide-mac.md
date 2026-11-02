@@ -310,7 +310,10 @@ scripts/deploy.sh cutover       # one time, at a quiet moment
 
 `cutover` runs six checked steps, and stops at the first that fails:
 
-1. Snapshots `lifeview.db` to `~/LifeView-backups`.
+1. Snapshots `lifeview.db` to `~/LifeView-backups` as
+   `lifeview-pre-cutover-<date>-<time>.db`, so it never collides with the
+   nightly `lifeview-daily-<date>.db`. It refuses if `~/LifeView/app` is
+   not exactly `main`; run `setup` again after any new commit.
 2. Stops `com.lifeview.api`, `.bot` and `.backup`.
 3. Moves `lifeview.db`, with its WAL folded in, to `~/LifeView/data`. It
    refuses if anything still has the file open, or if a database is

@@ -135,6 +135,39 @@ def test_rollback_restores_the_dev_tree_exactly(sandbox: dict[str, Path]) -> Non
     assert ship.returncode != 0 and "not cut over" in ship.stderr
 
 
+def test_cutover_runs_after_tonights_backup_already_exists(sandbox: dict[str, Path]) -> None:
+    """The first real cutover died at step 1: the 3am job had written
+    today's `lifeview-daily-<date>.db`, and the cutover's own snapshot asked
+    for the same name. The sandbox's backup dir used to start empty."""
+    sb = sandbox
+    sb["backups"].mkdir()
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    stamp = datetime.now(ZoneInfo("America/Los_Angeles")).strftime("%Y%m%d")
+    nightly = sb["backups"] / f"lifeview-daily-{stamp}.db"
+    nightly.write_bytes(b"tonight's backup")
+    _run(sb, "cutover")
+    assert nightly.read_bytes() == b"tonight's backup"
+    assert [p.name for p in sb["backups"].glob("lifeview-pre-cutover-*.db")], "cutover must still snapshot"
+    assert _row(sb["data"] / "lifeview.db") == [(42,)]
+
+
+def test_cutover_refuses_an_app_behind_main(sandbox: dict[str, Path]) -> None:
+    """A fix on main reaches the live app only through setup's pull, so
+    cutting over a stale app would ship code that is not main."""
+    sb = sandbox
+    for repo, note in ((sb["dev"], "main"), (sb["app"], "stale")):
+        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+        (repo / "NOTE").write_text(note)
+        subprocess.run(["git", "-C", str(repo), "add", "NOTE"], check=True)
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t",
+                        "commit", "-qm", note], check=True)
+    result = _run(sb, "cutover", check=False)
+    assert result.returncode != 0 and "run setup" in result.stderr
+    assert _row(sb["dev"] / "lifeview.db") == [(42,)]
+
+
 def test_cutover_never_overwrites_a_database_already_at_the_destination(sandbox: dict[str, Path]) -> None:
     sb = sandbox
     sb["data"].mkdir(parents=True)

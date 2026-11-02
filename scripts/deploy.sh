@@ -130,8 +130,16 @@ cmd_setup() {
 cmd_cutover() {
   is_cut_over && die "already cut over (launchd runs $APP)"
   [ -f "$APP/web/dist/index.html" ] && [ -x "$APP/.venv/bin/python" ] || die "run setup first"
+  # The app must be exactly main: a fix lands there and reaches the app only
+  # through setup's pull, so a stale app would cut over to code that isn't main.
+  if [ -d "$APP/.git" ]; then
+    local app_at main_at
+    app_at="$(git -C "$APP" rev-parse HEAD)"
+    main_at="$(git -C "$DEV" rev-parse main)"
+    [ "$app_at" = "$main_at" ] || die "the app is at ${app_at:0:7} but main is at ${main_at:0:7}; run setup first"
+  fi
   say "1/6 backing up $DEV/lifeview.db to $BACKUPS"
-  "$APP/.venv/bin/python" "$APP/scripts/backup.py" snapshot "$DEV/lifeview.db" "$BACKUPS" --tier daily
+  "$APP/.venv/bin/python" "$APP/scripts/backup.py" snapshot "$DEV/lifeview.db" "$BACKUPS" --label pre-cutover
   say "2/6 stopping the services"
   stop_services
   mkdir -p "$PREVIOUS"
