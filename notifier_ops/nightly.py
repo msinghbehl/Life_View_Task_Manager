@@ -5,7 +5,7 @@ predicates to the three push builders and an injected transport, so the
 whole thing is testable with a fixed clock and a fake sender -- no real
 Telegram call, no real LLM call, ever, at this seam either.
 
-**`Sender` is a `Protocol`, not `telegram_client.TelegramClient`
+**`Sender` is a `Protocol`, not `clients.telegram.TelegramClient`
 itself** -- kept as a small seam so this whole module stays testable
 with a fake sender and no real Telegram call. `bot.py`'s `_NotifierSender`
 adapts the real `TelegramClient` to it, forwarding `silent` onto

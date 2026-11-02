@@ -24,7 +24,8 @@ from core.motivation import add_clip, add_quote
 from core.periods import today_pacific
 from core.unclassified import hold_unclassified
 from core.units import Unit
-from telegram_client import TelegramClient, confirmation_keyboard, message_link
+from clients.openrouter import call_openrouter_audio
+from clients.telegram import TelegramClient, confirmation_keyboard, message_link
 
 _logger = logging.getLogger(__name__)
 
@@ -104,7 +105,8 @@ def _handle_media(conn: Any, telegram: TelegramClient, chat_id: int, message: di
 
 
 def _handle_retry(
-    conn: Any, telegram: TelegramClient, chat_id: int, text: str, today: date, model: ModelCaller
+    conn: Any, telegram: TelegramClient, chat_id: int, text: str, today: date, model: ModelCaller,
+    food_model: ModelCaller | None = None,
 ) -> None:
     parts = text.split(maxsplit=1)
     if len(parts) != 2 or not parts[1].strip().isdigit():
@@ -112,7 +114,7 @@ def _handle_retry(
         return
     unclassified_id = int(parts[1].strip())
     try:
-        outcome = retry_unclassified(conn, unclassified_id, today, model)
+        outcome = retry_unclassified(conn, unclassified_id, today, model, food_model=food_model)
     except ValueError as exc:
         telegram.send_message(chat_id, f"⚠️ {exc}")
         return
@@ -136,7 +138,7 @@ def _transcribe_voice(
     person knows to say it again."""
     try:
         audio = telegram.download_file(message["voice"]["file_id"])
-        return transcribe(audio)
+        return transcribe(audio, call_audio_model=call_openrouter_audio)
     except (TranscriptionError, httpx.HTTPError):
         _logger.exception("voice transcription failed")
         telegram.send_message(
@@ -147,7 +149,10 @@ def _transcribe_voice(
         return None
 
 
-def handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any], model: ModelCaller) -> None:
+def handle_message(
+    conn: Any, telegram: TelegramClient, message: dict[str, Any], model: ModelCaller,
+    food_model: ModelCaller | None = None,
+) -> None:
     chat_id = message["chat"]["id"]
     state.last_chat_id = chat_id
     set_chat_id(conn, chat_id)
@@ -190,10 +195,12 @@ def handle_message(conn: Any, telegram: TelegramClient, message: dict[str, Any],
         )
         return
     if stripped.startswith("/retry"):
-        _handle_retry(conn, telegram, chat_id, stripped, today, model)
+        _handle_retry(conn, telegram, chat_id, stripped, today, model, food_model)
         return
 
-    outcome = handle_inbound_text(conn, text, today, model, from_voice=from_voice, transcript=transcript)
+    outcome = handle_inbound_text(
+        conn, text, today, model, from_voice=from_voice, transcript=transcript, food_model=food_model
+    )
     if outcome.unclassified_id is not None:
         telegram.send_message(
             chat_id,

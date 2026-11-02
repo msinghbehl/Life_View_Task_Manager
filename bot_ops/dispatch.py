@@ -25,6 +25,8 @@ def classify_and_execute(
     call_model: ModelCaller,
     from_voice: bool = False,
     transcript: str | None = None,
+    *,
+    food_model: ModelCaller | None = None,
 ) -> ExecutionResult | None:
     """Classify `text` and execute whatever comes back. Returns `None`
     (never an empty `ExecutionResult`) when classification itself failed
@@ -45,6 +47,7 @@ def classify_and_execute(
     return execute_operations(
         conn, classification.operations, today,
         from_voice=from_voice, transcript=transcript, call_model=call_model,
+        food_model=food_model,
     )
 
 
@@ -66,6 +69,8 @@ def handle_inbound_text(
     call_model: ModelCaller,
     from_voice: bool = False,
     transcript: str | None = None,
+    *,
+    food_model: ModelCaller | None = None,
 ) -> DispatchOutcome:
     """The fresh-message entrypoint: classify, execute, or hold a new
     `Unclassified` row -- never dropped, never filed as a Note.
@@ -73,7 +78,9 @@ def handle_inbound_text(
     When `from_voice=True`, passes the flag and transcript through to
     `classify_and_execute` so that confirmation gates are applied (33 D1).
     Also persists the voice origin to the held row so retry honors it (33)."""
-    result = classify_and_execute(conn, text, today, call_model, from_voice=from_voice, transcript=transcript)
+    result = classify_and_execute(
+        conn, text, today, call_model, from_voice=from_voice, transcript=transcript, food_model=food_model
+    )
     if result is None:
         unclassified_id = hold_unclassified(
             conn,

@@ -15,7 +15,7 @@ finished Session.
 
 ⚠️ No LLM call anywhere on this path -- LVTM-0033's whole point. See
 `tests/test_api_progression.py`'s `TestNoLLM` class, which spies on
-`telegram_client.make_model_caller` (the one place an OpenRouter client
+`clients.openrouter.make_model_caller` (the one place an OpenRouter client
 is actually constructed in this codebase) rather than on anything in
 this module, since nothing here imports it at all.
 """

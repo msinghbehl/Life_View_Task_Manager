@@ -18,7 +18,7 @@ from core.model_caller import ModelCaller
 from core.periods import today_pacific
 from notifier_ops.answers import answer_checkin, parse_checkin_callback
 from notifier_ops.reminder import handle_done, handle_snooze
-from telegram_client import TelegramClient
+from clients.telegram import TelegramClient
 
 def handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[str, Any], today: date) -> None:
     data = callback.get("data", "")
@@ -113,12 +113,15 @@ def _handle_reminder_callback(
     telegram.answer_callback_query(callback["id"], "Got it.")
 
 
-def dispatch_update(conn: Any, telegram: TelegramClient, update: dict[str, Any], model: ModelCaller) -> None:
+def dispatch_update(
+    conn: Any, telegram: TelegramClient, update: dict[str, Any], model: ModelCaller,
+    food_model: ModelCaller | None = None,
+) -> None:
     """One update, handled -- isolated in its own function so
     `run_forever`'s loop can wrap it in a `try/except` per update (review
     fix: an unhandled exception here used to crash the *entire* poller,
     not just skip one update)."""
     if "message" in update:
-        handle_message(conn, telegram, update["message"], model)
+        handle_message(conn, telegram, update["message"], model, food_model)
     elif "callback_query" in update:
         handle_callback_query(conn, telegram, update["callback_query"], today_pacific())

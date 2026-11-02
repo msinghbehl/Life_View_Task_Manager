@@ -6,7 +6,6 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-import pytest
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
@@ -158,21 +157,26 @@ class TestSessionProgressionRoute:
 
 class TestNoLLMOverHttp:
     def test_no_openrouter_client_constructed_via_the_route(
-        self, conn: sqlite3.Connection, client_factory, monkeypatch: pytest.MonkeyPatch
+        self, conn: sqlite3.Connection, client_factory
     ):
-        import telegram_client
+        """The route never asks for a model. This used to spy on
+        `telegram_client.make_model_caller`, which `api_routes.deps` binds
+        at import, so the spy could not see a call. Every API model call
+        comes through the `get_model_caller` dependency, so that is what is
+        watched here."""
+        from api import app
+        from api_routes.deps import get_model_caller
 
-        calls: list[object] = []
-        monkeypatch.setattr(
-            telegram_client, "make_model_caller", lambda *a, **k: calls.append((a, k))
-        )
-
+        asked: list[object] = []
         client = client_factory(today=date(2026, 1, 1))
-        program_id = _program_with_slot(conn, client)
-        session_id = _finish_session_with_sets(
-            client, program_id, sets=[10, 10, 10], load=1000, rir=3
-        )
-
-        response = client.get(f"/sessions/{session_id}/progression")
+        app.dependency_overrides[get_model_caller] = lambda: asked.append("model") or (lambda _: "")
+        try:
+            program_id = _program_with_slot(conn, client)
+            session_id = _finish_session_with_sets(
+                client, program_id, sets=[10, 10, 10], load=1000, rir=3
+            )
+            response = client.get(f"/sessions/{session_id}/progression")
+        finally:
+            app.dependency_overrides.pop(get_model_caller, None)
         assert response.status_code == 200
-        assert calls == []
+        assert asked == []

@@ -33,7 +33,8 @@ class RetryOutcome:
 
 
 def retry_unclassified(
-    conn: sqlite3.Connection, unclassified_id: int, today: date, call_model: ModelCaller
+    conn: sqlite3.Connection, unclassified_id: int, today: date, call_model: ModelCaller,
+    *, food_model: ModelCaller | None = None,
 ) -> RetryOutcome:
     """Re-run classification against the row's original `raw_text`. On
     success, executes the resulting Operations and marks the row
@@ -56,7 +57,8 @@ def retry_unclassified(
     transcript = row["transcript"]
 
     result = classify_and_execute(
-        conn, row["raw_text"], today, call_model, from_voice=from_voice, transcript=transcript
+        conn, row["raw_text"], today, call_model, from_voice=from_voice, transcript=transcript,
+        food_model=food_model,
     )
 
     if result is not None:

@@ -122,6 +122,8 @@ def execute_food_operation(
     from_voice: bool,
     call_model: ModelCaller | None,
     transcript: str = "",
+    *,
+    food_model: ModelCaller | None = None,
 ) -> Receipt | PendingConfirmation | Question:
     """The one entrypoint `bot_ops.execute.execute_operations` calls for a
     `FoodOperation`. Returns one Receipt (typed or confirmed capture of a
@@ -133,7 +135,9 @@ def execute_food_operation(
     food_row = lookup_by_name_or_alias(conn, op.food_name)
 
     if food_row is None:
-        return build_unknown_food_confirmation(op, call_model, transcript, proposed_date=today)
+        return build_unknown_food_confirmation(
+            op, call_model, transcript, proposed_date=today, food_model=food_model
+        )
 
     calories_amount, protein_amount = resolve_known_food(conn, food_row, op.quantity)
 

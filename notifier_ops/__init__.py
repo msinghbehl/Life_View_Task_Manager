@@ -6,7 +6,7 @@ LVTM-0006, LVTM-0015, LVTM-0023).
 Mirrors `bot_ops/`'s own split: everything here is importable and
 testable with **zero network calls** -- no real Telegram send, no real
 LLM call, ever. `bot.py` is the one place that wires this package's pure
-functions to `telegram_client.TelegramClient` and the real OpenRouter
+functions to `clients.telegram.TelegramClient` and the real OpenRouter
 caller, exactly as it already does for `bot_ops.classifier`.
 
 ⚠️ **The nightly job mutates nothing except `notifications_sent`**

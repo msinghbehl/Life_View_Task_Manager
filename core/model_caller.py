@@ -4,7 +4,7 @@ injected through.
 It lives in `core` because `core` uses it (`core.block_review`), and so do
 `api_routes` and `notifier_ops`. When it lived in `bot_ops.classifier`,
 each of those had to import the bot package to name a type. Only the
-entrypoints build a real caller (`telegram_client.make_model_caller`);
+entrypoints build a real caller (`clients.openrouter.make_model_caller`);
 everything else takes one as an argument and never touches a network.
 `bot_ops.classifier` re-exports it, so existing `bot_ops` imports still
 work.

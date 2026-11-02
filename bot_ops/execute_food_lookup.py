@@ -20,8 +20,6 @@ from __future__ import annotations
 
 import re
 
-import os
-
 import json
 import sqlite3
 from datetime import date
@@ -193,21 +191,6 @@ def _validation_error(portion: str, calories: int, protein_mg: int) -> str | Non
 LOOKUP_MAX_ATTEMPTS = 2
 
 
-def _nutrition_model(fallback: ModelCaller) -> ModelCaller:
-    """The configured nutrition model, or the caller's own if none is set.
-
-    Built here rather than threaded from `bot.py` so every path that
-    estimates a food -- typed capture, voice, /retry -- gets the same
-    model without four call sites having to remember."""
-    import httpx
-
-    from telegram_client import OPENROUTER_FOOD_MODEL_ENV_VAR, make_model_caller
-
-    if not os.environ.get(OPENROUTER_FOOD_MODEL_ENV_VAR):
-        return fallback
-    return make_model_caller(httpx.Client(), model_env_var=OPENROUTER_FOOD_MODEL_ENV_VAR)
-
-
 def _lookup_nutrition(
     food_name: str, quantity: str, call_model: ModelCaller
 ) -> dict[str, object] | None:
@@ -225,10 +208,6 @@ def _lookup_nutrition(
     the caller can voice (04 D2's "ask instead of guessing"), never as an
     exception.
     """
-    # ⚠️ Uses the food model when one is configured, falling back to the
-    # caller's own. Scoped to this function so the upgrade touches only
-    # nutrition estimation and never the per-message classifier.
-    call_model = _nutrition_model(call_model)
     complaint: str | None = None
     for attempt in range(LOOKUP_MAX_ATTEMPTS):
         try:
@@ -293,7 +272,8 @@ def _lookup_nutrition(
 
 
 def build_unknown_food_confirmation(
-    op: FoodOperation, call_model: ModelCaller | None, transcript: str = "", proposed_date: date | None = None
+    op: FoodOperation, call_model: ModelCaller | None, transcript: str = "", proposed_date: date | None = None,
+    *, food_model: ModelCaller | None = None,
 ) -> PendingConfirmation | Question:
     """D4: an unknown food is proposed, never written on the model's own
     say-so. Performs the ONE lookup call this proposal needs (D5) and
@@ -305,10 +285,17 @@ def build_unknown_food_confirmation(
 
     `proposed_date` (ticket 42) carries the date when the operation was
     proposed, used when confirming to write against the proposed day
-    rather than the tap day."""
+    rather than the tap day.
+
+    `food_model` is the nutrition-only upgrade (`OPENROUTER_FOOD_MODEL`),
+    built by `bot.py` with `clients.openrouter.make_food_model_caller`.
+    Unpassed, the lookup uses `call_model`, which is exactly what an unset
+    `OPENROUTER_FOOD_MODEL` means, so a path that forgets it loses accuracy,
+    never a capture. Scoped to this one call so the upgrade never touches
+    the per-message classifier."""
     if call_model is None:
         raise ValueError("an unknown food capture needs a model caller to look it up")
-    lookup = _lookup_nutrition(op.food_name, op.quantity, call_model)
+    lookup = _lookup_nutrition(op.food_name, op.quantity, food_model or call_model)
     if lookup is None:
         return Question(
             f'❓ I could not look up "{op.food_name}". Tell me its calories and '

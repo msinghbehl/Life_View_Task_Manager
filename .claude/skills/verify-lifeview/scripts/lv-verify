@@ -37,9 +37,14 @@ make_shadow_app() {
   local app="$INSTANCE/app"
   mkdir -p "$app/web"
   cp "$REPO/api.py" "$app/api.py"
-  for m in core api_routes bot_ops notifier_ops telegram_client.py migrations; do
-    ln -sfn "$REPO/$m" "$app/$m"
+  # Every top-level package, found rather than listed: a hard-coded list
+  # broke when telegram_client.py became clients/ (ticket 126).
+  local pkg
+  for pkg in "$REPO"/*/__init__.py; do
+    pkg="$(basename "$(dirname "$pkg")")"
+    ln -sfn "$REPO/$pkg" "$app/$pkg"
   done
+  ln -sfn "$REPO/migrations" "$app/migrations"
 }
 
 cmd_up() {

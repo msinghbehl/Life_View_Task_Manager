@@ -39,7 +39,7 @@ class KeyboardButton:
 class Keyboard:
     """One row of buttons -- Telegram's `inline_keyboard` shape, kept
     transport-agnostic here so tests assert on plain data rather than a
-    real `telegram_client` payload."""
+    real `clients.telegram` payload."""
 
     buttons: tuple[KeyboardButton, ...]
 

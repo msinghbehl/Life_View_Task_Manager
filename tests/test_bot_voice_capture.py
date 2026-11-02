@@ -52,12 +52,12 @@ def _photo_message() -> dict[str, Any]:
 def test_a_voice_note_is_transcribed_and_captured_never_saved_as_a_clip(
     conn: sqlite3.Connection, monkeypatch
 ):
-    monkeypatch.setattr(messages, "transcribe", lambda audio: "walked 20 mins at the gym")
+    monkeypatch.setattr(messages, "transcribe", lambda audio, **_: "walked 20 mins at the gym")
     captured: list[str] = []
     monkeypatch.setattr(
         messages,
         "handle_inbound_text",
-        lambda conn, text, today, model, from_voice=False, transcript=None: captured.append(text) or _no_op_outcome(),
+        lambda conn, text, today, model, from_voice=False, transcript=None, food_model=None: captured.append(text) or _no_op_outcome(),
     )
 
     telegram = _FakeTelegram()
@@ -89,7 +89,7 @@ def test_a_failed_transcription_says_so_and_records_nothing(
     """⚠️ It must NOT fall back to saving the note as a clip. That silent
     substitution -- capture becomes something else, receipt reports
     success -- is precisely what the original bug looked like."""
-    def _boom(_audio: bytes) -> str:
+    def _boom(_audio: bytes, **_: object) -> str:
         raise messages.TranscriptionError("model returned an empty transcription")
 
     monkeypatch.setattr(messages, "transcribe", _boom)
@@ -126,7 +126,7 @@ def test_voice_message_forwards_from_voice_true_and_transcript_to_handle_inbound
     # Capture the kwargs passed to handle_inbound_text
     captured_kwargs: list[dict[str, Any]] = []
 
-    def _spy_handle_inbound_text(conn, text, today, model, from_voice=False, transcript=None):
+    def _spy_handle_inbound_text(conn, text, today, model, from_voice=False, transcript=None, food_model=None):
         captured_kwargs.append({
             "text": text,
             "from_voice": from_voice,
@@ -135,7 +135,7 @@ def test_voice_message_forwards_from_voice_true_and_transcript_to_handle_inbound
         return _no_op_outcome()
 
     monkeypatch.setattr(messages, "handle_inbound_text", _spy_handle_inbound_text)
-    monkeypatch.setattr(messages, "transcribe", lambda audio: "walked twenty minutes at the gym")
+    monkeypatch.setattr(messages, "transcribe", lambda audio, **_: "walked twenty minutes at the gym")
 
     telegram = _FakeTelegram()
     messages.handle_message(conn, telegram, _voice_message(), model=lambda _: "{}")
@@ -155,7 +155,7 @@ def test_typed_message_forwards_from_voice_false_to_handle_inbound_text(
     only and does not leak to typed messages."""
     captured_kwargs: list[dict[str, Any]] = []
 
-    def _spy_handle_inbound_text(conn, text, today, model, from_voice=False, transcript=None):
+    def _spy_handle_inbound_text(conn, text, today, model, from_voice=False, transcript=None, food_model=None):
         captured_kwargs.append({
             "text": text,
             "from_voice": from_voice,

@@ -29,7 +29,7 @@ CEILINGS = {
     "web/src/lib/gapApi.ts": 431,
     "bot_ops/classifier_prompt.py": 410,
     "core/items.py": 383,
-    "bot_ops/execute_food_lookup.py": 374,
+    "bot_ops/execute_food_lookup.py": 361,
     "core/habit_log.py": 369,
     "core/habits.py": 361,
     "web/src/lib/types.ts": 359,

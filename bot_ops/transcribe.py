@@ -17,28 +17,19 @@ content part accepts directly, so there is no transcoding step and no
 `ffmpeg` dependency. Ported from the predecessor's version but rewritten
 onto `httpx` and the repo's own env-var conventions rather than the
 `openai` SDK plus `tenacity`, since this project keeps its dependency list
-minimal and already speaks to OpenRouter over `httpx` in
-`telegram_client.call_openrouter`.
+minimal.
 
-⚠️ A separate model from the text classifier: `OPENROUTER_MODEL`'s
-mid-tier default does not accept audio at all. `OPENROUTER_VOICE_MODEL`
-is therefore its own setting, and audio tokens price higher than text --
-budget accordingly (04 D9's ~$0.25-1/month covers classification only).
+The real model call is `clients.openrouter.call_openrouter_audio`, passed
+in by `bot_transport.messages` as `call_audio_model`. It used to be this
+function's default argument, which put live network code in `bot_ops`
+(ticket 126, item 3). The voice model is its own setting,
+`OPENROUTER_VOICE_MODEL`, documented there.
 """
 from __future__ import annotations
 
 import base64
-import os
 from collections.abc import Callable
 from typing import Any
-
-import httpx
-
-OPENROUTER_API_KEY_ENV_VAR = "OPENROUTER_API_KEY"
-OPENROUTER_VOICE_MODEL_ENV_VAR = "OPENROUTER_VOICE_MODEL"
-DEFAULT_VOICE_MODEL = "google/gemini-2.5-flash"
-
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 _INSTRUCTION = (
     "Transcribe this voice note verbatim. Reply with ONLY the transcription -- "
@@ -50,40 +41,22 @@ class TranscriptionError(RuntimeError):
     """Audio could not be turned into usable text.
 
     Raised rather than returning an empty string so the caller must decide
-    what the user sees. `bot.py` turns this into a plain "couldn't make out
+    what the user sees. `bot_transport.messages` turns this into a plain "couldn't make out
     that voice note" reply -- never a silent drop, and never a receipt
     claiming something was recorded when nothing was."""
 
 
-# Injectable purely so tests can exercise the real call-shaping and the
-# real error paths without a network -- mirrors `bot_ops.classifier`'s own
-# `ModelCaller` seam, which is why `bot_ops/` still contains no live
-# network code of its own.
+# Injected, never defaulted -- mirrors `bot_ops.classifier`'s own
+# `ModelCaller` seam, which is why `bot_ops/` contains no live network code
+# of its own. The real one is `clients.openrouter.call_openrouter_audio`.
 AudioCaller = Callable[[list[dict[str, Any]]], str]
-
-
-def _call_openrouter_audio(messages: list[dict[str, Any]]) -> str:
-    api_key = os.environ.get(OPENROUTER_API_KEY_ENV_VAR)
-    if not api_key:
-        raise RuntimeError(f"required environment variable {OPENROUTER_API_KEY_ENV_VAR} is not set")
-    model = os.environ.get(OPENROUTER_VOICE_MODEL_ENV_VAR, DEFAULT_VOICE_MODEL)
-
-    with httpx.Client() as client:
-        response = client.post(
-            OPENROUTER_URL,
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={"model": model, "messages": messages, "temperature": 0},
-            timeout=60.0,
-        )
-        response.raise_for_status()
-        return str(response.json()["choices"][0]["message"]["content"] or "")
 
 
 def transcribe(
     audio_bytes: bytes,
     *,
     audio_format: str = "ogg",
-    call_audio_model: AudioCaller = _call_openrouter_audio,
+    call_audio_model: AudioCaller,
 ) -> str:
     """Voice-note bytes in, verbatim text out.
 

@@ -628,23 +628,29 @@ class TestNoBestE1rmColumn:
 
 class TestNoLLM:
     def test_no_openrouter_client_constructed_on_any_progression_path(
-        self, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+        self, conn: sqlite3.Connection
     ):
-        """Spies on `telegram_client.make_model_caller` -- the one place
-        in this codebase an OpenRouter client is actually constructed
-        (`bot_ops/execute_food_lookup.py` imports it from there) -- rather
-        than anything inside `core.progression`, which never imports it
-        at all. Mutant: this is a structural guarantee, not a runtime
-        branch, so the meaningful "mutation" is adding any LLM import to
-        `core/progression*.py`; there is none, and this test's spy would
-        catch it the moment a progression code path called through
-        `telegram_client.make_model_caller`."""
-        import telegram_client
+        """Every progression read runs, with no way to reach a model.
 
-        calls: list[object] = []
-        monkeypatch.setattr(
-            telegram_client, "make_model_caller", lambda *a, **k: calls.append((a, k))
-        )
+        This used to spy on `telegram_client.make_model_caller`, which could
+        not fail: `api_routes.deps` binds that name at import, so a call
+        through it would never touch the patched attribute. A `core`
+        function can only call a model it is handed, so the real guarantee
+        is that no progression module can get one: none imports
+        `core.model_caller`, `clients` or an HTTP library. Combined with
+        `tests/test_package_layering.py`, nothing on these paths can make a
+        model call."""
+        import ast
+        import inspect
+
+        functions = (progress_for_slot, stall, deload_candidate, session_progression, exercise_pr_e1rm)
+        reachable = {"core.model_caller", "clients", "httpx"}
+        for path in sorted({inspect.getfile(f) for f in functions}):
+            tree = ast.parse(open(path).read())
+            imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+            imported |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+            hits = {m for m in imported if m in reachable or m.split(".")[0] in reachable}
+            assert not hits, f"{path} can reach a model through {hits}"
 
         program_id, _, slot_id, exercise_id = _program_with_slot(conn, equipment="barbell")
         _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
@@ -658,8 +664,6 @@ class TestNoLLM:
         deload_candidate(conn, program_id)
         session_progression(conn, session_id)
         exercise_pr_e1rm(conn, exercise_id)
-
-        assert calls == []
 
 
 # ---------------------------------------------------------------------------

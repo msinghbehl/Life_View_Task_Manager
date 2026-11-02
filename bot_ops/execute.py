@@ -67,6 +67,8 @@ def execute_operations(
     from_voice: bool = False,
     transcript: str | None = None,
     call_model: ModelCaller | None = None,
+    *,
+    food_model: ModelCaller | None = None,
 ) -> ExecutionResult:
     """Walk one message's Operation list, writing every new-row
     Operation immediately (unless from_voice=True) and collecting every
@@ -107,7 +109,7 @@ def execute_operations(
         # defect and must keep crashing loudly.
         try:
             _execute_one(
-                result, conn, op, today, from_voice, transcript, call_model
+                result, conn, op, today, from_voice, transcript, call_model, food_model=food_model
             )
         except ValueError as exc:
             humanized = humanize_refusal(conn, str(exc))
@@ -125,6 +127,8 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
     from_voice: bool,
     transcript: str | None,
     call_model: ModelCaller | None,
+    *,
+    food_model: ModelCaller | None = None,
 ) -> None:
     """Route one Operation to its executor. Split out of the loop above so
     a `core` refusal can be caught per-operation: one bad Operation in a
@@ -169,7 +173,7 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
             _dispatch(result, _execute_reading(conn, op, today))
     elif isinstance(op, FoodOperation):
         outcome = execute_food_operation(
-            conn, op, today, from_voice, call_model, transcript or ""
+            conn, op, today, from_voice, call_model, transcript or "", food_model=food_model
         )
         if isinstance(outcome, PendingConfirmation):
             result.pending.append(outcome)

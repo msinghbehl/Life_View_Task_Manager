@@ -1,4 +1,4 @@
-"""`telegram_client.py`'s real-network wrappers, exercised with
+"""`clients/`'s real-network wrappers, exercised with
 `httpx.MockTransport` -- ⚠️ this NEVER makes a real network call, and
 never references a real API key or the real openrouter.ai/api.telegram.org
 DNS name as anything other than a URL string matched against a local,
@@ -11,7 +11,8 @@ import json
 import httpx
 import pytest
 
-from telegram_client import TelegramClient, call_openrouter, message_link
+from clients.openrouter import call_openrouter
+from clients.telegram import TelegramClient, message_link
 
 
 class TestCallOpenrouterFallback:

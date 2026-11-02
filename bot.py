@@ -1,7 +1,7 @@
 """The Telegram bot entrypoint (phase 8, ticket 29): real long-polling
 and message dispatch. Mirrors `api.py`'s role for `bot_ops/` --
 everything importable and testable with no network at all lives in
-`bot_ops/`; the two real network clients live in `telegram_client.py`;
+`bot_ops/`; the two real network clients live in `clients/`;
 turning one update into `bot_ops` calls lives in `bot_transport/`. This
 file is the process: environment, real clients, the poll loop and the
 notifier tick.
@@ -36,7 +36,8 @@ from core.db import connect, run_migrations
 from core.model_caller import ModelCaller
 from notifier_ops.messages import Keyboard, as_transport_payload
 from notifier_ops.nightly import run_nightly_checks
-from telegram_client import TelegramClient, make_model_caller
+from clients.openrouter import make_food_model_caller, make_model_caller
+from clients.telegram import TelegramClient
 
 _logger = logging.getLogger(__name__)
 
@@ -141,8 +142,11 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
         # asks for free prose, never JSON, so it must not carry the
         # classifier's `response_format: json_object` -- OpenAI-family
         # fallback models 400 outright on that combination (see
-        # `telegram_client.call_openrouter`'s own docstring).
+        # `clients.openrouter.call_openrouter`'s own docstring).
         prose_model = make_model_caller(http_client, json_mode=False)
+        # The nutrition lookup's own caller: `OPENROUTER_FOOD_MODEL` if set,
+        # else the classifier's. Built here, not inside `bot_ops` (ticket 126).
+        food_model = make_food_model_caller(http_client, fallback=model)
         # ⚠️ Review fix: previously a plain local variable defaulting to
         # `None` on every process start. `getUpdates(offset)` is the only
         # thing that tells Telegram's servers "stop redelivering
@@ -218,7 +222,7 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
 
             for update in updates:
                 try:
-                    dispatch_update(conn, telegram, update, model)
+                    dispatch_update(conn, telegram, update, model, food_model)
                 except Exception:  # noqa: BLE001 -- isolate one bad update, never crash the poller
                     _logger.exception("error handling update %s", update["update_id"])
                 # Offset advances (and is persisted) regardless of

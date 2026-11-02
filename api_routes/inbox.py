@@ -4,7 +4,7 @@ queue (`web/src/lib/gapApi.ts::unclassifiedApi`).
 ⚠️ **Design decision: Retry is NOT wired to the classifier from this
 process.** `bot_ops.unclassified_ops.retry_unclassified` needs a
 `ModelCaller` -- a live OpenRouter call, built by
-`telegram_client.make_model_caller`. ⚠️ **Updated by ticket 113**: this
+`clients.openrouter.make_model_caller`. ⚠️ **Updated by ticket 113**: this
 API process is no longer a zero-model-call process -- `api_routes
 /deps.py::get_model_caller` now backs the Block Review's `generate`
 route, the one deliberate exception, with its own full reasoning in

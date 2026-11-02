@@ -12,7 +12,7 @@ was tried, and `json.loads` failed on the backticks. Every single message
 became `Unclassified`. From the user's chair it looked like a bot that
 could not understand plain English.
 
-The stripping lives in `telegram_client.call_openrouter` -- the one point
+The stripping lives in `clients.openrouter.call_openrouter` -- the one point
 model output enters the system -- rather than in the classifier's parser,
 because it is a transport concern and because 03 D9 promises models swap
 by env var alone. A parser tolerant of only one provider's habits would
@@ -24,7 +24,7 @@ import json
 
 import pytest
 
-from telegram_client import _strip_json_fence
+from clients.openrouter import _strip_json_fence
 
 
 class TestStripJsonFence:
@@ -157,7 +157,7 @@ class TestTheStripIsActuallyWiredIn:
             return TestTheStripIsActuallyWiredIn._FakeResponse(self._content)
 
     def test_json_mode_returns_parseable_json_from_a_fenced_reply(self, monkeypatch):
-        from telegram_client import call_openrouter
+        from clients.openrouter import call_openrouter
 
         monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
         monkeypatch.setenv("OPENROUTER_MODEL", "anthropic/claude-haiku-4.5")
@@ -174,7 +174,7 @@ class TestTheStripIsActuallyWiredIn:
     def test_prose_mode_is_left_exactly_as_the_model_wrote_it(self, monkeypatch):
         """`notifier_ops.coaching` asks for prose with `json_mode=False`.
         Backticks there are the author's, not a transport artifact."""
-        from telegram_client import call_openrouter
+        from clients.openrouter import call_openrouter
 
         monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
         monkeypatch.setenv("OPENROUTER_FALLBACKS", "")

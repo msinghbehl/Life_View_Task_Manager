@@ -114,18 +114,18 @@ class TestTheNutritionModelOverride:
     def test_it_falls_back_when_unset(self, monkeypatch):
         """An additive override must change nothing for a deployment that
         never sets it."""
-        from bot_ops.execute_food_lookup import _nutrition_model
+        from clients.openrouter import make_food_model_caller
 
         monkeypatch.delenv("OPENROUTER_FOOD_MODEL", raising=False)
         sentinel = object()
-        assert _nutrition_model(sentinel) is sentinel  # type: ignore[arg-type]
+        assert make_food_model_caller(object(), fallback=sentinel) is sentinel  # type: ignore[arg-type]
 
     def test_it_replaces_the_caller_when_set(self, monkeypatch):
-        from bot_ops.execute_food_lookup import _nutrition_model
+        from clients.openrouter import make_food_model_caller
 
         monkeypatch.setenv("OPENROUTER_FOOD_MODEL", "anthropic/claude-sonnet-5")
         sentinel = object()
-        assert _nutrition_model(sentinel) is not sentinel  # type: ignore[arg-type]
+        assert make_food_model_caller(object(), fallback=sentinel) is not sentinel  # type: ignore[arg-type]
 
     def test_the_override_reaches_call_openrouter(self, monkeypatch):
         """⚠️ Proves the env var is actually consulted at the transport,
@@ -133,7 +133,7 @@ class TestTheNutritionModelOverride:
         on would satisfy the two tests above and change no behaviour."""
         import httpx
 
-        from telegram_client import call_openrouter
+        from clients.openrouter import call_openrouter
 
         monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
         monkeypatch.setenv("OPENROUTER_MODEL", "base/model")

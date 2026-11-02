@@ -42,7 +42,7 @@ import httpx
 from core.db import run_migrations
 from core.model_caller import ModelCaller
 from core.periods import today_pacific
-from telegram_client import make_model_caller
+from clients.openrouter import make_model_caller
 
 DB_PATH_ENV_VAR = "LVTM_DB_PATH"
 DEFAULT_DB_PATH = "lifeview.db"
@@ -119,8 +119,8 @@ def get_model_caller() -> Iterator[ModelCaller]:
     directly, prose mode (`json_mode=False`, matching `bot.py`'s own
     `prose_model` -- this is free text, not the classifier's
     `response_format: json_object`, and an OpenAI-family fallback model
-    400s outright on that combination, see `telegram_client
-    .call_openrouter`'s own docstring).
+    400s outright on that combination, see
+    `clients.openrouter.call_openrouter`'s own docstring).
 
     A request-scoped `httpx.Client`, same shape as `get_conn` --
     `generate_block_review` calls the model at most once per request,

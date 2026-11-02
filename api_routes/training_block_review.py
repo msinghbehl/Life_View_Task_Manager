@@ -11,7 +11,7 @@ is what makes the feature reachable.
 -- see `tests/test_api_block_review.py::TestGetNeverGenerates`, which
 spies on `api_routes.deps.get_model_caller` the way
 `tests/test_api_progression.py::TestNoLLM` spies on
-`telegram_client.make_model_caller`.
+`clients.openrouter.make_model_caller`.
 
 ⚠️ **`generate` is idempotent per Block.** `core.block_review
 .generate_block_review` already makes a second call against the SAME
