@@ -1,24 +1,23 @@
 # PLAN
 
-## ⏩ IN FLIGHT (2026-11-01): 126 — repo layout improvements
+## ⏩ IN FLIGHT (2026-11-01): 126 — repo layout improvements — BUILT; cutover is the user's step
 
 All seven items in [126](./updates/in-progress/126-design-repo-layout-improvements.md)
-were approved by the user. Work happens on branch `refactor/126-layout`, one
-commit per item, and is fast-forwarded into local `main` at the end. Nothing
-is pushed. Ticket 124's uncommitted files are never edited: its WIP imports
-only `core.economy_*`, `habit*`, `sources`, `xp_rates`, `liveness` and
-`task_due_dates`, and no `gapApi`. So only the economy half of item 4 waits.
+are built, verified and fast-forwarded into local `main` (nothing pushed).
+The ticket's "Implementation log" lists each commit, its proof and every
+deviation. Ticket 124's uncommitted files were never edited.
 
-| Order | Item | Plan | Proof | Status |
-|---|---|---|---|---|
-| 1 | 6: slim CLAUDE.md | Status history → `docs/history.md`; a short status stays | links resolve; nothing in Conventions lost | todo |
-| 2 | 5: 300-line ratchet | `tests/test_file_size_budget.py`, ceilings recorded per file; split `bot.py` | test fails on a grown file and a new big file | todo |
-| 3 | 3: split `telegram_client.py` | `clients/telegram.py` + `clients/openrouter.py`; no shim | full suite; every `monkeypatch` target re-checked | todo |
-| 4 | 2: food caller from `bot.py` | the bot builds the food caller and passes it down; allowlist line deleted | layering test with no allowlist; food tests | todo |
-| 5 | 4: `core/training/` | the training cluster moves; economy waits for 124 | full suite + layering | todo |
-| 6 | 7: split `gapApi.ts` | per-domain `*Api.ts`, like `trainingApi` | tsc, contract test, e2e | todo |
-| 7 | 1: deploy checkout | `scripts/deploy.sh`, plist templates, runbook; live cutover only on the user's go | doctor checks; the app answers from the new path | todo |
-| end | verify | `verify-lifeview` journeys on the merged tree; ff `main` | journeys PASS | todo |
+| Item | Status |
+|---|---|
+| 6: slim CLAUDE.md | **done** `7b39e18` |
+| 5: `bot.py` split + 300-line ratchet | **done** `e76afdf` |
+| 3 + 2: `clients/`, `bot_ops` pure again | **done** `64bdd00` |
+| 4: `core/training/` | **done** `dbd8671`; `core/economy/` waits for 124 |
+| 7: split `gapApi.ts` | **done** `2844f3c` (+ e2e preview fix `4d9cfc0`) |
+| 1: deploy checkout | **tooling done** `e81af3f`; `scripts/deploy.sh setup` then `cutover` is the user's step |
+
+Open: `cutover`; `core/economy/` after 124; a stale `vite preview` (PID
+95852) holds :4173, so e2e refuses to start until it is stopped.
 
 ## ⏩ IN FLIGHT (2026-11-01): `/correct` pass — make repeated mistakes impossible
 

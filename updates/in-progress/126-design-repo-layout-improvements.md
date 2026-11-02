@@ -1,6 +1,6 @@
 # 126 — Design: repo layout improvements, ranked
 
-Status: needs-decision
+Status: in-progress — all seven approved and built 2026-11-01; two steps remain (see the end)
 Raised by: a structure review, 2026-11-01
 
 The review found one layering breach and fixed it: `ModelCaller` moved to
@@ -96,3 +96,48 @@ rest of `lib/`. Wait for 124 too, because `GrowthPage.tsx` is in its WIP.
   with no new failure caught. Name new tests by behaviour instead.
 - **Move `scripts/` into a package.** They are CLIs that use only `core`,
   which the layering test now enforces.
+
+## Implementation log (2026-11-01)
+
+Branch `refactor/126-layout`, fast-forwarded into local `main`. Nothing
+pushed. Ticket 124's uncommitted files were never edited.
+
+| Item | Commit | What changed | Proof |
+|---|---|---|---|
+| 6 | `7b39e18` | CLAUDE.md's history (130 lines) moved verbatim to `docs/history.md`; a short Status keeps the three open gaps. 505 → 390 lines. | every moved link resolves |
+| 5 | `e76afdf` | `bot.py` (600 lines) split into the process (254) and `bot_transport/` (`messages`, `callbacks`, `state`). `tests/test_file_size_budget.py` pins 21 oversized files; growth or a new file over 300 fails. | 5 mutants of the cross-module state handoffs each fail `test_bot_transport_state.py`; before it, deleting either write left all tests green |
+| 3 + 2 | `64bdd00` | `telegram_client.py` → `clients/telegram.py` + `clients/openrouter.py`. `bot_ops` had **two** live clients, not one: the food model *and* `transcribe`'s default argument. Both moved to `clients/openrouter.py`; `bot.py` builds the food caller and passes `food_model` down. Layering test now bans HTTP libraries below `clients/`. | each of the 10 `food_model` hops, dropped, fails `test_food_model_reaches_the_lookup.py`; two "no LLM" progression spies that could not fail were replaced, and a mutant of each now fails |
+| 4 | `dbd8671` | 21 training modules → `core/training/` (`training_block` → `block`, `training_completeness` → `completeness`). | full suite; renames tracked as renames |
+| 7 | `2844f3c` | `gapApi.ts` → 11 per-domain clients; 40 exports and every `api.*` call carried over. Nine components' `NOT_YET_ON_SERVER` claims, false since stabilization, now name their route. | `tsc`, contract test, e2e |
+| — | `4d9cfc0` | Found on the way: Playwright reused whatever listened on :4173, which since 10-11 was a stale preview of the **live** `web/dist`, so `offline.spec.ts` never tested the code. Reuse is off now. `inbox.spec.ts` raced its own data; now auto-retrying. | 5/5 on a cold server |
+| 1 | `e81af3f` | `scripts/deploy.sh` (`doctor`/`setup`/`render`/`cutover`/`rollback`/`ship`), plist templates in `deploy/launchd/`, runbook in `docs/provisioning-guide-mac.md`. | `tests/test_deploy.py` runs cutover and rollback in a sandbox with real SQLite files; 8 safety mutants each fail it |
+
+End to end: `verify-lifeview`'s three journeys (tick a Habit, create a
+Habit, complete a Task) PASS on the merged tree, with no console errors,
+page errors or 5xx. Full suite 3953 passed, plus the one intended xfail (125).
+
+### Deviations from the plan above
+
+- **Item 1 uses a clone, not a worktree.** A worktree shares the dev
+  repo's refs, so a branch operation in dev could break the live app. The
+  layout is `~/LifeView/{app,data,logs}`, with no spaces in any path the
+  shell scripts handle.
+- **Item 4 left `rest_days` and `effort` in `core/`.** This ticket listed
+  them, but they serve Habits and Allowances (tickets 103 and 105).
+- **Item 2 found a second breach** (`bot_ops/transcribe.py`). The first
+  layering test could not see it, because it imports `httpx` directly.
+
+### Remaining
+
+1. **The cutover itself** (item 1). It touches launchd and the live
+   database, so the user runs it: `scripts/deploy.sh setup`, then
+   `scripts/deploy.sh cutover`. Until then the warnings in CLAUDE.md and
+   the verify skill still hold, and `scripts/deploy.sh doctor` says so.
+2. **`core/economy/`** (the rest of item 4), once 124 ships. 124's
+   `core/economy_price.py` comments still name `core.training_completeness`,
+   and its `api_routes/economy.py` docstring still names `gapApi.ts`. Its
+   `growth.spec.ts` section-order test has the same `$$eval` race fixed in
+   `inbox.spec.ts`.
+3. **A stale `vite preview` (PID 95852) still holds :4173.** Until it is
+   stopped, `npx playwright test` refuses to start (by design now).
+   Stopping it was blocked as a process this session did not start.
