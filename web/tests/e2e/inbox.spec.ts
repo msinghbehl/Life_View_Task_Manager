@@ -7,10 +7,9 @@ test('Unclassified renders above Unsorted', async ({ page }) => {
     unsorted: { items: [{ id: 2, kind: 'item', body: 'Unsorted item', area_id: null, status: 'unsorted', due_date: null, created_at: '2026-08-29' }], empty: null },
   });
   await page.goto('/inbox');
-  const headingTexts = await page.$$eval('h2.eyebrow', (nodes) =>
-    nodes.map((n) => n.querySelector('span')?.textContent?.trim()),
-  );
-  expect(headingTexts).toEqual(['Unclassified', 'Unsorted']);
+  // Auto-retrying: a one-shot `$$eval` read the headings before the data
+  // arrived and saw none whenever the dev server was cold.
+  await expect(page.locator('h2.eyebrow > span:first-child')).toHaveText(['Unclassified', 'Unsorted']);
 });
 
 test('a drained inbox reads as a win, not a broken page', async ({ page }) => {

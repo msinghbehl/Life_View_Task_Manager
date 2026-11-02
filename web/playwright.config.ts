@@ -37,7 +37,11 @@ export default defineConfig({
       command:
         'npx tsc -b && npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port 4173 --strictPort',
       url: 'http://localhost:4173',
-      reuseExistingServer: !process.env.CI,
+      // ⚠️ Never reuse this one. A server already on 4173 can be serving
+      // any build: from 2026-10-11 to 11-01 it was a leftover preview of
+      // web/dist (the live app), so offline.spec.ts tested that instead
+      // of the code under test. Fail loudly on a busy port instead.
+      reuseExistingServer: false,
       timeout: 60_000,
     },
   ],
