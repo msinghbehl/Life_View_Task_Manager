@@ -1,0 +1,113 @@
+#!/bin/bash
+# Launch, check and tear down an ISOLATED Life View instance for verification.
+#
+#   lv-verify up                   build web into scratch, start uvicorn on $LV_VERIFY_PORT
+#   lv-verify doctor               read-only: is the running verify instance worth driving?
+#   lv-verify down                 stop what `up` started, delete instance state, keep evidence
+#   lv-verify env                  print the exports a drive script / seed command needs
+#
+# Never touches the live app: the live launchd API serves ./web/dist and
+# ./lifeview.db out of THIS checkout on :8000, so this script builds to a
+# scratch outDir, serves it from a shadow app dir (a copied api.py, whose
+# `Path(__file__)` then points at the scratch dist), and points
+# LVTM_DB_PATH at a scratch DB. It never starts bot.py.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
+PORT="${LV_VERIFY_PORT:-8765}"
+RUNS="$REPO/.verify-runs"
+INSTANCE="$RUNS/instance"
+STATE="$INSTANCE/state"
+
+die() { echo "lv-verify: $*" >&2; exit 1; }
+
+guard_port() {
+  case "$PORT" in
+    8000|5173|4173) die "port $PORT belongs to the live API or Playwright's own servers; pick another LV_VERIFY_PORT" ;;
+  esac
+}
+
+build_web() {
+  local out="$INSTANCE/app/web/dist"
+  echo "lv-verify: type-checking and building web into $out"
+  (cd "$REPO/web" && npx tsc -b && npx vite build --outDir "$out" --emptyOutDir --logLevel warn)
+}
+
+make_shadow_app() {
+  local app="$INSTANCE/app"
+  mkdir -p "$app/web"
+  cp "$REPO/api.py" "$app/api.py"
+  for m in core api_routes bot_ops notifier_ops telegram_client.py migrations; do
+    ln -sfn "$REPO/$m" "$app/$m"
+  done
+}
+
+cmd_up() {
+  guard_port
+  [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null && die "already up (pid $(cat "$STATE/pid")); run doctor, or down first"
+  lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 && die "port $PORT is already taken by something this script did not start"
+  rm -rf "$INSTANCE"
+  mkdir -p "$STATE"
+  make_shadow_app
+  build_web
+  # Fresh, empty DB every time: migrations run in the lifespan hook and
+  # seed the six Areas, which is the whole "day one" state.
+  LVTM_DB_PATH="$STATE/verify.db" \
+    nohup "$REPO/.venv/bin/uvicorn" api:app --app-dir "$INSTANCE/app" \
+      --host 127.0.0.1 --port "$PORT" >"$STATE/api.log" 2>&1 &
+  echo $! >"$STATE/pid"
+  for _ in $(seq 1 60); do
+    if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 \
+      && curl -fsS -H 'Accept: application/json' "http://127.0.0.1:$PORT/areas" | grep -q Fitness; then
+      echo "lv-verify: up at http://127.0.0.1:$PORT (pid $(cat "$STATE/pid"))"
+      echo "lv-verify: db $STATE/verify.db, log $STATE/api.log"
+      return 0
+    fi
+    kill -0 "$(cat "$STATE/pid")" 2>/dev/null || { tail -30 "$STATE/api.log" >&2; die "uvicorn exited during startup"; }
+    sleep 0.5
+  done
+  tail -30 "$STATE/api.log" >&2
+  die "not ready after 30s"
+}
+
+cmd_doctor() {
+  local ok=1
+  check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; ok=0; fi; }
+  check "pid file present" "[ -f '$STATE/pid' ]"
+  local pid; pid="$(cat "$STATE/pid" 2>/dev/null || echo none)"
+  check "process $pid alive" "kill -0 $pid 2>/dev/null"
+  check "port $PORT owned by pid $pid" "lsof -nP -a -p $pid -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1"
+  check "GET /health answers" "curl -fsS http://127.0.0.1:$PORT/health >/dev/null 2>&1"
+  check "DB is the scratch DB, not lifeview.db" "ps -E -p $pid -o command= 2>/dev/null | grep -q 'LVTM_DB_PATH=$STATE/verify.db'"
+  local index="$INSTANCE/app/web/dist/index.html"
+  check "serving the scratch build (index.html from instance dist)" \
+    "[ -f '$index' ] && [ \"\$(curl -fsS -H 'Accept: text/html' http://127.0.0.1:$PORT/ 2>/dev/null | shasum)\" = \"\$(shasum < '$index')\" ]"
+  check "build is not older than web/src" "[ -f '$index' ] && [ -z \"\$(find '$REPO/web/src' -newer '$index' -type f -print -quit)\" ]"
+  [ "$ok" = 1 ] && echo "doctor: worth driving" || { echo "doctor: NOT worth driving -- run down, then up"; return 1; }
+}
+
+cmd_down() {
+  if [ -f "$STATE/pid" ]; then
+    local pid; pid="$(cat "$STATE/pid")"
+    if kill -0 "$pid" 2>/dev/null; then
+      kill "$pid"
+      for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
+      kill -0 "$pid" 2>/dev/null && kill -9 "$pid"
+    fi
+  fi
+  rm -rf "$INSTANCE"
+  echo "lv-verify: down; evidence kept under $RUNS/evidence/"
+}
+
+cmd_env() {
+  echo "export LV_VERIFY_URL=http://127.0.0.1:$PORT"
+  echo "export LV_VERIFY_DB=$STATE/verify.db"
+}
+
+case "${1:-}" in
+  up) cmd_up ;;
+  doctor) cmd_doctor ;;
+  down) cmd_down ;;
+  env) cmd_env ;;
+  *) echo "usage: lv-verify up|doctor|down|env" >&2; exit 2 ;;
+esac
