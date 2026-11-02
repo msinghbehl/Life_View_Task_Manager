@@ -70,7 +70,7 @@ class TestZeroOperationsGetsReply:
         `_reply_execution_result` directly proves nothing about whether the
         wiring reaches it. We must spy on the real TelegramClient.send_message
         and call through bot.py's _handle_message."""
-        import bot
+        from bot_transport import messages
 
         # Prepare a model that returns empty operations
         model_calls = []
@@ -95,7 +95,7 @@ class TestZeroOperationsGetsReply:
         }
 
         # Call through the real wiring
-        bot._handle_message(conn, telegram, message, _StubModel())
+        messages.handle_message(conn, telegram, message, _StubModel())
 
         # Assert exactly one message was sent (the acknowledgement)
         assert len(sent_messages) == 1, f"Expected 1 message, got {len(sent_messages)}: {sent_messages}"
@@ -130,7 +130,7 @@ class TestNormalResultUnaffected:
         # regression that emitted every receipt twice passed this test
         # unchanged, which is the same "hand the flag in yourself" trap
         # ticket 33 was caught by.
-        import bot
+        from bot_transport import messages
 
         sent: list[str] = []
 
@@ -138,7 +138,7 @@ class TestNormalResultUnaffected:
             def send_message(self, chat_id, text, reply_markup=None, disable_notification=False):
                 sent.append(text)
 
-        bot._reply_execution_result(_Spy(), 1, result)
+        messages.reply_execution_result(_Spy(), 1, result)
         assert len(sent) == 1, f"expected one message, got {len(sent)}"
 
 
@@ -291,7 +291,7 @@ class TestZeroOperationsStaysRecoverable:
         The raw text is now held anyway and the reply says how to get it
         back. An inbox row for a genuine non-event is mild noise; a
         dropped completion breaks a streak and every fold that reads it."""
-        import bot
+        from bot_transport import messages
 
         sent: list[str] = []
 
@@ -299,7 +299,7 @@ class TestZeroOperationsStaysRecoverable:
             def send_message(self, chat_id, text, reply_markup=None, disable_notification=False):
                 sent.append(text)
 
-        bot._handle_message(
+        messages.handle_message(
             conn, _Spy(),
             {"chat": {"id": 1}, "text": "read 5 pages before bed", "message_id": 1},
             lambda prompt: json.dumps({"operations": []}),

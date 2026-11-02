@@ -56,12 +56,15 @@ class Test2BotDoesNotCallNaiveDateToday:
     """Test 2: bot.py does not call naive `date.today()`."""
 
     def test_bot_py_uses_today_pacific(self) -> None:
-        """Assert by source inspection that bot.py no longer contains bare `date.today()`."""
-        import bot
-
-        # Read the bot module's source
+        """Assert by source inspection that the bot (bot.py and the
+        bot_transport handlers moved out of it) has no bare `date.today()`."""
         import inspect
-        source = inspect.getsource(bot)
+
+        import bot
+        from bot_transport import callbacks, messages
+
+        # Read the bot modules' source
+        source = "\n".join(inspect.getsource(m) for m in (bot, messages, callbacks))
 
         # Check for naive date.today() calls (not in docstrings)
         lines = source.split('\n')
@@ -97,7 +100,7 @@ class Test3ConfirmationTappedNextDayWritesProposedDay:
         logging is exactly when that happens, so a note captured at 23:58
         and confirmed at 00:01 must not land on a day the user has not
         lived."""
-        import bot
+        from bot_transport import callbacks, state
 
         area_id = create_area(conn, "Test", "Test area")
         habit_id = create_habit(
@@ -108,7 +111,7 @@ class Test3ConfirmationTappedNextDayWritesProposedDay:
         proposed, tap = date(2026, 9, 7), date(2026, 9, 8)
 
         op = ActionOperation(verb=ActionVerb.DONE, ref=EntityRef(EntityTable.HABIT, habit_id))
-        bot._PENDING["k"] = PendingConfirmation(op, "Done?", proposed_date=proposed)
+        state.PENDING["k"] = PendingConfirmation(op, "Done?", proposed_date=proposed)
 
         class _Spy:
             def send_message(self, chat_id, text, reply_markup=None, disable_notification=False):
@@ -117,7 +120,7 @@ class Test3ConfirmationTappedNextDayWritesProposedDay:
             def answer_callback_query(self, callback_query_id, text):
                 pass
 
-        bot._handle_callback_query(
+        callbacks.handle_callback_query(
             conn, _Spy(),
             {"id": "c1", "data": "confirm:k", "message": {"chat": {"id": 1}}},
             tap,
@@ -151,7 +154,7 @@ class Test4ExistingConfirmationsStillWorkWithDefaultDate:
         The default exists so the builders that predate ticket 42 keep
         working, so the fallback is the compatibility guarantee and needs
         real coverage."""
-        import bot
+        from bot_transport import callbacks, state
 
         area_id = create_area(conn, "Test", "Test area")
         habit_id = create_habit(
@@ -164,7 +167,7 @@ class Test4ExistingConfirmationsStillWorkWithDefaultDate:
         op = ActionOperation(verb=ActionVerb.DONE, ref=EntityRef(EntityTable.HABIT, habit_id))
         pending = PendingConfirmation(op, "Done?")
         assert pending.proposed_date is None
-        bot._PENDING["k4"] = pending
+        state.PENDING["k4"] = pending
 
         class _Spy:
             def send_message(self, chat_id, text, reply_markup=None, disable_notification=False):
@@ -173,7 +176,7 @@ class Test4ExistingConfirmationsStillWorkWithDefaultDate:
             def answer_callback_query(self, callback_query_id, text):
                 pass
 
-        bot._handle_callback_query(
+        callbacks.handle_callback_query(
             conn, _Spy(),
             {"id": "c4", "data": "confirm:k4", "message": {"chat": {"id": 1}}},
             tap,

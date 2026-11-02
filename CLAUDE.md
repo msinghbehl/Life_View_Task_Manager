@@ -35,6 +35,9 @@ ticket's outcome and what that pass fixed:
 - **Backend**: Python. One `core/` package, two entrypoints — `bot.py`
   (Telegram long-poll + scheduler) and `api.py` (FastAPI). Every rule has
   exactly one implementation; the bot does *not* call the API over HTTP.
+  The bot is three layers: `bot_ops/` (pure operations), `bot_transport/`
+  (Telegram updates in, messages out, with an injected client) and `bot.py`
+  (the process: environment, real clients, poll loop, notifier tick).
 - **Database**: SQLite in WAL mode, one file. **No ORM** — stdlib `sqlite3`
   and hand-written SQL. Migrations are numbered `.sql` files against a
   `schema_version` table.
@@ -342,7 +345,9 @@ ticket's outcome and what that pass fixed:
   nothing at stake cannot prove a thing moved — and after moving code,
   re-check that every `monkeypatch` still targets the module the function
   is actually *called* from; a spy on the wrong module proves nothing.
-- Files < 300 lines; split when larger.
+- Files < 300 lines; split when larger. Runtime files already over it are
+  pinned in `tests/test_file_size_budget.py` and may only shrink. Lower the
+  pin in the same change that shrinks one.
 
 ## Rules and what enforces them
 
@@ -362,7 +367,8 @@ this table in the same change (pstack `/correct`).
 | A change works in the real app, not just in mocks | skill `verify-lifeview` journeys (isolated instance; never `web/dist` or `lifeview.db`) |
 | e2e never builds into `web/dist` | `web/playwright.config.ts` previews from `dist-e2e/` |
 | No private names in tracked files | `scripts/privacy_scan.py` (local only — needs `lifeview.db`), plus the untracked `.git/hooks/pre-commit` for data files |
-| Never store a derived number; whitelist PATCH fields; files < 300 lines; ADR-level domain rules above | docs only — review |
+| Runtime files < 300 lines; the ones over may only shrink | `tests/test_file_size_budget.py` (a ratchet: each oversized file pinned at its 2026-11-01 size) |
+| Never store a derived number; whitelist PATCH fields; ADR-level domain rules above | docs only — review |
 
 ## Issue board
 Same folder-kanban convention as Task_IQ, overriding the workspace default

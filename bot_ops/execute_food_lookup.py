@@ -216,7 +216,7 @@ def _lookup_nutrition(
     rather than inventing a second one.
 
     ⚠️ Returns `None` instead of raising. `bot.py`'s poller isolates a
-    raising update (`except Exception` around `_dispatch_update`) and
+    raising update (`except Exception` around `dispatch_update`) and
     advances the offset, which means an exception here reaches the user
     as **complete silence** -- no receipt, no error, nothing. For a
     capture path used several times a day at mealtimes, silence is

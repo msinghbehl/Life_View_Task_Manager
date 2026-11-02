@@ -20,7 +20,7 @@ it does for every other reply, which is also what keeps `bot.py` from
 growing a second copy of these rules.
 
 ⚠️ **A refusal must be words, never a raise.** `bot.py`'s poller wraps
-`_dispatch_update` in `except Exception`, so a raise here reaches the
+`dispatch_update` in `except Exception`, so a raise here reaches the
 user as complete silence -- indistinguishable from the bug being fixed.
 Every failure path below returns a sentence.
 """

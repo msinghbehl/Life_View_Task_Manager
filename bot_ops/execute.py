@@ -95,7 +95,7 @@ def execute_operations(
 
     for op in operations:
         # ⚠️ A refusal from `core/` must reach the user as words, never as
-        # an exception. `bot.py`'s poller wraps `_dispatch_update` in
+        # an exception. `bot.py`'s poller wraps `dispatch_update` in
         # `except Exception`, logs, and advances the offset -- so a raise
         # here is delivered as *complete silence*, and the user cannot
         # tell it apart from a successful capture. Found by simulation:

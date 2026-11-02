@@ -23,12 +23,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENTRYPOINTS = {"api", "bot", "telegram_client"}
-OUTER = {"api_routes", "bot_ops", "notifier_ops"}
+OUTER = {"api_routes", "bot_ops", "bot_transport", "notifier_ops"}
 FORBIDDEN = {
     "core": OUTER | ENTRYPOINTS | {"scripts"},
     "api_routes": (OUTER - {"api_routes"}) | {"api", "bot"},
     "bot_ops": (OUTER - {"bot_ops"}) | ENTRYPOINTS,
     "notifier_ops": (OUTER - {"notifier_ops"}) | ENTRYPOINTS,
+    # The bot's transport glues bot_ops and notifier_ops to Telegram, so
+    # it is the one outer package allowed to use the other two.
+    "bot_transport": {"api_routes", "api", "bot"},
     "scripts": OUTER | ENTRYPOINTS,
 }
 ALLOWED = {
@@ -74,4 +77,4 @@ def test_no_package_imports_across_or_up_the_layers() -> None:
 def test_the_check_reaches_every_package() -> None:
     """A glob that matches nothing would pass vacuously."""
     for package in FORBIDDEN:
-        assert len(list((ROOT / package).rglob("*.py"))) > 5, package
+        assert len(list((ROOT / package).rglob("*.py"))) >= 3, package

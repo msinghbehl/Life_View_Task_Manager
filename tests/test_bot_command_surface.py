@@ -7,6 +7,7 @@ import" requirement)."""
 from __future__ import annotations
 
 import bot
+from bot_transport import callbacks, messages
 
 
 class TestNoStreakGoalXpReadCommand:
@@ -14,13 +15,13 @@ class TestNoStreakGoalXpReadCommand:
         """04 D7/09 D13/LVTM-0009: the only read command is `/remaining`.
         `/start`/`/help` are static text, `/quote`/`/retry` are writes."""
         forbidden_substrings = ("streak", "goal", "xp", "level")
-        for command in bot.KNOWN_COMMANDS:
+        for command in messages.KNOWN_COMMANDS:
             lowered = command.lower()
             assert not any(word in lowered for word in forbidden_substrings), command
 
     def test_remaining_is_the_only_read_command(self):
         read_commands = {"/remaining"}
-        write_or_static_commands = bot.KNOWN_COMMANDS - read_commands
+        write_or_static_commands = messages.KNOWN_COMMANDS - read_commands
         assert write_or_static_commands == {"/start", "/help", "/quote", "/retry"}
 
 
@@ -79,4 +80,4 @@ class TestDispatchUpdatePropagatesExceptions:
 
         malformed_update = {"update_id": 1, "message": {}}  # missing "chat", "text", etc.
         with pytest.raises(KeyError):
-            bot._dispatch_update(None, _ExplodingTelegram(), malformed_update, _ModelNeverCalled())
+            callbacks.dispatch_update(None, _ExplodingTelegram(), malformed_update, _ModelNeverCalled())

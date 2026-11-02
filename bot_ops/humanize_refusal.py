@@ -7,7 +7,7 @@ message (ticket 38 D1).
 
 This module translates `habit 7` → `"Gym"` at the one place a refusal
 becomes user-facing text: the exception catch in `bot_ops/execute.py` and
-`bot.py`'s `_handle_callback_query`.
+`bot_transport.callbacks.handle_callback_query`.
 
 ⚠️ Look up in the BASE tables (`habit`, `allowance`, `goal`, `item`), NOT
 the `_live` views. A refusal is quite often *about* a soft-deleted row

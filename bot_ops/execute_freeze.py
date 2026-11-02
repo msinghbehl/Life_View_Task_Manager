@@ -32,7 +32,7 @@ def build_freeze_confirmation(
     """Propose the freeze, or explain why it cannot happen.
 
     ⚠️ Returns a **Question** rather than raising for a refusal. `bot.py`'s
-    poller wraps `_dispatch_update` in `except Exception`, so a raise
+    poller wraps `dispatch_update` in `except Exception`, so a raise
     reaches the user as complete silence — and silence after "freeze
     today" is indistinguishable from success, which is the worst possible
     answer for an act whose entire effect is invisible.

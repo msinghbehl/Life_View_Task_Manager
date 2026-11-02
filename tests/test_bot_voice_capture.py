@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-import bot
+from bot_transport import messages
 
 
 class _FakeTelegram:
@@ -52,16 +52,16 @@ def _photo_message() -> dict[str, Any]:
 def test_a_voice_note_is_transcribed_and_captured_never_saved_as_a_clip(
     conn: sqlite3.Connection, monkeypatch
 ):
-    monkeypatch.setattr(bot, "transcribe", lambda audio: "walked 20 mins at the gym")
+    monkeypatch.setattr(messages, "transcribe", lambda audio: "walked 20 mins at the gym")
     captured: list[str] = []
     monkeypatch.setattr(
-        bot,
+        messages,
         "handle_inbound_text",
         lambda conn, text, today, model, from_voice=False, transcript=None: captured.append(text) or _no_op_outcome(),
     )
 
     telegram = _FakeTelegram()
-    bot._handle_message(conn, telegram, _voice_message(), model=lambda _: "{}")
+    messages.handle_message(conn, telegram, _voice_message(), model=lambda _: "{}")
 
     # The spoken words reached the same extractor typed text does...
     assert captured == ["walked 20 mins at the gym"]
@@ -74,10 +74,10 @@ def test_a_voice_note_is_transcribed_and_captured_never_saved_as_a_clip(
 def test_a_photo_still_seeds_the_motivation_library(conn: sqlite3.Connection, monkeypatch):
     """The media path is how 07 D4 seeds the library -- routing voice away
     from it must not take photos with it."""
-    monkeypatch.setattr(bot, "handle_inbound_text", lambda *a, **k: _no_op_outcome())
+    monkeypatch.setattr(messages, "handle_inbound_text", lambda *a, **k: _no_op_outcome())
 
     telegram = _FakeTelegram()
-    bot._handle_message(conn, telegram, _photo_message(), model=lambda _: "{}")
+    messages.handle_message(conn, telegram, _photo_message(), model=lambda _: "{}")
 
     assert conn.execute("SELECT COUNT(*) AS n FROM motivation").fetchone()["n"] == 1
     assert any("Motivation library" in m for m in telegram.sent)
@@ -90,13 +90,13 @@ def test_a_failed_transcription_says_so_and_records_nothing(
     substitution -- capture becomes something else, receipt reports
     success -- is precisely what the original bug looked like."""
     def _boom(_audio: bytes) -> str:
-        raise bot.TranscriptionError("model returned an empty transcription")
+        raise messages.TranscriptionError("model returned an empty transcription")
 
-    monkeypatch.setattr(bot, "transcribe", _boom)
-    monkeypatch.setattr(bot, "handle_inbound_text", lambda *a, **k: _no_op_outcome())
+    monkeypatch.setattr(messages, "transcribe", _boom)
+    monkeypatch.setattr(messages, "handle_inbound_text", lambda *a, **k: _no_op_outcome())
 
     telegram = _FakeTelegram()
-    bot._handle_message(conn, telegram, _voice_message(), model=lambda _: "{}")
+    messages.handle_message(conn, telegram, _voice_message(), model=lambda _: "{}")
 
     assert conn.execute("SELECT COUNT(*) AS n FROM motivation").fetchone()["n"] == 0
     assert any("couldn't make out that voice note" in m for m in telegram.sent)
@@ -134,11 +134,11 @@ def test_voice_message_forwards_from_voice_true_and_transcript_to_handle_inbound
         })
         return _no_op_outcome()
 
-    monkeypatch.setattr(bot, "handle_inbound_text", _spy_handle_inbound_text)
-    monkeypatch.setattr(bot, "transcribe", lambda audio: "walked twenty minutes at the gym")
+    monkeypatch.setattr(messages, "handle_inbound_text", _spy_handle_inbound_text)
+    monkeypatch.setattr(messages, "transcribe", lambda audio: "walked twenty minutes at the gym")
 
     telegram = _FakeTelegram()
-    bot._handle_message(conn, telegram, _voice_message(), model=lambda _: "{}")
+    messages.handle_message(conn, telegram, _voice_message(), model=lambda _: "{}")
 
     # Verify that handle_inbound_text was called with from_voice=True
     assert len(captured_kwargs) == 1
@@ -163,7 +163,7 @@ def test_typed_message_forwards_from_voice_false_to_handle_inbound_text(
         })
         return _no_op_outcome()
 
-    monkeypatch.setattr(bot, "handle_inbound_text", _spy_handle_inbound_text)
+    monkeypatch.setattr(messages, "handle_inbound_text", _spy_handle_inbound_text)
 
     telegram = _FakeTelegram()
     typed_message = {
@@ -171,7 +171,7 @@ def test_typed_message_forwards_from_voice_false_to_handle_inbound_text(
         "message_id": 12,
         "text": "walked twenty minutes",
     }
-    bot._handle_message(conn, telegram, typed_message, model=lambda _: "{}")
+    messages.handle_message(conn, telegram, typed_message, model=lambda _: "{}")
 
     # Verify that handle_inbound_text was called with from_voice=False
     assert len(captured_kwargs) == 1

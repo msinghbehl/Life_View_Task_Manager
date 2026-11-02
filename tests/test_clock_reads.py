@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RUNTIME = ["core", "api_routes", "bot_ops", "notifier_ops", "scripts", "api.py", "bot.py", "telegram_client.py"]
+RUNTIME = ["core", "api_routes", "bot_ops", "bot_transport", "notifier_ops", "scripts", "api.py", "bot.py", "telegram_client.py"]
 INLINE_DTZ_SILENCE = re.compile(r"#\s*noqa:[^\n]*\bDTZ\d+")
 
 

@@ -107,7 +107,7 @@ def question_keyboard(
 
     Callback data is namespaced
     `checkin:<kind>:<entity_table>:<entity_id>:<period_start>:<argument>`
-    and `bot._handle_callback_query` routes on it (ticket 99).
+    and `bot_transport.callbacks.handle_callback_query` routes on it (ticket 99).
 
     ⚠️ **`period_start` is in the payload, not re-derived on tap.** A
     Backfill question names a specific past period; without the date a
