@@ -200,8 +200,14 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
     (e) => e?.reason === 'empty-and-broken',
   );
   const benign = gauges.empty ?? habits.empty;
+  // ⚠️ "Nothing else in it" includes Tasks due today: they render in the
+  // `day` group below, and leaving them out of this test hid a due Task
+  // behind "No Allowances in this scope yet" on any day with no Habits
+  // or Allowances (LVTM-0021: Today truncates nothing).
+  const nothingDue = (dueToday?.items.length ?? 0) === 0;
   const serverEmpty =
-    failure ?? (gauges.items.length === 0 && habits.items.length === 0 ? benign : undefined);
+    failure ??
+    (gauges.items.length === 0 && habits.items.length === 0 && nothingDue ? benign : undefined);
   if (serverEmpty) {
     return (
       <section className="section" aria-labelledby="commitments-empty-heading">
