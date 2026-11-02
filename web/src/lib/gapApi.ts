@@ -1,24 +1,15 @@
 /**
- * Most calls in this file target a route that does **not** exist in
- * phase 6's shipped API (`api_routes/`). Ticket 28 (this phase) asked the
- * UI to be built for these surfaces regardless — logging Entries,
- * superseding/correcting Versions, backfilling, sweeping and curating
- * Motivation, and reading the coaching-note archive — so most of the
- * routes below remain a documented, sensibly-named contract for a
- * future backend phase to implement, not a guess baked into
- * `core`/`api_routes`.
- *
- * `GET /areas` and `POST /entities` (`areasApi`, `entityApi` below) are
- * the two exceptions — both now exist, in `api_routes/areas.py` and
- * `api_routes/entities.py`.
+ * Clients for the surfaces ticket 28 built before their routes existed:
+ * Areas, entity create, Entries, supersede/correct Versions, backfill,
+ * sweep, Motivation curation and the coaching-note archive. The
+ * "gap" in the name is historical. Every route below now exists in
+ * `api_routes/`, and `tests/test_web_api_contract.py` fails if any call
+ * names a path the server doesn't serve.
  *
  * Naming follows the REST style already used by `api_routes/views.py`
  * and `api_routes/pinning.py` (plural nouns, `PATCH` for partial writes,
  * a nested `/versions` sub-resource for supersede/correct mirroring the
  * "version-history strip" vocabulary in CONTEXT.md).
- *
- * See this phase's final report for the full list and why each remaining
- * one is a gap rather than an oversight.
  */
 import { api } from './apiClient';
 import type { AreaRow } from './types';
