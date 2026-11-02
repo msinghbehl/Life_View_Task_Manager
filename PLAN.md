@@ -1,5 +1,25 @@
 # PLAN
 
+## ⏩ IN FLIGHT (2026-11-01): 126 — repo layout improvements
+
+All seven items in [126](./updates/in-progress/126-design-repo-layout-improvements.md)
+were approved by the user. Work happens on branch `refactor/126-layout`, one
+commit per item, and is fast-forwarded into local `main` at the end. Nothing
+is pushed. Ticket 124's uncommitted files are never edited: its WIP imports
+only `core.economy_*`, `habit*`, `sources`, `xp_rates`, `liveness` and
+`task_due_dates`, and no `gapApi`. So only the economy half of item 4 waits.
+
+| Order | Item | Plan | Proof | Status |
+|---|---|---|---|---|
+| 1 | 6: slim CLAUDE.md | Status history → `docs/history.md`; a short status stays | links resolve; nothing in Conventions lost | todo |
+| 2 | 5: 300-line ratchet | `tests/test_file_size_budget.py`, ceilings recorded per file; split `bot.py` | test fails on a grown file and a new big file | todo |
+| 3 | 3: split `telegram_client.py` | `clients/telegram.py` + `clients/openrouter.py`; no shim | full suite; every `monkeypatch` target re-checked | todo |
+| 4 | 2: food caller from `bot.py` | the bot builds the food caller and passes it down; allowlist line deleted | layering test with no allowlist; food tests | todo |
+| 5 | 4: `core/training/` | the training cluster moves; economy waits for 124 | full suite + layering | todo |
+| 6 | 7: split `gapApi.ts` | per-domain `*Api.ts`, like `trainingApi` | tsc, contract test, e2e | todo |
+| 7 | 1: deploy checkout | `scripts/deploy.sh`, plist templates, runbook; live cutover only on the user's go | doctor checks; the app answers from the new path | todo |
+| end | verify | `verify-lifeview` journeys on the merged tree; ff `main` | journeys PASS | todo |
+
 ## ⏩ IN FLIGHT (2026-11-01): `/correct` pass — make repeated mistakes impossible
 
 pstack's `correct` playbook: mine fix commits for mistake classes (≥2
@@ -360,7 +380,7 @@ reachable only over Tailscale, bot and API under `launchd`.
 
 Once it was actually running, a from-scratch audit re-checked every shipped
 phase against its own spec, followed by an adversarial review of every fix
-the audit produced. See `CLAUDE.md`'s "Post-launch stabilization" section
+the audit produced. See `docs/history.md`'s "Post-launch stabilization" section
 for the full list of what that found and closed — the short version: a
 versioning bug that let re-dating a Task erase its own past, a shared
 tie-break bug behind every version table, a negative-Entry-amount hole that
