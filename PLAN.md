@@ -1,6 +1,6 @@
 # PLAN
 
-## ⏩ IN FLIGHT (2026-11-01): 126 — repo layout improvements — BUILT; cutover is the user's step
+## ⏩ IN FLIGHT (2026-11-01): 126 — repo layout improvements — BUILT AND CUT OVER
 
 All seven items in [126](./updates/in-progress/126-design-repo-layout-improvements.md)
 are built, verified and fast-forwarded into local `main` (nothing pushed).
@@ -14,9 +14,9 @@ deviation. Ticket 124's uncommitted files were never edited.
 | 3 + 2: `clients/`, `bot_ops` pure again | **done** `64bdd00` |
 | 4: `core/training/` | **done** `dbd8671`; `core/economy/` waits for 124 |
 | 7: split `gapApi.ts` | **done** `2844f3c` (+ e2e preview fix `4d9cfc0`) |
-| 1: deploy checkout | **tooling done** `e81af3f`; `scripts/deploy.sh setup` then `cutover` is the user's step |
+| 1: deploy checkout | **done** `e81af3f` + fix `1394e1a`; cut over 2026-11-01 23:27 PT, so the live app is `~/LifeView/app` and deploys go through `scripts/deploy.sh ship` |
 
-Open: `cutover`; `core/economy/` after 124; a stale `vite preview` (PID
+Open: `core/economy/` after 124; a stale `vite preview` (PID
 95852) holds :4173, so e2e refuses to start until it is stopped.
 
 ## ⏩ IN FLIGHT (2026-11-01): `/correct` pass — make repeated mistakes impossible

@@ -139,12 +139,26 @@ now also refuses an app that is not exactly `main`, since a fix reaches
 the app only through `setup`. Both are tested against the failing case,
 and mutants of each fail.
 
+### Cutover (2026-11-01, 23:27 PT)
+
+Second attempt succeeded. Before it, `lsof` showed only the bot (launchd
+`com.lifeview.bot`, up since 10-11) holding the database. The API opens it
+per request, and the backup job runs at 3am. Those are the three services
+cutover stops, so nothing needed closing by hand. Checked afterwards:
+
+- `doctor` reports CUT OVER. The API and bot run with working directory
+  `~/LifeView/app`, exit status 0; the bot holds `~/LifeView/data/lifeview.db`.
+  The dev tree has no `lifeview.db`.
+- All 51 tables (6,667 rows) match `lifeview-pre-cutover-20261101-232742.db`
+  row for row, and `integrity_check` is ok. The schema is at version 38.
+- The API on :8000 serves the clone's build and the live data, with no
+  errors in `~/LifeView/logs`.
+- Not checked: a Telegram round trip. The user is to send the bot a message.
+
 ### Remaining
 
-1. **The cutover itself** (item 1). It touches launchd and the live
-   database, so the user runs it: `scripts/deploy.sh setup`, then
-   `scripts/deploy.sh cutover`. Until then the warnings in CLAUDE.md and
-   the verify skill still hold, and `scripts/deploy.sh doctor` says so.
+1. ~~The cutover itself.~~ Done 2026-11-01; see above. Deploy with
+   `scripts/deploy.sh ship`.
 2. **`core/economy/`** (the rest of item 4), once 124 ships. 124's
    `core/economy_price.py` comments still name `core.training_completeness`,
    and its `api_routes/economy.py` docstring still names `gapApi.ts`. Its
