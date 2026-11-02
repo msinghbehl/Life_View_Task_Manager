@@ -139,3 +139,14 @@ says the public artifact must be this working repo.
 - [ ] e2e snapshot PNGs confirmed fixture-generated
 - [ ] a full clone kept until the push is confirmed good
 - [ ] history decision made and written down *in this ticket* first
+
+## Added 2026-10-25 — the scan cannot see untracked files
+
+`scripts/privacy_scan.py` reads `git ls-files`, so a file that has not
+been committed yet is invisible to it, and mid-work it reports "scanned
+N tracked files" with no finding while new files sit unscanned. At push
+time everything is committed, so the pre-push run is not fooled — but any
+earlier "is this clean?" check is. Either scan `git ls-files --others
+--exclude-standard` too, or print the untracked count so a clean result
+cannot be mistaken for full coverage.
+
