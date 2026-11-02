@@ -22,7 +22,7 @@ which is why that held up for so long. For a 3-per-week Habit sitting at
 4. and the untick it did run targeted a day with no completion.
 
 ⚠️ None of this was a domain restriction. `log_completion` refuses only a
-second completion on the *same day*, and `core.economy_habit_units`
+second completion on the *same day*, and `core.economy.habit_units`
 already prices an n-per-week overshoot at `min(actual, target)` —
 LVTM-0014's "recorded and displayed but never priced". The data model
 always allowed 4/3; only the UI could not say it.

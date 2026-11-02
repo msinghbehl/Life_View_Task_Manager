@@ -1,4 +1,4 @@
-"""`core.economy_habit_units.fold_habit_economy` -- earned/Forgone/loss
+"""`core.economy.habit_units.fold_habit_economy` -- earned/Forgone/loss
 events for a single Habit, priced per required completion (ticket 26),
 each unit re-priced by Consistency (ticket 59; LVTM-0030)."""
 from __future__ import annotations
@@ -7,8 +7,8 @@ import sqlite3
 from datetime import date, timedelta
 from fractions import Fraction
 
-from core.economy_habit_units import fold_habit_economy
-from core.economy_price import CONSISTENCY_CAP, CONSISTENCY_RATE, milestone_bonus
+from core.economy.habit_units import fold_habit_economy
+from core.economy.price import CONSISTENCY_CAP, CONSISTENCY_RATE, milestone_bonus
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.sources import Source
@@ -16,7 +16,7 @@ from core.sources import Source
 
 def _consistency(streak_entered: int) -> Fraction:
     """A from-scratch reimplementation of LVTM-0030's curve, independent
-    of `core.economy_price.consistency` -- so these tests prove the
+    of `core.economy.price.consistency` -- so these tests prove the
     *formula* the ADR documents, not merely that the implementation
     agrees with itself."""
     return min(CONSISTENCY_RATE**streak_entered, CONSISTENCY_CAP)

@@ -24,8 +24,8 @@ from core.day_freeze import (
     is_frozen,
     unfreeze_day,
 )
-from core.economy_allowance_units import fold_allowance_economy
-from core.economy_habit_units import fold_habit_economy
+from core.economy.allowance_units import fold_allowance_economy
+from core.economy.habit_units import fold_habit_economy
 from core.habit_log import ScheduleKind, log_completion
 from core.habits import create_habit
 from core.units import Unit

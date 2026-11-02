@@ -13,8 +13,8 @@ import pytest
 
 from core.allowance_log import AllowancePeriod, Direction
 from core.allowances import create_allowance, supersede_bound
-from core.economy_explain import explain_forgone
-from core.economy_fold import forgone, forgone_events
+from core.economy.explain import explain_forgone
+from core.economy.fold import forgone, forgone_events
 from core.entries import create_entry
 from core.units import Unit
 from core.sources import Source
@@ -178,7 +178,7 @@ class TestGrouping:
 
 class TestConsistencyRounding:
     """LVTM-0030: `ForgoneReason.xp` is one of the figures
-    `core.economy_price.round_xp` rounds -- it must stay a plain `int`
+    `core.economy.price.round_xp` rounds -- it must stay a plain `int`
     even once Consistency makes the underlying `PricedEvent.xp` an exact,
     non-integer `Fraction`."""
 
@@ -187,7 +187,7 @@ class TestConsistencyRounding:
         from fractions import Fraction
 
         from core.allowances import AllowancePeriod, Direction, create_allowance
-        from core.economy_price import CONSISTENCY_CAP, CONSISTENCY_RATE, round_xp
+        from core.economy.price import CONSISTENCY_CAP, CONSISTENCY_RATE, round_xp
 
         area_id = _area(conn)
         start = date(2026, 9, 1)

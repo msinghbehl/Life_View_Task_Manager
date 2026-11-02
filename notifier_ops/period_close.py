@@ -13,17 +13,17 @@ over it. The only thing reconstructed here is the *period boundary* of
 the last entry, via the same private-helper-reuse convention this
 codebase already established across a module split (`core.habits
 .correct_schedule` importing `core.habit_log._apply_correction_best_streak`;
-`core.economy_habit_units`/`core.economy_allowance_units` importing
+`core.economy.habit_units`/`core.economy.allowance_units` importing
 nothing private from phase 3/4 but rebuilding the grid with *public*
 primitives instead) -- here the grid itself already exists, built by
-phase 5's `core.economy_habit_units._habit_period_grid` /
-`core.economy_allowance_units._allowance_period_grid`, so this module
+phase 5's `core.economy.habit_units._habit_period_grid` /
+`core.economy.allowance_units._allowance_period_grid`, so this module
 imports those two private helpers directly rather than rebuilding a
 third copy of the same walk.
 
-Magnitude reuses `core.economy_price.streak_break_loss` **indirectly**,
-by reading it off `core.economy_habit_units.fold_habit_economy` /
-`core.economy_allowance_units.fold_allowance_economy`'s own `breaks`
+Magnitude reuses `core.economy.price.streak_break_loss` **indirectly**,
+by reading it off `core.economy.habit_units.fold_habit_economy` /
+`core.economy.allowance_units.fold_allowance_economy`'s own `breaks`
 list -- both fold functions already call `streak_break_loss(banked)`
 internally with the correct as-of-date-priced `banked_xp`; recomputing
 that sum here would be exactly the reimplementation LVTM-0014's own
@@ -39,9 +39,9 @@ from dataclasses import dataclass
 from datetime import date
 
 from core.allowance_log import period_outcomes_for as allowance_period_outcomes_for
-from core.economy_allowance_units import _allowance_period_grid, fold_allowance_economy
-from core.economy_habit_units import _habit_period_grid, fold_habit_economy
-from core.economy_price import round_xp
+from core.economy.allowance_units import _allowance_period_grid, fold_allowance_economy
+from core.economy.habit_units import _habit_period_grid, fold_habit_economy
+from core.economy.price import round_xp
 from core.habit_log import period_outcomes_for as habit_period_outcomes_for
 from core.period_outcomes import FoldedOutcome, fold_period_outcomes
 

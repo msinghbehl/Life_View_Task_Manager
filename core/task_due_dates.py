@@ -28,8 +28,8 @@ that waited until tomorrow to notice a just-snoozed due date would simply
 never fire on time. `_sync_current_columns` below is the one place those
 two columns are written from this module, keeping them in lockstep with
 whichever version is most recently recorded, regardless of that version's
-own `effective_from`. Only `core.economy_goal_task_units
-.fold_task_economy` and `core.heatmap._dated_tasks_due_on` -- the two
+own `effective_from`. Only `core.economy.goal_task_units
+.fold_task_economy` and `core.economy.heatmap._dated_tasks_due_on` -- the two
 CLOSED-period folds -- are forbidden from reading `item.due_date`
 directly; both resolve through `resolve_due_date_as_of` instead.
 
@@ -60,8 +60,8 @@ def due_date_versions_for(conn: sqlite3.Connection, item_id: int) -> list[sqlite
 
 def resolve_due_date_as_of(conn: sqlite3.Connection, item_id: int, as_of: date) -> date | None:
     """The due_date in force on `as_of` -- via `resolve_as_of`, never
-    as-of-now (LVTM-0024). The one choke point `core.heatmap
-    ._dated_tasks_due_on` and `core.economy_goal_task_units
+    as-of-now (LVTM-0024). The one choke point `core.economy.heatmap
+    ._dated_tasks_due_on` and `core.economy.goal_task_units
     .fold_task_economy` both resolve a CLOSED day's due-dateness through,
     instead of reading `item.due_date` -- the live, current-value column
     -- directly.
@@ -262,7 +262,7 @@ def correct_due_date(
     Task's earned/not-earned verdict, since correcting the Item's
     *current* version resyncs `item.due_date_set_at` to `today` via
     `_sync_current_columns` above, which can move it to the wrong side of
-    `completed_on` in `core.economy_goal_task_units.fold_task_economy`'s
+    `completed_on` in `core.economy.goal_task_units.fold_task_economy`'s
     "due date set on a strictly earlier day" earn test. Both the OLD and
     NEW due_date's months are queued (never just one), since either can
     be the one a fold event was priced into; `core.repair_hooks

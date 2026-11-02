@@ -8,12 +8,12 @@ fresh from the domain logs on every read, at rates and weights looked up
 *as of the date the thing being priced happened*. A builder who adds a
 booked XP row back "for query speed" or "for an audit trail" reintroduces
 the exact silent divergence between the streak fold and the XP fold this
-phase exists to make impossible -- see `core.economy_fold`'s disagreement
+phase exists to make impossible -- see `core.economy.fold`'s disagreement
 test.
 
 `price` is deliberately the *only* function that turns `(rate, weight,
-Consistency)` into an XP amount. A realized earn (`core.economy_fold.growth`)
-and its Forgone counterfactual (`core.economy_fold.forgone`) both call this
+Consistency)` into an XP amount. A realized earn (`core.economy.fold.growth`)
+and its Forgone counterfactual (`core.economy.fold.forgone`) both call this
 one function, differing only by the `met` argument -- LVTM-0013/LVTM-0026's
 "one code path with a met/not-met branch", made a literal, inspectable
 fact about this file rather than a discipline held by two call sites
@@ -29,8 +29,8 @@ float** (LVTM-0030). `Consistency` is a 1%-per-streak-day compounding
 factor, and `5 * 1.01` truncates to `5` under integer arithmetic -- the
 first visible increment would not land until day 19, degrading a daily
 1% curve into a step function. Every caller downstream of this module
-(`core.economy_habit_units`, `core.economy_allowance_units`,
-`core.economy_fold`, `core.economy_level`, `core.economy_explain`) must
+(`core.economy.habit_units`, `core.economy.allowance_units`,
+`core.economy.fold`, `core.economy.level`, `core.economy.explain`) must
 keep summing `Fraction`s and round exactly once, at the one point a
 figure is handed to a human or to a caller outside the economy package.
 `round_xp` below is that one rounding boundary -- see its own docstring.
@@ -41,7 +41,7 @@ import sqlite3
 from datetime import date
 from fractions import Fraction
 
-from core.xp_rates import EconomyEntityKind, XpEvent, entity_weight_as_of, xp_rate_as_of
+from core.economy.xp_rates import EconomyEntityKind, XpEvent, entity_weight_as_of, xp_rate_as_of
 
 # LVTM-0013/09's own worked figures: "milestones and breaks share one
 # shape -- a share of what the streak banked -- so both scale with
@@ -79,7 +79,7 @@ FULL_COMPLETENESS = Fraction(1, 1)
 # The map from an economy entity kind to the one `xp_rate` event that
 # prices it. Deliberately excludes the fact that a Habit's required-
 # completion pricing also multiplies by `required_completions(period)`
-# (LVTM-0013) -- that multiplication is `core.economy_habit_units`'s job,
+# (LVTM-0013) -- that multiplication is `core.economy.habit_units`'s job,
 # one layer up; this map only says which *rate row* applies.
 ENTITY_KIND_TO_EVENT: dict[EconomyEntityKind, XpEvent] = {
     EconomyEntityKind.HABIT: XpEvent.HABIT_COMPLETION,
@@ -119,14 +119,14 @@ def round_xp(amount: Fraction) -> int:
 
     Every amount upstream of this function -- `price`, `milestone_bonus`,
     `streak_break_loss`, `PricedEvent.xp`, and every running `banked`/
-    summed total built from them in `core.economy_habit_units`,
-    `core.economy_allowance_units`, `core.economy_fold` and
-    `core.economy_level` -- stays an exact `Fraction` all the way
+    summed total built from them in `core.economy.habit_units`,
+    `core.economy.allowance_units`, `core.economy.fold` and
+    `core.economy.level` -- stays an exact `Fraction` all the way
     through. Only a function about to hand a figure to a human or to a
     caller outside the economy package may call this: `growth`,
-    `forgone`, `lost` (`core.economy_fold`), `level`/`xp_high_water`
-    (`core.economy_level`), `ForgoneReason.xp`
-    (`core.economy_explain`), and `apportion` (`core.economy_monthly`,
+    `forgone`, `lost` (`core.economy.fold`), `level`/`xp_high_water`
+    (`core.economy.level`), `ForgoneReason.xp`
+    (`core.economy.explain`), and `apportion` (`core.economy.monthly`,
     ticket 124 -- it rounds a *set* of cells so they sum to one
     `round_xp`'d total) -- LVTM-0030's own named list of "the one
     point a figure is produced."
@@ -151,7 +151,7 @@ def price(
     completeness: Fraction = FULL_COMPLETENESS,
 ) -> Fraction:
     """The price of ONE required completion for one commitment, as of
-    `as_of_date` -- the base unit every fold in `core.economy_fold`
+    `as_of_date` -- the base unit every fold in `core.economy.fold`
     multiplies up from.
 
     `met=True` is a realized earn; `met=False` is what that same unit
@@ -168,7 +168,7 @@ def price(
     required completion", so neither belongs behind this signature.
 
     `streak_entered` defaults to `0` -- the correct value for a Goal or
-    Task, which has no Streak at all (`core.economy_goal_task_units`
+    Task, which has no Streak at all (`core.economy.goal_task_units`
     never passes it), and for the first period of a fresh Habit/Allowance
     Streak. Every other caller must pass the Streak *entered*, never the
     Streak *reached*: see `consistency`'s docstring.
@@ -177,7 +177,7 @@ def price(
     prescription exists" (LVTM-0034): every Goal/Task/Allowance price,
     every non-Gym Habit, and every Habit day with no linked, graded
     Program all price byte-identically to before ticket 109. Only
-    `core.economy_habit_units.fold_habit_economy` ever passes a value
+    `core.economy.habit_units.fold_habit_economy` ever passes a value
     other than the default, computed by
     `core.training.completeness.habit_day_completeness` -- never
     recomputed here. ⚠️ Ticket 109's own split: a graded MET unit calls
@@ -218,9 +218,9 @@ def milestone_bonus(banked_xp: Fraction) -> Fraction:
     ⚠️ Under Consistency (LVTM-0030) `banked_xp` is itself inflated by up
     to 2x and is very rarely a whole number, so this returns an exact
     `Fraction`, never `int`: rounding this share before folding it back
-    into `banked` (`core.economy_habit_units`/`core.economy_allowance_units`)
+    into `banked` (`core.economy.habit_units`/`core.economy.allowance_units`)
     would round the same money twice before the figure it ultimately
-    belongs to (`growth`) is ever produced. `core.economy_price.round_xp`
+    belongs to (`growth`) is ever produced. `core.economy.price.round_xp`
     is the one place that rounds."""
     if banked_xp < 0:
         raise ValueError("banked_xp must be non-negative -- a milestone bonus over-primes 0")
@@ -256,7 +256,7 @@ def streak_break_loss(banked_xp: Fraction) -> Fraction:
     actually earned while banking it, so it scales with weight -- and
     now Consistency -- for free. Returned as a **positive** `Fraction`
     magnitude, exact and unrounded for the same reason `milestone_bonus`
-    is (see its docstring); `core.economy_fold.lost` negates and rounds
+    is (see its docstring); `core.economy.fold.lost` negates and rounds
     it when folding it into `Σ Δ<0`."""
     if banked_xp < 0:
         raise ValueError("banked_xp must be non-negative -- nothing destroys a negative streak")

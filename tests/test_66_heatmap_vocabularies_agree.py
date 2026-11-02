@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from core.heatmap import MarkState
+from core.economy.heatmap import MarkState
 
 _TYPES_TS = Path(__file__).resolve().parent.parent / "web" / "src" / "lib" / "types.ts"
 
@@ -42,7 +42,7 @@ def _ts_map_keys(name: str) -> set[str]:
 def test_the_ui_knows_every_state_the_server_can_send():
     server = {s.value for s in MarkState}
     assert _ts_union("HeatmapState") == server, (
-        "web/src/lib/types.ts's HeatmapState has drifted from core.heatmap.MarkState"
+        "web/src/lib/types.ts's HeatmapState has drifted from core.economy.heatmap.MarkState"
     )
 
 

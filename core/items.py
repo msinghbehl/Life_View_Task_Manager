@@ -295,7 +295,7 @@ def complete_task(
     used for both purposes, which is safe: `advance_xp_high_water` only
     ever takes `max(stored, fresh)`, so folding as of a date no later
     than the true "today" can only under-advance, never wrongly lower,
-    the stored peak -- `core.economy_level.level`'s own self-healing read
+    the stored peak -- `core.economy.level.level`'s own self-healing read
     catches up regardless the next time anything asks."""
     row = get_item_or_raise(conn, item_id)
     kind = Kind(row["kind"])

@@ -95,7 +95,7 @@ class TestPreview:
         """A live Habit is a sweep candidate too (LVTM-0003 D7: Habits
         carry exactly one Area), and its `xp` is its own all-time
         earned-minus-broken growth -- the same figure
-        `core.economy_area.area_share` would move to the new Area."""
+        `core.economy.area.area_share` would move to the new Area."""
         reading_id = _reading_area(conn)
         personal_id = _area_id(conn, "Personal")
         start = date(2026, 8, 3)  # Monday

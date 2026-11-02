@@ -12,7 +12,7 @@ because a schedule Correction re-folds history exactly the way a
 Completion or Pause write does. The same function also re-prices XP and
 queues a coaching-note regeneration via `core.repair_hooks
 .on_correction_range` (tickets 26/30) -- safe to import at this module's
-top scope since `core.repair_hooks` only defers `core.economy_level`
+top scope since `core.repair_hooks` only defers `core.economy.level`
 internally (see its own docstring).
 
 ⚠️ No wall-clock calls anywhere in this module -- every function that

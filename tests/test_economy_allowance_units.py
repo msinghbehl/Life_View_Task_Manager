@@ -1,4 +1,4 @@
-"""`core.economy_allowance_units.fold_allowance_economy` -- earned/
+"""`core.economy.allowance_units.fold_allowance_economy` -- earned/
 Forgone/loss events for a single Allowance (ticket 26), each unit
 re-priced by Consistency (ticket 59; LVTM-0030)."""
 from __future__ import annotations
@@ -9,8 +9,8 @@ from fractions import Fraction
 
 from core.allowance_log import add_pause
 from core.allowances import AllowancePeriod, Direction, create_allowance
-from core.economy_allowance_units import fold_allowance_economy
-from core.economy_price import CONSISTENCY_CAP, CONSISTENCY_RATE, milestone_bonus
+from core.economy.allowance_units import fold_allowance_economy
+from core.economy.price import CONSISTENCY_CAP, CONSISTENCY_RATE, milestone_bonus
 from core.entries import create_entry
 from core.units import Unit
 from core.sources import Source

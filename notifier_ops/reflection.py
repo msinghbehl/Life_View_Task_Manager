@@ -45,7 +45,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from core.economy_level import level
+from core.economy.level import level
 from core.effort import (
     best_day,
     comeback_days,

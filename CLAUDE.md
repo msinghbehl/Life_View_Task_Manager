@@ -45,9 +45,9 @@ ticket's outcome and what that pass fixed:
   Every real HTTP client lives in `clients/` (`telegram.py`,
   `openrouter.py`), and `core`/`bot_ops`/`notifier_ops` only ever receive
   a `core.model_caller.ModelCaller`.
-  `core/` is flat except `core/training/`, the gym sub-domain (Programs,
-  Sessions, progression, coverage, Blocks); the economy cluster joins it as
-  `core/economy/` once ticket 124 lands.
+  `core/` is flat except two sub-domains: `core/economy/` (every XP fold,
+  the pricer, `xp_rates`, the Level and the heatmap Mark) and
+  `core/training/` (Programs, Sessions, progression, coverage, Blocks).
 - **Database**: SQLite in WAL mode, one file. **No ORM** — stdlib `sqlite3`
   and hand-written SQL. Migrations are numbered `.sql` files against a
   `schema_version` table.

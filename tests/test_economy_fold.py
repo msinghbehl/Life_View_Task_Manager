@@ -1,4 +1,4 @@
-"""`core.economy_fold.growth/forgone/lost` -- the whole-database windowed
+"""`core.economy.fold.growth/forgone/lost` -- the whole-database windowed
 folds (ticket 26). Includes ⚠️ the disagreement test named as "the reason
 this phase exists"."""
 from __future__ import annotations
@@ -11,7 +11,7 @@ import pytest
 
 from core.allowance_log import current_streak as allowance_current_streak
 from core.allowances import AllowancePeriod, Direction, create_allowance
-from core.economy_fold import forgone, growth, lost
+from core.economy.fold import forgone, growth, lost
 from core.entries import create_entry
 from core.goals import GoalKind, create_goal, mark_missed
 from core.habit_log import current_streak as habit_current_streak
@@ -126,7 +126,7 @@ class TestTheDisagreementTest:
 
 class TestRetuningNeverMovesHistory:
     def test_retuning_a_rate_leaves_past_growth_unchanged(self, conn: sqlite3.Connection):
-        from core.xp_rates import XpEvent, set_xp_rate
+        from core.economy.xp_rates import XpEvent, set_xp_rate
 
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
@@ -140,7 +140,7 @@ class TestRetuningNeverMovesHistory:
         assert before == after == 5 * 2
 
     def test_retuning_a_weight_leaves_past_forgone_unchanged(self, conn: sqlite3.Connection):
-        from core.xp_rates import EconomyEntityKind, set_entity_weight
+        from core.economy.xp_rates import EconomyEntityKind, set_entity_weight
 
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
@@ -153,7 +153,7 @@ class TestRetuningNeverMovesHistory:
         assert before == after == 5 * 2
 
     def test_a_future_dated_rate_change_applies_going_forward(self, conn: sqlite3.Connection):
-        from core.xp_rates import XpEvent, set_xp_rate
+        from core.economy.xp_rates import XpEvent, set_xp_rate
 
         start = date(2026, 8, 3)
         habit_id = _weekday_habit(conn, start, frozenset({0}))
@@ -166,7 +166,7 @@ class TestRetuningNeverMovesHistory:
         assert growth(conn, next_monday, next_monday, today) == 100 * 2
 
     def test_retuning_a_rate_leaves_past_lost_unchanged(self, conn: sqlite3.Connection):
-        from core.xp_rates import XpEvent, set_xp_rate
+        from core.economy.xp_rates import XpEvent, set_xp_rate
 
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))
@@ -235,7 +235,7 @@ class TestShieldAndPauseCostNothingInEitherFold:
 
 class TestLost:
     def test_breaking_a_streak_loses_a_share_of_what_it_banked(self, conn: sqlite3.Connection):
-        from core.economy_price import CONSISTENCY_CAP, CONSISTENCY_RATE, streak_break_loss
+        from core.economy.price import CONSISTENCY_CAP, CONSISTENCY_RATE, streak_break_loss
 
         start = date(2026, 8, 3)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset({0}))
@@ -325,7 +325,7 @@ class TestConsistencyReprices:
     def test_correcting_an_early_day_re_prices_every_later_day_downward(
         self, conn: sqlite3.Connection
     ):
-        from core.economy_habit_units import fold_habit_economy
+        from core.economy.habit_units import fold_habit_economy
 
         start = date(2026, 1, 5)  # Monday
         habit_id = _weekday_habit(conn, start, frozenset(range(7)))  # every day

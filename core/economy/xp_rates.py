@@ -47,7 +47,7 @@ class EconomyEntityKind(Enum):
 class XpEvent(Enum):
     """The four base-rate keys in `xp_rate` -- one per row of the earn
     table that has a *rate* (streak milestones are priced as a share of
-    banked XP instead, per `core.economy_price`, and so are not an
+    banked XP instead, per `core.economy.price`, and so are not an
     event here)."""
 
     HABIT_COMPLETION = "habit_completion"

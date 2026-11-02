@@ -21,7 +21,7 @@ from core.items import Kind, create_item
 from core.task_due_dates import establish_or_supersede_due_date, resolve_due_date_as_of
 from core.units import Unit
 from core.versions import resolve_as_of
-from core.xp_rates import XpEvent, set_xp_rate, xp_rate_as_of
+from core.economy.xp_rates import XpEvent, set_xp_rate, xp_rate_as_of
 from core.sources import Source
 
 TODAY = date(2026, 1, 10)

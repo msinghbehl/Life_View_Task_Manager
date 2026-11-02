@@ -204,7 +204,7 @@ def mark_achieved(conn: sqlite3.Connection, goal_id: int, today: date) -> None:
     a state change") -- never called automatically by any fold in this
     package.
 
-    Ticket 26/30 wiring: `core.economy_goal_task_units.fold_goal_economy`
+    Ticket 26/30 wiring: `core.economy.goal_task_units.fold_goal_economy`
     prices exactly one earned event here, dated at `achieved_at` (i.e.
     `today`), so this calls `core.repair_hooks.on_backfill` -- an
     ADVANCE, never a Correction: a Goal can only ever be marked Achieved

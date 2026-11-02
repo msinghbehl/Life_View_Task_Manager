@@ -57,7 +57,7 @@ test('Lost and Forgone render as two distinct, non-summed figures', async ({ pag
 });
 
 test('a genuinely empty database shows no XP total, not "+1 XP"', async ({ page }) => {
-  // ⚠️ Regression test: `core.economy_area.area_share` correctly returns
+  // ⚠️ Regression test: `core.economy.area.area_share` correctly returns
   // `Fraction(0, 1)` (never a `ZeroDivisionError`) when total Growth
   // across every Area is genuinely zero -- a real, freshly-migrated
   // day-one database. `AreaShareRow` used to report that fraction's

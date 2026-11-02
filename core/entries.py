@@ -22,7 +22,7 @@ Correction-shaped claim (LVTM-0025), not a Backfill.
 `on_correction` -- ADVANCE (may only rise) vs. CORRECTION (may fall) --
 mirroring the `best_streak` routing exactly. Unlike `core.habit_log`/
 `core.habits`/`core.allowance_log`/`core.allowances`, this module has no
-`core.economy_level` import-cycle constraint at all (`core.economy_level`'s
+`core.economy.level` import-cycle constraint at all (`core.economy.level`'s
 own chain never reaches `core.entries` -- Entry rows are read by
 `core.allowance_log` directly via SQL, not through this module's
 functions), so `core.repair_hooks` is imported at ordinary module scope

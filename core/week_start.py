@@ -20,8 +20,8 @@ is meaningless, so the remnant is meant to be frozen, not scored —
 discovering it as a bizarre verdict.
 
 ⚠️ **This module is the ONE place a weekly Allowance period is
-computed.** `core.allowance_log`, `core.economy_allowance_units` and
-`core.economy_explain` all call it. Three copies of a boundary rule is
+computed.** `core.allowance_log`, `core.economy.allowance_units` and
+`core.economy.explain` all call it. Three copies of a boundary rule is
 how two surfaces come to disagree about which week it is.
 """
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """`growth`, `forgone` and `lost` -- three of LVTM-0012's four windowed
 figures, folded fresh from the domain logs on every read (ticket 26;
 LVTM-0012, LVTM-0014, LVTM-0026). `level`/`xp_high_water` -- the fourth,
-deliberately unwindowed figure -- live in `core.economy_level`.
+deliberately unwindowed figure -- live in `core.economy.level`.
 
 ⚠️ **There is no `ledger` table.** This module iterates every Habit,
 Allowance, dated Goal and dated Task the database has ever held --
@@ -9,16 +9,16 @@ including soft-deleted ones, since a Completion that already happened
 must keep contributing to a past window's `growth` even after the Habit
 it belonged to is later archived (LVTM-0002's soft-delete promise: the
 row is never gone, only hidden from *current* pickers) -- and calls each
-entity's own economy fold (`core.economy_habit_units`,
-`core.economy_allowance_units`, `core.economy_goal_task_units`), which in
-turn calls the ONE pricer (`core.economy_price.price`). Nothing here is
+entity's own economy fold (`core.economy.habit_units`,
+`core.economy.allowance_units`, `core.economy.goal_task_units`), which in
+turn calls the ONE pricer (`core.economy.price.price`). Nothing here is
 cached or stored; the whole walk repeats on every call, exactly the cost
 `core.habit_log`'s streak fold already accepted and LVTM-0026 explicitly
 re-endorses for XP.
 
 ⚠️ **No lifetime total is computable from any public function here.**
 `growth`/`forgone`/`lost` all *require* `since`/`until`/`today` -- there
-is no default that silently widens to all-time, unlike `core.economy_level`'s
+is no default that silently widens to all-time, unlike `core.economy.level`'s
 `level`/`xp_high_water`, LVTM-0012's one named exception.
 
 ⚠️ No wall-clock calls anywhere in this module -- `today` is always an
@@ -34,13 +34,13 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
 
-from core.economy_allowance_units import fold_allowance_economy
-from core.economy_events import PricedEvent
-from core.economy_goal_task_units import fold_goal_economy, fold_task_economy
-from core.economy_habit_units import fold_habit_economy
-from core.economy_price import round_xp
+from core.economy.allowance_units import fold_allowance_economy
+from core.economy.events import PricedEvent
+from core.economy.goal_task_units import fold_goal_economy, fold_task_economy
+from core.economy.habit_units import fold_habit_economy
+from core.economy.price import round_xp
 from core.liveness import in_force_on
-from core.xp_rates import EconomyEntityKind
+from core.economy.xp_rates import EconomyEntityKind
 
 
 def _validate_window(since: date, until: date, today: date) -> None:
@@ -109,12 +109,12 @@ _TABLE_FOR = {
 
 def _fold_everything(conn: sqlite3.Connection, today: date) -> _AllEvents:
     """Every priced event in the whole database, up to `today` -- the
-    one full walk `growth`/`forgone`/`lost`/`core.economy_area.area_share`/
-    `core.economy_monthly.monthly_by_area` all filter differently. Exposed with a leading underscore rather than
+    one full walk `growth`/`forgone`/`lost`/`core.economy.area.area_share`/
+    `core.economy.monthly.monthly_by_area` all filter differently. Exposed with a leading underscore rather than
     hidden inside this module entirely, mirroring
     `core.habit_log`/`core.habits`'s own established cross-module
     private-helper convention (e.g. `_apply_correction_best_streak`) --
-    `core.economy_area` needs the identical walk and must not repeat it."""
+    `core.economy.area` needs the identical walk and must not repeat it."""
     period_fold_horizon = today + timedelta(days=1)
 
     earned: list[PricedEvent] = []
@@ -188,7 +188,7 @@ def growth(conn: sqlite3.Connection, since: date, until: date, today: date) -> i
     double-counted" (CONTEXT.md "Forgone") means one *failure* is never
     booked as both a Lost break and a Forgone miss, never that `growth`
     and `lost` must not overlap; `lost` is deliberately a component of
-    `growth`, not a disjoint figure. `level` (`core.economy_level`) is
+    `growth`, not a disjoint figure. `level` (`core.economy.level`) is
     the one figure that sums *positive* deltas only, all time -- see
     that module for why the two must not be confused. Always windowed;
     there is no all-time default here (all-time is just the window
@@ -220,7 +220,7 @@ def forgone_events(
     has already been bitten three times by exactly that shape (ticket
     72's two scaling conventions, 73's invalidation key, 66's state
     names). Naming which slot each unit came from is
-    `core.economy_explain`'s job, not this module's.
+    `core.economy.explain`'s job, not this module's.
     """
     _validate_window(since, until, today)
     events = _fold_everything(conn, today)
@@ -231,7 +231,7 @@ def forgone(conn: sqlite3.Connection, since: date, until: date, today: date) -> 
     """`Σ` of the counterfactual price of every required-but-unmet slot
     dated within `[since, until]`, across Habits, Allowances, and dated
     Goals/Tasks that failed or missed -- priced by the identical
-    `core.economy_price.price(met=False)` path a realized earn uses.
+    `core.economy.price.price(met=False)` path a realized earn uses.
 
     Sums the exact `Fraction` events and rounds once, at `round_xp`."""
     total = sum((e.xp for e in forgone_events(conn, since, until, today)), Fraction(0))

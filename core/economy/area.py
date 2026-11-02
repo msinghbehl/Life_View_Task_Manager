@@ -27,9 +27,9 @@ from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
 
-from core.economy_events import PricedEvent
-from core.economy_fold import _fold_everything
-from core.xp_rates import EconomyEntityKind
+from core.economy.events import PricedEvent
+from core.economy.fold import _fold_everything
+from core.economy.xp_rates import EconomyEntityKind
 
 _ENTITY_KIND_TO_TABLE = {
     EconomyEntityKind.HABIT: "habit",
@@ -65,7 +65,7 @@ def _growth_by_area(
     conn: sqlite3.Connection, since: date, until: date, today: date
 ) -> dict[int, Fraction]:
     """Net `growth` (earned minus streak-break losses, matching
-    `core.economy_fold.growth`'s own definition) attributed to each
+    `core.economy.fold.growth`'s own definition) attributed to each
     Area's *current* `area_id`, for the window.
 
     ⚠️ Returns exact `Fraction` totals, never rounded (LVTM-0030):

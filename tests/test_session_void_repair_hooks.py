@@ -11,7 +11,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from core.coaching_regen_queue import _month_start, period_key_for
-from core.economy_level import xp_high_water
+from core.economy.level import xp_high_water
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.training.programs import create_card, create_program

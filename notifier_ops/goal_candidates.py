@@ -10,7 +10,7 @@ Rather than reach into a phase-3 file's private helper for a *different*
 question than it answers, this module rebuilds the same simple
 cadence-window arithmetic from the same public primitives
 (`goal.created_at`, `goal.review_cadence_days`) that module already
-uses -- mirroring `core.economy_habit_units`'s own "reconstruct the grid
+uses -- mirroring `core.economy.habit_units`'s own "reconstruct the grid
 from public primitives, never re-derive the outcome logic" convention.
 The actual "was a Review logged in this window" question still goes
 through `core.goal_reviews.reviews_for`, unchanged.

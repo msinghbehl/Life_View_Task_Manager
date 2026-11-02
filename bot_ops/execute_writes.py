@@ -31,7 +31,7 @@ from bot_ops.receipts import ExecutionResult, Question, Receipt
 from core.allowance_log import remaining
 from core.allowances import get_allowance_or_raise, started_by
 from core.areas import get_area, get_unsorted_area
-from core.economy_level import level
+from core.economy.level import level
 from core.entries import create_entry
 from core.goal_readings import current_value, measured_goals_awaiting_reading, progress
 from core.goals import get_goal_or_raise

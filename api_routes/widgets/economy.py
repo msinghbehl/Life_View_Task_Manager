@@ -1,11 +1,11 @@
 """`Heatmap`, `ProgressionBadge` and `AreaShare` (ticket 27).
 
 ⚠️ **`Heatmap` and `ProgressionBadge` are genuinely global figures, not
-Area-scoped ones.** `core.heatmap.mark_for_day` folds every Habit/
+Area-scoped ones.** `core.economy.heatmap.mark_for_day` folds every Habit/
 Allowance/dated-Task in the whole database for one calendar day with no
 per-Area filter in its signature (LVTM-0022's Mark is "the XP economy
 drawn a second way", and that economy has no per-Area cut in `core`
-either), and `core.economy_level.level` is LVTM-0012's explicit "no
+either), and `core.economy.level.level` is LVTM-0012's explicit "no
 per-Area levels" figure. Both routes accept `area_id`/`all_areas` purely
 so all nine widget endpoints share one calling convention (the Area #7
 test scopes every endpoint identically) -- the parameters are accepted
@@ -26,9 +26,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from api_routes.deps import get_conn, get_today
 from api_routes.empty_state import broken_view_state, list_envelope
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
-from core.economy_area import area_share
-from core.economy_level import level, xp_high_water
-from core.heatmap import mark_for_day
+from core.economy.area import area_share
+from core.economy.level import level, xp_high_water
+from core.economy.heatmap import mark_for_day
 
 router = APIRouter(prefix="/widgets", tags=["widgets"])
 

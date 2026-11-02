@@ -1,6 +1,6 @@
 """`GET /economy/lost-forgone` (`api_routes/economy.py`) -- Growth's
 Lost/Forgone side-by-side row. Thin serializer over
-`core.economy_fold.lost`/`forgone`; these tests check the two figures
+`core.economy.fold.lost`/`forgone`; these tests check the two figures
 come back as genuinely separate numbers, never summed."""
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ reason. The user's report is the whole specification — *"I woke up and
 saw 10 in forgone XP, but I have no clue what caused this."*
 
 **This module explains; it never decides.** Every verdict comes from
-`core.economy_fold.forgone_events`, which is the same walk the headline
+`core.economy.fold.forgone_events`, which is the same walk the headline
 figure sums — so a row here can never claim a failure the economy did not
 book, and the rows can never fail to add up to the total
 ([LVTM-0026](../docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md): the
@@ -42,8 +42,8 @@ from core.allowance_log import (
     calendar_day_period,
     calendar_month_period,
 )
-from core.economy_fold import forgone_events
-from core.economy_price import round_xp
+from core.economy.fold import forgone_events
+from core.economy.price import round_xp
 from core.training.session_log import session_detail
 
 # ⚠️ Leading-underscore cross-module imports, deliberate -- mirroring this
@@ -54,7 +54,7 @@ from core.training.session_log import session_detail
 # the churn for a read-only, same-ticket caller.
 from core.training.completeness import _program_for_habit, _session_for_day, habit_day_completeness
 from core.versions import Period, blend, segments_for_period
-from core.xp_rates import EconomyEntityKind
+from core.economy.xp_rates import EconomyEntityKind
 
 _TABLE_FOR_KIND = {
     EconomyEntityKind.HABIT: ("habit", "name"),
@@ -70,7 +70,7 @@ class ForgoneReason:
 
     ⚠️ Grouped by `(entity, day)`, not one row per event. An
     `n_per_week` Habit that met 1 of 3 emits **three** separate priced
-    units for the one period (`core.economy_habit_units`), and listing
+    units for the one period (`core.economy.habit_units`), and listing
     three identical rows would read as three separate failures. `units`
     carries the count so the grouping stays visible rather than hidden.
     """
@@ -196,7 +196,7 @@ def _explain_habit(conn: sqlite3.Connection, entity_id: int, on: date, units: in
 
     ⚠️ **Ticket 109 (LVTM-0034): a graded gym day's Forgone unit is a
     different fact than a week's unfilled slot, and gets a different
-    headline.** `core.economy_habit_units` only ever books a graded
+    headline.** `core.economy.habit_units` only ever books a graded
     Forgone unit dated at an actual completion day with a linked Program
     — re-deriving `habit_day_completeness` for `on` here is how this
     function tells the two apart without the fold passing a reason code:
@@ -249,7 +249,7 @@ def explain_forgone(
     """Every Forgone unit in `[since, until]`, grouped and explained,
     largest XP first then most recent.
 
-    The rows always sum to `core.economy_fold.forgone` over the same
+    The rows always sum to `core.economy.fold.forgone` over the same
     window, because both read `forgone_events`.
     """
     events = forgone_events(conn, since, until, today)
@@ -257,7 +257,7 @@ def explain_forgone(
     # ⚠️ `e.xp` is an exact `fractions.Fraction` (LVTM-0030: Consistency).
     # `ForgoneReason.xp` below is `round_xp`'d once per GROUP -- the point
     # this row's own figure is produced -- never per raw event. Because
-    # `core.economy_fold.forgone` rounds once over the window's *whole*
+    # `core.economy.fold.forgone` rounds once over the window's *whole*
     # raw total rather than per group, a window whose Forgone events span
     # more than one group can disagree with the headline by at most one
     # XP per extra group, the identical "sub-window sums don't

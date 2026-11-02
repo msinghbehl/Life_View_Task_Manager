@@ -34,7 +34,7 @@ this module's own header calls the riskiest in the app, so `apply_sweep`
 takes the ids the human actually ticked.
 
 ⚠️ **What the `xp` figure means: windowed growth, never a lifetime
-total.** LVTM-0026 removed the Ledger, so `core.economy_area.area_share`
+total.** LVTM-0026 removed the Ledger, so `core.economy.area.area_share`
 re-attributes an entity's earned history to whichever Area its `area_id`
 currently points at. An earlier draft therefore showed each item's
 *all-time* growth here, arguing a one-shot preview sat outside
@@ -79,10 +79,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from core.areas import get_area, validate_area_id
-from core.economy_allowance_units import fold_allowance_economy
-from core.economy_goal_task_units import fold_goal_economy, fold_task_economy
-from core.economy_habit_units import fold_habit_economy
-from core.economy_price import round_xp
+from core.economy.allowance_units import fold_allowance_economy
+from core.economy.goal_task_units import fold_goal_economy, fold_task_economy
+from core.economy.habit_units import fold_habit_economy
+from core.economy.price import round_xp
 
 # (table, live view, display-name column) for every area-bearing entity
 # kind (LVTM-0003 D7). A fixed, hand-maintained tuple rather than
@@ -129,7 +129,7 @@ def window_since(today: date) -> date:
 def _in_window(events: object, since: date, until: date) -> int:
     """Sum the `xp` of priced events falling inside `[since, until]`.
 
-    Events carry an `on` date (`core.economy_fold.PricedEvent`); a Goal's
+    Events carry an `on` date (`core.economy.fold.PricedEvent`); a Goal's
     events are the one exception with no per-event date to filter on, and
     are handled by their own branch below.
 
@@ -140,7 +140,7 @@ def _in_window(events: object, since: date, until: date) -> int:
     `sweep_batch_item.xp`, an INTEGER column, and `sqlite3` refuses to bind
     a `Fraction` at all -- `ProgrammingError: type 'Fraction' is not
     supported`, which is how this was found. `round_xp` is the one rounding
-    boundary (`core.economy_price`), so the sum is kept exact across the
+    boundary (`core.economy.price`), so the sum is kept exact across the
     whole window and rounded exactly once, here, rather than per event."""
     return round_xp(sum((e.xp for e in events if since <= e.on <= until), Fraction(0)))  # type: ignore[attr-defined]
 
@@ -149,15 +149,15 @@ def _entity_xp(conn: sqlite3.Connection, entity_table: str, entity_id: int, toda
     """This one entity's realized growth (`Σ earned − Σ breaks`) over the
     last `SWEEP_WINDOW_DAYS`, never all time -- see `SWEEP_WINDOW_DAYS`
     for why. Every branch calls the same per-entity fold
-    `core.economy_fold._fold_everything` itself calls, so this can never
-    disagree with what `growth`/`core.economy_area.area_share` would
+    `core.economy.fold._fold_everything` itself calls, so this can never
+    disagree with what `growth`/`core.economy.area.area_share` would
     compute for the same entity over the same window."""
     since = window_since(today)
     if entity_table == "item":
         fold = fold_task_economy(conn, entity_id, today)
         return _in_window(fold.earned, since, today)
     if entity_table == "habit":
-        # Mirrors `core.economy_fold._fold_everything`'s own horizon --
+        # Mirrors `core.economy.fold._fold_everything`'s own horizon --
         # one day past `today`, so a still-open final period is not
         # treated as already closed.
         fold = fold_habit_economy(conn, entity_id, today + timedelta(days=1))
@@ -308,6 +308,6 @@ def preview_sweep(conn: sqlite3.Connection, to_area_id: int, today: date) -> Swe
 # -- split out purely to keep both files under this project's ~300-line
 # convention. That module imports `_LIVE_VIEW_BY_TABLE` from here rather
 # than redefining it, mirroring this codebase's established cross-module
-# private-helper convention (see `core/economy_fold.py`'s docstring for
-# the precedent -- `core.economy_area` reaching into `core.economy_fold
+# private-helper convention (see `core/economy/fold.py`'s docstring for
+# the precedent -- `core.economy.area` reaching into `core.economy.fold
 # ._fold_everything` the same way).

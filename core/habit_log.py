@@ -17,12 +17,12 @@ call `core.repair_hooks.on_backfill`/`on_correction` respectively --
 (may fall), each paired with queuing that date's month for a coaching-note
 regeneration. `add_pause`/`void_pause` call `on_pause_change` instead,
 which queues a regeneration but skips the xp_high_water hook entirely:
-`core.economy_habit_units.fold_habit_economy` `continue`s on a `PAUSED`
+`core.economy.habit_units.fold_habit_economy` `continue`s on a `PAUSED`
 period before it ever builds an earned `PricedEvent`, so pausing (or
 un-pausing) can never move `_all_time_positive_xp` -- calling that hook
 here would be a guaranteed-no-op full-database fold on every Pause write.
 See `core.repair_hooks`'s own module docstring for why it, not this
-module, holds the deferred import of `core.economy_level`.
+module, holds the deferred import of `core.economy.level`.
 
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit `today`/`as_of_date` parameter.

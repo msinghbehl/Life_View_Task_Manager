@@ -15,13 +15,13 @@ import sqlite3
 from datetime import date, timedelta
 
 from core.allowances import AllowancePeriod, Direction, create_allowance
-from core.economy_fold import forgone, growth, lost
+from core.economy.fold import forgone, growth, lost
 from core.entries import create_entry
 from core.goals import GoalKind, create_goal, mark_achieved
-from core.heatmap import MarkState, mark_for_day
+from core.economy.heatmap import MarkState, mark_for_day
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
-from core.heatmap import _dated_tasks_due_on
+from core.economy.heatmap import _dated_tasks_due_on
 from core.items import Kind, create_item
 from core.periods import PACIFIC
 from core.units import Unit

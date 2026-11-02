@@ -1,20 +1,20 @@
-"""`core.economy_goal_task_units` -- 0-or-1 earned/Forgone events for a
+"""`core.economy.goal_task_units` -- 0-or-1 earned/Forgone events for a
 single dated Goal or dated Task, never both, never Lost (ticket 26).
 Neither kind escalates under Consistency (ticket 59; LVTM-0030): neither
-has a Streak, so `core.economy_price.price` is always called here with
+has a Streak, so `core.economy.price.price` is always called here with
 the default `streak_entered=0`."""
 from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
 
-from core.economy_goal_task_units import fold_goal_economy, fold_task_economy
+from core.economy.goal_task_units import fold_goal_economy, fold_task_economy
 from core.goal_extensions import extend_goal
 from core.goals import GoalKind, create_goal, mark_achieved, mark_missed
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.items import Kind, complete_task, create_item
-from core.xp_rates import EconomyEntityKind, set_entity_weight
+from core.economy.xp_rates import EconomyEntityKind, set_entity_weight
 from core.sources import Source
 
 

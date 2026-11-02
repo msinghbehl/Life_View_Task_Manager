@@ -294,12 +294,12 @@ class TestNothingFoldsOverSource:
     def _snapshot(self, conn: sqlite3.Connection, habit_id: int, allowance_id: int, goal_id: int):
         from core.allowance_log import remaining
         from core.day_freeze import is_frozen
-        from core.economy_fold import growth
-        from core.economy_level import level
+        from core.economy.fold import growth
+        from core.economy.level import level
         from core.entries import list_entries_on
         from core.goal_readings import current_value, progress
         from core.habit_log import current_streak
-        from core.heatmap import mark_for_day
+        from core.economy.heatmap import mark_for_day
         from core.items import count_unsorted_items, list_open_loop
 
         # ⚠️ `growth` is included because it is the live windowed XP fold.
@@ -329,7 +329,7 @@ class TestNothingFoldsOverSource:
         from core.entries import create_entry
         from core.goal_readings import add_reading
         from core.habit_log import log_completion
-        from core.heatmap import MarkState
+        from core.economy.heatmap import MarkState
 
         habit_id = create_habit(
             conn, _area_id(conn), "Gym", ScheduleKind.N_PER_WEEK,

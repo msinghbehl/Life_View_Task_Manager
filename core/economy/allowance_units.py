@@ -16,10 +16,10 @@ which `is_milestone_streak` still reads (LVTM-0030: the Streak *reached*
 prices a milestone, the Streak *entered* prices a unit -- two readings of
 one tuple, both correct). `banked` and every amount it accumulates stay
 exact `fractions.Fraction`s throughout; nothing here rounds (see
-`core.economy_price.round_xp`).
+`core.economy.price.round_xp`).
 
 ⚠️ **Mirrors `core.allowance_log.period_outcomes_for`'s period-walking
-loop**, for the identical reason `core.economy_habit_units` mirrors
+loop**, for the identical reason `core.economy.habit_units` mirrors
 `core.habit_log`'s: this file cannot edit a phase-3/4 file, and that
 function returns a bare `list[RawOutcome]` with no period dates attached.
 The outcome-determination itself (bound lookups, blending, pauses) is
@@ -43,8 +43,8 @@ from core.allowances import (
     bound_versions_for,
     get_allowance_or_raise,
 )
-from core.economy_events import PricedEvent
-from core.economy_price import (
+from core.economy.events import PricedEvent
+from core.economy.price import (
     is_milestone_streak,
     milestone_bonus,
     price,
@@ -56,7 +56,7 @@ from core.periods import (
     calendar_day_period,
     calendar_month_period,
 )
-from core.xp_rates import EconomyEntityKind
+from core.economy.xp_rates import EconomyEntityKind
 
 _KIND = EconomyEntityKind.ALLOWANCE
 

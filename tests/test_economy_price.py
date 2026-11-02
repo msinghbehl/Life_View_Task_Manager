@@ -1,4 +1,4 @@
-"""`core.economy_price` -- the one pricer, the Consistency curve, the one
+"""`core.economy.price` -- the one pricer, the Consistency curve, the one
 rounding boundary, and the milestone/streak-break shares (ticket 26,
 ticket 59; LVTM-0013, LVTM-0026, LVTM-0030)."""
 from __future__ import annotations
@@ -9,7 +9,7 @@ from fractions import Fraction
 
 import pytest
 
-from core.economy_price import (
+from core.economy.price import (
     CONSISTENCY_CAP,
     CONSISTENCY_RATE,
     consistency,
@@ -20,7 +20,7 @@ from core.economy_price import (
     streak_break_loss,
 )
 from core.period_outcomes import _SHIELD_BASE_MILESTONES, _SHIELD_MILESTONE_STEP
-from core.xp_rates import EconomyEntityKind
+from core.economy.xp_rates import EconomyEntityKind
 
 
 class TestPriceIsOneCodePath:
@@ -77,7 +77,7 @@ class TestPriceIsOneCodePath:
             price(conn, EconomyEntityKind.HABIT, 1, as_of, True, streak_entered=-1)
 
     def test_price_reflects_the_as_of_date_rate_and_weight(self, conn: sqlite3.Connection):
-        from core.xp_rates import XpEvent, set_entity_weight, set_xp_rate
+        from core.economy.xp_rates import XpEvent, set_entity_weight, set_xp_rate
 
         as_of = date(2026, 6, 1)
         before = price(conn, EconomyEntityKind.HABIT, 1, as_of, True)
@@ -121,7 +121,7 @@ class TestMilestoneAndStreakBreakShares:
 
 
 class TestConsistencyCurve:
-    """`core.economy_price.consistency` -- LVTM-0030's re-pricing factor."""
+    """`core.economy.price.consistency` -- LVTM-0030's re-pricing factor."""
 
     def test_day_one_is_unmultiplied(self):
         """The ticket's own title, made executable: a streak entered with
@@ -165,7 +165,7 @@ class TestConsistencyCurve:
 
 
 class TestRoundXp:
-    """`core.economy_price.round_xp` -- the one rounding boundary in the
+    """`core.economy.price.round_xp` -- the one rounding boundary in the
     whole economy (LVTM-0030)."""
 
     def test_rounds_to_nearest_ties_to_even(self):
@@ -200,7 +200,7 @@ class TestOnePercentVisiblePerDay:
 
 
 class TestMilestoneThresholdsMirrorPeriodOutcomes:
-    """⚠️ `core.economy_price` mirrors `core.period_outcomes`'s private
+    """⚠️ `core.economy.price` mirrors `core.period_outcomes`'s private
     shield-milestone constants byte-for-byte, because this phase cannot
     edit that phase-3 file to export them and a milestone XP bonus has
     no business being a phase-3 concept. This test is the structural

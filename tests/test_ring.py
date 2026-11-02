@@ -1,4 +1,4 @@
-"""`core.ring.next_card` -- the Program rotation fold (ticket 107b;
+"""`core.training.ring.next_card` -- the Program rotation fold (ticket 107b;
 LVTM-0032). No stored cursor, no date arithmetic; see that module's
 docstring."""
 from __future__ import annotations
@@ -10,7 +10,7 @@ from datetime import date, timedelta
 import pytest
 
 from core.training.programs import create_card, create_program, delete_program
-from core.ring import next_card
+from core.training.ring import next_card
 from core.training.sessions import finish_session, open_session, void_session
 from core.training.slots import create_slot
 from core.sources import Source
@@ -173,7 +173,7 @@ class TestRingIgnoresDates:
     def test_next_card_source_contains_no_date_arithmetic(self):
         """Static check backing the functional tests above: `next_card`'s
         own source never imports or calls anything date-shaped."""
-        import core.ring as ring_module
+        import core.training.ring as ring_module
 
         source = inspect.getsource(ring_module.next_card)
         for forbidden in (

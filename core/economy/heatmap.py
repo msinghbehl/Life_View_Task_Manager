@@ -5,8 +5,8 @@ economy drawn a second way (ticket 26; LVTM-0022; CONTEXT.md "Mark").
 every dated Task **due** that day. `satisfied(day)` = however many of
 those were met. Six states -- `NOTHING_DUE`, `NONE_MET`, `PARTIAL`,
 `ALL_SATISFIED`, `SHIELDED`, `PAUSED` -- reusing the exact same per-
-entity fold this phase already built for XP (`core.economy_habit_units`,
-`core.economy_allowance_units`), because LVTM-0022's whole point is that
+entity fold this phase already built for XP (`core.economy.habit_units`,
+`core.economy.allowance_units`), because LVTM-0022's whole point is that
 the Mark and the XP fold **cannot** disagree about the same day: they are
 two renderings of one fold, not two separate accounts of the same life.
 
@@ -42,8 +42,8 @@ from enum import Enum
 from fractions import Fraction
 
 from core.allowance_log import period_outcomes_for as allowance_period_outcomes_for
-from core.economy_allowance_units import _allowance_period_grid
-from core.economy_habit_units import _habit_period_grid, _live_completions
+from core.economy.allowance_units import _allowance_period_grid
+from core.economy.habit_units import _habit_period_grid, _live_completions
 from core.habit_log import period_outcomes_for as habit_period_outcomes_for
 from core.habits import ScheduleKind, schedule_versions_for
 from core.liveness import in_force_on
@@ -83,7 +83,7 @@ def _habit_verdicts_closing_on(
     whose Habit links a graded Program, where it is
     `core.training.completeness.habit_period_completeness` averaged
     across the completions that satisfied it. Reuses
-    `core.economy_habit_units`'s own period-grid/completions
+    `core.economy.habit_units`'s own period-grid/completions
     reconstruction (already the single mirror of `core.habit_log`'s walk)
     rather than a third copy of the same loop, so the Mark can never
     disagree with the XP fold about how satisfied a graded day was
@@ -143,7 +143,7 @@ def _dated_tasks_due_on(conn: sqlite3.Connection, d: date) -> list[bool]:
     `d` -- `True` iff it was completed (LVTM-0022 asks only "was the
     Task done", never "was it done on time"; a heatmap cell has no
     concept of a Task's own miss-by-deadline nuance, that belongs to
-    `core.economy_goal_task_units`'s Forgone fold instead).
+    `core.economy.goal_task_units`'s Forgone fold instead).
 
     Walks every Item that has ever had a due date recorded (LVTM-0024;
     see this module's docstring) rather than querying the live
@@ -190,7 +190,7 @@ def mark_for_day(conn: sqlite3.Connection, d: date) -> MarkState:
     day's cell less than a complete one, and a ticked-but-unlogged gym
     day reads exactly like `NONE_MET` even though the Habit's own streak
     verdict says `MET` -- "the Mark is the economy drawn" (LVTM-0022),
-    applied to the same fractional contribution `core.economy_habit_units`
+    applied to the same fractional contribution `core.economy.habit_units`
     prices. Every other outcome (FAILED/SHIELDED/PAUSED, and every
     non-graded MET period) contributes exactly as before -- `Fraction(1)`
     is `== 1` and arithmetic with it is unchanged."""

@@ -12,7 +12,7 @@ the folds already depend on the distinction:
   - `current_streak(conn, id, D)`, `remaining(conn, id, D)`,
     `current_period_progress(conn, id, D)` all want **as_of** — they
     answer "what was true at the end of that day".
-  - `core.economy_fold._fold_everything(conn, today)` wants **today** —
+  - `core.economy.fold._fold_everything(conn, today)` wants **today** —
     it decides which periods have CLOSED, and a period that closes on
     `today` is deliberately not yet priced as a failure. Passing `as_of`
     there would judge the viewed day as settled when it may not be, and

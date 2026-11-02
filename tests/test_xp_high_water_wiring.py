@@ -1,4 +1,4 @@
-"""`core.economy_level.advance_xp_high_water`/`apply_correction_xp_high_water`
+"""`core.economy.level.advance_xp_high_water`/`apply_correction_xp_high_water`
 wiring across every write path that can move `_all_time_positive_xp`
 (ticket 26/30's second gap: the audit found only 3 of many real call
 sites wired, all at the `bot_ops` layer, and `mark_achieved`/`mark_missed`
@@ -19,7 +19,7 @@ from datetime import date
 from core.allowance_log import add_pause as add_allowance_pause
 from core.allowance_log import void_pause as void_allowance_pause
 from core.allowances import AllowancePeriod, Direction, correct_bound, create_allowance
-from core.economy_level import xp_high_water
+from core.economy.level import xp_high_water
 from core.entries import create_entry, void_entry
 from core.goals import GoalKind, create_goal, mark_achieved, mark_missed
 from core.habit_log import add_pause as add_habit_pause

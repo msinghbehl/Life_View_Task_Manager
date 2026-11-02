@@ -40,7 +40,7 @@ CEILINGS = {
     "core/sweep.py": 313,
     "core/habit_streak.py": 311,
     "api.py": 310,
-    "core/economy_explain.py": 309,
+    "core/economy/explain.py": 309,
     "web/src/lib/trainingApi.ts": 307,
     "scripts/goals.py": 301,
 }

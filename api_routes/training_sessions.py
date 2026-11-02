@@ -1,5 +1,5 @@
 """Session lifecycle routes (ticket 107c) -- the act itself. A thin HTTP
-layer over `core.training.sessions`/`core.training.session_log`/`core.ring`, which already
+layer over `core.training.sessions`/`core.training.session_log`/`core.training.ring`, which already
 own every rule (D2/D4): this module validates nothing about the training
 domain itself, only translates `core`'s `ValueError` into 400 and a
 missing id into 404.
@@ -11,7 +11,7 @@ missing id into 404.
 -- `_open_session_for_day` -- to `core.training.sessions`, an internal detail of
 `open_session`'s own idempotency, not a read model this route should
 reach into). If none exists, this route previews the ring's next Card
-via `core.ring.next_card` and that Card's live Slots -- a preview is a
+via `core.training.ring.next_card` and that Card's live Slots -- a preview is a
 pure read, so nothing is written.
 
 ⚠️ **`reps`/`load` are typed `Any`, deliberately -- never `int`.**
@@ -38,7 +38,7 @@ from pydantic import BaseModel, ConfigDict
 from api_routes.deps import get_conn, get_today
 from api_routes.training_slots import _slot_summary
 from core.training.programs import get_program_or_raise
-from core.ring import next_card
+from core.training.ring import next_card
 from core.training.session_log import log_set, session_detail, set_rir, void_set
 from core.training.sessions import finish_session, get_session_or_raise, open_session, void_session
 from core.training.slots import live_slots_for_card

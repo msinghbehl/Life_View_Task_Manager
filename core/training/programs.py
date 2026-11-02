@@ -11,7 +11,7 @@ Session's own `prescribed_set` rows the moment it opens, and nothing
 ever reads a Session's targets back through this module (see
 `core/training/session_log.py`).
 
-`live_cards_for_program` is the one read `core.ring.next_card` and
+`live_cards_for_program` is the one read `core.training.ring.next_card` and
 `core.training.sessions.open_session` both import from here rather than
 re-querying `card_live` themselves.
 
@@ -213,7 +213,7 @@ def get_live_card_or_raise(conn: sqlite3.Connection, card_id: int) -> sqlite3.Ro
 
 
 def live_cards_for_program(conn: sqlite3.Connection, program_id: int) -> list[sqlite3.Row]:
-    """Every live Card for `program_id`, in ring order. `core.ring
+    """Every live Card for `program_id`, in ring order. `core.training.ring
     .next_card` and `core.training.sessions.open_session` both read this instead
     of querying `card_live` themselves."""
     return conn.execute(

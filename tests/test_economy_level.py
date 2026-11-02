@@ -1,11 +1,11 @@
-"""`core.economy_level` -- the Level and its stored `xp_high_water` peak
+"""`core.economy.level` -- the Level and its stored `xp_high_water` peak
 (ticket 26; LVTM-0012, LVTM-0027)."""
 from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
 
-from core.economy_level import (
+from core.economy.level import (
     LEVEL_CURVE_A,
     advance_xp_high_water,
     apply_correction_xp_high_water,
@@ -124,7 +124,7 @@ class TestLevelSelfHealsWithNoWriteTimeHook:
         self, conn: sqlite3.Connection
     ):
         """`log_completion` now wires `advance_xp_high_water` itself
-        (ticket 26/30's gap: `core.economy_level`'s hooks previously had
+        (ticket 26/30's gap: `core.economy.level`'s hooks previously had
         no domain write-path caller at all -- see `core.repair_hooks` for
         where that wiring now lives). This test no longer pins "nothing
         ever calls advance" -- it pins the narrower, still-real guarantee

@@ -2,7 +2,7 @@
 `xp_high_water` peak behind it (ticket 26; LVTM-0027).
 
 `level = min(100, floor(sqrt(Σ Δ>0) / A))`, folding **positive** deltas
-only, all time (never net of losses -- see `core.economy_fold.growth`'s
+only, all time (never net of losses -- see `core.economy.fold.growth`'s
 docstring for why Growth and Level read the same log two different
 ways). `A = 25` is 09's own worked constant, kept here as a named,
 clearly-tunable placeholder -- the ticket is explicit that the *shape* of
@@ -55,8 +55,8 @@ from datetime import date
 from fractions import Fraction
 from math import isqrt
 
-from core.economy_fold import _fold_everything
-from core.economy_price import round_xp
+from core.economy.fold import _fold_everything
+from core.economy.price import round_xp
 
 # 09's own worked constant -- a placeholder value, not a decision this
 # phase owns. The curve *shape* (quadratic, 100 levels) is fixed here;
@@ -75,7 +75,7 @@ def _all_time_positive_xp(conn: sqlite3.Connection, today: date) -> Fraction:
 
     Returns the exact `Fraction` sum (LVTM-0030: Consistency makes every
     `PricedEvent.xp` an exact, usually non-integer, `Fraction`). Callers
-    round once, via `core.economy_price.round_xp`, at the point they
+    round once, via `core.economy.price.round_xp`, at the point they
     produce `level` or write `xp_high_water` -- never here."""
     events = _fold_everything(conn, today)
     return sum((e.xp for e in events.earned), Fraction(0))

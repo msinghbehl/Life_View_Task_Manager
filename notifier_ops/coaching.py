@@ -33,10 +33,10 @@ from core.coaching_note import store_coaching_note
 # only answerability decides what is worth interrupting for"). A future
 # blanket "no forgone import anywhere in notifier_ops" grep would flag
 # this import as a false positive -- it is not one.
-from core.economy_fold import forgone as economy_forgone
-from core.economy_fold import growth as economy_growth
-from core.economy_fold import lost as economy_lost
-from core.economy_level import level
+from core.economy.fold import forgone as economy_forgone
+from core.economy.fold import growth as economy_growth
+from core.economy.fold import lost as economy_lost
+from core.economy.level import level
 from core.model_caller import ModelCaller
 from notifier_ops.sent import NO_ENTITY, record_sent, was_sent
 

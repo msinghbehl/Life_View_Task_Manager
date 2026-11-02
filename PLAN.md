@@ -1,23 +1,12 @@
 # PLAN
 
-## ⏩ IN FLIGHT (2026-11-01): 126 — repo layout improvements — BUILT AND CUT OVER
+## ✅ SHIPPED (2026-11-02): 126 — repo layout improvements
 
-All seven items in [126](./updates/in-progress/126-design-repo-layout-improvements.md)
-are built, verified and fast-forwarded into local `main` (nothing pushed).
-The ticket's "Implementation log" lists each commit, its proof and every
-deviation. Ticket 124's uncommitted files were never edited.
-
-| Item | Status |
-|---|---|
-| 6: slim CLAUDE.md | **done** `7b39e18` |
-| 5: `bot.py` split + 300-line ratchet | **done** `e76afdf` |
-| 3 + 2: `clients/`, `bot_ops` pure again | **done** `64bdd00` |
-| 4: `core/training/` | **done** `dbd8671`; `core/economy/` waits for 124 |
-| 7: split `gapApi.ts` | **done** `2844f3c` (+ e2e preview fix `4d9cfc0`) |
-| 1: deploy checkout | **done** `e81af3f` + fix `1394e1a`; cut over 2026-11-01 23:27 PT, so the live app is `~/LifeView/app` and deploys go through `scripts/deploy.sh ship` |
-
-Open: `core/economy/` after 124; a stale `vite preview` (PID
-95852) holds :4173, so e2e refuses to start until it is stopped.
+All seven items in [126](./updates/shipped/126-design-repo-layout-improvements.md)
+are done and live. The ticket's "Implementation log" lists each commit, its
+proof and every deviation. The live app runs from `~/LifeView/app` and only
+`scripts/deploy.sh ship` changes it. The working tree is clean: 124 landed
+(`dcb02fb`), and that unblocked `core/economy/`.
 
 ## ⏩ IN FLIGHT (2026-11-01): `/correct` pass — make repeated mistakes impossible
 

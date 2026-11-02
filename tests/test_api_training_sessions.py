@@ -1,5 +1,5 @@
 """`GET/POST/DELETE /sessions`, `GET /sessions/today` (ticket 107c) -- the
-Session lifecycle's HTTP layer over `core.training.sessions`/`core.ring`, reviewed
+Session lifecycle's HTTP layer over `core.training.sessions`/`core.training.ring`, reviewed
 here for the first time. Covers the open/preview/idempotency/ring
 behaviour a route can get wrong even when `core` is correct underneath;
 per-set logging, RIR and finish live in `tests/test_api_training_session_log.py`

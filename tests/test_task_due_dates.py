@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 from core.db import MIGRATIONS_DIR, connect, run_migrations
-from core.economy_goal_task_units import fold_task_economy
-from core.heatmap import MarkState, mark_for_day
+from core.economy.goal_task_units import fold_task_economy
+from core.economy.heatmap import MarkState, mark_for_day
 from core.items import Kind, complete_task, create_item, delete_item, get_item, set_due_date
 from core.task_due_dates import (
     correct_due_date,

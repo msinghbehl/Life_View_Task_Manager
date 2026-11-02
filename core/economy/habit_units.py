@@ -19,7 +19,7 @@ which `is_milestone_streak` below still reads (the Streak a period
 with* is the right input for a price -- LVTM-0030, "two readings of one
 tuple, both correct"). `banked` and every amount flowing into it are kept
 as exact `fractions.Fraction`s all the way through this module; nothing
-here rounds (see `core.economy_price.round_xp`).
+here rounds (see `core.economy.price.round_xp`).
 
 ⚠️ **The pricing-unit problem, and this module's documented resolution.**
 The ticket's own instruction is: *"priced per required completion, never
@@ -88,8 +88,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
 
-from core.economy_events import PricedEvent
-from core.economy_price import (
+from core.economy.events import PricedEvent
+from core.economy.price import (
     is_milestone_streak,
     milestone_bonus,
     price,
@@ -106,7 +106,7 @@ from core.period_outcomes import FoldedOutcome, fold_period_outcomes
 from core.periods import Period, anchored_week_period, weekday_period
 from core.training.completeness import habit_day_completeness
 from core.versions import resolve_as_of
-from core.xp_rates import EconomyEntityKind
+from core.economy.xp_rates import EconomyEntityKind
 
 _KIND = EconomyEntityKind.HABIT
 

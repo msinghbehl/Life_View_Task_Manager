@@ -6,7 +6,7 @@ Check-in's/Last Call's candidate questions by what the answer *does* --
 ⚠️ **Never reads forgone XP anywhere in this file** -- grep-checkable,
 and asserted by `tests/test_notifier_stake.py`. LVTM-0023 names three
 separate reasons forgone XP mis-prices every one of the three candidate
-types; this module must never import `core.economy_fold.forgone` or any
+types; this module must never import `core.economy.fold.forgone` or any
 name containing "forgone".
 """
 from __future__ import annotations

@@ -66,7 +66,7 @@ class TestPatchEntitiesHabit:
         the gate is the *share* changing hands: Fitness must give the XP up,
         and Leisure must receive it.
         """
-        from core.economy_area import area_share
+        from core.economy.area import area_share
         from core.habit_log import log_completion
 
         today = date(2026, 9, 5)

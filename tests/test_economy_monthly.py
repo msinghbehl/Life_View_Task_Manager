@@ -1,4 +1,4 @@
-"""`core.economy_monthly` -- Growth, Lost and Forgone per month, broken
+"""`core.economy.monthly` -- Growth, Lost and Forgone per month, broken
 down by Area, reconciling exactly to each month's own figure (ticket 124;
 LVTM-0012, LVTM-0026, LVTM-0030)."""
 from __future__ import annotations
@@ -9,10 +9,10 @@ from fractions import Fraction
 
 import pytest
 
-import core.economy_monthly as economy_monthly
-from core.economy_fold import forgone, growth, lost
-from core.economy_monthly import _areas_for, apportion, monthly_by_area
-from core.economy_price import round_xp
+import core.economy.monthly as economy_monthly
+from core.economy.fold import forgone, growth, lost
+from core.economy.monthly import _areas_for, apportion, monthly_by_area
+from core.economy.price import round_xp
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.sources import Source

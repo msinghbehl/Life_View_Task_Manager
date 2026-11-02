@@ -27,9 +27,9 @@ from core.allowance_log import (
     remaining,
 )
 from core.allowances import AllowancePeriod, Direction, create_allowance
-from core.economy_allowance_units import fold_allowance_economy
+from core.economy.allowance_units import fold_allowance_economy
 from core.entries import create_entry
-from core.heatmap import MarkState, mark_for_day
+from core.economy.heatmap import MarkState, mark_for_day
 from core.period_outcomes import RawOutcome
 from core.sources import Source
 from core.units import Unit

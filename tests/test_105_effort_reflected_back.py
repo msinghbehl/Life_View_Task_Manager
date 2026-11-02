@@ -191,8 +191,8 @@ class TestConsistencyIsAMeasureNotAPrice:
         equal — green, while asserting something that had become false.
         The argument is passed explicitly here so the test cannot go
         quiet the same way again."""
-        from core.economy_price import price
-        from core.xp_rates import EconomyEntityKind
+        from core.economy.price import price
+        from core.economy.xp_rates import EconomyEntityKind
 
         h = _daily(conn, "Gym")
         _run(conn, h, [START + timedelta(days=i) for i in range(20)])
@@ -202,10 +202,10 @@ class TestConsistencyIsAMeasureNotAPrice:
         assert day_twenty == day_one * consistency_of(20)
 
     def test_this_module_keeps_no_second_copy_of_the_curve(self, conn):
-        """⚠️ `core.economy_price` is the one owner. A local constant
+        """⚠️ `core.economy.price` is the one owner. A local constant
         here would drift silently the first time the curve was retuned."""
         import core.effort as effort
-        from core.economy_price import consistency
+        from core.economy.price import consistency
 
         assert not hasattr(effort, "_CONSISTENCY_STEP")
         assert effort.consistency_of(33) == consistency(33)

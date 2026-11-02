@@ -57,7 +57,7 @@ from bot_ops.operations import (
 )
 from bot_ops.food_entry_guard import partition_echoed_entries
 from bot_ops.receipts import ExecutionResult, PendingConfirmation, Question, Receipt
-from core.economy_level import level
+from core.economy.level import level
 
 
 def execute_operations(

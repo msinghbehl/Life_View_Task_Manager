@@ -20,11 +20,11 @@ high-water mark, LVTM-0027, that a fold starting to read a new column
 cannot move) and used a heatmap range that missed the week-closing day.
 This suite instead uses:
 
-- an **n_per_week Habit fold** (`core.economy_habit_units
+- an **n_per_week Habit fold** (`core.economy.habit_units
   .fold_habit_economy`) with real completions logged, so the XP figure
   compared is non-zero and can actually move if training data were ever
   wired into it by mistake;
-- `core.heatmap.mark_for_day` evaluated on the WEEK-CLOSING day itself
+- `core.economy.heatmap.mark_for_day` evaluated on the WEEK-CLOSING day itself
   (the last day of the anchored week), not some day safely inside it; and
 - `core.habit_log.current_streak`, a genuine fold, not the stored
   `best_streak` high-water column.
@@ -34,10 +34,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from core.economy_habit_units import fold_habit_economy
+from core.economy.habit_units import fold_habit_economy
 from core.habit_log import current_streak, log_completion
 from core.habits import ScheduleKind, create_habit
-from core.heatmap import MarkState, mark_for_day
+from core.economy.heatmap import MarkState, mark_for_day
 from core.training.programs import create_card, create_program
 from core.training.session_log import log_set, set_rir
 from core.training.sessions import finish_session, open_session

@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from core.economy_fold import forgone, growth, lost
+from core.economy.fold import forgone, growth, lost
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.sources import Source

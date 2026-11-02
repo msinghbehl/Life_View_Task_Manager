@@ -1,4 +1,4 @@
-"""Ticket 109 (LVTM-0034): `core.economy_habit_units.fold_habit_economy`
+"""Ticket 109 (LVTM-0034): `core.economy.habit_units.fold_habit_economy`
 graded by Session Completeness. Covers the ticket's own numbered tests
 1-4 and 8; tests 5-7 and 9-10 live in `tests/test_training_no_fold.py`
 (5/6, the backfill/streak integration), `tests/test_heatmap.py` (7), and
@@ -9,9 +9,9 @@ import sqlite3
 from datetime import date, timedelta
 from fractions import Fraction
 
-from core.economy_explain import explain_forgone
-from core.economy_fold import forgone, growth
-from core.economy_habit_units import fold_habit_economy
+from core.economy.explain import explain_forgone
+from core.economy.fold import forgone, growth
+from core.economy.habit_units import fold_habit_economy
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.training.programs import create_card, create_program

@@ -8,13 +8,13 @@ codebase's write paths did.
 ⚠️ **Why this lives in `core/`, not `notifier_ops/coaching.py`, even
 though the table and its drain (`process_due_regenerations`) are owned
 there.** `notifier_ops` imports extensively from `core`
-(`core.economy_fold`, `core.economy_level`, `core.coaching_note`, ...) --
+(`core.economy.fold`, `core.economy.level`, `core.coaching_note`, ...) --
 a one-way dependency this codebase already establishes throughout
 `notifier_ops`/`bot_ops`. `core` importing back from `notifier_ops`, even
 a deferred/function-local import, would invert that direction and,
 transitively, close a real cycle: `core.habit_log` (a Correction/Backfill
-write path) -> `notifier_ops.coaching` -> `core.economy_level` ->
-`core.economy_fold` -> `core.economy_habit_units` -> `core.habit_log`.
+write path) -> `notifier_ops.coaching` -> `core.economy.level` ->
+`core.economy.fold` -> `core.economy.habit_units` -> `core.habit_log`.
 `core` write paths therefore never import `notifier_ops` at all; this
 module reimplements the one plain `INSERT`
 `notifier_ops.coaching.queue_regeneration` performs against the identical
@@ -23,7 +23,7 @@ implementation" still holds for the actual *generation*/*drain* logic
 (which stays solely in `notifier_ops.coaching`) -- only the trivial
 `period_key` string format (`YYYY-MM`, zero domain judgment in it) and
 the plain INSERT are duplicated, mirroring
-`core.economy_allowance_units._period_for`'s own documented precedent for
+`core.economy.allowance_units._period_for`'s own documented precedent for
 this exact shape of trade-off ("reimplemented rather than importing
 another module's helper, since reaching across the boundary is worse
 than a few lines of pure arithmetic with no domain judgment in it").

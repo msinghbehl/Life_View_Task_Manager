@@ -1,6 +1,6 @@
 # 126 — Design: repo layout improvements, ranked
 
-Status: in-progress — all seven approved and built 2026-11-01; two steps remain (see the end)
+Status: shipped — all seven built 2026-11-01, cut over 2026-11-01, economy moved 2026-11-02
 Raised by: a structure review, 2026-11-01
 
 The review found one layering breach and fixed it: `ModelCaller` moved to
@@ -159,11 +159,16 @@ cutover stops, so nothing needed closing by hand. Checked afterwards:
 
 1. ~~The cutover itself.~~ Done 2026-11-01; see above. Deploy with
    `scripts/deploy.sh ship`.
-2. **`core/economy/`** (the rest of item 4), once 124 ships. 124's
-   `core/economy_price.py` comments still name `core.training_completeness`,
+2. ~~**`core/economy/`**~~ Done 2026-11-02, after 124 landed (`dcb02fb`):
+   twelve modules (the ten `economy_*`, `xp_rates`, `heatmap`), plus
+   `ring.py`, which the training move had missed, into `core/training/`.
+   `core/` went from 78 flat modules to 45. Originally: `core/economy/` once 124 ships. 124's
+   `core/economy/price.py` comments still name `core.training_completeness`,
    and its `api_routes/economy.py` docstring still names `gapApi.ts`. Its
    `growth.spec.ts` section-order test has the same `$$eval` race fixed in
    `inbox.spec.ts`.
-3. **A stale `vite preview` (PID 95852) still holds :4173.** Until it is
+3. ~~Stale preview~~ Stopped 2026-11-02 with the user's go-ahead. The full
+   Playwright suite then ran for real: 647 passed on all four projects,
+   `offline.spec.ts` included for the first time since 10-11. Originally: **A stale `vite preview` (PID 95852) still holds :4173.** Until it is
    stopped, `npx playwright test` refuses to start (by design now).
    Stopping it was blocked as a process this session did not start.

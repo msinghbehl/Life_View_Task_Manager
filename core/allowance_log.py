@@ -14,7 +14,7 @@ LVTM-0025).
 ⚠️ **Coaching-note regeneration (ticket 30), no xp_high_water hook.**
 `add_pause`/`void_pause` call `core.repair_hooks.on_pause_change`, which
 queues a regeneration but deliberately never touches xp_high_water:
-`core.economy_allowance_units.fold_allowance_economy` `continue`s on a
+`core.economy.allowance_units.fold_allowance_economy` `continue`s on a
 PAUSED period before it ever builds an earned `PricedEvent`, so pausing
 (or un-pausing) can never move `_all_time_positive_xp`.
 

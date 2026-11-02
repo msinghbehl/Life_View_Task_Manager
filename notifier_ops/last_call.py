@@ -3,7 +3,7 @@ LVTM-0015/LVTM-0023's D8: "every candidate is `prevent` by
 construction... the function collapses to pure magnitude").
 
 ⚠️ **Magnitude here is `current_streak`, a documented simplification,
-not `core.economy_price.streak_break_loss`.** Stake's repair-tier
+not `core.economy.price.streak_break_loss`.** Stake's repair-tier
 magnitude (`notifier_ops.backfill_candidates`) reads a break that has
 already happened, priced by the fold that already ran. A Last Call
 candidate's period has **not** closed yet -- there is no booked break to

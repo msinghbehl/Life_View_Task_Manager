@@ -4,7 +4,7 @@ left open: none of the nine phase-6 widgets separate LVTM-0014's
 realized **Lost** figure from LVTM-0013's counterfactual **Forgone**
 figure.
 
-Thin serializer over `core.economy_fold.lost`/`forgone`, which are
+Thin serializer over `core.economy.fold.lost`/`forgone`, which are
 already exactly this shape. ⚠️ These two numbers must never be summed
 into one total here or anywhere else (CONTEXT.md "Forgone": "the two
 side by side and never double-counted").
@@ -17,9 +17,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_routes.deps import get_conn, get_today
-from core.economy_explain import explain_forgone
-from core.economy_fold import forgone, growth, lost
-from core.economy_monthly import monthly_by_area
+from core.economy.explain import explain_forgone
+from core.economy.fold import forgone, growth, lost
+from core.economy.monthly import monthly_by_area
 
 router = APIRouter(prefix="/economy", tags=["economy"])
 
@@ -68,7 +68,7 @@ def forgone_detail_route(
     whose whole purpose is to be acted on.
 
     ⚠️ Returns `forgone_xp` alongside the rows, from the same
-    `core.economy_fold` walk, so a client can assert the rows add up
+    `core.economy.fold` walk, so a client can assert the rows add up
     rather than trusting that they do.
     """
     try:
@@ -153,7 +153,7 @@ def monthly_route(
     ⚠️ Deliberately has **no total across months**: a sum of every month
     since launch is a lifetime total by another name (LVTM-0012). Each
     month carries its own `since`/`until` instead, and its Area cells sum
-    exactly to its own figures (`core.economy_monthly.apportion`).
+    exactly to its own figures (`core.economy.monthly.apportion`).
     """
     try:
         since_date = date.fromisoformat(since)

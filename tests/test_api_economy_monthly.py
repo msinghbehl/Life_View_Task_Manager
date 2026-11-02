@@ -1,5 +1,5 @@
 """`GET /economy/monthly` (ticket 124) -- a thin serializer over
-`core.economy_monthly.monthly_by_area`."""
+`core.economy.monthly.monthly_by_area`."""
 from __future__ import annotations
 
 import sqlite3

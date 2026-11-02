@@ -14,7 +14,7 @@ justify. LVTM-0014 already refuses to let a self-reported *magnitude*
 price anything; a self-reported *reason* is the same class of input.
 
 The exploit is narrower than it looks, and measurable. A paused period is
-skipped entirely by the economy (`core.economy_habit_units`), and `banked`
+skipped entirely by the economy (`core.economy.habit_units`), and `banked`
 is not reset:
 
     freeze a day you WOULD have completed -> you lose that day's earn

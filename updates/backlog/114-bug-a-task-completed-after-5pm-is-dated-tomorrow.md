@@ -42,7 +42,7 @@ a day late can:
 - land in the **wrong heatmap cell** — yesterday reads incomplete, today reads
   complete;
 - put a completion **after its own due date**, so
-  `core/economy_goal_task_units.py` prices it Forgone rather than earned;
+  `core/economy/goal_task_units.py` prices it Forgone rather than earned;
 - record a completion on a **day that had not happened yet** at the moment of
   writing, which no other event source in this system does.
 

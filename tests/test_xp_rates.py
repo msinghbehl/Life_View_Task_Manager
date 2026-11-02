@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 
-from core.xp_rates import (
+from core.economy.xp_rates import (
     DEFAULT_WEIGHT,
     EconomyEntityKind,
     XpEvent,

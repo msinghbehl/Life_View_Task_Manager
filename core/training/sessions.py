@@ -29,7 +29,7 @@ from datetime import date
 
 from core.training.programs import get_live_program_or_raise
 from core.repair_hooks import on_backfill, on_correction
-from core.ring import next_card
+from core.training.ring import next_card
 from core.training.slots import _validate_prescription, live_slots_for_card
 from core.sources import Source
 
@@ -143,7 +143,7 @@ def open_session(
 
 def finish_session(conn: sqlite3.Connection, session_id: int, *, today: date) -> None:
     """Set `finished_at`, which is also the ring's sole advance signal
-    (`core.ring.next_card`).
+    (`core.training.ring.next_card`).
 
     ⚠️ **Design decision (left open by the ticket): refuses a second
     finish** rather than treating it as idempotent. Every other
@@ -179,7 +179,7 @@ def finish_session(conn: sqlite3.Connection, session_id: int, *, today: date) ->
 
 def void_session(conn: sqlite3.Connection, session_id: int, *, today: date) -> None:
     """Soft-delete a Session (LVTM-0002). A voided **finished** Session
-    stops counting toward `core.ring.next_card`'s `finished_sessions`
+    stops counting toward `core.training.ring.next_card`'s `finished_sessions`
     fold, which is how the ring rewinds itself with no separate undo path.
     Voiding a still-open Session is also legal (an abandon-and-erase), and
     is a pure no-op for the ring, which never counted it in the first

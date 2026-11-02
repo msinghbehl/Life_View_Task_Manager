@@ -1,4 +1,4 @@
-"""`core.heatmap.mark_for_day` -- the six-state Mark (ticket 26;
+"""`core.economy.heatmap.mark_for_day` -- the six-state Mark (ticket 26;
 LVTM-0022). ⚠️ `NOTHING_DUE` vs `NONE_MET` is "the single most important
 assertion in this phase"."""
 from __future__ import annotations
@@ -13,7 +13,7 @@ from core.entries import create_entry
 from core.habit_log import add_pause as add_habit_pause
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
-from core.heatmap import MarkState, mark_for_day
+from core.economy.heatmap import MarkState, mark_for_day
 from core.items import Kind, complete_task, create_item
 from core.training.programs import create_card, create_program
 from core.training.session_log import log_set

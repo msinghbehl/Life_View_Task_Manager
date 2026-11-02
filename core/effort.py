@@ -8,13 +8,13 @@
 discipline of the module. `satisfied ÷ required` is an outcome and falls
 on a hard day; a count of things you did cannot fall because the day went
 badly. The economy already has outcome measures and they live elsewhere
-(`core.heatmap`, `core.economy_fold`) — nothing here duplicates them.
+(`core.economy.heatmap`, `core.economy.fold`) — nothing here duplicates them.
 
 ⚠️ **The consistency curve has ONE owner, and it is not this module.**
 When ticket 105 wrote these folds, LVTM-0030 was designed but
 unimplemented, so the curve was reproduced here with a note saying it
-must be deleted the moment `core.economy_price` took ownership. Ticket 59
-then shipped it (`core.economy_price.consistency`,
+must be deleted the moment `core.economy.price` took ownership. Ticket 59
+then shipped it (`core.economy.price.consistency`,
 `CONSISTENCY_RATE`), and this module now imports it rather than keeping
 a second copy to drift against — exactly as that note instructed.
 
@@ -39,12 +39,12 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
 
-from core.economy_price import consistency as economy_consistency
+from core.economy.price import consistency as economy_consistency
 
 def consistency_of(streak: int) -> Fraction:
     """`min(1.01^streak, 2)` -- LVTM-0030's curve, reaching the cap at 70.
 
-    ⚠️ Delegates to `core.economy_price.consistency`, the ONE owner, so
+    ⚠️ Delegates to `core.economy.price.consistency`, the ONE owner, so
     this module cannot drift from the curve the economy actually prices
     with. It was a local copy only while LVTM-0030 was unimplemented, and
     that copy's own note said to delete it the day ownership moved — which

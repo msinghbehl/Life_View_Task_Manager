@@ -38,8 +38,8 @@ from hypothesis.stateful import RuleBasedStateMachine, precondition, rule
 from core import allowance_log
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.db import connect, run_migrations
-from core.economy_level import _all_time_positive_xp, xp_high_water
-from core.economy_price import round_xp
+from core.economy.level import _all_time_positive_xp, xp_high_water
+from core.economy.price import round_xp
 from core.entries import create_entry, void_entry
 from core.sources import Source
 from core.units import Unit

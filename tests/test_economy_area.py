@@ -1,4 +1,4 @@
-"""`core.economy_area.area_share` -- windowed per-Area XP share, and the
+"""`core.economy.area.area_share` -- windowed per-Area XP share, and the
 computed top rival, with no historical Area copy anywhere (ticket 26;
 LVTM-0026)."""
 from __future__ import annotations
@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 
 from core.areas import create_area
-from core.economy_area import area_share
+from core.economy.area import area_share
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.sources import Source

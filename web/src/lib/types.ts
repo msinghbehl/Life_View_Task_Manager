@@ -283,7 +283,7 @@ export interface MeasureChartItem {
 export type MarkState = 'none' | 'miss' | 'part' | 'met' | 'shield' | 'pause';
 
 /** ⚠️ What the SERVER sends, which is a different vocabulary:
- * `core.heatmap.MarkState`'s own six values. These are the domain's
+ * `core.economy.heatmap.MarkState`'s own six values. These are the domain's
  * names, and they are not interchangeable with the UI's.
  *
  * `HeatmapDay.state` used to be typed `MarkState`, which was simply

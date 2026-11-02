@@ -1,7 +1,7 @@
 """Growth, Lost and Forgone **per month**, each broken down by Area
 (ticket 124) -- `Growth`'s "Month by month" section.
 
-Every figure here is one of `core.economy_fold`'s three windowed figures
+Every figure here is one of `core.economy.fold`'s three windowed figures
 read at a single month's window, so a month row can never disagree with
 the page's own panels at that window (LVTM-0018: a different horizon is
 a different `window`, never a different widget).
@@ -24,7 +24,7 @@ history; calling `growth()` per month per Area would repeat that walk
 dozens of times per page load. Events are bucketed by month once.
 
 ⚠️ Area is inherited live (LVTM-0026), exactly as in
-`core.economy_area`: re-filing a Habit re-files its monthly history too.
+`core.economy.area`: re-filing a Habit re-files its monthly history too.
 
 ⚠️ No wall-clock calls anywhere in this module.
 """
@@ -39,10 +39,10 @@ from datetime import date, timedelta
 from fractions import Fraction
 from typing import TypeVar
 
-from core.economy_area import _area_id_for
-from core.economy_events import PricedEvent
-from core.economy_fold import _fold_everything, _validate_window
-from core.economy_price import round_xp
+from core.economy.area import _area_id_for
+from core.economy.events import PricedEvent
+from core.economy.fold import _fold_everything, _validate_window
+from core.economy.price import round_xp
 
 K = TypeVar("K", bound=Hashable)
 
@@ -52,7 +52,7 @@ _EARNED, _BROKEN, _FORGONE = 0, 1, 2
 @dataclass(frozen=True)
 class AreaMonth:
     """One Area's three figures for one month. `lost_xp` is non-positive,
-    matching `core.economy_fold.lost`."""
+    matching `core.economy.fold.lost`."""
 
     area_id: int
     label: str

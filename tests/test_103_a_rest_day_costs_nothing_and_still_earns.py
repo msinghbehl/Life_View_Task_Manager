@@ -34,7 +34,7 @@ import pytest
 
 from core.allowance_log import AllowancePeriod, Direction, period_outcomes_for as allowance_outcomes
 from core.allowances import create_allowance
-from core.economy_habit_units import fold_habit_economy
+from core.economy.habit_units import fold_habit_economy
 from core.entries import create_entry
 from core.habit_log import ScheduleKind, log_completion, period_outcomes_for
 from core.habits import create_habit

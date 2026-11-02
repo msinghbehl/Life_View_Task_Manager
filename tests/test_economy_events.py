@@ -1,4 +1,4 @@
-"""`core.economy_events.PricedEvent` -- the one value type every
+"""`core.economy.events.PricedEvent` -- the one value type every
 per-entity economy fold returns (ticket 26), and its `Fraction`-only
 structural guard (ticket 59; LVTM-0030)."""
 from __future__ import annotations
@@ -8,14 +8,14 @@ from fractions import Fraction
 
 import pytest
 
-from core.economy_events import PricedEvent
-from core.xp_rates import EconomyEntityKind
+from core.economy.events import PricedEvent
+from core.economy.xp_rates import EconomyEntityKind
 
 
 class TestXpMustBeAFraction:
     """⚠️ LVTM-0030: `price`/`milestone_bonus`/`streak_break_loss` all
     return exact `Fraction`s now, and nothing downstream may round until
-    `core.economy_price.round_xp`. This structural guard exists so a
+    `core.economy.price.round_xp`. This structural guard exists so a
     regression (a caller passing a pre-rounded `int`, or a float sneaking
     in from somewhere) fails loudly at construction, not silently three
     folds away."""

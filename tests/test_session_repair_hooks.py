@@ -16,11 +16,11 @@ from datetime import date, timedelta
 
 from core.coaching_note import store_coaching_note
 from core.coaching_regen_queue import _month_start, period_key_for
-from core.economy_habit_units import fold_habit_economy
-from core.economy_level import xp_high_water
+from core.economy.habit_units import fold_habit_economy
+from core.economy.level import xp_high_water
 from core.habit_log import current_streak, log_completion
 from core.habits import ScheduleKind, create_habit
-from core.heatmap import MarkState, mark_for_day
+from core.economy.heatmap import MarkState, mark_for_day
 from core.training.programs import create_card, create_program
 from core.training.session_correction import correct_prescription
 from core.training.session_log import log_set, void_set

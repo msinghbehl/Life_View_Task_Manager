@@ -1,6 +1,6 @@
 """`Completeness` -- LVTM-0034's re-pricing factor for a graded gym
-Session (ticket 109), the single primitive both `core.economy_habit_units`
-(pricing) and `core.heatmap` (the Mark) call, so the two can never
+Session (ticket 109), the single primitive both `core.economy.habit_units`
+(pricing) and `core.economy.heatmap` (the Mark) call, so the two can never
 disagree about how satisfied one day's Session was (LVTM-0022).
 
 ```
@@ -72,7 +72,7 @@ def _program_for_habit(conn: sqlite3.Connection, habit_id: int) -> sqlite3.Row |
     frozen `prescribed_set` rows regardless (LVTM-0032's own "a Session
     already opened against this Program keeps its own frozen rows"), so
     a day graded while the Program was live must keep grading the same
-    way after the Program is deleted. `core.economy_fold`'s own "do NOT
+    way after the Program is deleted. `core.economy.fold`'s own "do NOT
     drop entities from the walk" rule, applied to Programs."""
     return conn.execute(
         "SELECT * FROM program WHERE habit_id = ? ORDER BY id LIMIT 1",
@@ -162,7 +162,7 @@ def habit_period_completeness(
     conn: sqlite3.Connection, habit_id: int, completion_dates: Iterable[date]
 ) -> Fraction:
     """The average `habit_day_completeness` across `completion_dates` --
-    the single number `core.heatmap.mark_for_day` uses for a MET period's
+    the single number `core.economy.heatmap.mark_for_day` uses for a MET period's
     own contribution to a day's Mark (LVTM-0022/LVTM-0034). Built from
     the identical per-day primitive pricing uses, so the Mark and the XP
     fold can never disagree about any one day's number; only their

@@ -60,12 +60,12 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from core.economy_events import PricedEvent
-from core.economy_price import price
+from core.economy.events import PricedEvent
+from core.economy.price import price
 from core.goals import GoalKind, get_goal_or_raise
 from core.items import Kind, Status, get_item_or_raise
 from core.task_due_dates import due_date_versions_for
-from core.xp_rates import EconomyEntityKind
+from core.economy.xp_rates import EconomyEntityKind
 
 _GOAL = EconomyEntityKind.GOAL
 _TASK = EconomyEntityKind.TASK
