@@ -69,6 +69,12 @@ export function formatShort(iso: string): string {
   return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
 }
 
+/** `YYYY-MM` → "Oct 2026". */
+export function formatMonth(month: string): string {
+  const [year, monthNo] = month.split('-').map(Number);
+  return `${SHORT_MONTHS[monthNo - 1]} ${year}`;
+}
+
 export function formatSince(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   return `since ${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;

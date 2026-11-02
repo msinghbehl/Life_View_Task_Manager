@@ -109,8 +109,8 @@ _TABLE_FOR = {
 
 def _fold_everything(conn: sqlite3.Connection, today: date) -> _AllEvents:
     """Every priced event in the whole database, up to `today` -- the
-    one full walk `growth`/`forgone`/`lost`/`core.economy_area.area_share`
-    all filter differently. Exposed with a leading underscore rather than
+    one full walk `growth`/`forgone`/`lost`/`core.economy_area.area_share`/
+    `core.economy_monthly.monthly_by_area` all filter differently. Exposed with a leading underscore rather than
     hidden inside this module entirely, mirroring
     `core.habit_log`/`core.habits`'s own established cross-module
     private-helper convention (e.g. `_apply_correction_best_streak`) --

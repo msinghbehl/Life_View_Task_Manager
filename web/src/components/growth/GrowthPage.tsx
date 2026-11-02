@@ -5,6 +5,7 @@ import { WindowPicker, type GrowthWindow } from '../ui/WindowPicker';
 import { MonthCalendar } from '../ui/MonthCalendar';
 import { MergedGrowthPanel } from './MergedGrowthPanel';
 import { LostForgonePanel } from './LostForgonePanel';
+import { MonthByMonth } from './MonthByMonth';
 import { LevelMarker } from './LevelMarker';
 import { CoachingArchive } from './CoachingArchive';
 import { useNavigate } from 'react-router-dom';
@@ -28,7 +29,7 @@ const LAUNCH_DATE = '2026-09-07';
 
 /**
  * `Growth` — where you review (LVTM-0020). Order fixed: `merged growth
- * panel → Lost/Forgone → heatmap → Level → coaching archive` (ticket 28).
+ * panel → Lost/Forgone → month by month → heatmap → Level → coaching archive` (ticket 28).
  * ⚠️ The window picker is Growth's *only* range control — Today never
  * gets one. ⚠️ A `since` date is mandatory and rendered on every window,
  * all-time included (LVTM-0012) — no figure on this page is ever a
@@ -73,6 +74,9 @@ export function GrowthPage() {
         </div>
         <MergedGrowthPanel since={since} until={today} />
         <LostForgonePanel since={since} until={today} />
+        {/* ⚠️ Ticket 124 — from launch, not from the picker's `since`:
+          * it reviews whole months, like the calendar below. */}
+        <MonthByMonth since={LAUNCH_DATE} until={today} />
         <section className="section" aria-labelledby="heatmap-heading">
           <h2 className="eyebrow" id="heatmap-heading">
             <span>Consistency</span>

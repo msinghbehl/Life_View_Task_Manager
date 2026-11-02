@@ -39,6 +39,7 @@ export interface MockScenario {
   progressionBadge?: unknown;
   lostForgone?: unknown;
   forgoneDetail?: unknown;
+  monthly?: unknown;
   dayFreeze?: unknown;
   dayEntries?: unknown;
   coachingNotes?: unknown[];
@@ -97,6 +98,35 @@ const DEFAULT_HEATMAP_DAYS = Array.from({ length: 28 }, (_, i) => ({
  * before `page.goto`. Every field defaults to a populated, "good day"
  * shape; pass `{}` overrides per test for empty/alert-zone/day-one
  * variants. */
+/** Ticket 124 — two partial months, as a real install's first two would
+ * be: the launch month starts mid-month, the current one runs to date.
+ * ⚠️ `until` is 2026-10-20, so a test reading "to date" must pin the clock
+ * there — the fixture cannot follow `new Date()` (the heatmap's month-
+ * boundary failure, ticket 104). Each month's Area cells sum to it. */
+export const MONTHLY_TODAY = '2026-10-20';
+export const DEFAULT_MONTHLY = {
+  since: '2026-09-07',
+  until: MONTHLY_TODAY,
+  months: [
+    {
+      month: '2026-09', since: '2026-09-07', until: '2026-09-30', partial: true,
+      growth_xp: 410, lost_xp: -12, forgone_xp: 30,
+      areas: [
+        { area_id: 1, label: 'Fitness', growth_xp: 250, lost_xp: -12, forgone_xp: 30 },
+        { area_id: 2, label: 'Career', growth_xp: 160, lost_xp: 0, forgone_xp: 0 },
+      ],
+    },
+    {
+      month: '2026-10', since: '2026-10-01', until: MONTHLY_TODAY, partial: true,
+      growth_xp: 520, lost_xp: -40, forgone_xp: 55,
+      areas: [
+        { area_id: 1, label: 'Fitness', growth_xp: 300, lost_xp: -40, forgone_xp: 45 },
+        { area_id: 3, label: 'Financial', growth_xp: 220, lost_xp: 0, forgone_xp: 10 },
+      ],
+    },
+  ],
+};
+
 export async function mockApi(page: Page, scenario: MockScenario = {}) {
   await page.route('**/health', (route) => route.fulfill({ json: { status: 'ok' } }));
 
@@ -230,6 +260,9 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
     }),
   );
 
+  await page.route('**/economy/monthly*', (route) =>
+    route.fulfill({ json: scenario.monthly ?? DEFAULT_MONTHLY }),
+  );
   await page.route('**/economy/lost-forgone*', (route) =>
     route.fulfill({ json: scenario.lostForgone ?? { since: '2026-08-01', until: '2026-08-31', lost_xp: 15, forgone_xp: 60 } }),
   );

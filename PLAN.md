@@ -41,6 +41,13 @@ peak). Open: privacy scan fails on 31 names in unpushed commit messages
 
 Rule table: CLAUDE.md "Rules and what enforces them".
 
+## ✅ SHIPPED (2026-11-02): 124 — Growth, month by month
+
+[124](./updates/shipped/124-growth-month-by-month.md): XP, Lost and Forgone
+per month, expandable per Area, on `Growth`. Built 10-25, but sat uncommitted
+until 11-02. The 126 cutover exposed that, because the live app stopped
+running uncommitted files. Landed and shipped to restore it.
+
 ## ⏩ RESUME HERE (2026-09-27)
 
 **If you are a new session picking this up, read this section first and

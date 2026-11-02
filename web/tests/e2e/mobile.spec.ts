@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DAY_USD_GAUGE, mockApi } from './fixtures';
+import { DAY_USD_GAUGE, MONTHLY_TODAY, mockApi } from './fixtures';
 
 /**
  * The page must fit a phone (ticket 115).
@@ -70,4 +70,19 @@ test('a habit row fits too — it carries the same freeze control', async ({ pag
       .filter((c) => c.right > vw + 1);
   });
   expect(past, `past the right edge: ${JSON.stringify(past)}`).toEqual([]);
+});
+
+test('Growth\'s month-by-month rows fit the phone, open month included (ticket 124)', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${MONTHLY_TODAY}T12:00:00`));
+  await mockApi(page);
+  await page.goto('/growth');
+  await page.locator('.mbm__row').nth(1).click(); // both months open
+  await expect(page.locator('.mbm__area').first()).toBeVisible();
+
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  const rights = await page.locator('.mbm__row, .mbm__area, .mbm__num').evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect().right),
+  );
+  expect(rights.length).toBeGreaterThan(10);
+  for (const right of rights) expect(right).toBeLessThanOrEqual(width + 1);
 });

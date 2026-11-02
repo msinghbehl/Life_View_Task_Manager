@@ -1,0 +1,141 @@
+/* Month by month (ticket 124). One grid shared by the legend, the month
+ * rows and their Area rows, so every figure sits in the same column:
+ * rows only scan if the digits align (LVTM-0028). */
+.mbm,
+.mbm__areas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mbm__legend,
+.mbm__row,
+.mbm__area {
+  display: grid;
+  /* ⚠️ Sized for 320px: wider number columns truncated "Oct 2026" to
+   * "Oct 2…". `forgone` keeps 6ch so its legend cannot reach `lost`. */
+  grid-template-columns: minmax(0, 1fr) 6ch 5ch 6ch 14px;
+  column-gap: 8px;
+  align-items: baseline;
+}
+
+.mbm__legend {
+  padding: 0 8px 6px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  text-align: right;
+}
+
+.mbm__month {
+  border-top: 1px solid var(--rule);
+}
+
+.mbm__month:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.mbm__row {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-fast, 150ms) ease;
+}
+
+.mbm__row:hover {
+  background: var(--bg2);
+}
+
+.mbm__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.mbm__row:active {
+  background: var(--track);
+}
+
+.mbm__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Its own line: inline, it was the first thing a narrow row cut off --
+ * and a partial month must never pass for a whole one. */
+.mbm__note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink3);
+}
+
+.mbm__num {
+  text-align: right;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+/* The month's own Growth carries the one signal colour: it is your own
+ * activity. Everything else stays in ink. */
+.mbm__row .mbm__num--growth {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.mbm__num--zero {
+  color: var(--ink3);
+}
+
+.mbm__chev {
+  color: var(--ink3);
+  font-size: 12px;
+  text-align: center;
+  transition: transform var(--duration-fast, 150ms) ease;
+}
+
+.mbm__row[aria-expanded='true'] .mbm__chev {
+  transform: rotate(90deg);
+}
+
+.mbm__areas {
+  padding: 0 0 10px;
+}
+
+.mbm__area {
+  padding: 5px 8px 5px 20px;
+}
+
+.mbm__area .mbm__name {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.mbm__area .mbm__num--growth {
+  color: var(--ink);
+}
+
+.mbm__quiet {
+  padding: 4px 8px 4px 20px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mbm__row,
+  .mbm__chev {
+    transition: none;
+  }
+}

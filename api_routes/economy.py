@@ -1,6 +1,6 @@
 """`GET /economy/lost-forgone` -- Growth's Lost/Forgone side-by-side row
-(`web/src/lib/gapApi.ts::economyApi`), closing the gap that module's own
-docstring names: none of the nine phase-6 widgets separate LVTM-0014's
+(`web/src/lib/economyApi.ts::economyApi`), closing a gap ticket 28
+left open: none of the nine phase-6 widgets separate LVTM-0014's
 realized **Lost** figure from LVTM-0013's counterfactual **Forgone**
 figure.
 
@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from api_routes.deps import get_conn, get_today
 from core.economy_explain import explain_forgone
 from core.economy_fold import forgone, growth, lost
+from core.economy_monthly import monthly_by_area
 
 router = APIRouter(prefix="/economy", tags=["economy"])
 
@@ -137,3 +138,57 @@ def growth_route(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return {"since": since, "until": until, "growth_xp": growth_xp}
+
+
+@router.get("/monthly")
+def monthly_route(
+    since: str = Query(...),
+    until: str = Query(...),
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> dict[str, object]:
+    """Growth/Lost/Forgone per month, each broken down by Area (ticket
+    124) -- `Growth`'s "Month by month" section.
+
+    ⚠️ Deliberately has **no total across months**: a sum of every month
+    since launch is a lifetime total by another name (LVTM-0012). Each
+    month carries its own `since`/`until` instead, and its Area cells sum
+    exactly to its own figures (`core.economy_monthly.apportion`).
+    """
+    try:
+        since_date = date.fromisoformat(since)
+        until_date = date.fromisoformat(until)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"invalid date: {exc}") from exc
+
+    try:
+        months = monthly_by_area(conn, since_date, until_date, today)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "since": since,
+        "until": until,
+        "months": [
+            {
+                "month": m.month,
+                "since": m.since.isoformat(),
+                "until": m.until.isoformat(),
+                "partial": m.partial,
+                "growth_xp": m.growth_xp,
+                "lost_xp": m.lost_xp,
+                "forgone_xp": m.forgone_xp,
+                "areas": [
+                    {
+                        "area_id": a.area_id,
+                        "label": a.label,
+                        "growth_xp": a.growth_xp,
+                        "lost_xp": a.lost_xp,
+                        "forgone_xp": a.forgone_xp,
+                    }
+                    for a in m.areas
+                ],
+            }
+            for m in months
+        ],
+    }

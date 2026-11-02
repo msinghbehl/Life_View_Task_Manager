@@ -71,7 +71,7 @@ CONSISTENCY_CAP = Fraction(2, 1)
 # the default -- "no prescription exists" -- so every caller that never
 # passes `completeness` (every non-Habit kind, and every Habit with no
 # linked, graded Program) is priced byte-identically to before this
-# ticket. Computed by `core.training_completeness.habit_day_completeness`,
+# ticket. Computed by `core.training.completeness.habit_day_completeness`,
 # never here: this module only multiplies the number in, exactly as it
 # does for Consistency -- see `price`'s own docstring.
 FULL_COMPLETENESS = Fraction(1, 1)
@@ -125,8 +125,10 @@ def round_xp(amount: Fraction) -> int:
     through. Only a function about to hand a figure to a human or to a
     caller outside the economy package may call this: `growth`,
     `forgone`, `lost` (`core.economy_fold`), `level`/`xp_high_water`
-    (`core.economy_level`), and `ForgoneReason.xp`
-    (`core.economy_explain`) -- LVTM-0030's own named list of "the one
+    (`core.economy_level`), `ForgoneReason.xp`
+    (`core.economy_explain`), and `apportion` (`core.economy_monthly`,
+    ticket 124 -- it rounds a *set* of cells so they sum to one
+    `round_xp`'d total) -- LVTM-0030's own named list of "the one
     point a figure is produced."
 
     Rounds to the nearest integer, ties to even -- Python's own `round()`
@@ -177,7 +179,7 @@ def price(
     Program all price byte-identically to before ticket 109. Only
     `core.economy_habit_units.fold_habit_economy` ever passes a value
     other than the default, computed by
-    `core.training_completeness.habit_day_completeness` -- never
+    `core.training.completeness.habit_day_completeness` -- never
     recomputed here. ⚠️ Ticket 109's own split: a graded MET unit calls
     this function TWICE, once with `completeness=c` (the earned portion)
     and once with `completeness=(1 - c)` (what the untrained remainder
