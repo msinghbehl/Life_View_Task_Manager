@@ -1,7 +1,7 @@
 """`POST/PATCH/DELETE /slots`, `/cards/{id}/slots` (ticket 107c) -- a thin
-HTTP layer over `core.slots`, reviewed here for the first time. Focuses on
+HTTP layer over `core.training.slots`, reviewed here for the first time. Focuses on
 what only the HTTP layer can get wrong: the `Any`-typed prescription
-fields must reach `core.slots`'s guards unmolested (never coerced with
+fields must reach `core.training.slots`'s guards unmolested (never coerced with
 `int(...)`/`float(...)` first, which would launder a bad value), the
 whitelist refusing a foreign field, and 404 vs 400."""
 from __future__ import annotations
@@ -122,7 +122,7 @@ class TestCreateSlot:
 class TestSlotIncrement:
     """`increment` (ticket 108's follow-up, migration `0033`) in the
     create/edit whitelist -- the HTTP layer's own job is the `Any`-typed
-    bool/float guard and the clear-vs-omit three-way read; `core.slots`'s
+    bool/float guard and the clear-vs-omit three-way read; `core.training.slots`'s
     own validation is covered in `tests/test_programs.py`."""
 
     def test_create_slot_accepts_increment(self, conn: sqlite3.Connection, client_factory):
@@ -173,7 +173,7 @@ class TestSlotIncrement:
     def test_edit_slot_clears_increment_with_explicit_null(
         self, conn: sqlite3.Connection, client_factory
     ):
-        """`{"increment": null}` must reach `core.slots.edit_slot` as an
+        """`{"increment": null}` must reach `core.training.slots.edit_slot` as an
         explicit clear, not be mistaken for "not mentioned"."""
         client = client_factory(today=date(2026, 1, 1))
         _, card_id = _program_and_card(conn, client)

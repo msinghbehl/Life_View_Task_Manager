@@ -1,6 +1,6 @@
 """Per-exercise "not available at my gym" (ticket 123; migration 0038).
 
-A finer grain than `core.equipment` (which stays, and still drives ticket
+A finer grain than `core.training.equipment` (which stays, and still drives ticket
 110's swap suggestion). This is a live planning aid: the user flags an
 exercise, reads the list back, and a human decides what to swap. Nothing
 here edits a Slot, a Program or a Session (LVTM-0032: a Session froze its
@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from core.exercises import get_exercise_or_raise
+from core.training.exercises import get_exercise_or_raise
 
 
 def is_unavailable(conn: sqlite3.Connection, exercise_id: int) -> bool:

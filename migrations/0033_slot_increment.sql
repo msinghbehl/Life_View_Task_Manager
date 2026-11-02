@@ -1,18 +1,18 @@
 -- 0033_slot_increment.sql
 --
 -- Closes ticket 108's own stated gap: a per-Slot load-increment override.
--- `core/progression_rule.py`'s docstring (shipped in `54133c4`) records
+-- `core/training/progression_rule.py`'s docstring (shipped in `54133c4`) records
 -- that the ticket called for exactly this column and that it was left
--- out because adding it meant a migration plus a `core/slots.py` edit,
+-- out because adding it meant a migration plus a `core/training/slots.py` edit,
 -- both outside that worker's file set while two other workers ran in
 -- parallel. Measured against the live seeded Program
--- (`core/program_seed.py`, ticket 112a): 17 of 27 Slots use `machine`,
+-- (`core/training/program_seed.py`, ticket 112a): 17 of 27 Slots use `machine`,
 -- `cable` or `kettlebells` equipment, none of which has a known smallest
 -- real jump, so every one of them reads `needs_increment` forever with
 -- no way to ever resolve it. This column is that resolution.
 --
 -- `increment` is nullable. `NULL` means "no override -- fall back to the
--- equipment class" (`core.progression_rule.equipment_increment_kind`,
+-- equipment class" (`core.training.progression_rule.equipment_increment_kind`,
 -- unchanged for the fallback case). A non-NULL value takes precedence
 -- over the equipment lookup entirely, including for `machine`/`cable`/
 -- `kettlebells` Slots that would otherwise have no load path at all.
@@ -27,8 +27,8 @@
 -- `prescribed_set` row at open time and never re-reads `slot` again,
 -- which is why `slot.load`/`rep_lo`/`rep_hi`/`target_sets`/`exercise_id`
 -- have no version side-table either -- see that migration's header).
--- `increment` is read by exactly one thing: `core.progression_rule
--- .progress_from_log`, called live from `core.progression.progress_for_
+-- `increment` is read by exactly one thing: `core.training.progression_rule
+-- .progress_from_log`, called live from `core.training.progression.progress_for_
 -- slot`/`session_progression` to compute a *suggestion* for the next
 -- outing. That is a configuration input to a live, recomputed-on-every-
 -- call suggestion, structurally identical to `equipment_inventory`
@@ -51,7 +51,7 @@
 -- as the int `1` to SQLite, which also satisfies `> 0`). Both traps are
 -- real and already shipped once each in this build (`set_rir` and
 -- elsewhere, per CLAUDE.md). So the guard lives entirely in
--- `core/slots.py` (`isinstance(x, bool)` checked first, then
+-- `core/training/slots.py` (`isinstance(x, bool)` checked first, then
 -- `isinstance(x, int)`, then `x > 0`), the same place `load`'s own
 -- `isinstance` guard already lives in `_validate_prescription` --
 -- the DB-level CHECK on `load` is redundant defense-in-depth on top of

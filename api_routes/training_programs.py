@@ -1,5 +1,5 @@
 """Program and Card configuration routes (ticket 107c) -- a thin HTTP
-layer over `core.programs`, which already owns every rule (D2/D4). No
+layer over `core.training.programs`, which already owns every rule (D2/D4). No
 new core rule, no new migration; Slot routes live in
 `api_routes/training_slots.py` to keep both files under this project's
 ~300-line convention.
@@ -17,7 +17,7 @@ disambiguate a shared body against four kinds).
 ⚠️ **`position` is typed `Any`, deliberately -- not `int`.** Pydantic's
 `int` field silently accepts a JSON `true`/`false` and coerces it to the
 Python int `1`/`0` (`isinstance(True, int)` is `True` in Python), which
-would launder a bool past `core.slots._validate_position`'s own explicit
+would launder a bool past `core.training.slots._validate_position`'s own explicit
 `isinstance(value, bool)` guard before that guard ever saw the original
 value. Declaring `Any` and forwarding the raw wire value unchanged is
 what lets `core`'s guard actually see the bool -- the same reasoning
@@ -32,7 +32,7 @@ path-segment id with a plain existence check (`get_*_or_raise`, not the
 we call the actual `core` mutator, whose own `ValueError` (soft-deleted,
 invalid field, "at least one field to edit") becomes 400. This is what
 lets `PATCH /programs/{id} {}` (nothing to edit) come back 400 rather
-than a false `{"ok": true}` -- `core.programs.edit_program` already
+than a false `{"ok": true}` -- `core.training.programs.edit_program` already
 refuses an all-default call (CLAUDE.md: "a write that changes nothing
 must never answer ok"), so this route only has to surface it.
 """
@@ -47,7 +47,7 @@ from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn, get_today
 from api_routes.training_slots import _slot_summary
-from core.programs import (
+from core.training.programs import (
     create_card,
     create_program,
     delete_card,
@@ -59,7 +59,7 @@ from core.programs import (
     live_cards_for_program,
     reorder_cards,
 )
-from core.slots import live_slots_for_card
+from core.training.slots import live_slots_for_card
 
 router = APIRouter(tags=["training"])
 
@@ -186,7 +186,7 @@ def edit_program_route(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     # `habit_id` needs a three-way read: "not mentioned" (leave
-    # `core.programs.edit_program`'s own `_UNSET` sentinel default alone),
+    # `core.training.programs.edit_program`'s own `_UNSET` sentinel default alone),
     # `null` (explicitly clear the link), or a real id. Only the middle
     # case is indistinguishable from "not mentioned" by value alone, which
     # is exactly what `model_fields_set` (Pydantic's own record of which

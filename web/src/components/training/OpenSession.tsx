@@ -28,8 +28,8 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
   const { data: progression } = useSessionProgression(detail.session.id);
   const { data: programDetail } = useProgramDetail(programId);
 
-  // Keyed by `prescribed_set_id` -- `session_progression` (core/progression
-  // .py) already keys its own per-exercise results that way, and every
+  // Keyed by `prescribed_set_id` -- `session_progression` (core/training/
+  // progression.py) already keys its own per-exercise results that way, and every
   // `ExerciseBlock` already has its own `prescribed_set.id` in hand.
   const progressionByPrescribedSet = useMemo(() => {
     const map = new Map<number, ExerciseProgression>();
@@ -38,7 +38,7 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
   }, [progression]);
 
   // Resolves a live Slot's own id for `(card_id, exercise_id)` -- the one
-  // thing `prescribed_set` never carries (`core/progression.py`'s own
+  // thing `prescribed_set` never carries (`core/training/progression.py`'s own
   // docstring), needed to `PATCH /slots/{slot_id}` from the
   // `needs_increment` prompt.
   const slotIdByCardExercise = useMemo(() => {

@@ -35,7 +35,7 @@ def test_no_route_path_is_auth_shaped():
     # "this app has auth" signal.
     _DOCS_PREFIXES = ("/docs", "/redoc", "/openapi.json")
     # ⚠️ Ticket 107c added `/sessions*` for a genuinely different noun: a
-    # workout Session (`core/sessions.py`, migration
+    # workout Session (`core/training/sessions.py`, migration
     # `0030_training_program_session.sql`) -- not an auth session. LVTM-0005
     # is unaffected (verified directly by the other three tests in this
     # file, none of which this training feature touches), so only the

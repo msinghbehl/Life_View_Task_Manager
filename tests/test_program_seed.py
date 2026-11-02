@@ -1,4 +1,4 @@
-"""`core.program_seed.seed_full_body_program` (ticket 112a) -- the one
+"""`core.training.program_seed.seed_full_body_program` (ticket 112a) -- the one
 seeded starting Program. Imports the real vendored `data/exercises.json`
 because the entire point of this ticket is that every template slug
 resolves against the REAL library, not a hand-built stand-in (unlike most
@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from core.exercises_import import import_exercises
+from core.training.exercises_import import import_exercises
 from core.habits import ScheduleKind, create_habit
-from core.program_seed import TEMPLATE, seed_full_body_program
-from core.programs import get_program, live_cards_for_program
-from core.slots import live_slots_for_card
+from core.training.program_seed import TEMPLATE, seed_full_body_program
+from core.training.programs import get_program, live_cards_for_program
+from core.training.slots import live_slots_for_card
 
 DATASET_PATH = Path(__file__).resolve().parent.parent / "data" / "exercises.json"
 TODAY = date(2026, 1, 1)
@@ -72,7 +72,7 @@ class TestSeeding:
     ):
         """Mutation test: swap one real slug for a typo. The seed must
         refuse, not silently drop that one slot."""
-        import core.program_seed as program_seed
+        import core.training.program_seed as program_seed
 
         broken_card_a = (("Totally_Fake_Slug_Typo", 3, 8, 10), *program_seed._CARD_A[1:])
         monkeypatch.setitem(program_seed.TEMPLATE, "Full Body A", broken_card_a)

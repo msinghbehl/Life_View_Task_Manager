@@ -27,7 +27,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterable
 
-from core.exercises import EQUIPMENT, list_live_exercises
+from core.training.exercises import EQUIPMENT, list_live_exercises
 
 # The apartment-gym default (migration `0032`'s own seed, repeated here
 # only so a test can assert the two never drift apart -- the migration
@@ -112,7 +112,7 @@ def filter_available(
 def available_exercises(
     conn: sqlite3.Connection, *, muscle: str | None = None
 ) -> list[sqlite3.Row]:
-    """`core.exercises.list_live_exercises`, filtered to what this
+    """`core.training.exercises.list_live_exercises`, filtered to what this
     inventory can perform right now. Equivalent to `list_live_exercises`
     composed with `filter_available`, offered as one call since every
     caller so far wants both together."""

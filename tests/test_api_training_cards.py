@@ -1,5 +1,5 @@
 """`POST/PATCH/DELETE /cards`, `/programs/{id}/cards` (ticket 107c) -- Card
-routes over `core.programs`, split out of `tests/test_api_training_programs.py`
+routes over `core.training.programs`, split out of `tests/test_api_training_programs.py`
 to stay under this project's ~300-line file convention, mirroring
 `api_routes/training_programs.py`'s own Program/Card split."""
 from __future__ import annotations
@@ -42,7 +42,7 @@ class TestCardCrud:
         self, conn: sqlite3.Connection, client_factory
     ):
         """`position` is typed `Any`, deliberately, so a JSON `true` reaches
-        `core.slots._validate_position`'s own `isinstance(value, bool)`
+        `core.training.slots._validate_position`'s own `isinstance(value, bool)`
         guard unchanged rather than being coerced to the int `1` by
         Pydantic's `int` field type first."""
         client = client_factory(today=date(2026, 1, 1))

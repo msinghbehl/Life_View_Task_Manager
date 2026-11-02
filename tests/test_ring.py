@@ -9,10 +9,10 @@ from datetime import date, timedelta
 
 import pytest
 
-from core.programs import create_card, create_program, delete_program
+from core.training.programs import create_card, create_program, delete_program
 from core.ring import next_card
-from core.sessions import finish_session, open_session, void_session
-from core.slots import create_slot
+from core.training.sessions import finish_session, open_session, void_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 # Establishment date for test Programs: deliberately earlier than every

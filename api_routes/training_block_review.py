@@ -1,19 +1,19 @@
 """`GET /programs/{id}/block-review`, `POST .../generate`, `POST
-.../apply` -- ticket 113's HTTP surface over `core.block_review`/
-`core.block_review_gate`/`core.block_review_diff`/`core.training_block`.
+.../apply` -- ticket 113's HTTP surface over `core.training.block_review`/
+`core.training.block_review_gate`/`core.training.block_review_diff`/`core.training.block`.
 Those four `core` modules shipped first with no route at all; this file
 is what makes the feature reachable.
 
 ⚠️ **GET never generates.** It composes three plain reads
-(`core.training_block.current_block_for`/`block_should_end`,
-`core.block_review_gate.assess_data_gate`,
+(`core.training.block.current_block_for`/`block_should_end`,
+`core.training.block_review_gate.assess_data_gate`,
 `core.coaching_note.latest_coaching_note_for`) and calls no `ModelCaller`
 -- see `tests/test_api_block_review.py::TestGetNeverGenerates`, which
 spies on `api_routes.deps.get_model_caller` the way
 `tests/test_api_progression.py::TestNoLLM` spies on
 `clients.openrouter.make_model_caller`.
 
-⚠️ **`generate` is idempotent per Block.** `core.block_review
+⚠️ **`generate` is idempotent per Block.** `core.training.block_review
 .generate_block_review` already makes a second call against the SAME
 `today` return `"not_due"` (the reviewed Block closed and a fresh one
 opened, which is not due yet) -- see that module's own `TestOneCallPerBlock`
@@ -29,7 +29,7 @@ zero additional times either way.
 explicit `confirmed: true` and only for the `selected_slot_ids` the
 caller names -- opt-IN per slot, mirroring `api_routes/sweep.py`'s own
 `selected_item_ids` shape, never a whole-program all-or-nothing switch.
-`core.block_review_diff.apply_program_diff` already writes every
+`core.training.block_review_diff.apply_program_diff` already writes every
 entry handed to it in one pass with no partial-apply inside the
 function; this route's only added job is turning a selection into the
 filtered entry list and requiring the confirmation gate LVTM-0009/
@@ -44,13 +44,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from api_routes.deps import get_conn, get_model_caller, get_today
-from core.block_review import BlockReviewResult, find_weight_goal_id, generate_block_review
-from core.block_review_diff import apply_program_diff, build_program_diff
-from core.block_review_gate import assess_data_gate, refusal_message
+from core.training.block_review import BlockReviewResult, find_weight_goal_id, generate_block_review
+from core.training.block_review_diff import apply_program_diff, build_program_diff
+from core.training.block_review_gate import assess_data_gate, refusal_message
 from core.coaching_note import latest_coaching_note_for
 from core.model_caller import ModelCaller
-from core.programs import get_live_program_or_raise
-from core.training_block import block_should_end, current_block_for, period_key_for_block
+from core.training.programs import get_live_program_or_raise
+from core.training.block import block_should_end, current_block_for, period_key_for_block
 
 router = APIRouter(tags=["training-block-review"])
 

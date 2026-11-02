@@ -1,5 +1,5 @@
 """`GET /coverage`, `GET /coverage/swap` (ticket 110) -- a thin HTTP layer
-over `core.coverage_logged`, reviewed here for the first time. Focuses on
+over `core.training.coverage_logged`, reviewed here for the first time. Focuses on
 what only the HTTP layer can get wrong: 404 vs 400, the `Fraction`-to-
 `float` conversion at the boundary, the secondary-weight disclosure
 actually appearing on the wire, and -- the one thing this route must
@@ -147,7 +147,7 @@ class TestSuggestSwap:
 
     def test_respects_the_equipment_inventory(self, conn: sqlite3.Connection, client_factory):
         client = client_factory(today=date(2026, 1, 1))
-        # `barbell` is OFF by `core.equipment`'s apartment-gym default
+        # `barbell` is OFF by `core.training.equipment`'s apartment-gym default
         # (migration 0032); `dumbbell` is ON.
         _make_exercise(conn, "barbell_squat", [("quadriceps", "primary")], equipment="barbell")
         available_id = _make_exercise(

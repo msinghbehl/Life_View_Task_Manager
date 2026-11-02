@@ -6,7 +6,7 @@ module adds no write path at all, matching the ticket's own "Exercises
 
 ⚠️ 584 live strength rows is too many to hand a phone unbounded, so the
 list route is paginated (`limit`/`offset`, capped at `_MAX_LIMIT`). An
-off-list `muscle`/`equipment` is `core.exercises.list_live_exercises`'s
+off-list `muscle`/`equipment` is `core.training.exercises.list_live_exercises`'s
 own `ValueError` (it already names the legal values), surfaced here as a
 400 rather than re-validated a second time (D4: validation happens in
 `core`, not the route).
@@ -19,7 +19,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_routes.deps import get_conn
-from core.exercises import get_exercise_or_raise, list_live_exercises, muscles_for
+from core.training.exercises import get_exercise_or_raise, list_live_exercises, muscles_for
 
 router = APIRouter(prefix="/exercises", tags=["exercises"])
 
@@ -51,7 +51,7 @@ def list_exercises_route(
     """`q` is a plain case-insensitive name substring match, applied after
     `core`'s own muscle/equipment filtering -- there is no domain rule
     here to own, just a browse convenience, so it stays in the route
-    rather than growing `core.exercises` a new parameter for it."""
+    rather than growing `core.training.exercises` a new parameter for it."""
     try:
         rows = list_live_exercises(conn, muscle=muscle, equipment=equipment)
     except ValueError as exc:
@@ -79,7 +79,7 @@ def get_exercise_route(
     the mechanical facts. Returns a soft-deleted exercise too (with
     `deleted: true`) rather than 404ing it -- a past Session's frozen
     `prescribed_set` may still point at a retired exercise and needs a
-    name to render, exactly the reasoning `core.exercises.delete_exercise`
+    name to render, exactly the reasoning `core.training.exercises.delete_exercise`
     itself documents for never touching `prescribed_set`."""
     try:
         row = get_exercise_or_raise(conn, exercise_id)

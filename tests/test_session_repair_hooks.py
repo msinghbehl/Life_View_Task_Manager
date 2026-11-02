@@ -21,11 +21,11 @@ from core.economy_level import xp_high_water
 from core.habit_log import current_streak, log_completion
 from core.habits import ScheduleKind, create_habit
 from core.heatmap import MarkState, mark_for_day
-from core.programs import create_card, create_program
-from core.session_correction import correct_prescription
-from core.session_log import log_set, void_set
-from core.sessions import finish_session, open_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.session_correction import correct_prescription
+from core.training.session_log import log_set, void_set
+from core.training.sessions import finish_session, open_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 _ESTABLISHED = date(2020, 1, 1)

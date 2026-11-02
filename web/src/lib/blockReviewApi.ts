@@ -39,7 +39,7 @@ export interface BlockReviewStatus {
 }
 
 /** One live Slot's mechanical, fold-only proposed change
- * (`core.block_review_diff.build_program_diff`'s own shape). A `"hold"`
+ * (`core.training.block_review_diff.build_program_diff`'s own shape). A `"hold"`
  * Slot never appears here at all -- there is nothing to diff. */
 export interface BlockReviewDiffEntry {
   slot_id: number;

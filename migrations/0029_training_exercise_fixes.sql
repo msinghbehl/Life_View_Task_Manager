@@ -22,7 +22,7 @@
 --
 -- 2. `ux_exercise_muscle_one_role` makes LVTM-0035's "primary wins"
 --    invariant structurally impossible to violate, rather than merely
---    fixed in `core/exercises_import.py`. Before this migration, a
+--    fixed in `core/training/exercises_import.py`. Before this migration, a
 --    muscle listed as both `primaryMuscles` and `secondaryMuscles` for
 --    one exercise (3 of the 584 strength rows in the vendored dataset:
 --    `Barbell_Step_Ups`/quadriceps, `Bent-Arm_Barbell_Pullover`/lats,
@@ -31,7 +31,7 @@
 --    primary 1.0 and secondary 0.5, so that pair silently inflates a
 --    coverage fold to 1.5 sets per logged set. The importer now drops
 --    the secondary entry when the muscle is already primary (see
---    `core/exercises_import.py::_normalize_muscles`), and this unique
+--    `core/training/exercises_import.py::_normalize_muscles`), and this unique
 --    index means a future writer that skips that dedup fails the import
 --    loudly instead of quietly double-counting.
 

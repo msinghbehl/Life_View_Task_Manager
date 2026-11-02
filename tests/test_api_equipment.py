@@ -1,5 +1,5 @@
 """`GET /equipment`, `PATCH /equipment/{equipment}` (ticket 112b) -- a
-thin HTTP layer over `core.equipment` (ticket 112a), reviewed here for the
+thin HTTP layer over `core.training.equipment` (ticket 112a), reviewed here for the
 first time. Focuses on what only the HTTP layer can get wrong: the 400
 mapping for both an unknown equipment class and a refused no-op, the
 response shape, and that a toggle never reaches into a frozen Session's
@@ -10,12 +10,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from core.equipment import DEFAULT_AVAILABLE
-from core.exercises import EQUIPMENT
+from core.training.equipment import DEFAULT_AVAILABLE
+from core.training.exercises import EQUIPMENT
 from core.habits import ScheduleKind, create_habit
-from core.programs import create_card, create_program
-from core.sessions import open_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.sessions import open_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 
@@ -101,7 +101,7 @@ class TestNeverTouchesFrozenHistory:
     ):
         """Mirrors `tests/test_equipment.py`'s `core`-level proof of the
         same guarantee, exercised here through the HTTP route instead of
-        calling `core.equipment.set_available` directly -- ticket 112's
+        calling `core.training.equipment.set_available` directly -- ticket 112's
         test 7, at this layer."""
         client = client_factory(today=date(2026, 1, 1))
         area_id = _area_id(conn)

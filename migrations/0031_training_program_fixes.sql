@@ -13,7 +13,7 @@
 --
 -- ## H1 -- `logged_set.set_no` must be monotonic per `prescribed_set_id`
 --
--- `core/session_log.py::log_set` computed `set_no` as `COUNT(live rows)
+-- `core/training/session_log.py::log_set` computed `set_no` as `COUNT(live rows)
 -- + 1`, which REUSES a set_no once a middle set is voided: log 3 sets
 -- (set_no 1, 2, 3), void #2, log again -> the new set also gets set_no 3
 -- (live set_nos [1, 3, 3]). Every test in the suite passed against both
@@ -52,7 +52,7 @@ CREATE UNIQUE INDEX ux_logged_set_prescribed_set_no
 -- (see `core/task_due_dates.py`'s docstring for the identical rationale)
 -- -- so a cheap live read ("is this Program active right now") never has
 -- to run `resolve_as_of` against today's date. But from this migration
--- forward it is written ONLY by `core/programs.py`'s version-table
+-- forward it is written ONLY by `core/training/programs.py`'s version-table
 -- helpers, kept in lockstep purely as a denormalized convenience, and it
 -- is NEVER the source of truth for a closed-period fold: 109's
 -- Completeness (and anything else LVTM-0024 ever reaches here) MUST
@@ -66,7 +66,7 @@ CREATE UNIQUE INDEX ux_logged_set_prescribed_set_no
 -- Program's own creation date), not a Supersede -- it does not go
 -- through `next_day_boundary`, exactly like a Habit's first schedule
 -- version landing on its own `start_date`. Every later edit through
--- `core.programs.supersede_active` lands at `next_day_boundary(today)`,
+-- `core.training.programs.supersede_active` lands at `next_day_boundary(today)`,
 -- never today itself -- flipping a Program inactive at 3pm must not
 -- retroactively change how today itself already graded.
 CREATE TABLE program_active_version (

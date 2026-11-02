@@ -1,8 +1,8 @@
 """`PUT /sessions/{id}/correct` -- the one Correction route (ticket 109;
 LVTM-0025/LVTM-0034). Split out of `api_routes/training_sessions.py`
 purely to keep that file under this project's ~300-line convention,
-mirroring `core/session_correction.py`'s own split off
-`core/session_log.py` -- not an ownership boundary of any kind.
+mirroring `core/training/session_correction.py`'s own split off
+`core/training/session_log.py` -- not an ownership boundary of any kind.
 """
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn, get_today
-from core.session_correction import correct_prescription
-from core.sessions import get_session_or_raise
+from core.training.session_correction import correct_prescription
+from core.training.sessions import get_session_or_raise
 
 router = APIRouter(tags=["training-sessions"])
 
@@ -25,7 +25,7 @@ class CorrectPrescriptionRequest(BaseModel):
     `int` -- identical reasoning to `api_routes.training_sessions
     .LogSetRequest.reps`/`.load`: a Pydantic `int` field silently coerces
     a JSON `true`/`false` to `1`/`0`, laundering a bool past
-    `core.slots._validate_prescription`'s own `isinstance(value, bool)`
+    `core.training.slots._validate_prescription`'s own `isinstance(value, bool)`
     guard before it ever runs."""
 
     model_config = ConfigDict(extra="forbid")
@@ -45,7 +45,7 @@ def correct_prescription_route(
     today: date = Depends(get_today),
 ) -> dict[str, object]:
     """⚠️ A Correction (LVTM-0025), never an ordinary edit -- see
-    `core.session_correction.correct_prescription`'s own docstring. A
+    `core.training.session_correction.correct_prescription`'s own docstring. A
     client surfacing this must label it as correcting the record, never
     offer it for a Session that was never logged at all (that is a
     Backfill: `POST /sessions` for that date instead)."""

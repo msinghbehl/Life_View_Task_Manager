@@ -1,4 +1,4 @@
-"""`core.equipment` -- the inventory table and its exercise filter
+"""`core.training.equipment` -- the inventory table and its exercise filter
 (ticket 112a; migration `0032_equipment_inventory.sql`)."""
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from core.equipment import (
+from core.training.equipment import (
     DEFAULT_AVAILABLE,
     available_equipment,
     available_exercises,
@@ -16,11 +16,11 @@ from core.equipment import (
     list_inventory,
     set_available,
 )
-from core.exercises import EQUIPMENT
+from core.training.exercises import EQUIPMENT
 from core.habits import ScheduleKind, create_habit
-from core.programs import create_program
-from core.sessions import open_session
-from core.slots import create_slot
+from core.training.programs import create_program
+from core.training.sessions import open_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 
@@ -115,7 +115,7 @@ class TestUnavailableNeverTouchesFrozenHistory:
             conn, area_id, "Gym Test", ScheduleKind.N_PER_WEEK, date(2025, 1, 1), n_per_week=3
         )
         program_id = create_program(conn, area_id, "Test Program", today=date(2025, 1, 1), habit_id=habit_id)
-        from core.programs import create_card
+        from core.training.programs import create_card
 
         card_id = create_card(conn, program_id, "Card A")
         create_slot(conn, card_id, exercise_id, 3, 8, 10, load=0)

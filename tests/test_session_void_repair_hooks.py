@@ -1,4 +1,4 @@
-"""Ticket 109 (LVTM-0034) fix pass -- `core.sessions.void_session`'s own
+"""Ticket 109 (LVTM-0034) fix pass -- `core.training.sessions.void_session`'s own
 repair-hook wiring (H2a) and the inactive-day laundering path it closes
 (H2b). Split from `tests/test_session_repair_hooks.py` to stay under this
 project's ~300-line convention, mirroring that file's own split off the
@@ -14,10 +14,10 @@ from core.coaching_regen_queue import _month_start, period_key_for
 from core.economy_level import xp_high_water
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
-from core.programs import create_card, create_program
-from core.session_log import log_set
-from core.sessions import finish_session, open_session, void_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set
+from core.training.sessions import finish_session, open_session, void_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 _ESTABLISHED = date(2020, 1, 1)
@@ -129,7 +129,7 @@ class TestVoidSessionNeverRaisesViaTheInactiveDayLaunder:
     def test_voiding_on_an_inactive_day_moves_xp_high_water_not_at_all(
         self, conn: sqlite3.Connection
     ):
-        from core.program_active import supersede_active
+        from core.training.program_active import supersede_active
 
         start = date(2026, 8, 3)  # Monday
         habit_id = _n_per_week_habit(conn, start, n=3)

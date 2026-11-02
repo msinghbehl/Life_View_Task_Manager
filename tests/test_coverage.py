@@ -1,4 +1,4 @@
-"""`core.coverage.audit_program` against the seeded Program (ticket
+"""`core.training.coverage.audit_program` against the seeded Program (ticket
 112a). The headline regression test: every banded muscle must clear MEV
 on the Program as seeded -- the pre-tuning template famously does not
 (quadriceps/chest/glutes below MEV, abdominals below even MV; see
@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from core.coverage import BANDED_MUSCLES, MAV, MEV, MV, audit_program
-from core.exercises_import import import_exercises
+from core.training.coverage import BANDED_MUSCLES, MAV, MEV, MV, audit_program
+from core.training.exercises_import import import_exercises
 from core.habits import ScheduleKind, create_habit
-from core.program_seed import seed_full_body_program
+from core.training.program_seed import seed_full_body_program
 
 DATASET_PATH = Path(__file__).resolve().parent.parent / "data" / "exercises.json"
 TODAY = date(2026, 1, 1)
@@ -79,8 +79,8 @@ class TestAuditPassesOnTheSeededProgram:
         first tuning pass reached 13 exercises and 35 sets. At ~2.5 min per
         working set including rest, 27 sets is ~75 min with a warm-up.
         """
-        from core.programs import live_cards_for_program
-        from core.slots import live_slots_for_card
+        from core.training.programs import live_cards_for_program
+        from core.training.slots import live_slots_for_card
 
         for card in live_cards_for_program(conn, seeded_program_id):
             slots = live_slots_for_card(conn, card["id"])
@@ -127,8 +127,8 @@ class TestMevGuardCatchesARegression:
         single largest correction this ticket made -- 3.0 to 12.0 weekly
         sets) and confirm the audit catches exactly the regression it was
         written to catch, with the muscle named in the failure."""
-        from core.programs import live_cards_for_program
-        from core.slots import delete_slot, live_slots_for_card
+        from core.training.programs import live_cards_for_program
+        from core.training.slots import delete_slot, live_slots_for_card
 
         ab_exercise_ids = {
             row["id"]

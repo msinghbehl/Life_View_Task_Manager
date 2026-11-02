@@ -6,7 +6,7 @@
  * the server; this phase (107d) adds no new route.
  *
  * ⚠️ `reps`/`load`/`rir` are sent as plain numbers, never booleans.
- * `core.session_log._validate_reps_and_load`/`set_rir` both guard against
+ * `core.training.session_log._validate_reps_and_load`/`set_rir` both guard against
  * a JSON `true`/`false` laundering through as `1`/`0` -- see those
  * modules' own docstrings. This file's job is to never construct that
  * shape in the first place: every call site below takes a typed `number`
@@ -41,7 +41,7 @@ export interface SlotSummary {
   load: number;
   /** A scaled integer load-jump override, or `null` for "no override --
    * fall back to the equipment-class default, or `needs_increment` if
-   * that table doesn't know either" (`core/progression_rule.py`'s own
+   * that table doesn't know either" (`core/training/progression_rule.py`'s own
    * `resolve_increment_kind`). Never guess a value for this client-side;
    * `null` is a real, displayable state. */
   increment: number | null;
@@ -61,7 +61,7 @@ export interface CardWithSlots {
  * Cards, each with its own live Slots embedded. The one place this app
  * can resolve "which live Slot id backs this (card_id, exercise_id)
  * pair" -- `prescribed_set` carries no `slot_id` of its own (frozen off
- * `(card_id, exercise_id)` at session-open time, `core/progression.py`'s
+ * `(card_id, exercise_id)` at session-open time, `core/training/progression.py`'s
  * own docstring), so the increment-editing prompt (ticket 112b) reads
  * this to find the Slot it needs to `PATCH`. */
 export interface ProgramDetail extends ProgramSummary {
@@ -150,7 +150,7 @@ export interface ExerciseDetail {
 /** One exercise's slice of `GET /sessions/{id}/progression` (ticket 108;
  * surfaced to the UI in ticket 112b). `status: 'needs_increment'` is the
  * one this phase renders as a prompt -- "earned a jump, but the smallest
- * real jump for this equipment isn't known" (`core/progression_rule.py`'s
+ * real jump for this equipment isn't known" (`core/training/progression_rule.py`'s
  * own `resolve_increment_kind`, never re-derived here). */
 export interface ExerciseProgression {
   exercise_id: number;
@@ -175,7 +175,7 @@ export interface SessionProgression {
 }
 
 /** One of the 12 fixed `exercise.equipment` classes and whether the
- * apartment-gym inventory (ticket 112a) currently has it (`core.equipment`
+ * apartment-gym inventory (ticket 112a) currently has it (`core.training.equipment`
  * -- consulted live, never versioned, LVTM-0024's test). */
 export interface EquipmentRow {
   equipment: string;
@@ -183,7 +183,7 @@ export interface EquipmentRow {
 }
 
 /** One exercise the user has flagged "not available at my gym" (ticket
- * 123, `core.exercise_availability`). A live planning aid -- never read by
+ * 123, `core.training.exercise_availability`). A live planning aid -- never read by
  * a closed-period fold, never rewrites a frozen Session. */
 export interface UnavailableExercise {
   exercise_id: number;

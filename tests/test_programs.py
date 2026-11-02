@@ -1,5 +1,5 @@
 """Program / Card / Slot CRUD, reorder and soft-delete (ticket 107b) --
-`core.programs`/`core.slots`. The template is freely mutable; the freeze
+`core.training.programs`/`core.training.slots`. The template is freely mutable; the freeze
 tests proving that mutability can't reach a past Session live in
 `tests/test_sessions.py`. `program.active`'s Version side-table
 (migration `0031`, H3) has its own dedicated test file,
@@ -12,7 +12,7 @@ from datetime import date
 import pytest
 
 from core.habits import ScheduleKind, create_habit
-from core.programs import (
+from core.training.programs import (
     create_card,
     create_program,
     delete_card,
@@ -24,7 +24,7 @@ from core.programs import (
     live_cards_for_program,
     reorder_cards,
 )
-from core.slots import (
+from core.training.slots import (
     create_slot,
     delete_slot,
     edit_slot,
@@ -392,7 +392,7 @@ class TestSlotCrud:
 
 class TestSlotIncrement:
     """Ticket 108's follow-up: a per-Slot `increment` override (migration
-    `0033_slot_increment.sql`). `core/slots.py`'s own guard is exercised
+    `0033_slot_increment.sql`). `core/training/slots.py`'s own guard is exercised
     here, mirroring `_validate_prescription`'s existing float/bool
     coverage in `TestLoadIsNeverAFloat` below."""
 
@@ -463,8 +463,8 @@ class TestSlotIncrement:
     def test_edit_slot_clears_increment_to_none(self, conn: sqlite3.Connection):
         """`increment=None` is a LEGAL explicit value (clear the override,
         fall back to the equipment class) -- distinguished from "not
-        mentioned" by `core.slots.edit_slot`'s own `_UNSET` sentinel
-        default, mirroring `core.programs.edit_program`'s `habit_id`."""
+        mentioned" by `core.training.slots.edit_slot`'s own `_UNSET` sentinel
+        default, mirroring `core.training.programs.edit_program`'s `habit_id`."""
         program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
         card_id = create_card(conn, program_id, "Push")
         exercise_id = _make_exercise(conn)
@@ -511,7 +511,7 @@ class TestMigration0033DoesNotDisturbExistingSlots:
     no DEFAULT other than SQL's own implicit NULL -- every Slot that
     existed before this migration (and every Slot seeded afterward with
     no explicit `increment`) must read NULL and behave exactly as before.
-    Asserted here against the real seeded Program (`core.program_seed`,
+    Asserted here against the real seeded Program (`core.training.program_seed`,
     ticket 112a's live 27-Slot "Full Body A/B/C"), on a fresh DB built by
     the ordinary migration runner (`conn` fixture) -- never against the
     real `lifeview.db`. Setup mirrors `tests/test_program_seed.py`'s own
@@ -523,9 +523,9 @@ class TestMigration0033DoesNotDisturbExistingSlots:
         import json
         from pathlib import Path
 
-        from core.exercises_import import import_exercises
+        from core.training.exercises_import import import_exercises
         from core.habits import ScheduleKind, create_habit
-        from core.program_seed import seed_full_body_program
+        from core.training.program_seed import seed_full_body_program
 
         dataset_path = Path(__file__).resolve().parent.parent / "data" / "exercises.json"
         with open(dataset_path) as handle:

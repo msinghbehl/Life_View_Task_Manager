@@ -14,10 +14,10 @@ from core.economy_fold import forgone, growth
 from core.economy_habit_units import fold_habit_economy
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
-from core.programs import create_card, create_program
-from core.session_log import log_set
-from core.sessions import open_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set
+from core.training.sessions import open_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 _ESTABLISHED = date(2020, 1, 1)

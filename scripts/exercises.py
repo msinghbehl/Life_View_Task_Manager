@@ -13,7 +13,7 @@ only -- Program/Card/Slot/Session/Set are later phases, not this script).
 ⚠️ **Deterministic, no LLM, no network.** The import reads a JSON file
 shaped like the vendored `data/exercises.json` (yuhonas/free-exercise-db)
 and validates every row against the fixed muscle/equipment/force/mechanic/
-level enums before writing anything -- see `core/exercises_import.py`.
+level enums before writing anything -- see `core/training/exercises_import.py`.
 
 ⚠️ **Only `category == 'strength'` rows are imported.** LVTM-0035 keeps
 stretching/plyometrics/powerlifting/olympic-weightlifting/strongman/cardio
@@ -22,7 +22,7 @@ rejecting the file.
 
 ⚠️ **Re-running `import` is idempotent** -- a row already stored with
 identical data produces zero writes, not just the same final count (see
-`core/exercises_import.py`'s module docstring for why `exercise_muscle`
+`core/training/exercises_import.py`'s module docstring for why `exercise_muscle`
 needs that distinction and not just `exercise`).
 """
 from __future__ import annotations
@@ -35,12 +35,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _common import REPO_ROOT, base_parser, print_rows, run  # noqa: E402
-from core.exercises import (  # noqa: E402
+from core.training.exercises import (  # noqa: E402
     get_exercise_by_slug,
     list_live_exercises,
     muscles_for,
 )
-from core.exercises_import import import_exercises  # noqa: E402
+from core.training.exercises_import import import_exercises  # noqa: E402
 
 DEFAULT_EXERCISES_JSON = REPO_ROOT / "data" / "exercises.json"
 

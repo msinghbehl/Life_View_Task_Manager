@@ -1,5 +1,5 @@
 """`program.active`'s Version side-table (H3, migration `0031`) --
-`core.program_active`, wired through `core.programs.create_program`/
+`core.training.program_active`, wired through `core.training.programs.create_program`/
 `edit_program`. Mirrors `tests/test_habits.py`'s schedule-version
 coverage in shape: establishment at creation, Supersede at the next day
 boundary (never today), and `resolve_as_of`'s same-day tiebreak toward
@@ -7,7 +7,7 @@ whichever version was written LAST.
 
 ⚠️ `create_program` establishes its first version at the REAL wall-clock
 date (`strftime('now')`, mirroring `deleted_at` elsewhere in
-`core/programs.py`, and `core.task_due_dates`'s own identical
+`core/training/programs.py`, and `core.task_due_dates`'s own identical
 `strftime('%Y-%m-%d', 'now')` establishment default) -- there is no
 `start_date` concept for a Program the way `core.habits.create_habit` has
 one. That `'now'` is SQLite's own (UTC), which can disagree with Python's
@@ -22,8 +22,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from core.program_active import active_versions_for, resolve_active_as_of, supersede_active
-from core.programs import create_program, delete_program, edit_program, get_program
+from core.training.program_active import active_versions_for, resolve_active_as_of, supersede_active
+from core.training.programs import create_program, delete_program, edit_program, get_program
 
 # Establishment date for test Programs: deliberately earlier than every
 # date any test in this file uses, so `resolve_active_as_of` always finds a

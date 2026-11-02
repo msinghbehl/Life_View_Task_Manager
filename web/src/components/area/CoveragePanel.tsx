@@ -64,7 +64,7 @@ interface CoveragePanelProps {
  *
  * ⚠️ No data gate (unlike ticket 70's prose coach): one Session in, this
  * correctly renders "chest 2.0 sets, everything else 0" rather than
- * hiding until some threshold of history exists -- `core.coverage_logged`
+ * hiding until some threshold of history exists -- `core.training.coverage_logged`
  * itself needs no gate, so neither does this panel.
  */
 export function CoveragePanel({ areaId }: CoveragePanelProps) {

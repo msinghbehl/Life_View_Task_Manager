@@ -170,8 +170,8 @@ export function useExerciseDetail(exerciseId: number | undefined) {
 
 /** `GET /sessions/{id}/progression` (ticket 108) -- read here for its
  * `needs_increment` status (ticket 112b). Reads the CURRENT session's own
- * live-logged sets (never gated on "finished", unlike `core.progression
- * .progress_for_slot`'s cross-session fold -- `core/progression.py`'s own
+ * live-logged sets (never gated on "finished", unlike `core.training.progression
+ * .progress_for_slot`'s cross-session fold -- `core/training/progression.py`'s own
  * `session_progression` function reads `logged_set WHERE prescribed_set_id
  * = ps.id` with no `finished_at` filter at all), so this updates as sets
  * are logged within the open Session, not just after Finish. */
@@ -227,8 +227,8 @@ export function useSwapSuggestion(muscle: string | undefined) {
 }
 
 /** `GET /equipment` (ticket 112b) -- the apartment-gym inventory
- * `core.equipment` already owns (112a). Consulted live, never versioned
- * (LVTM-0024's test, `core/equipment.py`'s own docstring), so a plain
+ * `core.training.equipment` already owns (112a). Consulted live, never versioned
+ * (LVTM-0024's test, `core/training/equipment.py`'s own docstring), so a plain
  * cached query with no per-Session scoping is the right shape. */
 export function useEquipment() {
   return useQuery({
@@ -242,7 +242,7 @@ export function useEquipment() {
  * `useSetRir`: the button's own pressed state must move the instant you
  * tap it (this is a control someone is operating standing at a machine,
  * same requirement as the chips), and roll back visibly if the write is
- * refused -- including the ordinary case where `core.equipment.set_
+ * refused -- including the ordinary case where `core.training.equipment.set_
  * available` refuses a no-op (CLAUDE.md: a write that changes nothing
  * must never read as `{"ok": true}`, so a race that fires the same
  * request twice must surface as an error here, not a silent second

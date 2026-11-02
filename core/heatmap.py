@@ -49,7 +49,7 @@ from core.habits import ScheduleKind, schedule_versions_for
 from core.liveness import in_force_on
 from core.period_outcomes import FoldedOutcome, fold_period_outcomes
 from core.task_due_dates import all_item_ids_with_any_due_date_version, resolve_due_date_as_of
-from core.training_completeness import habit_period_completeness
+from core.training.completeness import habit_period_completeness
 from core.versions import resolve_as_of
 
 
@@ -81,7 +81,7 @@ def _habit_verdicts_closing_on(
     `FoldedOutcome`, paired with its graded satisfaction (LVTM-0034,
     ticket 109) -- `Fraction(1)` for every outcome except a MET period
     whose Habit links a graded Program, where it is
-    `core.training_completeness.habit_period_completeness` averaged
+    `core.training.completeness.habit_period_completeness` averaged
     across the completions that satisfied it. Reuses
     `core.economy_habit_units`'s own period-grid/completions
     reconstruction (already the single mirror of `core.habit_log`'s walk)

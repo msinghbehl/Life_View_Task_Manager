@@ -1,14 +1,14 @@
 """Slot configuration routes (ticket 107c) -- one Exercise-plus-
-prescription line on a Card, a thin HTTP layer over `core.slots`. Split
+prescription line on a Card, a thin HTTP layer over `core.training.slots`. Split
 out of `api_routes/training_programs.py` purely to keep both files under
-this project's ~300-line convention, mirroring `core/slots.py`'s own
-split off `core/programs.py`.
+this project's ~300-line convention, mirroring `core/training/slots.py`'s own
+split off `core/training/programs.py`.
 
 ⚠️ **`target_sets`/`rep_lo`/`rep_hi`/`load`/`position` are typed `Any`,
 deliberately -- never `int`.** Pydantic's `int` field type silently
 accepts a JSON `true`/`false` and coerces it to the Python int `1`/`0`
 (`isinstance(True, int)` is `True` in Python), which would launder a bool
-past `core.slots._validate_prescription`/`_validate_position`'s own
+past `core.training.slots._validate_prescription`/`_validate_position`'s own
 explicit `isinstance(value, bool)` guards before either guard ever saw
 the original value -- exactly the "must not coerce with `int(...)` before
 calling `core`" trap the ticket calls out, one layer up the stack (in
@@ -22,7 +22,7 @@ different reason: there, pre-empting a refusal message; here, pre-empting
 silent coercion).
 
 ⚠️ **404 vs 400:** `get_slot_or_raise`/`get_card_or_raise` (plain
-existence) map a miss to 404; `core.slots`'s own `ValueError` (soft-
+existence) map a miss to 404; `core.training.slots`'s own `ValueError` (soft-
 deleted, bad prescription, "at least one field to edit") maps to 400 --
 mirroring `api_routes/training_programs.py`.
 """
@@ -35,8 +35,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn
-from core.programs import get_card_or_raise
-from core.slots import (
+from core.training.programs import get_card_or_raise
+from core.training.slots import (
     create_slot,
     delete_slot,
     edit_slot,
@@ -73,7 +73,7 @@ class CreateSlotRequest(BaseModel):
     position: Any = None
     # `Any`, same reasoning as `target_sets`/`rep_lo`/`rep_hi`/`load` above
     # -- a typed `int | None` would let Pydantic coerce a JSON `true` to
-    # the int `1` before `core.slots._validate_increment`'s own
+    # the int `1` before `core.training.slots._validate_increment`'s own
     # `isinstance(x, bool)` guard ever saw it. `None` here is a plain
     # default (no override at creation), not the clear-vs-omit ambiguity
     # `EditSlotRequest` has -- there is no stored value yet to distinguish
@@ -143,7 +143,7 @@ def edit_slot_route(
 
     # `increment` needs the same three-way read `api_routes/training_
     # programs.py::edit_program_route` already does for `habit_id`: `null`
-    # (clear the override) must reach `core.slots.edit_slot` as an explicit
+    # (clear the override) must reach `core.training.slots.edit_slot` as an explicit
     # `increment=None`, while "not mentioned at all" must leave `edit_slot`'s
     # own `_UNSET` sentinel default alone. `model_fields_set` is Pydantic's
     # own record of which keys the caller's JSON body actually named, which

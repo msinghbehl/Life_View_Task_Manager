@@ -1,11 +1,11 @@
 """Coverage, audited (ticket 110; LVTM-0035) -- the real, `window`-
-parameterised surface over `core.coverage`'s shared constants: a fold
+parameterised surface over `core.training.coverage`'s shared constants: a fold
 over **actually logged** sets (never the Program's unexecuted
 prescription), classified against an editable volume band, plus a
 never-writes swap suggestion.
 
-Split from `core/coverage.py` to stay under this project's ~300-line
-convention (CLAUDE.md), mirroring `core/programs.py`/`core/slots.py`'s
+Split from `core/training/coverage.py` to stay under this project's ~300-line
+convention (CLAUDE.md), mirroring `core/training/programs.py`/`core/training/slots.py`'s
 own split for the identical reason -- see that module's docstring for
 why its own `weekly_coverage`/`audit_program` (112a's seed-quality check)
 stay there unchanged rather than merging into this file.
@@ -49,10 +49,10 @@ import sqlite3
 from datetime import date, timedelta
 from fractions import Fraction
 
-from core.coverage import BANDED_MUSCLES, MAV, MEV, MV, ROLE_WEIGHT
-from core.equipment import filter_available
-from core.exercises import MUSCLES
-from core.programs import get_program_or_raise
+from core.training.coverage import BANDED_MUSCLES, MAV, MEV, MV, ROLE_WEIGHT
+from core.training.equipment import filter_available
+from core.training.exercises import MUSCLES
+from core.training.programs import get_program_or_raise
 
 # `window` is a mode switch (LVTM-0018), never a different widget/endpoint
 # -- this is the one dict both `logged_coverage` and
@@ -64,7 +64,7 @@ WINDOW_DAYS: dict[str, int] = {"7d": 7, "30d": 30}
 def _window_range(today: date, window: str) -> tuple[date, date]:
     """`(since, until)` inclusive on both ends -- `until` is always
     `today`. Raises for anything off `WINDOW_DAYS`'s two legal values,
-    the same "refuse, don't guess" treatment `core.exercises.
+    the same "refuse, don't guess" treatment `core.training.exercises.
     list_live_exercises` gives an off-list `muscle`/`equipment`."""
     try:
         days = WINDOW_DAYS[window]
@@ -194,7 +194,7 @@ def _classify(muscle: str, weekly_sets: Fraction) -> str:
     """One of `"below_mv"` / `"maintaining"` / `"in_band"` / `"above_mav"`
     for a banded muscle, `"unbanded"` for everything else -- the four
     states this ticket's own fold defines (the MEV-is-a-target
-    correction over 112a's three-state `core.coverage.audit_program`)."""
+    correction over 112a's three-state `core.training.coverage.audit_program`)."""
     if muscle not in BANDED_MUSCLES:
         return "unbanded"
     band = get_band(muscle)
@@ -232,7 +232,7 @@ def suggest_swap(
     """Exercises that would close a shortfall in `muscle`: live Exercise
     rows whose **primary** muscle is `muscle` (never a secondary --
     ADR 0035's swap is meant to move the needle, not add another 0.5),
-    filtered to what `core.equipment`'s inventory currently marks
+    filtered to what `core.training.equipment`'s inventory currently marks
     available. ⚠️ **Read-only, always** -- this is the one boundary
     LVTM-0035 draws in ink: the band may *offer* a swap, it may never
     *apply* one. Nothing here writes a row; callers (the HTTP route, the

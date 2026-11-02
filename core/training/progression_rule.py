@@ -1,5 +1,5 @@
 """The double-progression rule itself -- a pure function, no DB access
-(ticket 108; LVTM-0033). Split out of `core/progression.py` purely to
+(ticket 108; LVTM-0033). Split out of `core/training/progression.py` purely to
 keep both files under this project's ~300-line convention; `core.
 progression` is the only caller and owns every DB read this rule's
 inputs come from.
@@ -67,7 +67,7 @@ dataset simply didn't tag.
 
 The rule table has no branch for "all sets hit rep_hi, but no RIR button
 was ever pressed for this prescribed_set" -- `session_rir` is optional
-(`core/session_log.py::set_rir` is never required to be called).
+(`core/training/session_log.py::set_rir` is never required to be called).
 Refusing to progress at all whenever RIR is unset would make the whole
 feature silently inert unless the user always taps the RIR button, which
 reads like a usability trap rather than the ticket's intent. This module
@@ -143,7 +143,7 @@ def _validate_rir(rir: int | None) -> None:
 
 
 def _validate_slot_increment(slot_increment: int | None) -> None:
-    """Defense-in-depth mirror of `core.slots._validate_increment` --
+    """Defense-in-depth mirror of `core.training.slots._validate_increment` --
     this module has no DB access and trusts its caller, but a value that
     reaches here already wrong (bool, float, non-positive) must fail
     loudly rather than silently mis-price a load jump."""
@@ -181,7 +181,7 @@ def progress_from_log(
     fired but the jump size is unknown -- never guessed).
 
     `slot_increment` is the calling Slot's own live `increment` override
-    (`core.slots`, migration `0033`), `None` by default -- see the module
+    (`core.training.slots`, migration `0033`), `None` by default -- see the module
     docstring's `resolve_increment_kind` for the full resolution order."""
     _validate_logged_reps(logged_reps)
     _validate_rir(rir)

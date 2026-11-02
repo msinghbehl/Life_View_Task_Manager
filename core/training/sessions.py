@@ -4,7 +4,7 @@ migration `0030_training_program_session.sql`; LVTM-0032).
 `open_session` is the one place a Card's live Slots get copied onto a
 fresh Session's `prescribed_set` rows -- the freeze migration `0030`'s
 header describes at length. From that moment on, nothing in this module
-or `core/session_log.py` ever reads a Session's targets back through
+or `core/training/session_log.py` ever reads a Session's targets back through
 `card`/`slot`; they live entirely in `prescribed_set`.
 
 ⚠️ No wall-clock calls anywhere in this module -- `occurred_on` is always
@@ -27,10 +27,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from core.programs import get_live_program_or_raise
+from core.training.programs import get_live_program_or_raise
 from core.repair_hooks import on_backfill, on_correction
 from core.ring import next_card
-from core.slots import _validate_prescription, live_slots_for_card
+from core.training.slots import _validate_prescription, live_slots_for_card
 from core.sources import Source
 
 
@@ -148,7 +148,7 @@ def finish_session(conn: sqlite3.Connection, session_id: int, *, today: date) ->
     ⚠️ **Design decision (left open by the ticket): refuses a second
     finish** rather than treating it as idempotent. Every other
     "already done" write in this codebase raises rather than silently
-    no-oping (`core.exercises.delete_exercise` on an already-deleted row,
+    no-oping (`core.training.exercises.delete_exercise` on an already-deleted row,
     `core.habit_log.void_pause` on an already-voided pause) -- an
     idempotent finish would also make it silently harmless to call
     `finish_session` twice from two racing requests, at the cost of
@@ -196,7 +196,7 @@ def void_session(conn: sqlite3.Connection, session_id: int, *, today: date) -> N
     clock (CLAUDE.md's rule, held throughout this module).
 
     ⚠️ This alone does not make voiding safe to call blindly: see
-    `core.training_completeness.habit_day_completeness`'s own docstring
+    `core.training.completeness.habit_day_completeness`'s own docstring
     for the H2 fix that closes the laundering path (voiding a bad Session
     on an INACTIVE-Program day used to RAISE that day's score to full
     marks). That fix lives in the pricing primitive itself, so it

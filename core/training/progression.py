@@ -18,7 +18,7 @@ deload_candidate(prog) = more than one Slot stalled at once
 ```
 
 The rule itself (increment resolution, missing-RIR handling) lives in
-`core/progression_rule.py`, split out purely to keep both files under
+`core/training/progression_rule.py`, split out purely to keep both files under
 this project's ~300-line convention -- see that module's docstring for
 `resolve_increment_kind`'s full order (a Slot's own live `increment`
 override, migration `0033`, wins unconditionally over the equipment-class
@@ -36,7 +36,7 @@ since the Session opened simply yields no live match, and
 `resolve_increment_kind` falls through to the equipment-class default --
 exactly as if no override had ever been set, never an error.
 
-`core/progression_e1rm.py` (also split out) owns the Epley e1RM/PR fold
+`core/training/progression_e1rm.py` (also split out) owns the Epley e1RM/PR fold
 -- display and trend only; `progress_for_slot`/`stall`/`deload_candidate`
 below never read it, matching the ticket's own instruction that the
 progression rule never consults e1RM.
@@ -45,11 +45,11 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.exercises import get_exercise_or_raise
-from core.programs import get_live_program_or_raise, live_cards_for_program
-from core.progression_e1rm import epley_e1rm, exercise_pr_e1rm
-from core.progression_rule import progress_from_log
-from core.slots import get_slot_or_raise, live_slots_for_card
+from core.training.exercises import get_exercise_or_raise
+from core.training.programs import get_live_program_or_raise, live_cards_for_program
+from core.training.progression_e1rm import epley_e1rm, exercise_pr_e1rm
+from core.training.progression_rule import progress_from_log
+from core.training.slots import get_slot_or_raise, live_slots_for_card
 
 
 def _recent_finished_prescribed_sets_for_slot(

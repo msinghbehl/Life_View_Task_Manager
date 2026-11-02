@@ -1,7 +1,7 @@
 """Exercise reference table — lookup, listing and soft-delete (ticket 107,
 "The Exercise library" section only).
 
-Exercise is reference data, seeded once (see `core/exercises_import.py`
+Exercise is reference data, seeded once (see `core/training/exercises_import.py`
 and `scripts/exercises.py`) from the vendored `data/exercises.json`
 (yuhonas/free-exercise-db). It mirrors `core/food.py`'s shape: a lookup
 table read by later phases (Slots, prescribed_sets — not built in this
@@ -15,7 +15,7 @@ not copied from ticket prose — see migration `0028_training_exercise.sql`'s
 header for the discrepancy this caught: the ticket's own text claims 13
 equipment classes where the file contains 12). They are declared here,
 once, and both the DB migration's CHECK constraints and
-`core/exercises_import.py`'s validation are hand-kept in sync with them —
+`core/training/exercises_import.py`'s validation are hand-kept in sync with them —
 an off-list value must never reach `import_exercises` in the first place,
 so these are the source of truth a test failure would point back to.
 """
@@ -57,7 +57,7 @@ def get_exercise_or_raise(conn: sqlite3.Connection, exercise_id: int) -> sqlite3
 
 def get_exercise_by_slug(conn: sqlite3.Connection, slug: str) -> sqlite3.Row | None:
     """Fetch an exercise row by its natural key (includes soft-deleted rows) —
-    the lookup `core.exercises_import.import_exercises` upserts against."""
+    the lookup `core.training.exercises_import.import_exercises` upserts against."""
     return conn.execute("SELECT * FROM exercise WHERE slug = ?", (slug,)).fetchone()
 
 

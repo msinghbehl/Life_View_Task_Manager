@@ -44,7 +44,7 @@ from core.allowance_log import (
 )
 from core.economy_fold import forgone_events
 from core.economy_price import round_xp
-from core.session_log import session_detail
+from core.training.session_log import session_detail
 
 # ⚠️ Leading-underscore cross-module imports, deliberate -- mirroring this
 # file's own `_consumed_in_period` import from `core.allowance_log` above:
@@ -52,7 +52,7 @@ from core.session_log import session_detail
 # (which Session, which period) without re-deriving them, never recomputing
 # the verdict itself. Promoting these to public names was judged not worth
 # the churn for a read-only, same-ticket caller.
-from core.training_completeness import _program_for_habit, _session_for_day, habit_day_completeness
+from core.training.completeness import _program_for_habit, _session_for_day, habit_day_completeness
 from core.versions import Period, blend, segments_for_period
 from core.xp_rates import EconomyEntityKind
 

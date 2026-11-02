@@ -1,5 +1,5 @@
-"""Ticket 113 -- The Block Review. `core.block_review`/
-`core.block_review_gate`/`core.block_review_diff`/`core.training_block`.
+"""Ticket 113 -- The Block Review. `core.training.block_review`/
+`core.training.block_review_gate`/`core.training.block_review_diff`/`core.training.block`.
 
 Covers the ticket's eight required tests. Each mutation named in a
 test's docstring was hand-applied against the source, confirmed to make
@@ -17,20 +17,20 @@ from datetime import date
 
 from core.allowance_buffer import establish_buffer
 from core.allowances import AllowancePeriod, Direction, create_allowance
-from core.block_review import generate_block_review
-from core.block_review_diff import apply_program_diff, build_program_diff
-from core.block_review_gate import assess_data_gate, refusal_message
+from core.training.block_review import generate_block_review
+from core.training.block_review_diff import apply_program_diff, build_program_diff
+from core.training.block_review_gate import assess_data_gate, refusal_message
 from core.coaching_note import latest_coaching_note_for, store_coaching_note
 from core.entries import create_entry
 from core.goal_readings import add_reading
 from core.goals import GoalKind, MeasureKind, create_goal
-from core.programs import create_card, create_program
-from core.progression import deload_candidate
-from core.session_log import log_set, session_detail, set_rir
-from core.sessions import finish_session, open_session
-from core.slots import create_slot, get_slot_or_raise
+from core.training.programs import create_card, create_program
+from core.training.progression import deload_candidate
+from core.training.session_log import log_set, session_detail, set_rir
+from core.training.sessions import finish_session, open_session
+from core.training.slots import create_slot, get_slot_or_raise
 from core.sources import Source
-from core.training_block import (
+from core.training.block import (
     block_should_end,
     current_block_for,
     period_key_for_block,
@@ -373,15 +373,15 @@ class TestDiffGatedBehindConfirmation:
 
 class TestNeverWritesASlotDirectly:
     def test_generation_module_never_references_edit_slot(self):
-        """Static proof: `core.block_review` (generation) contains no
+        """Static proof: `core.training.block_review` (generation) contains no
         reference at all to `edit_slot` or `apply_program_diff` -- the
         one write path onto `slot` lives exclusively in
-        `core.block_review_diff`, reached only by an explicit,
+        `core.training.block_review_diff`, reached only by an explicit,
         separately-called confirmation step. Mutant: add a call to
         `apply_program_diff(conn, diff)` right after `build_program_diff`
         inside `generate_block_review` -- this test fails immediately,
         since the string now appears in the module's own source."""
-        import core.block_review as mod
+        import core.training.block_review as mod
         import inspect
 
         source = inspect.getsource(mod)

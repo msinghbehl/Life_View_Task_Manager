@@ -1,5 +1,5 @@
 """Session lifecycle and the freeze (ticket 107b; LVTM-0032) --
-`core.sessions`. The ring-advancement side of this is covered in
+`core.training.sessions`. The ring-advancement side of this is covered in
 `tests/test_ring.py`; the logged-set/RIR side lives in
 `tests/test_session_log.py`."""
 from __future__ import annotations
@@ -9,10 +9,10 @@ from datetime import date
 
 import pytest
 
-from core.programs import create_card, create_program
-from core.session_log import session_detail
-from core.sessions import finish_session, get_session, open_session, void_session
-from core.slots import create_slot, delete_slot, edit_slot
+from core.training.programs import create_card, create_program
+from core.training.session_log import session_detail
+from core.training.sessions import finish_session, get_session, open_session, void_session
+from core.training.slots import create_slot, delete_slot, edit_slot
 from core.sources import Source
 
 # Establishment date for test Programs: deliberately earlier than every
@@ -100,7 +100,7 @@ class TestTheFreezeHolds:
     than replaced with another instance of the same anti-pattern; the
     tests below are what actually bite -- proven by having reproduced the
     `session -> card -> slot` join mutant against the real
-    `core.session_log.session_detail` directly and watched each one fail
+    `core.training.session_log.session_detail` directly and watched each one fail
     (see the fix-pass report), not by monkeypatching a name and calling
     it back.
     """
@@ -367,7 +367,7 @@ class TestOpenSessionIntegrityErrorRecovery:
     def test_a_lost_race_recovers_the_winning_sessions_id(
         self, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
     ):
-        import core.sessions as sessions_module
+        import core.training.sessions as sessions_module
 
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         existing_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
@@ -424,7 +424,7 @@ class TestFreezeCopyRevalidatesDefenceInDepth:
         self, conn: sqlite3.Connection
     ):
         program_id, card_id, slot_id = _program_with_one_slot(conn)
-        # Bypass core.slots entirely -- exactly what a real caller
+        # Bypass core.training.slots entirely -- exactly what a real caller
         # accidentally using raw SQL (or a future migration script) could
         # do; `edit_slot` itself refuses a float, so this simulates the
         # one path that doesn't go through it.

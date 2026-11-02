@@ -1,17 +1,17 @@
 """`GET /coverage`, `GET /coverage/swap` -- ticket 110's own HTTP surface
-over `core.coverage_logged`, a thin layer that owns no rule of its own
+over `core.training.coverage_logged`, a thin layer that owns no rule of its own
 (D4): every status, band value and swap candidate below is exactly what
 `core` already computed, converted to JSON-friendly shapes at the
 boundary.
 
 ⚠️ **`GET /coverage/swap` is a GET, and must never write.** ADR 0035 draws
 this boundary in ink -- the band may *offer* a swap, it may never *apply*
-one -- and `core.coverage_logged.suggest_swap` itself performs no write at
+one -- and `core.training.coverage_logged.suggest_swap` itself performs no write at
 all (`tests/test_api_coverage.py` asserts the Program's own rows are
 unchanged after calling it, not just that the HTTP verb is GET).
 
 ⚠️ **`Fraction` is converted to `float` here, and only here.** Every fold
-in `core.coverage`/`core.coverage_logged` is exact `Fraction` arithmetic
+in `core.training.coverage`/`core.training.coverage_logged` is exact `Fraction` arithmetic
 (LVTM-0007's sibling rule for any authoritative derived figure); JSON has
 no Fraction type, so the conversion happens at the one place this value
 crosses the HTTP boundary, never inside `core`.
@@ -31,9 +31,9 @@ from fractions import Fraction
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_routes.deps import get_conn, get_today
-from core.coverage import BANDED_MUSCLES
-from core.coverage_logged import WINDOW_DAYS, audit_coverage, suggest_swap
-from core.programs import get_program_or_raise
+from core.training.coverage import BANDED_MUSCLES
+from core.training.coverage_logged import WINDOW_DAYS, audit_coverage, suggest_swap
+from core.training.programs import get_program_or_raise
 
 router = APIRouter(tags=["training"])
 

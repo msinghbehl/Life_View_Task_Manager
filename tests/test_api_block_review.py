@@ -20,10 +20,10 @@ from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.entries import create_entry
 from core.goal_readings import add_reading
 from core.goals import GoalKind, MeasureKind, create_goal
-from core.programs import create_card, create_program
-from core.session_log import log_set, session_detail, set_rir
-from core.sessions import finish_session, open_session
-from core.slots import create_slot, get_slot_or_raise
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set, session_detail, set_rir
+from core.training.sessions import finish_session, open_session
+from core.training.slots import create_slot, get_slot_or_raise
 from core.sources import Source
 from core.units import Unit
 
@@ -144,7 +144,7 @@ def _gate_passing_program(conn: sqlite3.Connection) -> tuple[int, int]:
     -- matches `tests/test_block_review.py`'s own fixture exactly, driven
     through HTTP from here."""
     program_id, slot_id = _program_with_slot(conn)
-    from core.training_block import current_block_for
+    from core.training.block import current_block_for
 
     current_block_for(conn, program_id, _BLOCK_START)
 
@@ -279,7 +279,7 @@ class TestGenerateIdempotentPerBlock:
     ):
         program_id, _slot_id = _program_with_slot(conn)
         _weight_goal(conn)
-        from core.training_block import current_block_for
+        from core.training.block import current_block_for
 
         # Pre-open the Block at `_BLOCK_START` so it is cadence-DUE by
         # `_DUE_TODAY` (42 elapsed days) -- with no weight/calorie/

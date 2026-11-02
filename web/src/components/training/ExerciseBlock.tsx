@@ -30,7 +30,7 @@ interface ExerciseBlockProps {
   slotId?: number;
 }
 
-/** 0 = failed, 1 = 1-2 left, 3 = 3+ left (LVTM-0032/`core.session_log`).
+/** 0 = failed, 1 = 1-2 left, 3 = 3+ left (LVTM-0032/`core.training.session_log`).
  * ⚠️ Every value here is a literal `number`, never `true`/`false` -- see
  * `trainingApi.ts`'s module docstring for why that distinction is
  * load-bearing on this exact field. */

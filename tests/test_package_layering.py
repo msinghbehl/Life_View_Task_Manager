@@ -15,7 +15,7 @@ Every rule has one implementation, in `core` (03: two entrypoints, one
   may use both, and `clients`.
 - `api.py`, `bot.py`: the two processes, which nothing imports.
 
-History: until 2026-11-01, `core.block_review`, two `api_routes` modules
+History: until 2026-11-01, `core.training.block_review`, two `api_routes` modules
 and two `notifier_ops` modules imported `bot_ops.classifier` only to name
 `ModelCaller`, and `bot_ops` built two live OpenRouter clients itself
 (`execute_food_lookup._nutrition_model`, and `transcribe`'s default

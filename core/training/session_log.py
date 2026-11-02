@@ -14,7 +14,7 @@ exception, as of ticket 109 (LVTM-0034):** voiding an existing set can
 only ever LOWER a graded day's Completeness, so it is allowed through a
 finished Session as the one lowers-only Correction, routed through
 `core.repair_hooks.on_correction` -- see `_require_live_session`'s and
-`void_set`'s own docstrings. `core/session_correction.py` (split out
+`void_set`'s own docstrings. `core/training/session_correction.py` (split out
 separately) holds the other post-close write this ticket adds,
 `correct_prescription`.
 
@@ -26,7 +26,7 @@ import sqlite3
 from datetime import date
 
 from core.repair_hooks import on_correction
-from core.sessions import get_session_or_raise
+from core.training.sessions import get_session_or_raise
 from core.sources import Source
 
 

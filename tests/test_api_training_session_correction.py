@@ -1,5 +1,5 @@
 """`PUT /sessions/{id}/correct` (ticket 109) -- the HTTP layer over
-`core.session_correction.correct_prescription`, mirroring
+`core.training.session_correction.correct_prescription`, mirroring
 `tests/test_api_training_session_log.py`'s own fixture shape."""
 from __future__ import annotations
 
@@ -114,7 +114,7 @@ class TestCorrectPrescription:
     def test_correct_prescription_refuses_against_a_voided_session(
         self, conn: sqlite3.Connection, client_factory
     ):
-        """M4: `core.session_correction.correct_prescription`'s own
+        """M4: `core.training.session_correction.correct_prescription`'s own
         docstring claims 'only a VOIDED Session refuses this' -- swapping
         `_require_live_session` for `get_session_or_raise` inside
         `correct_prescription` would let this through, since a VOIDED

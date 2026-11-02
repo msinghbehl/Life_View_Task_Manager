@@ -38,10 +38,10 @@ from core.economy_habit_units import fold_habit_economy
 from core.habit_log import current_streak, log_completion
 from core.habits import ScheduleKind, create_habit
 from core.heatmap import MarkState, mark_for_day
-from core.programs import create_card, create_program
-from core.session_log import log_set, set_rir
-from core.sessions import finish_session, open_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set, set_rir
+from core.training.sessions import finish_session, open_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 # Establishment date for test Programs: deliberately earlier than every
@@ -147,7 +147,7 @@ class TestUnlinkedTrainingDataStillDoesNotFold:
     """The surviving half of 107b's original guarantee: a Program with NO
     `habit_id` link (or linked to a DIFFERENT Habit than the one being
     folded) still contributes nothing, exactly as before ticket 109 --
-    `core.training_completeness._program_for_habit` finds no row, so
+    `core.training.completeness._program_for_habit` finds no row, so
     `habit_day_completeness` returns `Fraction(1)` unconditionally."""
 
     def test_a_failed_week_with_unlinked_training_data_still_matches_without_it(

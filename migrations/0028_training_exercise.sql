@@ -49,7 +49,7 @@
 -- strings; see the migration's own test coverage). `force`
 -- (push/pull/static) and `mechanic` (compound/isolation) are the
 -- dataset's own two-and-three-value fields. An off-list value must fail
--- the import at the `core.exercises` boundary before any row reaches this
+-- the import at the `core.training.exercises` boundary before any row reaches this
 -- table -- these CHECKs are the last line of defense, not the validator.
 --
 -- exercise_muscle is a many-to-many join, because a single exercise

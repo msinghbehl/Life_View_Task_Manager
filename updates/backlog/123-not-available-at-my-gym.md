@@ -14,7 +14,7 @@ by the time this was built, so this is ticket **123**, migration **0038**.)
 ## Why the equipment class was too blunt
 
 `/train`'s ⊘ (ticket 112b) flipped a whole **equipment class** in
-`core.equipment`. A gym that has machines but no lying leg curl cannot say
+`core.training.equipment`. A gym that has machines but no lying leg curl cannot say
 that: marking `machine` unavailable writes off 10 of 27 Slots at once, when
 the truth is one. The class inventory is the right grain for *"what could
 I suggest"* (ticket 110's swap offer filters on it) and the wrong grain for
@@ -26,7 +26,7 @@ I suggest"* (ticket 110's swap offer filters on it) and the wrong grain for
   **exercise** (`exercise_unavailable`, migration `0038`) and the
   confirmation names it — *"Lying Leg Curls marked unavailable here — tap ⊘
   again to bring it back."*
-- **Does not touch** `core/equipment.py`, `GET/PATCH /equipment`, the
+- **Does not touch** `core/training/equipment.py`, `GET/PATCH /equipment`, the
   inventory, or the swap suggestion's filter on it. The feature stays; only
   the button was repointed.
 - Adds `GET /exercises/unavailable`, `PATCH /exercises/{id}/availability`,

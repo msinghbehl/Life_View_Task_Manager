@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from core.exercises_import import import_exercises
+from core.training.exercises_import import import_exercises
 
 DATASET_PATH = Path(__file__).resolve().parent.parent / "data" / "exercises.json"
 
@@ -187,9 +187,9 @@ def test_get_exercise_detail_still_returns_a_soft_deleted_exercise(
 ):
     """A past Session's frozen `prescribed_set` may point at a retired
     exercise and still needs a name to render -- 404ing it here would
-    break that read, exactly as `core.exercises.delete_exercise`'s own
+    break that read, exactly as `core.training.exercises.delete_exercise`'s own
     docstring reasons about `prescribed_set` never being reachable."""
-    from core.exercises import delete_exercise
+    from core.training.exercises import delete_exercise
 
     ids = _seed_basic_exercises(conn)
     delete_exercise(conn, ids["Air_Bike"])

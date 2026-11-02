@@ -2,24 +2,24 @@
 (ticket 107b; migration `0030_training_program_session.sql`; LVTM-0032).
 
 A Program is a ring of Cards, each holding an ordered list of Slots (see
-`core/slots.py`, split out separately to keep both files under this
+`core/training/slots.py`, split out separately to keep both files under this
 project's ~300-line convention). This whole template is **freely
 mutable** -- that is LVTM-0032's entire payoff: editing a Card or Slot
 here can never rewrite a past Session's history, because
-`core.sessions.open_session` copies a Card's live Slots onto the
+`core.training.sessions.open_session` copies a Card's live Slots onto the
 Session's own `prescribed_set` rows the moment it opens, and nothing
 ever reads a Session's targets back through this module (see
-`core/session_log.py`).
+`core/training/session_log.py`).
 
 `live_cards_for_program` is the one read `core.ring.next_card` and
-`core.sessions.open_session` both import from here rather than
+`core.training.sessions.open_session` both import from here rather than
 re-querying `card_live` themselves.
 
 ⚠️ No wall-clock calls anywhere in this module -- the `strftime(...)`
 defaults used for `deleted_at`/`program_active_version.effective_from`
 (the establishing version only, at creation time) are all SQL-side
 `'now'`, exactly like every other entity module in this codebase
-(`core.exercises`, `core.habits`). `supersede_active`'s own
+(`core.training.exercises`, `core.habits`). `supersede_active`'s own
 `next_day_boundary`, by contrast, takes `today` as an explicit `date`
 parameter, matching `core.habits.supersede_schedule` -- a Supersede
 must never land on the wall clock's own idea of "now".
@@ -28,11 +28,11 @@ must never land on the wall clock's own idea of "now".
 
 `active` is now on LVTM-0024's list (ticket 109's Completeness reads it)
 even though no fold in 107b does yet -- see migration `0031`'s header and
-`core/program_active.py` (split out for the same ~300-line reason) for
+`core/training/program_active.py` (split out for the same ~300-line reason) for
 the full argument. The column stays here for cheap live reads but is a
 synced denormalized value, never authoritative: `create_program` below
 establishes the first `program_active_version` row directly;
-`core.program_active.supersede_active`/`.resolve_active_as_of` own every
+`core.training.program_active.supersede_active`/`.resolve_active_as_of` own every
 later write and the one read a fold may use, mirroring
 `core.task_due_dates.resolve_due_date_as_of`.
 """
@@ -43,7 +43,7 @@ from datetime import date
 
 from core.areas import validate_area_id
 from core.habits import get_live_habit_or_raise
-from core.program_active import supersede_active
+from core.training.program_active import supersede_active
 
 class _Unset:
     """L2's sentinel type: distinguishes "the caller didn't supply
@@ -214,7 +214,7 @@ def get_live_card_or_raise(conn: sqlite3.Connection, card_id: int) -> sqlite3.Ro
 
 def live_cards_for_program(conn: sqlite3.Connection, program_id: int) -> list[sqlite3.Row]:
     """Every live Card for `program_id`, in ring order. `core.ring
-    .next_card` and `core.sessions.open_session` both read this instead
+    .next_card` and `core.training.sessions.open_session` both read this instead
     of querying `card_live` themselves."""
     return conn.execute(
         "SELECT * FROM card_live WHERE program_id = ? ORDER BY position, id",
@@ -226,8 +226,8 @@ def create_card(
     conn: sqlite3.Connection, program_id: int, name: str, *, position: int | None = None
 ) -> int:
     # Imported here, not at module scope, to avoid a cross-module import
-    # cycle: core.slots imports this module for `get_live_card_or_raise`.
-    from core.slots import _validate_position
+    # cycle: core.training.slots imports this module for `get_live_card_or_raise`.
+    from core.training.slots import _validate_position
 
     get_live_program_or_raise(conn, program_id)
     name = name.strip()

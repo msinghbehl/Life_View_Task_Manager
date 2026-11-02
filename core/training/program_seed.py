@@ -55,9 +55,9 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from core.exercises import get_exercise_by_slug
-from core.programs import create_card, create_program, live_cards_for_program
-from core.slots import create_slot
+from core.training.exercises import get_exercise_by_slug
+from core.training.programs import create_card, create_program, live_cards_for_program
+from core.training.slots import create_slot
 
 PROGRAM_NAME = "Full Body"
 CARD_NAMES = ("Full Body A", "Full Body B", "Full Body C")
@@ -69,7 +69,7 @@ CARD_NAMES = ("Full Body A", "Full Body B", "Full Body C")
 # the schema has no separate duration field and a plank has no rep count
 # to prescribe. This is a deliberate, narrow reuse of the `reps` column's
 # meaning for one hold-based exercise, not a precedent for treating `reps`
-# as unitless elsewhere; `core.slots` enforces only that it's a positive
+# as unitless elsewhere; `core.training.slots` enforces only that it's a positive
 # int (LVTM-0007), which a seconds count satisfies identically to a rep
 # count.
 _CARD_A: tuple[tuple[str, int, int, int], ...] = (

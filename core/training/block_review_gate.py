@@ -13,7 +13,7 @@ in a fixed order matching the ticket's own spec order:
                 across    >= 3 distinct ISO calendar weeks
 
 `assess_data_gate` is a plain read, re-run fresh on every call -- never
-cached, never stored (LVTM-0006) -- and calls no LLM. `core.block_review`
+cached, never stored (LVTM-0006) -- and calls no LLM. `core.training.block_review`
 is the only module that calls it on the path to a model invocation.
 """
 from __future__ import annotations

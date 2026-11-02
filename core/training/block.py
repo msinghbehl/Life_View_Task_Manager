@@ -1,7 +1,7 @@
 """Training Block boundaries -- ticket 113's cadence half (LVTM-0033;
 migration `0036_training_block.sql`).
 
-A Block is the window `core.block_review` reviews. It begins when the
+A Block is the window `core.training.block_review` reviews. It begins when the
 previous one closes -- or, for the very first Block, the first time
 anything asks about this Program's cadence at all (`current_block_for`'s
 own lazy-create, anchored on the caller's own `today`, never on
@@ -33,8 +33,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from core.programs import get_live_program_or_raise
-from core.progression import deload_candidate
+from core.training.programs import get_live_program_or_raise
+from core.training.progression import deload_candidate
 
 #: Published practice (ticket 113), not a tuned knob: a block runs 4-6
 #: weeks conventionally, so 6 weeks is the OUTER edge, not a target.
@@ -79,7 +79,7 @@ def current_block_for(conn: sqlite3.Connection, program_id: int, today: date) ->
 
 def block_should_end(conn: sqlite3.Connection, program_id: int, today: date) -> bool:
     """True iff the Program's current open Block has run its course --
-    six elapsed weeks, OR `core.progression.deload_candidate`,
+    six elapsed weeks, OR `core.training.progression.deload_candidate`,
     whichever fires first. Both triggers are evaluated every call; this
     never caches or stores a verdict (LVTM-0006)."""
     block = current_block_for(conn, program_id, today)
@@ -95,7 +95,7 @@ def close_block_and_open_next(
 ) -> tuple[int, int]:
     """Close the Program's current open Block as of `today` and open a
     fresh one starting the same day. Returns `(closed_block_id,
-    new_block_id)` -- the closed id is what `core.block_review`
+    new_block_id)` -- the closed id is what `core.training.block_review`
     namespaces its `coaching_note` entry under; the new Block is not
     due again until `block_should_end` says so against ITS OWN
     `started_on`, which is exactly what keeps a Block review a

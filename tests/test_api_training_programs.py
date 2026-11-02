@@ -1,9 +1,9 @@
 """`GET/POST/PATCH/DELETE /programs` (ticket 107c) -- a thin HTTP layer over
-`core.programs`, reviewed here for the first time (the routes were written
+`core.training.programs`, reviewed here for the first time (the routes were written
 by a prior worker and never tested). Card routes live in
 `tests/test_api_training_cards.py`, split out to stay under this project's
 ~300-line file convention, mirroring `api_routes/training_programs.py`'s
-own Program/Card split. `core.programs` itself already has deep coverage
+own Program/Card split. `core.training.programs` itself already has deep coverage
 in `tests/test_programs.py`/`test_program_active.py`; this file focuses on
 what only the HTTP layer can get wrong: status codes, 404 vs 400, the
 whitelist (`extra="forbid"`) refusing a field that belongs to a different
@@ -121,7 +121,7 @@ class TestProgramCrud:
         self, conn: sqlite3.Connection, client_factory
     ):
         """CLAUDE.md: 'a write that changes nothing must never answer ok'.
-        `core.programs.edit_program` already refuses an all-default call;
+        `core.training.programs.edit_program` already refuses an all-default call;
         this proves the route surfaces that refusal as 4xx rather than a
         false `200 {"ok": true}`."""
         client = client_factory(today=date(2026, 1, 1))

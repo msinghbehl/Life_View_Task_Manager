@@ -1,5 +1,5 @@
 """`GET /sessions/{id}/progression` (ticket 108; LVTM-0033) -- a thin HTTP
-layer over `core.progression`, reviewed here for the first time. Mirrors
+layer over `core.training.progression`, reviewed here for the first time. Mirrors
 `tests/test_api_training_sessions.py`'s own fixture conventions."""
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ class TestSessionProgressionRoute:
         """Mutant: in `api_routes/training_progression.py`, swap
         `session_progression(conn, session_id)` for a call that ignores
         `session_id` and always reads the program's latest session (e.g.
-        hardcoding use of `core.progression.progress_for_slot` keyed off
+        hardcoding use of `core.training.progression.progress_for_slot` keyed off
         the Program instead). Confirmed failing: a second, independent
         Program/Session pair in the same test then returns the FIRST
         Program's exercise name instead of its own -- this test's

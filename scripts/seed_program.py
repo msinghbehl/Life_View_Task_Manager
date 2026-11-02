@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seed the one starting Program -- "Full Body A/B/C" -- from the terminal
-(ticket 112a). Deterministic, no LLM, no network; see `core/program_seed
-.py` for the template itself and the full tuning rationale.
+(ticket 112a). Deterministic, no LLM, no network; see
+`core/training/program_seed.py` for the template itself and the full tuning rationale.
 
     python scripts/seed_program.py
     python scripts/seed_program.py --date 2026-10-01
@@ -26,9 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _common import base_parser, run, today_from  # noqa: E402
-from core.program_seed import seed_full_body_program  # noqa: E402
-from core.programs import live_cards_for_program  # noqa: E402
-from core.slots import live_slots_for_card  # noqa: E402
+from core.training.program_seed import seed_full_body_program  # noqa: E402
+from core.training.programs import live_cards_for_program  # noqa: E402
+from core.training.slots import live_slots_for_card  # noqa: E402
 
 
 def cmd_seed(conn, args) -> None:  # type: ignore[no-untyped-def]

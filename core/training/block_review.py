@@ -3,11 +3,11 @@ write path the strength-training feature ever gets (LVTM-0033). Produces
 exactly two things at a Block boundary and nothing else:
 
 1. **Prose**, into `core.coaching_note` under a NEW `period_key`
-   namespace (`fitness-<block_id>`, `core.training_block
+   namespace (`fitness-<block_id>`, `core.training.block
    .period_key_for_block`) -- a fact (LVTM-0015), archived in Growth
    beside the existing monthly note, and NEVER pushed.
 2. **A proposed whole-Program diff**
-   (`core.block_review_diff.build_program_diff`) -- mechanical,
+   (`core.training.block_review_diff.build_program_diff`) -- mechanical,
    fold-only, surfaced for the caller to show behind an explicit
    confirmation gate.
 
@@ -24,7 +24,7 @@ real database (CLAUDE.md: "a coach that says that is trustworthy; one
 that guesses is not").
 
 ⚠️ **One call per Block, never per read.** The model is invoked only
-when `core.training_block.block_should_end` is true AND the gate
+when `core.training.block.block_should_end` is true AND the gate
 passes -- and that same call also closes the reviewed Block and opens
 the next one, so asking again immediately re-reads a freshly-opened
 Block that is not due yet, and the model is never called a second time
@@ -38,12 +38,12 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from core.allowance_buffer import resolve_buffer_as_of
-from core.block_review_diff import build_program_diff
-from core.block_review_gate import assess_data_gate, refusal_message
+from core.training.block_review_diff import build_program_diff
+from core.training.block_review_gate import assess_data_gate, refusal_message
 from core.coaching_note import store_coaching_note
 from core.model_caller import ModelCaller
-from core.progression import deload_candidate
-from core.training_block import (
+from core.training.progression import deload_candidate
+from core.training.block import (
     block_should_end,
     close_block_and_open_next,
     current_block_for,

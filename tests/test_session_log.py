@@ -1,5 +1,5 @@
 """Logged sets, RIR and `session_detail`'s completeness counts (ticket
-107b) -- `core.session_log`."""
+107b) -- `core.training.session_log`."""
 from __future__ import annotations
 
 import sqlite3
@@ -7,10 +7,10 @@ from datetime import date
 
 import pytest
 
-from core.programs import create_card, create_program
-from core.session_log import log_set, session_detail, set_rir, void_set
-from core.sessions import finish_session, open_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set, session_detail, set_rir, void_set
+from core.training.sessions import finish_session, open_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 # Establishment date for test Programs: deliberately earlier than every
@@ -134,7 +134,7 @@ class TestVoidSet:
         assert row["voided_at"] is not None
 
     def test_void_set_still_refuses_against_a_voided_session(self, conn: sqlite3.Connection):
-        from core.sessions import void_session
+        from core.training.sessions import void_session
 
         session_id, ps_id = _open_session_with_one_slot(conn)
         logged_id = log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)

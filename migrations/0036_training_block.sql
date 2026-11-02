@@ -5,17 +5,17 @@
 -- the previous one closes (or, for the very first Block, the first time
 -- anything asks about this Program's cadence at all) and ends at
 -- whichever comes first of two published-practice triggers -- six
--- elapsed weeks, or `core.progression.deload_candidate` firing for this
+-- elapsed weeks, or `core.training.progression.deload_candidate` firing for this
 -- Program. Neither is a tuned threshold dressed as one; see
--- `core/training_block.py`'s own docstring and
+-- `core/training/block.py`'s own docstring and
 -- `docs/adr/0033-progression-is-a-fold-not-a-coach.md`.
 --
 -- ⚠️ Carries no verdict, and nothing a closed-period fold reads
 -- (LVTM-0024's test -- "does `mark(day) = satisfied / required` read
--- this?" -- is negative here: no fold in `core.progression`/
--- `core.coverage`/anywhere else ever consults a Block's own boundaries).
+-- this?" -- is negative here: no fold in `core.training.progression`/
+-- `core.training.coverage`/anywhere else ever consults a Block's own boundaries).
 -- So this is a plain mutable row, not a versioned one -- `ended_on` is
--- written in place by `core.training_block.close_block_and_open_next`,
+-- written in place by `core.training.block.close_block_and_open_next`,
 -- never superseded, because a closed Block has exactly one true closing
 -- date and nothing ever needs to ask "what did this Block's boundary
 -- look like as of some earlier date".
@@ -30,7 +30,7 @@ CREATE TABLE training_block (
     program_id     INTEGER NOT NULL REFERENCES program(id),
 
     -- The day this Block was first observed to be open -- see
-    -- `core/training_block.py::current_block_for` for why this is
+    -- `core/training/block.py::current_block_for` for why this is
     -- deliberately "first asked about", never the Program's own
     -- `created_at` (which is a wall-clock default and would make the
     -- very first Block's start nondeterministic from any caller that

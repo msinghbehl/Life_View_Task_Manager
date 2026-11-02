@@ -1,7 +1,7 @@
 """The minimal weekly-sets-per-muscle fold needed to test ticket 112's
 seeded Program against LVTM-0035's volume band.
 
-⚠️ **Ticket 110 grew its own real surface into `core/coverage_logged.py`,
+⚠️ **Ticket 110 grew its own real surface into `core/training/coverage_logged.py`,
 a sibling module, rather than here.** The two answer different questions
 and this file's own functions are unchanged by that growth:
 
@@ -11,14 +11,14 @@ and this file's own functions are unchanged by that growth:
   `tests/test_coverage.py`'s seeded-Program regression suite exercises
   exactly this, proving ticket 112's seed is sound on paper before a
   single Session has ever been logged.
-- `logged_coverage`/`audit_coverage` (`core/coverage_logged.py`, 110) ask
+- `logged_coverage`/`audit_coverage` (`core/training/coverage_logged.py`, 110) ask
   the real question instead -- "what did the band actually see this
   week/month" -- by folding over **finished Sessions' logged sets**, per
   that ticket's own fold definition. `GET /coverage` and the Area-page
   panel both read that module, not this one.
 
 Kept as two files rather than one past this project's ~300-line
-convention (CLAUDE.md), mirroring `core/programs.py`/`core/slots.py`'s
+convention (CLAUDE.md), mirroring `core/training/programs.py`/`core/training/slots.py`'s
 own split for the identical reason.
 
 ## The band is not uniform across all 17 dataset muscles
@@ -64,8 +64,8 @@ from datetime import date
 from fractions import Fraction
 
 from core.habits import schedule_versions_for
-from core.programs import get_program_or_raise, live_cards_for_program
-from core.slots import live_slots_for_card
+from core.training.programs import get_program_or_raise, live_cards_for_program
+from core.training.slots import live_slots_for_card
 from core.versions import resolve_as_of
 
 BANDED_MUSCLES = frozenset({
@@ -79,7 +79,7 @@ BANDED_MUSCLES = frozenset({
 # per-muscle table, and inventing one would be exactly the confident
 # fabrication LVTM-0035 refuses to produce.
 # ⚠️ MV, not MEV, is what a SEEDED starter Program is held to -- see
-# `core.program_seed`'s docstring. MEV is the lowest volume that grows a
+# `core.training.program_seed`'s docstring. MEV is the lowest volume that grows a
 # *developed* trainee; holding a beginner's first Program to it produced a
 # 13-exercise, 80-115 minute session, and made the band GENERATE the Program
 # rather than audit it, which LVTM-0035 exists to forbid.

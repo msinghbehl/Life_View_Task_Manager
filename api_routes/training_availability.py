@@ -1,5 +1,5 @@
 """`GET /exercises/unavailable`, `PATCH /exercises/{id}/availability`
-(ticket 123) -- a thin layer over `core.exercise_availability`.
+(ticket 123) -- a thin layer over `core.training.exercise_availability`.
 
 ⚠️ Registered BEFORE `training_exercises_router` in `api.py`: that router's
 `GET /exercises/{exercise_id}` is int-typed, so `/exercises/unavailable`
@@ -22,8 +22,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn, get_today
-from core.exercise_availability import list_unavailable, mark_available, mark_unavailable
-from core.exercises import get_exercise_or_raise
+from core.training.exercise_availability import list_unavailable, mark_available, mark_unavailable
+from core.training.exercises import get_exercise_or_raise
 
 router = APIRouter(prefix="/exercises", tags=["training-availability"])
 

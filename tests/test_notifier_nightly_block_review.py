@@ -1,7 +1,7 @@
 """Ticket 113's nightly wiring -- `notifier_ops.nightly._run_block_reviews`,
 called from `run_nightly_checks`. Mirrors `tests/test_block_review.py`'s
 own fixtures (same core-level Program/weight-Goal/calorie-Allowance/
-Session setup) since this exercises the identical `core.block_review
+Session setup) since this exercises the identical `core.training.block_review
 .generate_block_review` path, just reached from the nightly tick instead
 of the HTTP surface.
 """
@@ -15,12 +15,12 @@ from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.entries import create_entry
 from core.goal_readings import add_reading
 from core.goals import GoalKind, MeasureKind, create_goal
-from core.programs import create_card, create_program
-from core.session_log import log_set, session_detail, set_rir
-from core.sessions import finish_session, open_session
-from core.slots import create_slot, get_slot_or_raise
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set, session_detail, set_rir
+from core.training.sessions import finish_session, open_session
+from core.training.slots import create_slot, get_slot_or_raise
 from core.sources import Source
-from core.training_block import current_block_for, period_key_for_block
+from core.training.block import current_block_for, period_key_for_block
 from core.coaching_note import latest_coaching_note_for
 from core.units import Unit
 from notifier_ops.messages import Keyboard
@@ -201,7 +201,7 @@ class TestNightlyGeneratesSilentlyWhenDueAndGateClears:
         assert get_slot_or_raise(conn, slot_id)["load"] == 1000
 
     def test_running_the_same_tick_twice_calls_the_model_once(self, conn: sqlite3.Connection):
-        """Mirrors `core.block_review`'s own `TestOneCallPerBlock` --
+        """Mirrors `core.training.block_review`'s own `TestOneCallPerBlock` --
         calling `run_nightly_checks` again for the SAME due moment must
         not re-invoke the model, because the first call already closed
         the reviewed Block and the fresh one is not due yet."""
@@ -220,7 +220,7 @@ class TestNightlyGeneratesSilentlyWhenDueAndGateClears:
 
 class TestNightlyIgnoresInactivePrograms:
     def test_an_inactive_program_is_never_reviewed(self, conn: sqlite3.Connection):
-        from core.programs import edit_program
+        from core.training.programs import edit_program
 
         program_id, _slot_id = _gate_passing_program(conn)
         edit_program(conn, program_id, active=False, today=date(2026, 2, 15))

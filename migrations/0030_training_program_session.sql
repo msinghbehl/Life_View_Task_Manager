@@ -36,7 +36,7 @@
 --
 -- ⚠️ Editing a Session's own frozen `prescribed_set` row after the day
 -- closes (i.e. after `finished_at` is set) is a Correction (LVTM-0025),
--- not built in this phase -- `core/session_log.py` refuses `log_set`/
+-- not built in this phase -- `core/training/session_log.py` refuses `log_set`/
 -- `void_set`/`set_rir` once a Session is finished, in code, since there is
 -- no in-place-edit-with-audit-trail mechanism here yet for 109 to extend.
 --
@@ -62,7 +62,7 @@
 -- both a lifting split and a separate mobility routine) may legitimately
 -- each open one Session on the same calendar day; only a second *Session
 -- of the same Program* on the same day is the corruption ticket 71/107
--- warn about. `open_session` (`core/sessions.py`) checks for an existing
+-- warn about. `open_session` (`core/training/sessions.py`) checks for an existing
 -- open row before inserting and also catches the `IntegrityError` this
 -- index raises on a lost race, so two concurrent opens for the same
 -- Program/day always resolve to the one true row.
@@ -118,7 +118,7 @@ CREATE TABLE card (
 
     -- Ring order (LVTM-0032). Not declared UNIQUE per program -- a
     -- reorder briefly needs to write positions in an order that could
-    -- collide mid-transaction, and `core/programs.py::reorder_cards`
+    -- collide mid-transaction, and `core/training/programs.py::reorder_cards`
     -- rewrites the whole live ordering atomically in one call, so DB-level
     -- uniqueness would fight the very operation it would be protecting.
     position       INTEGER NOT NULL,
@@ -235,7 +235,7 @@ CREATE TABLE session_rir (
     prescribed_set_id   INTEGER NOT NULL REFERENCES prescribed_set(id),
 
     -- The three RIR buttons: 0 = failed, 1 = 1-2 left, 3 = 3+ left. Not a
-    -- fold, not corrected via a second row -- `core/session_log.py::set_rir`
+    -- fold, not corrected via a second row -- `core/training/session_log.py::set_rir`
     -- overwrites in place, the same "recorded, never folded, self-reported"
     -- treatment `habit_pause.reason` already gets (LVTM-0014).
     rir                 INTEGER NOT NULL CHECK (rir IN (0, 1, 3))

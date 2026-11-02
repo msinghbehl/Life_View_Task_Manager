@@ -1,19 +1,19 @@
 """The mechanical whole-Program diff ticket 113's review proposes --
 never the LLM's job (LVTM-0033: "the coach sets no numbers"). Every
-entry here is `core.progression.progress_for_slot`'s own fold, read
+entry here is `core.training.progression.progress_for_slot`'s own fold, read
 fresh for every live Slot across every live Card of a Program; nothing
 in this module invents a number, and nothing here calls an LLM.
 
 `build_program_diff` is a plain read. `apply_program_diff` is the ONE
-write path in the entire feature that reaches `core.slots.edit_slot` --
+write path in the entire feature that reaches `core.training.slots.edit_slot` --
 called only downstream of the user's explicit confirmation tap, per
 LVTM-0009/LVTM-0029's *shape*, not their exemption: a Program fails
 0029's "whole config in one sentence" test outright, so the write lands
 in a form, on one screen, applied only on an explicit confirmation,
 never a chat turn and never a partial trickle mid-Block.
 
-⚠️ **`core.block_review` (the generation module) never imports this
-module's `apply_program_diff`, and never calls `core.slots.edit_slot`
+⚠️ **`core.training.block_review` (the generation module) never imports this
+module's `apply_program_diff`, and never calls `core.training.slots.edit_slot`
 itself** -- see that module's own docstring and
 `tests/test_block_review.py::TestNeverWritesASlotDirectly` for the
 grep-based proof. This is what keeps "the review never writes a Slot
@@ -23,10 +23,10 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.exercises import get_exercise_or_raise
-from core.programs import get_live_program_or_raise, live_cards_for_program
-from core.progression import progress_for_slot
-from core.slots import edit_slot, live_slots_for_card
+from core.training.exercises import get_exercise_or_raise
+from core.training.programs import get_live_program_or_raise, live_cards_for_program
+from core.training.progression import progress_for_slot
+from core.training.slots import edit_slot, live_slots_for_card
 
 
 def build_program_diff(conn: sqlite3.Connection, program_id: int) -> list[dict]:
@@ -72,7 +72,7 @@ def build_program_diff(conn: sqlite3.Connection, program_id: int) -> list[dict]:
 
 def apply_program_diff(conn: sqlite3.Connection, diff_entries: list[dict]) -> int:
     """Writes every APPLICABLE entry (`status == "progress"`) via
-    `core.slots.edit_slot`. Nothing is written until this is called,
+    `core.training.slots.edit_slot`. Nothing is written until this is called,
     and every applicable entry handed to it is written in one pass --
     there is no partial-apply inside this function. A caller that wants
     the person's own per-slot opt-out filters `diff_entries` down to

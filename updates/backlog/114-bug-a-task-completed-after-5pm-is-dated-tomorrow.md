@@ -103,7 +103,7 @@ while the condition that triggers it demonstrably occurs.
    can only grow while the bug is live.
 
 The identical bug was found and fixed in new code during the training build —
-`core.programs.create_program` established `program_active_version` with SQL
+`core.training.programs.create_program` established `program_active_version` with SQL
 `strftime('now')` and a Program created after 17:00 Pacific established on
 *tomorrow*, so `resolve_active_as_of(its own creation date)` raised. See
 `tests/test_program_active.py`'s establishment class for the shape of the
@@ -134,7 +134,7 @@ the buggy rule, so:
 ## The fix, once the radius is known
 
 Inject the date, exactly as `record_completion` does and as
-`core.programs.create_program` now does after the same bug was found there:
+`core.training.programs.create_program` now does after the same bug was found there:
 
 - `set_status` / `complete_item` take `today: date` as a required argument.
 - `today_pacific()` is called **only at entrypoints** — `bot.py:290` names

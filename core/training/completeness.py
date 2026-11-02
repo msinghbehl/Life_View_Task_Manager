@@ -14,12 +14,12 @@ Completeness(habit_id, day)
                                            the Program was ACTIVE that day
 ```
 
-⚠️ **Reads `prescribed_set` via `core.session_log.session_detail` only**
+⚠️ **Reads `prescribed_set` via `core.training.session_log.session_detail` only**
 -- never `session -> card -> slot`. That join is exactly what LVTM-0032's
 freeze forbids: editing a mutable Card/Slot must never rewrite what a
 past Session actually asked for.
 
-⚠️ **"Program active" resolves through `core.program_active
+⚠️ **"Program active" resolves through `core.training.program_active
 .resolve_active_as_of`, never the plain `program.active` column** -- that
 column is a denormalized live cache; reading it from this closed-period
 fold would be the exact history-rewriting bug `program_active_version`
@@ -54,8 +54,8 @@ from datetime import date
 from fractions import Fraction
 from typing import Iterable
 
-from core.program_active import resolve_active_as_of
-from core.session_log import session_detail
+from core.training.program_active import resolve_active_as_of
+from core.training.session_log import session_detail
 
 
 def _program_for_habit(conn: sqlite3.Connection, habit_id: int) -> sqlite3.Row | None:
@@ -85,13 +85,13 @@ def _session_for_day(
 ) -> sqlite3.Row | None:
     """The Session for `(program_id, day)`, if one was ever opened --
     reads `session_live`, so a VOIDED Session (soft-deleted,
-    `core.sessions.void_session`) counts as "never opened": the user
+    `core.training.sessions.void_session`) counts as "never opened": the user
     erased it, and `Completeness` must treat that exactly like it never
     happened, the same way a voided `habit_completion` stops counting
     toward a streak. Deliberately regardless of `finished_at` -- an
     opened-but-abandoned Session still has real `logged_set` rows to
     grade against; `finished_at` gates NEW writes
-    (`core.session_log._require_open_session`), it is not a pricing
+    (`core.training.session_log._require_open_session`), it is not a pricing
     input."""
     return conn.execute(
         "SELECT id FROM session_live WHERE program_id = ? AND occurred_on = ?",
@@ -114,7 +114,7 @@ def habit_day_completeness(conn: sqlite3.Connection, habit_id: int, day: date) -
     laundering path, not a hypothetical: on an inactive day, a Session
     with 2 of 18 sets logged used to grade `Fraction(2, 18)` --
     `fold_habit_economy` would then book `earned 10/9, forgone 80/9,
-    PARTIAL` for that day, and VOIDING the bad Session (`core.sessions
+    PARTIAL` for that day, and VOIDING the bad Session (`core.training.sessions
     .void_session`) made `_session_for_day` return `None`, which fell
     through to the old order's OWN inactive check and returned
     `Fraction(1)` -- `earned 10, forgone [], ALL_SATISFIED`. Deleting the

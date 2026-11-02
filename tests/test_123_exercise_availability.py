@@ -1,5 +1,5 @@
 """Ticket 123 -- per-exercise "not available at my gym" (migration 0038,
-`core.exercise_availability`, `api_routes/training_availability.py`)."""
+`core.training.exercise_availability`, `api_routes/training_availability.py`)."""
 from __future__ import annotations
 
 import sqlite3
@@ -7,18 +7,18 @@ from datetime import date
 
 import pytest
 
-from core.coverage_logged import suggest_swap
-from core.equipment import is_available, set_available
-from core.exercise_availability import (
+from core.training.coverage_logged import suggest_swap
+from core.training.equipment import is_available, set_available
+from core.training.exercise_availability import (
     is_unavailable,
     list_unavailable,
     mark_available,
     mark_unavailable,
 )
 from core.habits import ScheduleKind, create_habit
-from core.programs import create_card, create_program
-from core.sessions import open_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.sessions import open_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 TODAY = date(2026, 10, 12)

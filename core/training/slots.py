@@ -1,10 +1,10 @@
 """Slot -- one Exercise-plus-prescription line on a Card (ticket 107b;
 migration `0030_training_program_session.sql`; LVTM-0032).
 
-Split out of `core/programs.py` purely to keep both files under this
+Split out of `core/training/programs.py` purely to keep both files under this
 project's ~300-line convention -- see that module's docstring for the
 freeze this whole template exists to serve. `live_slots_for_card` is the
-one read `core.sessions.open_session` copies onto a fresh Session's
+one read `core.training.sessions.open_session` copies onto a fresh Session's
 `prescribed_set` rows; nothing here is ever read back through a Session
 once it has opened.
 
@@ -12,7 +12,7 @@ once it has opened.
 .sql`)
 
 Nullable, per-Slot override of the equipment-class load step
-`core.progression_rule` otherwise falls back to. `NULL` (the default)
+`core.training.progression_rule` otherwise falls back to. `NULL` (the default)
 means "no override"; a non-NULL value is a scaled integer (LVTM-0007: 5
 lb is `50`) and takes precedence over the equipment lookup, including for
 `machine`/`cable`/`kettlebells` Slots that would otherwise have no load
@@ -30,12 +30,12 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.exercises import get_exercise_or_raise
-from core.programs import get_live_card_or_raise
+from core.training.exercises import get_exercise_or_raise
+from core.training.programs import get_live_card_or_raise
 
 
 class _Unset:
-    """Same sentinel idiom as `core.programs._Unset` (L2): distinguishes
+    """Same sentinel idiom as `core.training.programs._Unset` (L2): distinguishes
     "the caller didn't mention `increment`" from "the caller explicitly
     passed `increment=None`, meaning clear the override and fall back to
     the equipment class" -- a plain `None` default can't tell those
@@ -68,7 +68,7 @@ def get_live_slot_or_raise(conn: sqlite3.Connection, slot_id: int) -> sqlite3.Ro
 
 def live_slots_for_card(conn: sqlite3.Connection, card_id: int) -> list[sqlite3.Row]:
     """Every live Slot for `card_id`, in prescribed order. This is the one
-    read `core.sessions.open_session` copies onto a fresh Session's
+    read `core.training.sessions.open_session` copies onto a fresh Session's
     `prescribed_set` rows."""
     return conn.execute(
         "SELECT * FROM slot_live WHERE card_id = ? ORDER BY position, id",
@@ -80,7 +80,7 @@ def _validate_position(position: int) -> None:
     """`position` must be an int, never a float (M9, LVTM-0007) -- an
     INTEGER column declaration is not a type guarantee in SQLite, exactly
     the lesson `_validate_prescription` below already encodes for the
-    prescription fields. Shared with `core.programs.create_card` (via a
+    prescription fields. Shared with `core.training.programs.create_card` (via a
     deferred import there, to avoid a cross-module cycle) since a Card's
     `position` needs the identical guard."""
     if isinstance(position, bool) or not isinstance(position, int):
@@ -116,7 +116,7 @@ def _validate_increment(increment: int) -> None:
     """`increment` must be a positive int, never a bool and never a float
     (LVTM-0007) -- `None` (meaning "no override") is handled by callers
     before this is reached, mirroring `_validate_rir`'s own
-    None-is-handled-by-the-caller shape in `core.progression_rule`."""
+    None-is-handled-by-the-caller shape in `core.training.progression_rule`."""
     if isinstance(increment, bool) or not isinstance(increment, int):
         raise ValueError(
             "increment must be an int (LVTM-0007 -- amounts are scaled integers, "
@@ -183,7 +183,7 @@ def edit_slot(
     """Edit Slot plain fields, explicit per-field updates.
 
     `increment` defaults to a sentinel, not `None` (L2, mirroring
-    `core.programs.edit_program`'s `habit_id`): `None` is a legal value
+    `core.training.programs.edit_program`'s `habit_id`): `None` is a legal value
     meaning "clear the override, fall back to the equipment class", and
     would otherwise be indistinguishable from "the caller didn't mention
     `increment` at all". Pass `increment=None` explicitly to clear it.

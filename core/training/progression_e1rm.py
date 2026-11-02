@@ -36,7 +36,7 @@ def exercise_pr_e1rm(conn: sqlite3.Connection, exercise_id: int) -> int | None:
     """The best (max) Epley e1RM across every live (non-voided) logged
     set ever recorded against `exercise_id`, in ANY session (open or
     finished -- e1RM is display/trend only, not gated to finished history
-    the way `core.progression`'s rule is). `None` if nothing logged yet,
+    the way `core.training.progression`'s rule is). `None` if nothing logged yet,
     or if every logged set was over 10 reps.
 
     A plain fold, computed fresh every call -- see this module's

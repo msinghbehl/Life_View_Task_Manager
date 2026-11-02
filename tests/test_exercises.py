@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from core.exercises import (
+from core.training.exercises import (
     EQUIPMENT,
     FORCES,
     LEVELS,
@@ -23,7 +23,7 @@ from core.exercises import (
     list_live_exercises,
     muscles_for,
 )
-from core.exercises_import import ImportSummary, import_exercises
+from core.training.exercises_import import ImportSummary, import_exercises
 
 DATASET_PATH = Path(__file__).resolve().parent.parent / "data" / "exercises.json"
 
@@ -469,7 +469,7 @@ class TestDualRoleMusclesStoreAsPrimaryOnly:
 
 # ---------------------------------------------------------------------------
 # L-d: the CHECK-constraint enums in the migration DDL and the Python enum
-# sets in core.exercises must never drift apart
+# sets in core.training.exercises must never drift apart
 # ---------------------------------------------------------------------------
 class TestSchemaEnumsMatchPythonEnums:
     @staticmethod

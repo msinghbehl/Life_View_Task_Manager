@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
-from core.block_review import find_weight_goal_id, generate_block_review
+from core.training.block_review import find_weight_goal_id, generate_block_review
 from core.model_caller import ModelCaller
 from notifier_ops import coaching, schedule
 from notifier_ops.checkin import build_checkin
@@ -69,7 +69,7 @@ def _send_reminder(sender: Sender, push: ReminderPush) -> None:
 
 def _run_block_reviews(conn: sqlite3.Connection, today: date, model: ModelCaller) -> int:
     """Ticket 113's cadence half of the nightly tick: for every live,
-    ACTIVE Program, ask `core.block_review.generate_block_review`
+    ACTIVE Program, ask `core.training.block_review.generate_block_review`
     whether tonight is its Block boundary. Almost always a silent
     no-op -- `block_should_end` is false most nights, and even once it
     fires the data gate is this feature's documented normal-for-weeks
@@ -80,9 +80,9 @@ def _run_block_reviews(conn: sqlite3.Connection, today: date, model: ModelCaller
     as usual, not a failure this tick should log or alarm on.
 
     Reads `program.active` directly (the plain, denormalized column),
-    never `core.program_active.resolve_active_as_of` -- this is "is this
+    never `core.training.program_active.resolve_active_as_of` -- this is "is this
     Program active RIGHT NOW, tonight", the same live-read use
-    `core.program_active`'s own docstring sanctions, not a closed-period
+    `core.training.program_active`'s own docstring sanctions, not a closed-period
     fold asking what was true as of some past date.
 
     If no weight Goal exists yet (`find_weight_goal_id` returns `None`),

@@ -1,5 +1,5 @@
 """Double progression -- a fold over the Set log (ticket 108; LVTM-0033).
-`core.progression`/`core.progression_rule`/`core.progression_e1rm`.
+`core.training.progression`/`core.training.progression_rule`/`core.training.progression_e1rm`.
 
 Covers the ticket's ten required cases. Each mutation named in a test's
 docstring was hand-applied against the source, confirmed to make that
@@ -13,13 +13,13 @@ from datetime import date
 
 import pytest
 
-from core.programs import create_card, create_program
-from core.progression import deload_candidate, progress_for_slot, session_progression, stall
-from core.progression_e1rm import epley_e1rm, exercise_pr_e1rm
-from core.progression_rule import progress_from_log
-from core.session_log import log_set, session_detail, set_rir, void_set
-from core.sessions import finish_session, open_session
-from core.slots import create_slot, edit_slot
+from core.training.programs import create_card, create_program
+from core.training.progression import deload_candidate, progress_for_slot, session_progression, stall
+from core.training.progression_e1rm import epley_e1rm, exercise_pr_e1rm
+from core.training.progression_rule import progress_from_log
+from core.training.session_log import log_set, session_detail, set_rir, void_set
+from core.training.sessions import finish_session, open_session
+from core.training.slots import create_slot, edit_slot
 from core.sources import Source
 
 _ESTABLISHED = date(2020, 1, 1)
@@ -272,7 +272,7 @@ class TestSlotIncrementOverride:
         -- otherwise permanently stuck at `needs_increment` -- resolves
         and progresses once its own `increment` is set.
 
-        Mutant: in `core.progression.progress_for_slot`, drop
+        Mutant: in `core.training.progression.progress_for_slot`, drop
         `slot["increment"]` from the `progress_from_log`/
         `_progress_for_prescribed_set` call (pass nothing, i.e. leave the
         default `None`). Observed failure:
@@ -310,7 +310,7 @@ class TestSlotIncrementOverride:
         Slot's own 2.5 lb (25) override must win over it, not add to it or
         get ignored.
 
-        Mutant: in `core.progression_rule.resolve_increment_kind`, swap
+        Mutant: in `core.training.progression_rule.resolve_increment_kind`, swap
         the body to `return equipment_increment_kind(equipment)`
         unconditionally (i.e. ignore `slot_increment` entirely). Observed
         failure: `AssertionError: assert 450 == 425` -- the mutant jumps
@@ -346,7 +346,7 @@ class TestSlotIncrementOverride:
     def test_body_only_slot_with_an_override_takes_the_load_path(
         self, conn: sqlite3.Connection
     ):
-        """Decision (documented in `core.progression_rule`'s module
+        """Decision (documented in `core.training.progression_rule`'s module
         docstring): a Slot's own `increment` override wins UNCONDITIONALLY,
         even over `body only`/`bands`, which otherwise progress on reps
         alone. Justification: `body only` means "no reliably-known default
@@ -356,7 +356,7 @@ class TestSlotIncrementOverride:
         would be useless for exactly the Slots most likely to need it,
         since no equipment-class table entry could ever cover them.
 
-        Mutant: in `core.progression_rule.resolve_increment_kind`, check
+        Mutant: in `core.training.progression_rule.resolve_increment_kind`, check
         `equipment_increment_kind` FIRST and only consult `slot_increment`
         as a fallback for the `needs_increment` case (i.e. let the
         equipment table win whenever it has ANY answer, reps included).
@@ -462,7 +462,7 @@ class TestNothingIsStored:
         108's follow-up) is the one deliberate exception to this guard --
         a per-Slot CONFIGURATION override, never a derived/cached
         suggestion: that migration's own header confirms nothing folds
-        over `slot` at all, and `core.progression_rule.resolve_increment_
+        over `slot` at all, and `core.training.progression_rule.resolve_increment_
         kind` reads it fresh on every call, exactly like every other
         input this rule consults. Every other table, and every other kind
         of name on `slot` itself, stays forbidden -- this remains the
@@ -486,7 +486,7 @@ class TestNothingIsStored:
     def test_voiding_sets_in_an_open_session_never_perturbs_the_live_fold(
         self, conn: sqlite3.Connection
     ):
-        """⚠️ `core.session_log.void_set` now ALSO works against a
+        """⚠️ `core.training.session_log.void_set` now ALSO works against a
         FINISHED Session (ticket 109/LVTM-0034's one lowers-only
         Correction) -- this test's premise is NOT that refusal, which
         109 reversed. This test is about an OPEN Session instead: voiding

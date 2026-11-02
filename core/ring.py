@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.programs import get_live_program_or_raise, live_cards_for_program
+from core.training.programs import get_live_program_or_raise, live_cards_for_program
 
 
 def _finished_session_count(conn: sqlite3.Connection, program_id: int) -> int:
@@ -45,7 +45,7 @@ def _finished_session_count(conn: sqlite3.Connection, program_id: int) -> int:
 
 
 def next_card(conn: sqlite3.Connection, program_id: int) -> sqlite3.Row:
-    """The Card `core.sessions.open_session` should freeze onto a new
+    """The Card `core.training.sessions.open_session` should freeze onto a new
     Session for this Program: `cards[finished_sessions % len(cards)]`,
     cards ordered by `position`.
 
@@ -54,7 +54,7 @@ def next_card(conn: sqlite3.Connection, program_id: int) -> sqlite3.Row:
 
     ⚠️ **Validates the Program is live FIRST, before ever looking at its
     Cards.** `delete_program` does not cascade to Cards (they simply stop
-    being reachable through a live Program, per `core.programs`'s own
+    being reachable through a live Program, per `core.training.programs`'s own
     docstring), so a soft-deleted Program can still have live Cards --
     checking `cards` first and only validating the Program on the empty
     branch let `next_card(conn, deleted_program_id)` silently return a

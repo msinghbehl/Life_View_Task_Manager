@@ -1,9 +1,9 @@
 """`POST /sessions/{id}/sets`, `DELETE /sets/{id}`, `PUT /sessions/{id}/rir`,
 `POST /sessions/{id}/finish` (ticket 107c) -- the per-set logging HTTP
-layer over `core.session_log`/`core.sessions`. Split from
+layer over `core.training.session_log`/`core.training.sessions`. Split from
 `tests/test_api_training_sessions.py` to stay under this project's
-~300-line convention, mirroring `core/session_log.py`'s own split off
-`core/sessions.py`."""
+~300-line convention, mirroring `core/training/session_log.py`'s own split off
+`core/training/sessions.py`."""
 from __future__ import annotations
 
 import sqlite3
@@ -175,7 +175,7 @@ class TestVoidSet:
         """M3: a wrong `today` at `void_set_route` isn't cosmetic --
         `apply_correction_xp_high_water` OVERWRITES `xp_high_water` with
         a re-fold AT that date, so it could zero the Level."""
-        import core.session_log as session_log_module
+        import core.training.session_log as session_log_module
 
         captured: dict[str, date] = {}
         def _fake_on_correction(conn, today, repaired_on):
@@ -275,7 +275,7 @@ class TestFinishSession:
         self, conn: sqlite3.Connection, client_factory, monkeypatch: pytest.MonkeyPatch
     ):
         """M3: the sibling of `void_set_route`'s own test above."""
-        import core.sessions as sessions_module
+        import core.training.sessions as sessions_module
 
         captured: dict[str, date] = {}
         def _fake_on_backfill(conn, today, repaired_on):

@@ -1,4 +1,4 @@
-"""`core.block_review.find_weight_goal_id` -- the "named weight Goal"
+"""`core.training.block_review.find_weight_goal_id` -- the "named weight Goal"
 resolver (ticket 113) shared by `api_routes/training_block_review.py`
 and `notifier_ops/nightly.py`, split into its own tiny test file since
 it is a small, standalone addition to an otherwise-shipped module.
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.block_review import find_weight_goal_id
+from core.training.block_review import find_weight_goal_id
 from core.goals import GoalKind, MeasureKind, create_goal
 from core.units import Unit
 

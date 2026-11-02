@@ -1,11 +1,11 @@
 """`program.active`'s Version side-table (LVTM-0024; migration
 `0031_training_program_fixes.sql`; fix-pass finding H3).
 
-Split out of `core/programs.py` purely to keep both files under this
-project's ~300-line convention -- mirroring `core/slots.py`'s own split
-off `core/programs.py`, not an ownership boundary. `core.programs
+Split out of `core/training/programs.py` purely to keep both files under this
+project's ~300-line convention -- mirroring `core/training/slots.py`'s own split
+off `core/training/programs.py`, not an ownership boundary. `core.training.programs
 .create_program`/`edit_program` are this module's only callers;
-`core.programs`'s own docstring carries the full "why a Version table"
+`core.training.programs`'s own docstring carries the full "why a Version table"
 argument (mirrored in migration `0031`'s header), summarized here only
 as much as this module's functions need:
 
@@ -31,7 +31,7 @@ from core.versions import next_day_boundary, resolve_as_of
 
 def active_versions_for(conn: sqlite3.Connection, program_id: int) -> list[sqlite3.Row]:
     """Every `active` Version ever recorded for this Program, oldest
-    first. Always at least one row once `core.programs.create_program`
+    first. Always at least one row once `core.training.programs.create_program`
     has run -- unlike a Task's due date, a Program's `active` flag
     always has a real value from the moment it exists."""
     rows = conn.execute(
@@ -47,7 +47,7 @@ def resolve_active_as_of(conn: sqlite3.Connection, program_id: int, as_of: date)
     """Whether `program_id` was active on `as_of`, resolved through
     `program_active_version` via `core.versions.resolve_as_of` -- never
     through the plain `program.active` column, which is a denormalized
-    convenience only (see `core.programs`'s docstring). The choke point
+    convenience only (see `core.training.programs`'s docstring). The choke point
     any future closed-period fold (ticket 109) must call instead of
     reading `program.active` directly.
 
@@ -73,8 +73,8 @@ def supersede_active(conn: sqlite3.Connection, program_id: int, today: date, act
     active right now" read must see the edit the instant it's made, not
     wait for the fold's own boundary."""
     # Imported here, not at module scope, to avoid a cross-module import
-    # cycle: core.programs imports this module for `supersede_active`.
-    from core.programs import get_live_program_or_raise
+    # cycle: core.training.programs imports this module for `supersede_active`.
+    from core.training.programs import get_live_program_or_raise
 
     get_live_program_or_raise(conn, program_id)
     effective_from = next_day_boundary(today)

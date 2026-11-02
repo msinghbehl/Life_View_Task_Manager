@@ -1,4 +1,4 @@
-"""`core.training_completeness.habit_day_completeness`/
+"""`core.training.completeness.habit_day_completeness`/
 `habit_period_completeness` -- ticket 109, LVTM-0034's atomic Completeness
 primitive, tested directly rather than only through the full economy
 fold (`tests/test_economy_habit_units.py`) or the heatmap
@@ -10,12 +10,12 @@ from datetime import date
 from fractions import Fraction
 
 from core.habits import ScheduleKind, create_habit
-from core.programs import create_card, create_program
-from core.session_log import log_set
-from core.sessions import open_session, void_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set
+from core.training.sessions import open_session, void_session
+from core.training.slots import create_slot
 from core.sources import Source
-from core.training_completeness import habit_day_completeness, habit_period_completeness
+from core.training.completeness import habit_day_completeness, habit_period_completeness
 
 _ESTABLISHED = date(2020, 1, 1)
 
@@ -161,7 +161,7 @@ class TestNoSessionAtAll:
         assert habit_day_completeness(conn, habit_id, date(2026, 8, 3)) == Fraction(0)
 
     def test_program_inactive_that_day_is_fully_complete(self, conn: sqlite3.Connection):
-        from core.program_active import supersede_active
+        from core.training.program_active import supersede_active
 
         habit_id = _habit_id(conn)
         program_id, _ = _linked_program(conn, habit_id, established=date(2026, 1, 1))
@@ -183,7 +183,7 @@ class TestNoSessionAtAll:
         unconditionally. Resolving "active" first makes a Session's mere
         EXISTENCE irrelevant on an inactive day -- there is nothing being
         graded there, full stop."""
-        from core.program_active import supersede_active
+        from core.training.program_active import supersede_active
 
         habit_id = _habit_id(conn)
         program_id, _ = _linked_program(conn, habit_id, target_sets=18, established=date(2026, 1, 1))

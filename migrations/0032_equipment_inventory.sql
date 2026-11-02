@@ -4,7 +4,7 @@
 -- now. A flat flag table, one row per equipment class already
 -- CHECK-constrained on `exercise.equipment` (migration
 -- `0028_training_exercise.sql`) -- the same 12 strings, no new enum to
--- keep in sync by hand (`core/equipment.py` imports `core.exercises
+-- keep in sync by hand (`core/training/equipment.py` imports `core.training.exercises
 -- .EQUIPMENT` rather than redeclaring the list).
 --
 -- ## Not versioned -- LVTM-0024's test, applied
@@ -37,7 +37,7 @@
 -- row), so there is no past row a soft-delete would need to protect.
 -- Toggling `available` is an ordinary in-place flag flip, exactly
 -- `habit_pause.reason`'s or `session_rir.rir`'s "recorded, overwritten in
--- place, never folded" treatment -- see `core/equipment.py`.
+-- place, never folded" treatment -- see `core/training/equipment.py`.
 --
 -- ## Seeded default: a typical apartment gym
 --
@@ -45,7 +45,7 @@
 -- start available; `barbell`, `bands`, `e-z curl bar`, `exercise ball`,
 -- `foam roll` and `medicine ball` start OFF. Apartment gyms frequently
 -- have no squat rack, which is why the seeded starting Program (ticket
--- 112's `core/program_seed.py`) opens Card A with a goblet squat rather
+-- 112's `core/training/program_seed.py`) opens Card A with a goblet squat rather
 -- than a back squat -- ticket 112's own stated rationale.
 --
 -- The migration runner (core/db.py) wraps this file's statements in one

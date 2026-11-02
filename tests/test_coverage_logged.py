@@ -1,9 +1,9 @@
-"""`core.coverage_logged` -- ticket 110's real surface: a fold over
+"""`core.training.coverage_logged` -- ticket 110's real surface: a fold over
 **actually logged** sets (never the Program's unexecuted prescription),
 classified against an editable volume band, plus the never-writes swap
 suggestion. Split from `tests/test_coverage.py`, which keeps 112a's own
-seeded-Program regression suite against the unchanged `core.coverage`
-module -- see that file's and `core/coverage_logged.py`'s own docstrings
+seeded-Program regression suite against the unchanged `core.training.coverage`
+module -- see that file's and `core/training/coverage_logged.py`'s own docstrings
 for why the two folds are deliberately kept apart.
 
 Every test here builds its own single-Card Program with hand-placed
@@ -18,8 +18,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from core.coverage import BANDED_MUSCLES, MAV, MEV, MV
-from core.coverage_logged import (
+from core.training.coverage import BANDED_MUSCLES, MAV, MEV, MV
+from core.training.coverage_logged import (
     WINDOW_DAYS,
     audit_coverage,
     get_band,
@@ -28,11 +28,11 @@ from core.coverage_logged import (
     set_band,
     suggest_swap,
 )
-from core.equipment import set_available
-from core.programs import create_card, create_program
-from core.session_log import log_set, void_set
-from core.sessions import finish_session, open_session
-from core.slots import create_slot
+from core.training.equipment import set_available
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set, void_set
+from core.training.sessions import finish_session, open_session
+from core.training.slots import create_slot
 from core.sources import Source
 
 TODAY = date(2026, 2, 1)
@@ -40,7 +40,7 @@ TODAY = date(2026, 2, 1)
 
 @pytest.fixture(autouse=True)
 def _clean_band_overrides():
-    """`core.coverage_logged._band_overrides` is a module-level dict
+    """`core.training.coverage_logged._band_overrides` is a module-level dict
     (ticket 110's own in-process-only band, see that module's docstring)
     -- without this, a `set_band` call in one test would leak into every
     test that runs after it in the same process."""
@@ -101,7 +101,7 @@ def _log_finished_session(
     finish it (unless `finish=False`, for the unfinished-Session test).
     `void_one` voids the first logged set before finishing -- the only
     thing `void_set`/`finish_session` can both act on, since
-    `core.session_log` refuses to void a set once a Session is
+    `core.training.session_log` refuses to void a set once a Session is
     finished."""
     session_id = open_session(conn, program_id, occurred_on, source=Source.SCRIPT)
     prescribed = conn.execute(
@@ -219,7 +219,7 @@ class TestTheBandIsEditableAndNotVersioned:
         """LVTM-0024's test: `mark(day)` never reads the band at all, so
         it is -- at most -- a plain column, never a version side-table
         like `habit_schedule_version`/`task_due_date_version`. This
-        ticket adds no migration at all (see `core/coverage_logged.py`'s
+        ticket adds no migration at all (see `core/training/coverage_logged.py`'s
         own docstring), so the assertion holds by construction; this test
         pins that down against the live schema rather than leaving it an
         unchecked claim in a docstring."""
@@ -300,7 +300,7 @@ class TestSuggestSwap:
         assert suggest_swap(conn, "calves") == []
 
     def test_respects_the_equipment_inventory(self, conn: sqlite3.Connection):
-        # `barbell` starts OFF by `core.equipment`'s own apartment-gym
+        # `barbell` starts OFF by `core.training.equipment`'s own apartment-gym
         # default (migration 0032); `dumbbell` starts ON.
         _make_exercise(conn, "barbell_squat", [("quadriceps", "primary")], equipment="barbell")
         available_id = _make_exercise(

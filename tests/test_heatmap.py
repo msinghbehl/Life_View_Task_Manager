@@ -15,10 +15,10 @@ from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.heatmap import MarkState, mark_for_day
 from core.items import Kind, complete_task, create_item
-from core.programs import create_card, create_program
-from core.session_log import log_set
-from core.sessions import open_session
-from core.slots import create_slot
+from core.training.programs import create_card, create_program
+from core.training.session_log import log_set
+from core.training.sessions import open_session
+from core.training.slots import create_slot
 from core.units import Unit
 from core.sources import Source
 
@@ -225,7 +225,7 @@ class TestGradedHabitMark:
         change from pre-109 behaviour); a week of half Sessions averages
         to 1/2 -- the number that turns the week-closing day's Mark from
         `ALL_SATISFIED` to `PARTIAL` in the end-to-end test below."""
-        from core.training_completeness import habit_period_completeness
+        from core.training.completeness import habit_period_completeness
 
         start = date(2026, 8, 3)  # Monday
         dates = [start, start + timedelta(days=2), start + timedelta(days=4)]  # Mon/Wed/Fri

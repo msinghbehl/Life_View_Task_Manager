@@ -2,10 +2,10 @@
 (LVTM-0025) ticket 109 is required to build (migration
 `0030_training_program_session.sql`; LVTM-0032; LVTM-0034).
 
-Split out of `core/session_log.py` purely to keep that file under this
-project's ~300-line convention -- mirroring `core/slots.py`'s own split
-off `core/programs.py`, not an ownership boundary. `_require_live_session`/
-`_get_prescribed_set_or_raise` stay defined in `core.session_log` (this
+Split out of `core/training/session_log.py` purely to keep that file under this
+project's ~300-line convention -- mirroring `core/training/slots.py`'s own split
+off `core/training/programs.py`, not an ownership boundary. `_require_live_session`/
+`_get_prescribed_set_or_raise` stay defined in `core.training.session_log` (this
 module's only import from it) since `log_set`/`void_set`/`set_rir` need
 them too.
 
@@ -30,8 +30,8 @@ import sqlite3
 from datetime import date
 
 from core.repair_hooks import on_correction
-from core.session_log import _get_prescribed_set_or_raise, _require_live_session
-from core.slots import _validate_prescription
+from core.training.session_log import _get_prescribed_set_or_raise, _require_live_session
+from core.training.slots import _validate_prescription
 
 
 def correct_prescription(

@@ -15,7 +15,7 @@ diffs against what's already stored and only touches `exercise_muscle`
 when the set actually changed.
 
 ⚠️ Validate-before-write, not write-then-rollback-on-error: every strength
-row is normalized and checked against the fixed enums (`core.exercises`)
+row is normalized and checked against the fixed enums (`core.training.exercises`)
 before a single `INSERT`/`UPDATE` is issued. An off-list value raises
 `ValueError` and the whole import writes nothing — the `except` clause's
 `conn.rollback()` is a second line of defense for a genuinely unexpected
@@ -30,7 +30,7 @@ alternating re-runs.
 present in a *previous* import but missing from the *current* file is left
 completely untouched, exactly as `scripts/foods.py`'s CSV import leaves
 absent rows alone (CLAUDE.md: "Never hard-delete"). It also never writes
-`deleted_at` in either direction: a soft-deleted exercise (`core.exercises
+`deleted_at` in either direction: a soft-deleted exercise (`core.training.exercises
 .delete_exercise`) that reappears in a later import stays deleted, because
 nothing here ever reads or clears that column.
 
@@ -52,7 +52,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 
-from core.exercises import EQUIPMENT, FORCES, LEVELS, MECHANICS, MUSCLES
+from core.training.exercises import EQUIPMENT, FORCES, LEVELS, MECHANICS, MUSCLES
 
 STRENGTH_CATEGORY = "strength"
 
