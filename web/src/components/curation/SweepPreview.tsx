@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAreas } from '../../hooks/useAreas';
-import { sweepApi } from '../../lib/gapApi';
+import { sweepApi } from '../../lib/curationApi';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ApiError } from '../../lib/apiClient';
@@ -22,8 +22,7 @@ import { formatShort } from '../../lib/dates';
  * re-reads, so the XP line here is the only place that re-attribution is
  * made visible before it happens.
  *
- * ⚠️ NOT_YET_ON_SERVER: `POST /sweep/preview`, `/sweep/apply`,
- * `/sweep/undo` (see lib/gapApi.ts::sweepApi).
+ * Served by `api_routes/sweep.py`, through `lib/curationApi.ts::sweepApi`.
  */
 export function SweepPreview() {
   const navigate = useNavigate();
@@ -189,7 +188,7 @@ export function SweepPreview() {
                             <li key={item.id}>
                               {/* Per item, because the matcher is a plain
                                   label substring and will propose things
-                                  that do not belong -- see gapApi's own
+                                  that do not belong -- see curationApi's own
                                   note on `selectedItemIds`. */}
                               <label className="sweep-item__toggle">
                                 <input

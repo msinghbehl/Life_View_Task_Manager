@@ -1,7 +1,7 @@
 """`core.sweep`/`core.sweep_apply` -- the Sweep bulk re-tag operation
 (ticket 18 D2; 05 D7). Exercises the core layer directly, complementing
 `tests/test_api_sweep.py`'s route-level coverage of the exact contract
-`web/src/lib/gapApi.ts::sweepApi` calls."""
+`web/src/lib/curationApi.ts::sweepApi` calls."""
 from __future__ import annotations
 
 import sqlite3

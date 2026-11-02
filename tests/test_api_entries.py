@@ -1,4 +1,4 @@
-"""`POST /entries` -- closes `web/src/lib/gapApi.ts`'s `entryApi.log` gap
+"""`POST /entries` -- closes `web/src/lib/entriesApi.ts`'s `entryApi.log` gap
 (`LogEntrySheet` had no route to save to)."""
 from __future__ import annotations
 

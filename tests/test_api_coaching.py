@@ -1,6 +1,6 @@
 """`GET /coaching-notes` (`api_routes/coaching.py`) -- the cross-period
 archive, closing the gap `core.coaching_note`'s per-period-only reads
-left (`gapApi.ts::coachingApi.archive`)."""
+left (`economyApi.ts::coachingApi.archive`)."""
 from __future__ import annotations
 
 import sqlite3

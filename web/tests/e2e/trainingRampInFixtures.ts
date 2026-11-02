@@ -59,7 +59,7 @@ export interface EquipmentScenario {
  * (mirroring `mockTraining`'s own "a mock that always echoes the pre-
  * write snapshot would make a rollback assertion pass for the wrong
  * reason" discipline) so a genuinely-no-op PATCH can be told apart from
- * a real toggle, exactly like the live `core.equipment.set_available`
+ * a real toggle, exactly like the live `core.training.equipment.set_available`
  * this mock stands in for. */
 export async function mockEquipment(page: Page, scenario: EquipmentScenario = {}) {
   const rows = structuredClone(scenario.rows ?? DEFAULT_EQUIPMENT);

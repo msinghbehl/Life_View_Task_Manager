@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useCoachingArchive } from '../../hooks/useGaps';
-import type { CoachingNote } from '../../lib/gapApi';
+import type { CoachingNote } from '../../lib/economyApi';
 import { EmptyState } from '../ui/EmptyState';
 
 /** Ticket 113. `fitness-<block_id>` is a wholly separate series from the
@@ -96,7 +96,7 @@ function SeriesBlock({
  * series was NOT most recently written look like a superseded version of
  * the other, when the two describe unrelated windows entirely.
  *
- * ⚠️ Read-side gap: `GET /coaching-notes` (see lib/gapApi.ts).
+ * Served by `api_routes/coaching.py`, through `lib/economyApi.ts::coachingApi`.
  */
 export function CoachingArchive() {
   const { data } = useCoachingArchive();

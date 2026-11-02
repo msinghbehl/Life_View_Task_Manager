@@ -1,5 +1,5 @@
 """The Alert Zone's overdue-Goals fold (`GET /goals/overdue`,
-`web/src/lib/gapApi.ts::overdueGoalsApi`) -- a brand new module rather
+`web/src/lib/goalsApi.ts::overdueGoalsApi`) -- a brand new module rather
 than an edit to `core.goal_extensions`, which already owns `is_overdue`/
 `slip_count`/`MAX_EXTENSIONS` and is off-limits this phase (another
 agent is editing existing `core/` files concurrently).

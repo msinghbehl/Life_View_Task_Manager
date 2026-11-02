@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
-import { versionApi } from '../../lib/gapApi';
+import { versionApi } from '../../lib/versionsApi';
 import { ApiError } from '../../lib/apiClient';
 import { formatAmountForInput, parseAmount } from '../../lib/units';
 
@@ -32,7 +32,7 @@ interface CorrectSheetProps {
  * nothing to phase in, because a Correction asserts the record was
  * always wrong, not that it changes going forward.
  *
- * ⚠️ NOT_YET_ON_SERVER: `PATCH /{kind}s/{id}/versions/{versionId}`.
+ * Served by `api_routes/versions.py`, through `lib/versionsApi.ts`.
  */
 export function CorrectSheet({ entityKind, entityId, versionId, currentValue, unit, onClose }: CorrectSheetProps) {
   const [value, setValue] = useState(

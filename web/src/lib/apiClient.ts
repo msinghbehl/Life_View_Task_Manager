@@ -6,22 +6,11 @@
  * is a same-origin relative path; `vite.config.ts` proxies the same paths
  * to a local `uvicorn` during `npm run dev`.
  *
- * ⚠️ Read this before adding a call: phase 6 (ticket 27) shipped a
- * **read-mostly** API. The write routes that exist are
- * `POST /entities`, `POST/DELETE /views` and `PATCH /pinning/{kind}/{id}`.
- * Ticket 28 (this phase) asks for UI that logs Entries, supersedes/
- * corrects Versions, backfills, sweeps and curates Motivation — none of
- * which has a server route yet. Those calls below are marked
- * `NOT_YET_ON_SERVER` and will 404 against the real API; the UI they back
- * is still built and screenshot-tested (Playwright mocks the response),
- * per this phase's own report to the human maintainer. Do not silently
- * invent `core`/`api_routes` behaviour to make them "work" — that is
- * explicitly out of scope for this phase. Each gap call still performs a
- * real `fetch` against its documented, sensibly-named route (rather than
- * short-circuiting client-side) so Playwright can mock the response and
- * the surface stays screenshot-able; against a real, undeployed backend
- * it 404s like any other missing route and the mutation UI shows a plain
- * "couldn't save" notice.
+ * ⚠️ Read this before adding a call: every path must be a route the
+ * server serves. `tests/test_web_api_contract.py` matches each `api.*()`
+ * call in `web/src` against FastAPI's OpenAPI paths and fails on one that
+ * isn't. Ticket 28 once built nine surfaces against routes that did not
+ * exist yet; all of them exist now, and the test keeps it that way.
  */
 
 export class ApiError extends Error {
@@ -131,8 +120,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     // ⚠️ Review-fix note: an explicit `Accept: application/json` is what
     // lets `api.py`'s SPA fallback tell an API call apart from real
     // browser navigation to the same path -- `/areas` is both a React
-    // Router page AND a planned `GET /areas` API route (see
-    // `lib/gapApi.ts`), a genuine namespace collision. Without this
+    // Router page AND the `GET /areas` API route (`lib/areasApi.ts`),
+    // a genuine namespace collision. Without this
     // header, every unmatched GET (including a genuinely-missing API
     // route) silently returned the SPA shell as a 200 instead of a real
     // 404.

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
-import { entryApi } from '../../lib/gapApi';
+import { entryApi } from '../../lib/entriesApi';
 import { ApiError } from '../../lib/apiClient';
 import { formatAmount, parseAmount } from '../../lib/units';
 import { todayIso } from '../../lib/dates';
@@ -35,7 +35,7 @@ interface LogEntrySheetProps {
  * append-only log row from day one, so logging it late changes nothing
  * about what kind of write it is.
  *
- * ⚠️ NOT_YET_ON_SERVER: `POST /entries` (see lib/gapApi.ts::entryApi).
+ * Served by `api_routes/entries.py`, through `lib/entriesApi.ts::entryApi`.
  */
 export function LogEntrySheet({
   onClose,

@@ -1,7 +1,7 @@
 import '../ui/layout.css';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { entriesApi } from '../../lib/gapApi';
+import { entriesApi } from '../../lib/entriesApi';
 import { todayIso } from '../../lib/dates';
 
 /**

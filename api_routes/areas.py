@@ -1,7 +1,7 @@
 """`GET /areas` -- closes a documented gap from ticket 28: every one of
 the nine phase-6 widgets returns a bare `area_id` with no name, so the
 web UI's area pickers (`useAreas`, `CreateEntityForm`) had nothing real
-to call (see `web/src/lib/gapApi.ts`'s own docstring).
+to call (now `web/src/lib/areasApi.ts`).
 
 `Unsorted` is excluded -- it is machine-reachable only
 (`core.areas.validate_area_id`'s own rule) and must never appear in a

@@ -8,8 +8,8 @@ import { useUnclassified } from '../../hooks/useGaps';
  * readings: a queue with a count, or a drained queue read as a small win
  * (ticket 28's "`/inbox` has no bottom-nav slot" -- this row and a
  * Check-in's `+N more →` are its only two entry points). Combines
- * `Unsorted` (`QueueCount`, real) with `Unclassified` (a documented gap,
- * see lib/gapApi.ts) since both drain into the same `/inbox` page.
+ * `Unsorted` (`QueueCount`) with `Unclassified` (`lib/inboxApi.ts`)
+ * since both drain into the same `/inbox` page.
  */
 export function InboxRowSection() {
   const { data: unsorted } = useQueueCount({ all_areas: true });

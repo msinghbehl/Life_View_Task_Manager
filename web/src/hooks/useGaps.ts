@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { coachingApi, economyApi, overdueGoalsApi, unclassifiedApi } from '../lib/gapApi';
+import { coachingApi, economyApi } from '../lib/economyApi';
+import { overdueGoalsApi } from '../lib/goalsApi';
+import { unclassifiedApi } from '../lib/inboxApi';
 
-/** Every hook here targets a documented-but-not-yet-real route (see
- * lib/gapApi.ts). Each fails soft to an empty result rather than
- * throwing, so a page missing this data still renders its designed
- * empty-and-correct shape instead of an unhandled error. */
+/** Hooks for the reads ticket 28 built before their routes existed. The
+ * name is historical; every route is real now. Each fails soft to an
+ * empty result rather than throwing, so a page missing this data still
+ * renders its designed empty-and-correct shape instead of an unhandled
+ * error. */
 
 export function useUnclassified() {
   return useQuery({

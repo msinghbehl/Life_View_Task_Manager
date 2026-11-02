@@ -1,11 +1,11 @@
 """`POST /sweep/preview`, `/sweep/apply`, `/sweep/undo` -- the Sweep bulk
 re-tag routes (ticket 18 D2; 05 D7). The web UI already exists and calls
 exactly this contract --
-`web/src/components/curation/SweepPreview.tsx`/`web/src/lib/gapApi.ts
+`web/src/components/curation/SweepPreview.tsx`/`web/src/lib/curationApi.ts
 ::sweepApi` -- this file and `core/sweep.py`/`core/sweep_apply.py` are
 what makes it real.
 
-`batch_id` crosses the wire as a string (matching `gapApi.ts`'s own
+`batch_id` crosses the wire as a string (matching `curationApi.ts`'s own
 `SweepPreviewResponse`/`sweepApi.apply`/`sweepApi.undo` typings) but is
 stored as a plain `INTEGER PRIMARY KEY AUTOINCREMENT` internally, per
 this project's own convention -- `_parse_batch_id` is the one seam

@@ -1,4 +1,4 @@
-"""`GET /areas` -- closes the gap `web/src/lib/gapApi.ts` documented
+"""`GET /areas` -- closes the gap ticket 28 documented
 (ticket 28's forms had no real endpoint for area names)."""
 from __future__ import annotations
 

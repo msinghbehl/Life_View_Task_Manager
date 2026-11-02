@@ -2,7 +2,7 @@ import './curation.css';
 import '../ui/layout.css';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { motivationApi, type MotivationItem } from '../../lib/gapApi';
+import { motivationApi, type MotivationItem } from '../../lib/curationApi';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 
@@ -19,7 +19,8 @@ import { EmptyState } from '../ui/EmptyState';
  * "can't preview here — open in Telegram" placeholder rather than a
  * broken image icon.
  *
- * ⚠️ NOT_YET_ON_SERVER: `GET/PATCH /motivation` (lib/gapApi.ts).
+ * Served by `api_routes/motivation.py`, through `lib/curationApi.ts`.
+ * ⚠️ Its `tags` have no backing column, so a tags write 501s (CLAUDE.md).
  */
 export function MotivationLibrary() {
   const navigate = useNavigate();

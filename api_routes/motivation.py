@@ -1,8 +1,8 @@
 """`GET /motivation` and `PATCH /motivation/{id}` -- the curation
-surface (`web/src/lib/gapApi.ts::motivationApi`).
+surface (`web/src/lib/curationApi.ts::motivationApi`).
 
 ⚠️ **Known schema gap, flagged rather than papered over.** `MotivationItem`
-in `gapApi.ts` declares `tags: string[]` as a *required* field, but
+in `curationApi.ts` declares `tags: string[]` as a *required* field, but
 `migrations/0012_motivation.sql` (07 D4's settled schema) has **no tags
 column on `motivation` at all** -- 07 D4 never specified tagging, and no
 later migration added one. This module does not invent a migration

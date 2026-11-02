@@ -283,7 +283,7 @@ if _WEB_DIST.is_dir():
         ⚠️ **Review-fix**: an earlier version served `index.html` for
         *any* unmatched GET/HEAD regardless of what the request actually
         wanted, which meant a genuinely-missing API route (e.g. one of
-        the `NOT_YET_ON_SERVER` gaps `apiClient.ts` documents --
+        the `NOT_YET_ON_SERVER` gaps `apiClient.ts` once documented --
         `GET /areas`, `/goals/overdue`, `/coaching-notes`, ...) silently
         returned a 200 `text/html` response instead of a 404, undetected
         by every hook because each one's own broad `catch` block happened

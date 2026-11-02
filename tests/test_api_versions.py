@@ -1,6 +1,6 @@
 """The version-history trio -- `GET`/`POST .../versions`,
 `PATCH .../versions/{id}` -- for both Allowance bounds and Habit
-schedules. Closes `web/src/lib/gapApi.ts`'s `versionApi` gap behind
+schedules. Closes `web/src/lib/versionsApi.ts`'s `versionApi` gap behind
 `VersionManager`/`SupersedeSheet`/`CorrectSheet`."""
 from __future__ import annotations
 

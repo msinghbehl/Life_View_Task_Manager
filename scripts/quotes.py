@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Manage the Motivation library's quotes from the terminal -- retiring,
-editing and re-tagging are web-only curation (LVTM-0009), but the web UI
-has no route for either yet (`web/src/lib/gapApi.ts`'s
-`NOT_YET_ON_SERVER` list), so this is their only surface besides a Python
-shell.
+editing and re-tagging are web-only curation (LVTM-0009). The web UI's
+Motivation library now retires and edits them (`api_routes/motivation.py`);
+this is the terminal equivalent. Neither can tag: `tags` has no column.
 
     python scripts/quotes.py list
     python scripts/quotes.py add "Discipline equals freedom." --caption "Jocko"

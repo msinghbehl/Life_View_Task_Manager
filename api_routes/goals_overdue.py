@@ -1,5 +1,5 @@
 """`GET /goals/overdue` -- the Alert Zone's overdue-Goals list
-(`web/src/lib/gapApi.ts::overdueGoalsApi`), closing the gap that
+(`web/src/lib/goalsApi.ts::overdueGoalsApi`), closing the gap that
 module's own docstring names: `GoalStatus` has no `overdue` value and
 none of the nine phase-6 widgets return slip-count/days-overdue.
 

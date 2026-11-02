@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { daysApi } from '../lib/gapApi';
+import { daysApi } from '../lib/freezeApi';
 
 /**
  * Whether a given day is declared off (ticket 83). Freezing a day changes

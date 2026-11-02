@@ -1,7 +1,7 @@
 """`POST /entities` -- closes ticket 28's biggest documented gap: the web
 UI's `CreateEntityForm` was built against this exact contract while
-phase 6 shipped with no route to receive it (`web/src/lib/gapApi.ts`'s
-own docstring flagged it `NOT_YET_ON_SERVER`).
+phase 6 shipped with no route to receive it (ticket 28's client
+module flagged it `NOT_YET_ON_SERVER`).
 
 This is the one place a Habit's schedule, an Allowance's direction/
 period/bound, or a Task/Goal's Area is ever set by hand -- LVTM-0009

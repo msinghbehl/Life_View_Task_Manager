@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useAreas } from '../../hooks/useAreas';
-import { entityApi, type CreateEntityPayload, type EntityKindForCreate } from '../../lib/gapApi';
+import { entityApi, type CreateEntityPayload, type EntityKindForCreate } from '../../lib/entitiesApi';
 import { Button } from '../ui/Button';
 import { ApiError } from '../../lib/apiClient';
 

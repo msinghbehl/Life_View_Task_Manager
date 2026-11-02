@@ -1,5 +1,5 @@
 """`POST /habits/{id}/completions` -- the Habit Completion Backfill,
-closing `web/src/lib/gapApi.ts`'s `backfillApi.habitCompletion` gap."""
+closing `web/src/lib/habitsApi.ts`'s `backfillApi.habitCompletion` gap."""
 from __future__ import annotations
 
 import sqlite3

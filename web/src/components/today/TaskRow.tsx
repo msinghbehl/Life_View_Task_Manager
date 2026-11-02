@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useAreaName } from '../../hooks/useAreas';
-import { itemsApi } from '../../lib/gapApi';
+import { itemsApi } from '../../lib/itemsApi';
 
 interface TaskRowProps {
   id: number;

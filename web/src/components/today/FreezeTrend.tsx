@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { pauseApi } from '../../lib/gapApi';
+import { pauseApi } from '../../lib/freezeApi';
 
 interface FreezeTrendProps {
   kind: 'habit' | 'allowance';

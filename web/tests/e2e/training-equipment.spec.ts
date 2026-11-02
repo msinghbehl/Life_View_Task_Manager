@@ -10,7 +10,7 @@ import { mockAvailability } from './availabilityFixtures';
  * off` test no longer holds (every exercise can be flagged), and the old
  * no-op-PATCH mock check now lives in `availabilityFixtures.ts`'s mock plus
  * `tests/test_123_exercise_availability.py`'s authoritative real-route one.
- * `core.equipment` and `GET/PATCH /equipment` are untouched.
+ * `core.training.equipment` and `GET/PATCH /equipment` are untouched.
  */
 
 async function setup(page: import('@playwright/test').Page, scenario = {}) {

@@ -1,5 +1,5 @@
 """`GET /coaching-notes` -- the cross-period archive
-(`web/src/lib/gapApi.ts::coachingApi.archive`).
+(`web/src/lib/economyApi.ts::coachingApi.archive`).
 
 `core.coaching_note` only exposes per-period reads
 (`all_coaching_notes_for`/`latest_coaching_note_for`) -- the archive

@@ -1,5 +1,5 @@
-"""`POST /entries` -- closes another of `web/src/lib/gapApi.ts`'s
-`NOT_YET_ON_SERVER` gaps: `entryApi.log`, the write path behind
+"""`POST /entries` -- closes another of ticket 28's
+`NOT_YET_ON_SERVER` gaps: `entryApi.log` (`web/src/lib/entriesApi.ts`), the write path behind
 `LogEntrySheet`.
 
 ⚠️ **Never write an Entry against zero Allowances** (CONTEXT.md
@@ -13,7 +13,7 @@ whatever `core.entries.create_entry`'s own guard message happens to say.
 `amount` arrives as a human-typed decimal string (LVTM-0007: never a
 float) and is scaled through the *Allowance's own* `Unit` -- this route
 never accepts a `unit` field from the caller, both because
-`LogEntryPayload` (`gapApi.ts`) doesn't send one and because trusting a
+`LogEntryPayload` (`entriesApi.ts`) doesn't send one and because trusting a
 client-supplied unit instead of the Allowance's actual stored one would
 let a mismatched unit slip past `core.entries.create_entry`'s own
 cross-Allowance unit check for the *first* Allowance named (every

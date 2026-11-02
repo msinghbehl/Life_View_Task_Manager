@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '../ui/Button';
 import { SupersedeSheet } from './SupersedeSheet';
 import { CorrectSheet } from './CorrectSheet';
-import { versionApi, type SupersedePayload } from '../../lib/gapApi';
+import { versionApi, type SupersedePayload } from '../../lib/versionsApi';
 
 interface VersionManagerProps {
   entityKind: 'habit' | 'allowance';

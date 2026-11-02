@@ -1,5 +1,5 @@
 """`POST /sweep/preview`, `/sweep/apply`, `/sweep/undo` -- closes the gap
-`web/src/lib/gapApi.ts::sweepApi`/`SweepPreview.tsx` were built against
+`web/src/lib/curationApi.ts::sweepApi`/`SweepPreview.tsx` were built against
 before any of these three routes existed (ticket 18 D2; 05 D7)."""
 from __future__ import annotations
 

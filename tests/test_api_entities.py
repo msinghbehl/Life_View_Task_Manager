@@ -1,4 +1,4 @@
-"""`POST /entities` -- closes the gap `web/src/lib/gapApi.ts` flagged
+"""`POST /entities` -- closes the gap ticket 28 flagged
 `NOT_YET_ON_SERVER` (ticket 28's `CreateEntityForm` had no route to
 actually save to)."""
 from __future__ import annotations

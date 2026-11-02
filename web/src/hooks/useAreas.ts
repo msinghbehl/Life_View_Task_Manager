@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { areasApi, FALLBACK_SEED_AREAS } from '../lib/gapApi';
+import { areasApi, FALLBACK_SEED_AREAS } from '../lib/areasApi';
 import type { AreaRow } from '../lib/types';
 
 /** Falls back to the seed list from CONTEXT.md only if GET /areas is

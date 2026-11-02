@@ -1,5 +1,5 @@
 """`POST`/`DELETE /habits/{id}/completions` -- ticking and un-ticking a
-Habit, closing `web/src/lib/gapApi.ts`'s `backfillApi.habitCompletion`
+Habit, closing `web/src/lib/habitsApi.ts`'s `backfillApi.habitCompletion`
 gap.
 
 ⚠️ **The same POST serves two different acts**, and the distinction is

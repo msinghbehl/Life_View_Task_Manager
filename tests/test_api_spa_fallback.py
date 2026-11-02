@@ -8,7 +8,7 @@ Router page and a documented future `GET /areas` API route) until
 `api_routes/areas.py` implemented it, then `/goals/overdue` until
 `api_routes/goals_overdue.py` implemented it, then `/sweep/preview`
 until `api_routes/sweep.py` implemented it too. Every route
-`web/src/lib/gapApi.ts` once documented as `NOT_YET_ON_SERVER` is now
+ticket 28 once documented as `NOT_YET_ON_SERVER` is now
 real, so there is no remaining genuine gap left to use as a realistic
 example -- this test now points at a deliberately synthetic,
 never-to-be-implemented path instead. The disambiguation logic under

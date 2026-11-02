@@ -1,6 +1,6 @@
 """The version-history trio (`GET`/`POST .../versions`,
 `PATCH .../versions/{id}`) for Allowances and Habits -- closing more of
-`web/src/lib/gapApi.ts`'s `NOT_YET_ON_SERVER` gaps behind
+ticket 28's `NOT_YET_ON_SERVER` gaps (`web/src/lib/versionsApi.ts`) behind
 `VersionManager`/`SupersedeSheet`/`CorrectSheet`. Task due-date versioning
 routes live in `api_routes/task_versions.py` instead -- kept separate
 purely to stay under this project's ~300-line convention. The Habit
@@ -21,7 +21,7 @@ Both entity kinds get their own path prefix (`/habits`, `/allowances`)
 rather than one dynamic `{kind}s` segment, since an Allowance's only
 versioned field is its bound and a Habit's is its schedule -- there is
 never a `field` ambiguity to resolve once the kind is known from the URL,
-which is also why `CorrectPayload` (`gapApi.ts`) carries no `field` at
+which is also why `CorrectPayload` (`versionsApi.ts`) carries no `field` at
 all, only `POST`'s `SupersedePayload` does (checked here against the one
 legal value for that kind).
 

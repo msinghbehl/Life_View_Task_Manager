@@ -1,6 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
-import { entriesEditApi, habitsApi, pauseApi } from '../lib/gapApi';
-import type { FreezePayload } from '../lib/gapApi';
+import { entriesEditApi } from '../lib/entriesApi';
+import { pauseApi } from '../lib/freezeApi';
+import { habitsApi } from '../lib/habitsApi';
+import type { FreezePayload } from '../lib/freezeApi';
 
 // Ticking, freezing and voiding move the streak, the gauge, the Mark and
 // the XP at once (LVTM-0026). None of these hooks refreshes anything

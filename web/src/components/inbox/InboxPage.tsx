@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useUnclassified } from '../../hooks/useGaps';
 import { useQueueCount } from '../../hooks/useWidgets';
 import { EmptyState } from '../ui/EmptyState';
-import { unclassifiedApi } from '../../lib/gapApi';
+import { unclassifiedApi } from '../../lib/inboxApi';
 import { Button } from '../ui/Button';
 import { KeepSheet } from './KeepSheet';
 import { useState } from 'react';
@@ -21,7 +21,8 @@ import { useState } from 'react';
  * inbox is the state you should see most often, and it is rendered as a
  * genuine win, not a page that looks like it failed to load.
  *
- * ⚠️ NOT_YET_ON_SERVER: `GET/POST /unclassified/*` (see lib/gapApi.ts).
+ * Served by `api_routes/inbox.py`, through `lib/inboxApi.ts`. Retry 501s
+ * by design; it bridges to Telegram's `/retry` instead.
  *
  * ⚠️ Review-fix note: this originally called `useFilteredList` with
  * `status: 'unsorted'` -- not a real Item status (the real ones are

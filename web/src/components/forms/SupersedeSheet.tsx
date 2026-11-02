@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
-import { versionApi, type SupersedePayload } from '../../lib/gapApi';
+import { versionApi, type SupersedePayload } from '../../lib/versionsApi';
 import { formatShort, nextBoundary, todayIso } from '../../lib/dates';
 import { ApiError } from '../../lib/apiClient';
 import { formatAmountForInput, parseAmount } from '../../lib/units';
@@ -36,7 +36,7 @@ interface SupersedeSheetProps {
  * from `nextBoundary`, a pure function of today's date and the field's
  * granularity alone.
  *
- * ⚠️ NOT_YET_ON_SERVER: `POST /{kind}s/{id}/versions` (lib/gapApi.ts).
+ * Served by `api_routes/versions.py`, through `lib/versionsApi.ts`.
  */
 export function SupersedeSheet({ entityKind, entityId, field, currentValue, granularity, unit, onClose }: SupersedeSheetProps) {
   const [value, setValue] = useState(

@@ -1,5 +1,5 @@
 """`GET /unclassified` and `POST /unclassified/{id}/retry` -- the Inbox
-queue (`web/src/lib/gapApi.ts::unclassifiedApi`).
+queue (`web/src/lib/inboxApi.ts::unclassifiedApi`).
 
 ⚠️ **Design decision: Retry is NOT wired to the classifier from this
 process.** `bot_ops.unclassified_ops.retry_unclassified` needs a

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { entriesEditApi } from '../../lib/gapApi';
+import { entriesEditApi } from '../../lib/entriesApi';
 import { useVoidEntry } from '../../hooks/useCommitmentEdits';
 import { formatAmount } from '../../lib/units';
 
