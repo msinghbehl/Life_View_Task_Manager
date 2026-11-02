@@ -23,6 +23,7 @@ __pycache__/
 # Node / web frontend
 node_modules/
 dist/
+dist-e2e/
 build/
 .next/
 .vite/

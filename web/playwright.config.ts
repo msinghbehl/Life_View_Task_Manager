@@ -29,8 +29,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
     },
+    // ⚠️ Never `npm run build`: that writes web/dist, which the live launchd
+    // API serves straight out of this checkout, so an e2e run used to ship
+    // the working tree -- WIP included -- to the real app. This preview
+    // builds into its own gitignored directory instead.
     {
-      command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+      command:
+        'npx tsc -b && npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port 4173 --strictPort',
       url: 'http://localhost:4173',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
