@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx
 
-from bot_ops.classifier import ModelCaller
+from core.model_caller import ModelCaller
 
 OPENROUTER_API_KEY_ENV_VAR = "OPENROUTER_API_KEY"
 OPENROUTER_MODEL_ENV_VAR = "OPENROUTER_MODEL"

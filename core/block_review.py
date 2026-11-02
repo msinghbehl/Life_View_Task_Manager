@@ -37,11 +37,11 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date
 
-from bot_ops.classifier import ModelCaller
 from core.allowance_buffer import resolve_buffer_as_of
 from core.block_review_diff import build_program_diff
 from core.block_review_gate import assess_data_gate, refusal_message
 from core.coaching_note import store_coaching_note
+from core.model_caller import ModelCaller
 from core.progression import deload_candidate
 from core.training_block import (
     block_should_end,

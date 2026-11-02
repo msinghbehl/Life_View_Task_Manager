@@ -25,13 +25,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
 from bot_ops.classifier_parse import parse_response
 from bot_ops.classifier_prompt import ClassifierContext, build_prompt, load_context
 from bot_ops.operations import Operation
+from core.model_caller import ModelCaller
 
 __all__ = [
     "ClassificationResult",
@@ -43,12 +43,6 @@ __all__ = [
 ]
 
 MAX_ATTEMPTS = 2
-
-# `call_model(prompt) -> raw response text`. A plain callable (not a
-# Protocol class) is enough: tests pass a counting lambda/object, and
-# `bot.py`'s real caller is a thin function wrapping an OpenRouter HTTP
-# POST -- there is no state either side needs beyond "text in, text out".
-ModelCaller = Callable[[str], str]
 
 
 @dataclass(frozen=True)

@@ -28,7 +28,6 @@ from typing import Any
 
 import httpx
 
-from bot_ops.classifier import ModelCaller
 from bot_ops.dispatch import handle_inbound_text
 from bot_ops.execute import confirm_operation
 from bot_ops.execute_decline import decline_operation
@@ -40,6 +39,7 @@ from bot_ops.transcribe import TranscriptionError, transcribe
 from bot_ops.unclassified_ops import retry_unclassified
 from core.allowance_log import remaining
 from core.db import connect, run_migrations
+from core.model_caller import ModelCaller
 from core.motivation import add_clip, add_quote
 from core.periods import today_pacific
 from core.units import Unit

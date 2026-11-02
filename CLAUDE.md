@@ -470,6 +470,7 @@ this table in the same change (pstack `/correct`).
 |---|---|
 | A write refreshes every screen; never hand-list query keys | `web/src/lib/queryClient.ts` invalidates everything after any mutation; `tests/test_web_query_invalidation.py` fails on a second `QueryClient` or a per-site `invalidateQueries` |
 | The UI only calls routes that exist | `tests/test_web_api_contract.py` matches every `api.*()` call in `web/src` against FastAPI's OpenAPI paths |
+| `core` imports no outer package; `api_routes`/`bot_ops`/`notifier_ops` never import each other | `tests/test_package_layering.py` (AST, every import at any depth; one named breach allowlisted: `bot_ops/execute_food_lookup.py` builds a real client) |
 | Today is read in Pacific, never the host's zone | `core.periods.today_pacific()`; ruff `DTZ` (selected in `pyproject.toml`); `tests/test_clock_reads.py` bans inline `# noqa: DTZ` in runtime code — exceptions live in `per-file-ignores` |
 | No `print()` in runtime code | ruff `T20` (`scripts/` exempt — it is CLI output) |
 | A Backfill never lowers a shown peak | `tests/formal/` (Hypothesis, skill `formal-verify-backfill-peaks`) — currently a strict xfail: open finding |

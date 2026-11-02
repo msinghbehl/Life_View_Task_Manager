@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
-from bot_ops.classifier import ModelCaller
 from core.block_review import find_weight_goal_id, generate_block_review
+from core.model_caller import ModelCaller
 from notifier_ops import coaching, schedule
 from notifier_ops.checkin import build_checkin
 from notifier_ops.last_call import build_last_call

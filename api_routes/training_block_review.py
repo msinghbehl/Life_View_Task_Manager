@@ -44,11 +44,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from api_routes.deps import get_conn, get_model_caller, get_today
-from bot_ops.classifier import ModelCaller
 from core.block_review import BlockReviewResult, find_weight_goal_id, generate_block_review
 from core.block_review_diff import apply_program_diff, build_program_diff
 from core.block_review_gate import assess_data_gate, refusal_message
 from core.coaching_note import latest_coaching_note_for
+from core.model_caller import ModelCaller
 from core.programs import get_live_program_or_raise
 from core.training_block import block_should_end, current_block_for, period_key_for_block
 

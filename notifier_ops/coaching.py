@@ -23,7 +23,6 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from bot_ops.classifier import ModelCaller
 from core.coaching_note import store_coaching_note
 
 # ⚠️ Forgone XP used here is DISPLAY, not RANKING -- summarizing a closed
@@ -38,6 +37,7 @@ from core.economy_fold import forgone as economy_forgone
 from core.economy_fold import growth as economy_growth
 from core.economy_fold import lost as economy_lost
 from core.economy_level import level
+from core.model_caller import ModelCaller
 from notifier_ops.sent import NO_ENTITY, record_sent, was_sent
 
 COACHING_NOTE_KIND = "coaching_note"

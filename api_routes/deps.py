@@ -39,8 +39,8 @@ from pathlib import Path
 
 import httpx
 
-from bot_ops.classifier import ModelCaller
 from core.db import run_migrations
+from core.model_caller import ModelCaller
 from core.periods import today_pacific
 from telegram_client import make_model_caller
 
