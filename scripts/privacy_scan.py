@@ -28,13 +28,23 @@ about the person?"*, never *"is it inconvenient to rename?"*.
 from __future__ import annotations
 
 import argparse
+import os
 import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-DEFAULT_DB = REPO / "lifeview.db"
+# After `scripts/deploy.sh cutover` the live DB is no longer in this
+# checkout. Look where it is, so the scan never stops silently.
+LIVE_DB = Path.home() / "LifeView" / "data" / "lifeview.db"
+
+
+def default_db() -> Path:
+    """`LVTM_DB_PATH` if set, else the deployed DB, else this checkout's."""
+    if os.environ.get("LVTM_DB_PATH"):
+        return Path(os.environ["LVTM_DB_PATH"]).expanduser()
+    return LIVE_DB if LIVE_DB.exists() else REPO / "lifeview.db"
 
 #: Common nouns and unit-tied domain concepts. See the module docstring
 #: for the test that governs additions.
@@ -112,13 +122,20 @@ def unpushed_commit_messages(upstream: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--db", type=Path, default=DEFAULT_DB)
+    parser.add_argument("--db", type=Path, default=default_db())
+    parser.add_argument(
+        "--print-db", action="store_true",
+        help="print the database the scan would read; exit 1 if it is missing",
+    )
     parser.add_argument(
         "--upstream", default="origin/main",
         help="what counts as already published, for the commit-message scan",
     )
     args = parser.parse_args()
 
+    if args.print_db:
+        print(args.db)
+        return 0 if args.db.exists() else 1
     if not args.db.exists():
         print(f"  no database at {args.db} — nothing to check against")
         return 0

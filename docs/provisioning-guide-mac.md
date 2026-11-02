@@ -286,7 +286,62 @@ every item should now be checkable:
 Once every box above is real, you're at T+0. Follow the runbook's
 T+0 → T+14 section for what to watch for daily.
 
+## Running from a deploy checkout (ticket 126)
+
+Steps 1–12 set the services up to run **this dev checkout**: launchd
+serves its `web/dist` and writes its `lifeview.db`. So a `npm run build`
+here ships unreviewed work to your phone, and a migration file goes live
+on the next restart. `scripts/deploy.sh` moves the live app into its own
+folder, which only ever receives committed `main`:
+
+| Path | What |
+|---|---|
+| `~/LifeView/app` | a clone of `main` that launchd runs |
+| `~/LifeView/data/lifeview.db` | the database, outside every checkout |
+| `~/LifeView/logs` | the services' logs |
+| `~/LifeView-backups` | unchanged |
+
+```bash
+scripts/deploy.sh doctor        # read-only: which tree is live right now
+scripts/deploy.sh setup         # clone main, venv, npm ci, build. Touches no service
+scripts/deploy.sh render /tmp/lv-plists   # optional: review the new plists first
+scripts/deploy.sh cutover       # one time, at a quiet moment
+```
+
+`cutover` runs six checked steps, and stops at the first that fails:
+
+1. Snapshots `lifeview.db` to `~/LifeView-backups`.
+2. Stops `com.lifeview.api`, `.bot` and `.backup`.
+3. Moves `lifeview.db`, with its WAL folded in, to `~/LifeView/data`. It
+   refuses if anything still has the file open, or if a database is
+   already there.
+4. Copies `.env` to the app, pointing `LVTM_DB_PATH` at the moved
+   database.
+5. Saves the old plists to `~/LifeView/launchd-previous` and installs
+   ones rendered from `deploy/launchd/`.
+6. Starts the services, then waits for `/health`.
+
+Close anything holding the database first, such as a SQLite viewer or a
+`scripts/*.py` run. `scripts/deploy.sh rollback` undoes all of it: it
+moves the database back and restores the saved plists.
+`tests/test_deploy.py` runs both, in a sandbox, against real SQLite
+files.
+
+After cutover, deploying is one command, and the section below no longer
+applies:
+
+```bash
+scripts/deploy.sh ship    # pull main (fast-forward only), pip, npm ci, build, restart, /health
+```
+
+To run a `scripts/*.py` tool against the live data, pass
+`--db ~/LifeView/data/lifeview.db`. Without it, a script uses this
+checkout's `lifeview.db`, which after cutover is not the live one.
+
 ## Updating after a code change
+
+> **Before cutover only.** After `scripts/deploy.sh cutover`, use
+> `scripts/deploy.sh ship` instead.
 
 Every code change so far has come as a git commit on this Mac directly
 (no CI/CD yet), so "deploy" just means rebuilding the frontend and

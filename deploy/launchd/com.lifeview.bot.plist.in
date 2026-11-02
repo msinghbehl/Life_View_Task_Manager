@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Rendered by scripts/deploy.sh into ~/Library/LaunchAgents. Edit this
+     template, never the installed copy. Secrets stay in @APP@/.env, which
+     scripts/run_bot.sh loads. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.lifeview.bot</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@APP@/scripts/run_bot.sh</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>@APP@</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>5</integer>
+    <key>StandardOutPath</key>
+    <string>@LOGS@/bot.log</string>
+    <key>StandardErrorPath</key>
+    <string>@LOGS@/bot.error.log</string>
+</dict>
+</plist>

@@ -244,8 +244,9 @@ if __name__ == "__main__":  # pragma: no cover
     # to decide a process-wide logging policy.
     #
     # stderr specifically, because launchd captures this process's stderr
-    # into `logs/bot.error.log` -- the file that is actually read when the
-    # bot misbehaves. Routing these anywhere else loses them.
+    # into `bot.error.log` (`logs/`, or `~/LifeView/logs` once deployed) --
+    # the file read when the bot misbehaves. Routing these anywhere else
+    # loses them.
     logging.basicConfig(
         level=logging.ERROR,
         format="bot.py: %(message)s",

@@ -30,11 +30,11 @@ step "web: tsc"
 step "web: oxlint"
 (cd web && npx oxlint)
 
-if [ -f lifeview.db ]; then
-  step "privacy scan (reads private names from the local lifeview.db)"
-  "$PYTHON" scripts/privacy_scan.py
+if db="$("$PYTHON" scripts/privacy_scan.py --print-db)"; then
+  step "privacy scan (reads private names from $db)"
+  "$PYTHON" scripts/privacy_scan.py --db "$db"
 else
-  step "privacy scan skipped: no lifeview.db here (CI has none -- run it locally before pushing)"
+  step "privacy scan skipped: no database at $db (CI has none -- run it locally before pushing)"
 fi
 
 if [ "${1:-}" = "--e2e" ]; then

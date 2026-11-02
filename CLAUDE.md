@@ -32,6 +32,10 @@ ticket's outcome and what that pass fixed:
 
 ## Stack — settled by [03 — Backend & data architecture](./updates/shipped/03-backend-data-architecture.md)
 - **Host**: one small always-on Linux VPS (~$4–5/mo). The Mac is dev-only.
+  ⚠️ For now a Mac stands in for the VPS ([docs/provisioning-guide-mac.md](./docs/provisioning-guide-mac.md)).
+  Until `scripts/deploy.sh cutover` has run, launchd serves **this checkout's** `web/dist` and
+  `lifeview.db`. After it, the live app is `~/LifeView/app` and only `scripts/deploy.sh ship`
+  changes it. `scripts/deploy.sh doctor` says which is true right now.
 - **Backend**: Python. One `core/` package, two entrypoints — `bot.py`
   (Telegram long-poll + scheduler) and `api.py` (FastAPI). Every rule has
   exactly one implementation; the bot does *not* call the API over HTTP.
@@ -373,6 +377,7 @@ this table in the same change (pstack `/correct`).
 | A change works in the real app, not just in mocks | skill `verify-lifeview` journeys (isolated instance; never `web/dist` or `lifeview.db`) |
 | e2e never builds into `web/dist` | `web/playwright.config.ts` previews from `dist-e2e/` |
 | No private names in tracked files | `scripts/privacy_scan.py` (local only — needs `lifeview.db`), plus the untracked `.git/hooks/pre-commit` for data files |
+| The live app runs committed `main` only, never the dev tree | `scripts/deploy.sh` (after `cutover`: `ship` is fast-forward-only from `main`); `tests/test_deploy.py` runs cutover and rollback against real SQLite files |
 | Runtime files < 300 lines; the ones over may only shrink | `tests/test_file_size_budget.py` (a ratchet: each oversized file pinned at its 2026-11-01 size) |
 | Never store a derived number; whitelist PATCH fields; ADR-level domain rules above | docs only — review |
 

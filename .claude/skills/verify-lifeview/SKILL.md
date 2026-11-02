@@ -7,9 +7,9 @@ description: Drive the real Life View web app (FastAPI + built React SPA, mobile
 
 Proves a change by driving the **real** app: the built SPA served by the real `api.py`, writing to a real (scratch) SQLite DB. The Playwright suite in `web/tests/e2e/` mocks the API with MSW, and pytest never renders a page, so neither one catches a mismatch between UI and server. This skill does.
 
-## ⚠️ The live app runs out of this checkout. Read this before anything else.
+## ⚠️ The live app may run out of this checkout. Read this before anything else.
 
-launchd runs `com.lifeview.api` on **:8000**. It serves **`./web/dist`** and **`./lifeview.db`** from this same directory, and `com.lifeview.bot` long-polls Telegram. So:
+Run `scripts/deploy.sh doctor`. Until it says **CUT OVER**, launchd runs `com.lifeview.api` on **:8000** from this same directory, serving **`./web/dist`** and **`./lifeview.db`**, and `com.lifeview.bot` long-polls Telegram. After cutover the live app is `~/LifeView/app`, with its database at `~/LifeView/data/lifeview.db`. The rules below hold either way: ports 8000, 5173 and 4173 and the Telegram token are still live. So:
 
 - **Never run `npm run build` in `web/`.** It overwrites `web/dist`, and the live app on your phone starts serving whatever is in the working tree. `lv-verify up` builds into scratch instead.
 - **Never touch `lifeview.db`.** Every `scripts/*.py` call must pass `--db "$LV_VERIFY_DB"`; without it, it writes to the live DB. `pw.mjs`'s `seed()` adds the flag for you.
