@@ -27,7 +27,7 @@ from core.sources import Source
 
 
 def build_freeze_confirmation(
-    conn: sqlite3.Connection, op: FreezeOperation, proposed_date: date | None = None
+    conn: sqlite3.Connection, op: FreezeOperation, today: date
 ) -> PendingConfirmation | Question:
     """Propose the freeze, or explain why it cannot happen.
 
@@ -38,7 +38,6 @@ def build_freeze_confirmation(
     answer for an act whose entire effect is invisible.
     """
     day = date.fromisoformat(op.day)
-    today = proposed_date or date.today()
 
     if day < today:
         return Question(
@@ -69,7 +68,7 @@ def build_freeze_confirmation(
             f"🔥 Un-freeze {when} ({op.day})?\n"
             "Every Habit and Allowance becomes due again for that day."
         )
-    return PendingConfirmation(op, prompt, proposed_date=proposed_date)
+    return PendingConfirmation(op, prompt, proposed_date=today)
 
 
 def confirm_freeze(conn: sqlite3.Connection, op: FreezeOperation, today: date) -> Receipt:

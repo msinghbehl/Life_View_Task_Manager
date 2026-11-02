@@ -50,7 +50,9 @@ def base_parser(description: str) -> argparse.ArgumentParser:
 
 
 def today_from(args: argparse.Namespace) -> date:
-    return date.fromisoformat(args.date) if args.date else date.today()  # noqa: DTZ011
+    from core.periods import today_pacific
+
+    return date.fromisoformat(args.date) if args.date else today_pacific()
 
 
 def open_db(args: argparse.Namespace) -> sqlite3.Connection:

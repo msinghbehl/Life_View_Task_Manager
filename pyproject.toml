@@ -27,6 +27,15 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["core*", "api_routes*", "bot_ops*", "notifier_ops*"]
 
+[tool.ruff.lint]
+# ⚠️ Until 2026-11-01 this section did not exist, so ruff ran its defaults
+# only: the DTZ ignores below and every `# noqa: DTZ...` in the code
+# silenced a rule nothing ever selected. Tickets 42 and 56 were both a date
+# read in the wrong zone; DTZ is what makes that a lint error here.
+# T20 enforces CLAUDE.md's "no print() in runtime code" (scripts/ prints
+# its CLI output on purpose).
+select = ["E4", "E7", "E9", "F", "DTZ", "T20"]
+
 [tool.ruff.lint.per-file-ignores]
 # FastAPI's dependency-injection idiom is `param: T = Depends(fn)` /
 # `param: T = Query(...)` -- a function call in an argument default that
@@ -49,3 +58,14 @@ include = ["core*", "api_routes*", "bot_ops*", "notifier_ops*"]
 "tests/test_notifier_schedule.py" = ["DTZ001"]
 "tests/test_notifier_reminder.py" = ["DTZ001"]
 "tests/test_notifier_nightly.py" = ["DTZ001"]
+"tests/test_notifier_nightly_block_review.py" = ["DTZ001"]
+# Feeds `today_pacific` a naive instant on purpose: the test is that a
+# naive datetime is read as UTC, not as the host's zone.
+"tests/test_tickets_42_44.py" = ["DTZ001"]
+"scripts/**/*.py" = ["T20"]
+# The notifier's clock is deliberately naive host-local time (see
+# `notifier_ops.reminder`), so its one `datetime.now()` lives here, in
+# reviewed config, not as an inline noqa. Every other clock read in
+# runtime code is `core.periods.today_pacific()` -- tests/test_clock_reads.py.
+"bot.py" = ["DTZ005"]
+"notifier_ops/reminder.py" = ["DTZ001"]

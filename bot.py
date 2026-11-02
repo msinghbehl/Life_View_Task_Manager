@@ -251,7 +251,7 @@ def _maybe_run_notifier(
     if _LAST_CHAT_ID is not None:
         try:
             run_nightly_checks(
-                conn, datetime.now(), _NotifierSender(telegram, _LAST_CHAT_ID), model  # noqa: DTZ005
+                conn, datetime.now(), _NotifierSender(telegram, _LAST_CHAT_ID), model
             )
         except Exception:  # noqa: BLE001 -- one bad tick must never crash the poller
             _logger.exception("error running nightly notifier checks")

@@ -195,7 +195,7 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
         # a day. A refusal comes back as a Question, not an exception: a
         # raise reaches the user as silence, and silence after "freeze
         # today" reads exactly like success.
-        _dispatch_pending(result, build_freeze_confirmation(conn, op, proposed_date=today))
+        _dispatch_pending(result, build_freeze_confirmation(conn, op, today=today))
     else:  # pragma: no cover - defensive, the Union above is exhaustive
         raise TypeError(f"unknown operation type {type(op).__name__}")
 

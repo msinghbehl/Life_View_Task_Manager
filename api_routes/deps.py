@@ -41,6 +41,7 @@ import httpx
 
 from bot_ops.classifier import ModelCaller
 from core.db import run_migrations
+from core.periods import today_pacific
 from telegram_client import make_model_caller
 
 DB_PATH_ENV_VAR = "LVTM_DB_PATH"
@@ -98,9 +99,15 @@ def run_startup_migrations() -> None:
 
 
 def get_today() -> date:
-    """The real wall-clock date -- see this module's own docstring for
-    why this is the one legitimate call site in the whole codebase."""
-    return date.today()  # noqa: DTZ011 -- the one deliberate exception, see module docstring
+    """The real wall-clock date, in Pacific -- see this module's own
+    docstring for why this is the one legitimate call site in the HTTP
+    layer.
+
+    ⚠️ Was `date.today()`, the host's zone: ticket 42 moved the bot to
+    `today_pacific` and ticket 56 moved the browser, and this third reader
+    was missed both times. On a UTC host every request from ~4pm Pacific
+    on was answered for tomorrow."""
+    return today_pacific()
 
 
 def get_model_caller() -> Iterator[ModelCaller]:

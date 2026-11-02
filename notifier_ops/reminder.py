@@ -69,7 +69,7 @@ def _due_datetime(row: sqlite3.Row) -> datetime | None:
         return None
     d = date.fromisoformat(row["due_date"])
     hour, minute = (int(part) for part in str(row["due_time"]).split(":"))
-    return datetime(d.year, d.month, d.day, hour, minute)  # noqa: DTZ001
+    return datetime(d.year, d.month, d.day, hour, minute)
 
 
 def _lead_minutes(row: sqlite3.Row) -> int:
