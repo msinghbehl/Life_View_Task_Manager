@@ -419,7 +419,7 @@ needs a decision or its own scope):
   key is also the rate-limiter: point a repeating fact at it and the fact
   *structurally cannot* repeat within its period, which is how Pace stays a
   once-per-period line without a threshold to tune.
-- No `print()`/`console.log()` in production runtime code.
+- No `print()`/`console.log()` in production runtime code (ruff `T20` enforces the Python half).
 - Enforce fixed enums at classification/validation boundaries — never write
   an off-list value to storage (this held in Task_IQ and should hold here).
 - **A write that changes nothing must never answer `{"ok": true}`.**
@@ -458,6 +458,25 @@ needs a decision or its own scope):
   re-check that every `monkeypatch` still targets the module the function
   is actually *called* from; a spy on the wrong module proves nothing.
 - Files < 300 lines; split when larger.
+
+## Rules and what enforces them
+
+Run everything with **`scripts/check.sh`** (CI runs the same script,
+`.github/workflows/check.yml`). A rule with no enforcer is a wish: when an
+agent is corrected for something listed here as *docs only*, move it up
+this table in the same change (pstack `/correct`).
+
+| Rule | Enforced by |
+|---|---|
+| A write refreshes every screen; never hand-list query keys | `web/src/lib/queryClient.ts` invalidates everything after any mutation; `tests/test_web_query_invalidation.py` fails on a second `QueryClient` or a per-site `invalidateQueries` |
+| The UI only calls routes that exist | `tests/test_web_api_contract.py` matches every `api.*()` call in `web/src` against FastAPI's OpenAPI paths |
+| Today is read in Pacific, never the host's zone | `core.periods.today_pacific()`; ruff `DTZ` (selected in `pyproject.toml`); `tests/test_clock_reads.py` bans inline `# noqa: DTZ` in runtime code — exceptions live in `per-file-ignores` |
+| No `print()` in runtime code | ruff `T20` (`scripts/` exempt — it is CLI output) |
+| A Backfill never lowers a shown peak | `tests/formal/` (Hypothesis, skill `formal-verify-backfill-peaks`) — currently a strict xfail: open finding |
+| A change works in the real app, not just in mocks | skill `verify-lifeview` journeys (isolated instance; never `web/dist` or `lifeview.db`) |
+| e2e never builds into `web/dist` | `web/playwright.config.ts` previews from `dist-e2e/` |
+| No private names in tracked files | `scripts/privacy_scan.py` (local only — needs `lifeview.db`), plus the untracked `.git/hooks/pre-commit` for data files |
+| Never store a derived number; whitelist PATCH fields; files < 300 lines; ADR-level domain rules above | docs only — review |
 
 ## Issue board
 Same folder-kanban convention as Task_IQ, overriding the workspace default

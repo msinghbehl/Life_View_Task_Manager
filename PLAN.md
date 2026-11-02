@@ -1,5 +1,27 @@
 # PLAN
 
+## ⏩ IN FLIGHT (2026-11-01): `/correct` pass — make repeated mistakes impossible
+
+pstack's `correct` playbook: mine fix commits for mistake classes (≥2
+occurrences), fix each at the highest level that works (architecture >
+types > lint > test > docs), prove every new check fails on a real past
+mistake. Separate from 124's uncommitted work — touch none of its files.
+
+| # | Class | Evidence | Level | Status |
+|---|---|---|---|---|
+| 1 | A write leaves other screens stale (hand-typed invalidation keys) | 73, 80, create-form found by verify-lifeview, `refreshEverythingADayTouches` misses keys | architecture: `web/src/lib/queryClient.ts` invalidates everything; 31 per-site calls deleted; guard test | **done** — journeys pass with it, fail without |
+| 2 | UI calls a route the server doesn't have | 9 `NOT_YET_ON_SERVER` gaps, POST /entities (the "Habit never saved" bug) | test: `tests/test_web_api_contract.py` | **done** — flags all of them on fbbee7e^ |
+| 3 | Dates read in the wrong timezone | 42, 56, and the API's `get_today` (still host-zone until today) | lint: ruff DTZ actually selected; `tests/test_clock_reads.py` bans inline `noqa: DTZ`; API + scripts moved to `today_pacific` | **done** — flags 42's exact lines |
+| 4 | Checks exist but nothing runs them | 78 (29 red e2e), ruff never run (8 hits), no CI | `scripts/check.sh` + `.github/workflows/check.yml` | **done** locally; CI runs on next push |
+
+Also fixed on the way: Today hid a due Task when no Habits/Allowances
+existed (`CommitmentsByPeriod`); Playwright's preview built into the live
+`web/dist` (now `dist-e2e/`). Filed: 125 (a late Entry lowers a shown
+peak). Open: privacy scan fails on 31 names in unpushed commit messages
+(121's territory); 124's month-by-month column test flakes ~1/8 under load.
+
+Rule table: CLAUDE.md "Rules and what enforces them".
+
 ## ⏩ RESUME HERE (2026-09-27)
 
 **If you are a new session picking this up, read this section first and
