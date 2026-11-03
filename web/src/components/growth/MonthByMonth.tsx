@@ -1,76 +1,38 @@
 import './month-by-month.css';
 import { useState } from 'react';
 import { useMonthlyBreakdown } from '../../hooks/useMonthlyBreakdown';
-import { formatMonth, formatShort, formatSince, lastDayOfMonth } from '../../lib/dates';
-import type { MonthBreakdown } from '../../lib/monthlyApi';
 import { EmptyState } from '../ui/EmptyState';
+import { MonthChart } from './MonthChart';
+import { MonthDetail, MonthTable } from './MonthDetail';
+import { MonthViewSwitch } from './MonthViewSwitch';
+import type { MonthView } from './monthBars';
 
 interface MonthByMonthProps {
   since: string;
   until: string;
 }
 
-/** `+12` / `−3` / `0` — a typographic minus, so a signed column of
- * figures stays one width in Plex Mono. */
-function signed(n: number): string {
-  if (n > 0) return `+${n}`;
-  if (n < 0) return `−${-n}`;
-  return '0';
-}
-
-/** What part of the month a row covers, when it is not all of it:
- * the month still running reads "to date", the launch month reads
- * "since Sep 7". A partial month must never pass for a whole one. */
-function coverage(m: MonthBreakdown, today: string): string {
-  const notes: string[] = [];
-  if (m.since !== `${m.month}-01`) notes.push(formatSince(m.since));
-  if (m.until !== lastDayOfMonth(m.month)) {
-    notes.push(m.until === today ? 'to date' : `to ${formatShort(m.until)}`);
-  }
-  return notes.join(' · ');
-}
-
-interface FiguresProps {
-  growth: number;
-  lost: number;
-  forgone: number;
-}
-
-/** The three figures, each with a hidden word so a screen reader hears
- * "net +12" rather than a bare column of numbers. */
-function Figures({ growth, lost, forgone }: FiguresProps) {
-  return (
-    <>
-      <span className="mbm__num mbm__num--growth num">
-        <span className="visually-hidden">net </span>
-        {signed(growth)}
-      </span>
-      <span className={`mbm__num num${lost === 0 ? ' mbm__num--zero' : ''}`}>
-        <span className="visually-hidden">lost </span>
-        {signed(lost)}
-      </span>
-      <span className={`mbm__num num${forgone === 0 ? ' mbm__num--zero' : ''}`}>
-        <span className="visually-hidden">forgone </span>
-        {forgone}
-      </span>
-    </>
-  );
-}
+const CAPTION: Record<MonthView, string | null> = {
+  growth: 'Net growth per month. A bar below the line is a month that lost more than it earned.',
+  'earned-lost': null,
+  lost: 'XP lost to broken streaks, per month.',
+};
 
 /**
- * `Growth`'s month-by-month review (ticket 124): each month's net Growth,
- * Lost and Forgone, tapping open to the Areas that produced them.
+ * `Growth`'s month-by-month review (tickets 124, 23): one bar per month on
+ * one shared scale, three views, the selected month's Areas underneath.
  *
  * ⚠️ Independent of the window picker, like the heatmap calendar: it
  * answers "what did each month look like", not "how much since when".
- * ⚠️ There is no row totalling the months — that would be a lifetime
- * total by another name (LVTM-0012). Each month states its own coverage.
- * ⚠️ The newest month opens by default; `toggled` records departures
- * from that default, so no effect is needed once the data arrives.
+ * ⚠️ Nothing is summed across months, in a bar, a caption or a tooltip:
+ * that would be a lifetime total by another name (LVTM-0012).
+ * ⚠️ `picked` records only a departure from the default, the newest month,
+ * so no effect is needed once the data arrives.
  */
 export function MonthByMonth({ since, until }: MonthByMonthProps) {
   const { data, isError } = useMonthlyBreakdown(since, until);
-  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  const [view, setView] = useState<MonthView>('growth');
+  const [picked, setPicked] = useState<string | null>(null);
 
   if (isError) {
     return (
@@ -84,68 +46,48 @@ export function MonthByMonth({ since, until }: MonthByMonthProps) {
       </section>
     );
   }
-  if (!data) return null;
+  if (!data || data.months.length === 0) return null;
 
-  const months = [...data.months].reverse();
-  const newest = months[0]?.month;
-  const flip = (month: string) =>
-    setToggled((prev) => {
-      const next = new Set(prev);
-      if (next.has(month)) next.delete(month);
-      else next.add(month);
-      return next;
-    });
+  const months = data.months;
+  const found = months.findIndex((m) => m.month === picked);
+  const selected = found >= 0 ? found : months.length - 1;
+  const years = [...new Set(months.map((m) => m.month.slice(0, 4)))];
+  const selectedYear = months[selected].month.slice(0, 4);
+  const jump = (year: string) => {
+    const last = months.map((m) => m.month.slice(0, 4)).lastIndexOf(year);
+    setPicked(months[last].month);
+  };
+  const caption = CAPTION[view];
 
   return (
     <section className="section panel" aria-labelledby="mbm-heading">
       <h2 className="eyebrow" id="mbm-heading"><span>Month by month</span></h2>
-      <div className="mbm__legend" aria-hidden="true">
-        <span />
-        <span>net</span>
-        <span>lost</span>
-        <span>forgone</span>
-        <span />
+      <MonthViewSwitch value={view} onChange={setView} />
+      <div className="mbm-years" role="group" aria-label="Jump to year">
+        {years.map((y) => (
+          <button key={y} type="button" className="num" aria-pressed={y === selectedYear} onClick={() => jump(y)}>
+            {y}
+          </button>
+        ))}
       </div>
-      <ul className="mbm" data-testid="month-by-month">
-        {months.map((m) => {
-          const open = (m.month === newest) !== toggled.has(m.month);
-          const note = coverage(m, until);
-          const panelId = `mbm-areas-${m.month}`;
-          return (
-            <li key={m.month} className="mbm__month">
-              <button
-                type="button"
-                className="mbm__row"
-                aria-expanded={open}
-                aria-controls={panelId}
-                onClick={() => flip(m.month)}
-              >
-                <span className="mbm__name">
-                  {formatMonth(m.month)}
-                  {note && <small className="mbm__note">{note}</small>}
-                </span>
-                <Figures growth={m.growth_xp} lost={m.lost_xp} forgone={m.forgone_xp} />
-                <span className="mbm__chev" aria-hidden="true">▸</span>
-              </button>
-              {open && (
-                <ul className="mbm__areas" id={panelId}>
-                  {m.areas.length === 0 ? (
-                    <li className="mbm__quiet">Nothing earned, lost or forgone this month.</li>
-                  ) : (
-                    m.areas.map((a) => (
-                      <li key={a.area_id} className="mbm__area">
-                        <span className="mbm__name">{a.label}</span>
-                        <Figures growth={a.growth_xp} lost={a.lost_xp} forgone={a.forgone_xp} />
-                        <span />
-                      </li>
-                    ))
-                  )}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {caption ? (
+        <p className="mbm-key">{caption}</p>
+      ) : (
+        <ul className="mbm-key mbm-key--legend" aria-label="Legend">
+          <li><i className="mbm-bar--earned" />Earned</li>
+          <li><i className="mbm-bar--lost" />Lost</li>
+        </ul>
+      )}
+      <div data-testid="month-by-month">
+        <MonthChart
+          months={months}
+          view={view}
+          selected={selected}
+          onSelect={(i) => setPicked(months[i].month)}
+        />
+      </div>
+      <MonthDetail month={months[selected]} today={until} />
+      <MonthTable months={months} />
     </section>
   );
 }

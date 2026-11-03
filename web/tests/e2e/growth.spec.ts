@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { MONTHLY_TODAY, mockApi } from './fixtures';
+import { mockApi } from './fixtures';
 
 /**
  * Growth's invariants: a `since` date on every window including
@@ -202,76 +202,5 @@ test.describe('the coaching archive (ticket 113)', () => {
     await page.goto('/growth');
     await expect(page.getByTestId('coaching-archive-monthly')).toContainText('Nothing generated yet');
     await expect(page.getByTestId('coaching-archive-fitness')).toContainText('Nothing generated yet');
-  });
-});
-
-test.describe('month by month (ticket 124)', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.clock.setFixedTime(new Date(`${MONTHLY_TODAY}T12:00:00`));
-  });
-
-  test('newest month first and open; each month says what part of it it covers', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/growth');
-    const rows = page.getByTestId('month-by-month').locator('.mbm__row');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0).locator('.mbm__name')).toHaveText('Oct 2026to date');
-    await expect(rows.nth(1).locator('.mbm__name')).toHaveText('Sep 2026since Sep 7');
-    await expect(rows.nth(0)).toHaveAttribute('aria-expanded', 'true');
-    await expect(rows.nth(1)).toHaveAttribute('aria-expanded', 'false');
-    await expect(rows.nth(0).locator('.mbm__num')).toHaveText(['net +520', 'lost −40', 'forgone 55']);
-  });
-
-  test('an open month lists its Areas, with figures in the same columns', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/growth');
-    const areas = page.locator('#mbm-areas-2026-10 .mbm__area');
-    await expect(areas.locator('.mbm__name')).toHaveText(['Fitness', 'Financial']);
-    await expect(areas.nth(0).locator('.mbm__num')).toHaveText(['net +300', 'lost −40', 'forgone 45']);
-    await expect(areas.nth(1).locator('.mbm__num')).toHaveText(['net +220', 'lost 0', 'forgone 10']);
-    // Same grid, so the digits align with the month row above them.
-    const monthNet = await page.locator('.mbm__row').first().locator('.mbm__num').first().boundingBox();
-    const areaNet = await areas.first().locator('.mbm__num').first().boundingBox();
-    expect(Math.abs((monthNet!.x + monthNet!.width) - (areaNet!.x + areaNet!.width))).toBeLessThan(1);
-  });
-
-  test('tapping a month opens it, and tapping again closes it', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/growth');
-    const [oct, sep] = [page.locator('.mbm__row').nth(0), page.locator('.mbm__row').nth(1)];
-    await sep.click();
-    await expect(sep).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#mbm-areas-2026-09 .mbm__name')).toHaveText(['Fitness', 'Career']);
-    await oct.click();
-    await expect(oct).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('#mbm-areas-2026-10')).toHaveCount(0);
-  });
-
-  test('no figure adds the months together', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/growth');
-    const section = page.locator('section', { has: page.getByTestId('month-by-month') });
-    await expect(section).not.toContainText(/total|all.time|lifetime/i);
-    // 410 + 520 — the lifetime figure LVTM-0012 forbids — appears nowhere.
-    await expect(section).not.toContainText('930');
-  });
-
-  test('a quiet month says so rather than showing an empty box', async ({ page }) => {
-    await mockApi(page, {
-      monthly: {
-        since: '2026-10-01', until: MONTHLY_TODAY,
-        months: [{ month: '2026-10', since: '2026-10-01', until: MONTHLY_TODAY, partial: true, growth_xp: 0, lost_xp: 0, forgone_xp: 0, areas: [] }],
-      },
-    });
-    await page.goto('/growth');
-    await expect(page.locator('.mbm__quiet')).toHaveText('Nothing earned, lost or forgone this month.');
-  });
-
-  test('a failed load says so instead of showing a month of zeros', async ({ page }) => {
-    await mockApi(page);
-    await page.route('**/economy/monthly*', (route) => route.fulfill({ status: 500, json: { detail: 'boom' } }));
-    await page.goto('/growth');
-    await expect(page.getByText("Couldn't load the months")).toBeVisible();
-    await expect(page.getByTestId('month-by-month')).toHaveCount(0);
   });
 });

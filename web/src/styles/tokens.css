@@ -50,6 +50,12 @@
   --zone-bg: rgba(253, 236, 232, 0.8);
   --zone-rule: rgba(184, 29, 42, 0.16);
   --chart-fill: rgba(201, 105, 12, 0.14);
+  /* Chart series, validated with the dataviz skill's validate_palette.js
+     (all six checks pass in each mode): light #c9690c / #b81d2a, dark
+     #cf801e / #d9437f. --chart-lost is a chart step, not --bad: --bad is
+     reserved for breaches and the alert zone, and text stays in text tokens. */
+  --chart-earned: #c9690c;
+  --chart-lost: #b81d2a;
   --shadow: rgba(90, 50, 40, 0.14);
   --lift: 0 8px 32px rgba(90, 50, 40, 0.08);
   --float: 0 12px 40px rgba(90, 50, 40, 0.18);
@@ -88,6 +94,12 @@
   --zone-bg: rgba(255, 120, 90, 0.08);
   --zone-rule: rgba(255, 133, 133, 0.18);
   --chart-fill: rgba(255, 173, 74, 0.14);
+  /* Chart series, validated with the dataviz skill's validate_palette.js
+     (all six checks pass in each mode): light #c9690c / #b81d2a, dark
+     #cf801e / #d9437f. --chart-lost is a chart step, not --bad: --bad is
+     reserved for breaches and the alert zone, and text stays in text tokens. */
+  --chart-earned: #cf801e;
+  --chart-lost: #d9437f;
   --shadow: rgba(0, 0, 0, 0.5);
   --lift: 0 8px 32px rgba(0, 0, 0, 0.3);
   --float: 0 12px 40px rgba(0, 0, 0, 0.5);
@@ -129,6 +141,12 @@
     --zone-bg: rgba(255, 120, 90, 0.08);
     --zone-rule: rgba(255, 133, 133, 0.18);
     --chart-fill: rgba(255, 173, 74, 0.14);
+    /* Chart series, validated with the dataviz skill's validate_palette.js
+       (all six checks pass in each mode): light #c9690c / #b81d2a, dark
+       #cf801e / #d9437f. --chart-lost is a chart step, not --bad: --bad is
+       reserved for breaches and the alert zone, and text stays in text tokens. */
+    --chart-earned: #cf801e;
+    --chart-lost: #d9437f;
     --shadow: rgba(0, 0, 0, 0.5);
     --lift: 0 8px 32px rgba(0, 0, 0, 0.3);
     --float: 0 12px 40px rgba(0, 0, 0, 0.5);

@@ -1,136 +1,329 @@
-/* Month by month (ticket 124). One grid shared by the legend, the month
- * rows and their Area rows, so every figure sits in the same column:
- * rows only scan if the digits align (LVTM-0028). */
-.mbm,
-.mbm__areas {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* Month by month (tickets 124, 23): a bar per month on one shared scale,
+ * a view switch, and the selected month's detail below. */
+
+/* The shared pill, three options wide. Words, not mono digits. */
+.mbm-switch {
+  --n: 3;
+  max-width: none;
+  margin-top: 6px;
 }
 
-.mbm__legend,
-.mbm__row,
-.mbm__area {
-  display: grid;
-  /* ⚠️ Sized for 320px: wider number columns truncated "Oct 2026" to
-   * "Oct 2…". `forgone` keeps 6ch so its legend cannot reach `lost`. */
-  grid-template-columns: minmax(0, 1fr) 6ch 5ch 6ch 14px;
-  column-gap: 8px;
-  align-items: baseline;
+.mbm-switch button {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  padding: 8px 2px;
 }
 
-.mbm__legend {
-  padding: 4px 8px 6px;
+.mbm-years {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+
+.mbm-years button {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink2);
   font-size: 12px;
   font-weight: 500;
+  cursor: pointer;
+}
+
+.mbm-years button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--ink2);
+}
+
+.mbm-years button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mbm-key {
+  min-height: 18px;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+.mbm-key--legend {
+  display: flex;
+  gap: 14px;
+  list-style: none;
+}
+
+.mbm-key--legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+/* ── The chart ─────────────────────────────────────────────────────── */
+.mbm-chart {
+  --h: 170px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+
+.mbm-chart__axis {
+  position: relative;
+  height: var(--h);
+}
+
+.mbm-chart__axis span {
+  position: absolute;
+  right: 6px;
+  transform: translateY(-50%);
+  font-size: 11px;
   color: var(--ink3);
-  text-align: right;
 }
 
-.mbm__month {
-  border-top: 1px solid var(--rule-faint);
+/* Room under the plot for the month and year labels. */
+.mbm-chart__scroller {
+  overflow-x: auto;
+  padding-bottom: 44px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 4px), transparent);
 }
 
-.mbm__row {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 8px;
+.mbm-chart__scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.mbm-chart__plot {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  height: var(--h);
+  padding: 0 4px;
+}
+
+.mbm-chart__field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mbm-chart__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--rule-faint);
+}
+
+.mbm-chart__grid--zero {
+  background: var(--rule);
+}
+
+.mbm-slot {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: var(--h);
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
+  border-radius: 10px;
+  background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
   cursor: pointer;
-  transition: background-color var(--duration-fast, 150ms) ease;
+  scroll-snap-align: center;
 }
 
-.mbm__row:hover {
-  background: var(--track);
-}
-
-.mbm__row:focus-visible {
+.mbm-slot:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
-.mbm__row:active {
+.mbm-slot[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: -6px 3px -32px;
+  border-radius: 12px;
   background: var(--track);
 }
 
-.mbm__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 600;
+.mbm-slot__bars {
+  position: absolute;
+  inset: 0;
 }
 
-/* Its own line: inline, it was the first thing a narrow row cut off --
- * and a partial month must never pass for a whole one. */
-.mbm__note {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  font-weight: 400;
+.mbm-bar {
+  position: absolute;
+  left: 50%;
+  width: 18px;
+  margin-left: -9px;
+  transition:
+    top 500ms var(--ease-out-expo),
+    height 500ms var(--ease-out-expo);
+}
+
+.mbm-bar--earned {
+  background-color: var(--chart-earned);
+}
+
+.mbm-bar--lost {
+  background-color: var(--chart-lost);
+}
+
+.mbm-bar--up {
+  border-radius: 4px 4px 0 0;
+}
+
+.mbm-bar--down {
+  border-radius: 0 0 4px 4px;
+}
+
+/* The month still running, or the launch month: hatched, never solid. */
+.mbm-bar--partial {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    rgba(255, 255, 255, 0.35) 4px 6px
+  );
+}
+
+.mbm-slot__month,
+.mbm-slot__year {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+
+.mbm-slot__month {
+  top: calc(100% + 8px);
+  font-size: 11.5px;
+  color: var(--ink2);
+}
+
+.mbm-slot__year {
+  top: calc(100% + 23px);
+  font-size: 10.5px;
+  font-weight: 600;
   color: var(--ink3);
 }
 
-.mbm__num {
+.mbm-slot[aria-pressed='true'] .mbm-slot__month {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ── The selected month ────────────────────────────────────────────── */
+.mbm-detail {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.mbm-detail__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mbm-detail__head small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+.mbm-figs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+
+.mbm-figs > div {
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: var(--track);
+}
+
+.mbm-figs dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.mbm-figs dd {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+/* The net carries the signal colour: it is your own activity. */
+.mbm-figs__net dd {
+  color: var(--accent);
+}
+
+.mbm-figs__net--neg dd,
+.mbm-figs__lost dd {
+  color: var(--bad);
+}
+
+.mbm-areas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mbm-areas li {
+  display: grid;
+  /* ⚠️ Sized for 320px; `forgone` keeps 8ch so its header cannot reach `lost`. */
+  grid-template-columns: minmax(0, 1fr) 6ch 6ch 8ch;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--rule-faint);
+  font-size: 14px;
+}
+
+.mbm-areas li > span:not(:first-child) {
   text-align: right;
   font-size: 13px;
   color: var(--ink2);
 }
 
-/* The month's own Growth carries the one signal colour: it is your own
- * activity. Everything else stays in ink. */
-.mbm__row .mbm__num--growth {
-  color: var(--accent);
-  font-weight: 700;
+.mbm-areas__head {
+  border-top: 0 !important;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink2);
 }
 
-.mbm__num--zero {
-  color: var(--ink3);
-}
-
-.mbm__chev {
-  color: var(--ink3);
-  font-size: 12px;
-  text-align: center;
-  transition: transform var(--duration-fast, 150ms) ease;
-}
-
-.mbm__row[aria-expanded='true'] .mbm__chev {
-  transform: rotate(90deg);
-}
-
-.mbm__areas {
-  padding: 0 0 10px;
-}
-
-.mbm__area {
-  padding: 5px 8px 5px 20px;
-}
-
-.mbm__area .mbm__name {
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.mbm__area .mbm__num--growth {
+.mbm-areas li > .mbm-areas__net {
   color: var(--ink);
+  font-weight: 600;
+}
+
+.mbm-areas li > .mbm-areas__zero {
+  color: var(--ink3);
 }
 
 .mbm__quiet {
-  padding: 4px 8px 4px 20px;
+  margin: 10px 0 0;
   font-size: 12px;
   color: var(--ink3);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mbm__row,
-  .mbm__chev {
+  .mbm-bar {
     transition: none;
   }
 }
