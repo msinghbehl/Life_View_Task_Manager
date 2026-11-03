@@ -1,5 +1,10 @@
 # LVTM-0028 — The visual language is Sodium instrument, light-first
 
+> ⚠️ **Amended by [LVTM-0036](./0036-the-visual-language-is-dusk-glass.md) (2026-11-03).**
+> The palette, faces and surface treatment below are replaced by Dusk glass.
+> Every rule about *meaning* (one signal, mono figures, shape-encoded heatmap,
+> no tiles, each theme solved against its own ground) still holds.
+
 Decided 2026-08-30 in
 [06 — UI mockups](../../updates/shipped/06-ui-mockups.md) (D1–D4), by building
 all four candidate directions as live prototypes and reading them on the

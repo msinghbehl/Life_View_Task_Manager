@@ -154,20 +154,23 @@ ticket's outcome and what that pass fixed:
   `Today · Growth · Areas`; `/inbox` deliberately has none. If you are placing
   a number, ask whether it is *live* or *windowed* — that decides the screen.
 - **One visual language, and it is light-first**
-  ([LVTM-0028](./docs/adr/0028-the-visual-language-is-sodium-instrument-light-first.md)).
-  Sodium instrument: a near-neutral ground, a **single** sodium-amber signal
-  marking *your own activity*, Archivo for text and **IBM Plex Mono for every
-  figure** with tabular numerals — a number in the text face is a bug, because
-  gauges are rows and rows only scan if the digits align. `--bad` is reserved
-  for breaches and the alert zone, `--good` for the empty-and-complete wins.
-  ⚠️ **Solve each theme against its own ground; never invert one to get the
-  other** — that is what caught two tokens failing AA when light became
-  primary. ⚠️ **The six heatmap states are encoded by *shape*, never by hue
-  alone** (dot / outline / half / solid / enclosed-core / flat), which is
-  forced by colour-blind-legible-in-both-themes and is what makes the heatmap
-  survive a re-skin. Note 12 D15's *"six states in a ~10px square"* is **void**
-  — 7 columns on a 390px phone is a ~30px cell; the real constraint is that the
-  grid must be **width-capped**, not that the cell is tiny.
+  ([LVTM-0028](./docs/adr/0028-the-visual-language-is-sodium-instrument-light-first.md),
+  ⚠️ **amended by [LVTM-0036](./docs/adr/0036-the-visual-language-is-dusk-glass.md)**).
+  Dusk glass: a warm ambient ground behind translucent **grouped panels**, a
+  **single** amber signal marking *your own activity*, Manrope for text and
+  **JetBrains Mono for every figure** with tabular numerals. A number in the
+  text face is a bug, because gauges are rows and rows only scan if the digits
+  align. `--bad` is reserved for breaches and real failures, `--good` for the
+  empty-and-complete wins. The ground's glows are atmosphere and never encode
+  state. ⚠️ **Solve each theme against its own ground; never invert one to get
+  the other**, and with glass, measure every text token against the **worst**
+  composite (each glow, bare and under a panel) to 5:1. Panels are
+  translucent but not blurred; blur is for chrome content scrolls under.
+  ⚠️ **The six heatmap states are encoded by *shape*, never by hue alone**
+  (dot / ring / half / solid / ring-with-core / flat), which is why the
+  re-skin left them untouched. The grid must be **width-capped**. ⚠️ **A
+  gauge is two lines** (name and figure, then a full-width bar). The old
+  single dense row let the bar shrink to 0px on a phone.
 - **`Today` truncates nothing, and its alert zone admits by rule**
   ([LVTM-0021](./docs/adr/0021-the-alert-zone-admits-what-nothing-re-announces.md)).
   No `+N more` on anything representing an outstanding obligation — so the

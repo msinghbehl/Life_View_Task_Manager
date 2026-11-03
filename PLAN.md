@@ -1,5 +1,55 @@
 # PLAN
 
+## ⏩ IN FLIGHT (2026-11-03): UI refresh — Dusk glass (C) built, awaiting commit OK
+
+Branch `ui-dusk-glass`, uncommitted. Decision: [LVTM-0036](./docs/adr/0036-the-visual-language-is-dusk-glass.md).
+
+| Unit | Status | Proof |
+|---|---|---|
+| 1 tokens, ground, fonts, ADR | done | tokens re-measured ≥5:1 on worst glass composite; tour screenshots |
+| 2 two-line gauge | done | bar 221px wide at 390 (was 0) |
+| 3 shell: glass tab bar / Mac sidebar, theme toggle moved | done | active tab solid amber both themes; content clears bar (543 < 582) |
+| 4 Today: panels, ring, ticks, quiet empties, Mac columns | done | pop+burst on a real tick, none on load or reload; e2e 647 pass (agent-reported, axe incl.) |
+| 5 Growth: panels, XP numeral, sliding range, circle marks, Mac columns | done | six mark shapes distinct (shape-signature e2e + screenshot) |
+| 6 Area, Inbox, forms, sheets, training | done | sheet made opaque after glass let rows read through fields; `sheet on top` at Cancel |
+| checks | done | ruff, pytest 3962, tsc, oxlint, Playwright 647 pass / 4 skip (chromium+webkit, axe incl.). Privacy scan fails only on the pre-existing 31 names in old unpushed commit messages |
+
+Not yet observed: the training session screen with a seeded Program, Inbox with queued items, and real-iPhone blur on the tab bar (headless shows none).
+To go live: commit on `ui-dusk-glass`, merge to `main`, `scripts/deploy.sh ship`.
+
+### Original pick notes
+
+Ask: make the UI "cleaner, smoother, more modern, more fun" on phone and Mac
+without losing any rule. pstack **Prototype** playbook. Throwaway prototype:
+[`prototypes/22-ui-refresh-directions.html`](./prototypes/22-ui-refresh-directions.html)
+(also published as a private artifact). Three directions, same markup: **A
+Softened** (LVTM-0028 palette + faces, grouped surfaces, motion), **B Sticker**
+(ink outlines, hard offset shadows, Bricolage), **C Dusk glass** (ambient
+gradient, frosted panels, Manrope).
+
+What the baseline screenshots showed (verify-lifeview, seeded 3 weeks):
+- Mac renders the phone column floating in grey. There is no desktop layout.
+- **Bug:** on a 390px phone the Calories gauge bar is 0px wide.
+  `.gauge-row__bar` is `flex:1; min-width:0` beside six fixed siblings
+  (`gauge-row.css`, `layout.css` ~L625). Every direction fixes it the same
+  way: a two-line gauge (name and figure, then a full-width bar).
+- Stacked all-caps mono eyebrows, stranded `Auto`/`Freeze today` header
+  controls, a doubled empty-state sentence, and no feedback on a tick.
+
+Shared across all three (not up for vote): day ring in the hero, the
+two-line gauge, a floating icon tab bar (phone) or sidebar (Mac), a
+two-column unbounded Mac layout, a spring tick with a small accent burst,
+`prefers-reduced-motion` honoured, freeze and theme moved behind `⋯`.
+
+⚠️ Any pick amends **LVTM-0028**. Grouped panels replace "type, hairline
+rules and row rhythm", and B/C change both faces. Write the amending ADR
+before code. Panels are unbounded groups, not tiles, so LVTM-0021 still holds.
+
+Next, once picked: **Feature** in verifiable units. (1) tokens + the gauge
+fix, (2) shell: tab bar + Mac sidebar/columns, (3) Today, (4) Growth,
+(5) Area page/forms/sheets. Each unit gets a verify-lifeview screenshot at
+390 and 1440 in both themes, plus axe contrast.
+
 ## ✅ SHIPPED (2026-11-02): 126 — repo layout improvements
 
 All seven items in [126](./updates/shipped/126-design-repo-layout-improvements.md)
