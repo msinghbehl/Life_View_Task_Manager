@@ -66,16 +66,25 @@ class MarkState(Enum):
     PAUSED = "paused"
 
 
-def _all_habit_ids(conn: sqlite3.Connection) -> list[int]:
-    return [r["id"] for r in conn.execute("SELECT id FROM habit ORDER BY id").fetchall()]
+def _ids(conn: sqlite3.Connection, table: str, area_id: int | None) -> list[int]:
+    """`table` is a literal from this module, never caller input."""
+    if area_id is None:
+        rows = conn.execute(f"SELECT id FROM {table} ORDER BY id").fetchall()
+    else:
+        rows = conn.execute(f"SELECT id FROM {table} WHERE area_id = ? ORDER BY id", (area_id,)).fetchall()
+    return [r["id"] for r in rows]
 
 
-def _all_allowance_ids(conn: sqlite3.Connection) -> list[int]:
-    return [r["id"] for r in conn.execute("SELECT id FROM allowance ORDER BY id").fetchall()]
+def _all_habit_ids(conn: sqlite3.Connection, area_id: int | None = None) -> list[int]:
+    return _ids(conn, "habit", area_id)
+
+
+def _all_allowance_ids(conn: sqlite3.Connection, area_id: int | None = None) -> list[int]:
+    return _ids(conn, "allowance", area_id)
 
 
 def _habit_verdicts_closing_on(
-    conn: sqlite3.Connection, d: date
+    conn: sqlite3.Connection, d: date, area_id: int | None = None
 ) -> list[tuple[FoldedOutcome, Fraction]]:
     """Every Habit period that **closes exactly on** `d`, folded to its
     `FoldedOutcome`, paired with its graded satisfaction (LVTM-0034,
@@ -90,7 +99,7 @@ def _habit_verdicts_closing_on(
     (LVTM-0022). Skips soft-deleted Habits that are not in force on `d`."""
     verdicts: list[tuple[FoldedOutcome, Fraction]] = []
     as_of = d + timedelta(days=1)
-    for habit_id in _all_habit_ids(conn):
+    for habit_id in _all_habit_ids(conn, area_id):
         if not in_force_on(conn, "habit", habit_id, d):
             continue
         schedule_versions = schedule_versions_for(conn, habit_id)
@@ -119,12 +128,14 @@ def _habit_verdicts_closing_on(
     return verdicts
 
 
-def _allowance_verdicts_closing_on(conn: sqlite3.Connection, d: date) -> list[FoldedOutcome]:
+def _allowance_verdicts_closing_on(
+    conn: sqlite3.Connection, d: date, area_id: int | None = None
+) -> list[FoldedOutcome]:
     """Every Allowance period that **closes exactly on** `d`, folded to its
     `FoldedOutcome`. Skips soft-deleted Allowances that are not in force on `d`."""
     verdicts: list[FoldedOutcome] = []
     as_of = d + timedelta(days=1)
-    for allowance_id in _all_allowance_ids(conn):
+    for allowance_id in _all_allowance_ids(conn, area_id):
         if not in_force_on(conn, "allowance", allowance_id, d):
             continue
         periods = _allowance_period_grid(conn, allowance_id, as_of)
@@ -138,7 +149,9 @@ def _allowance_verdicts_closing_on(conn: sqlite3.Connection, d: date) -> list[Fo
     return verdicts
 
 
-def _dated_tasks_due_on(conn: sqlite3.Connection, d: date) -> list[bool]:
+def _dated_tasks_due_on(
+    conn: sqlite3.Connection, d: date, area_id: int | None = None
+) -> list[bool]:
     """One `True`/`False` (met/not-met) per dated Task due exactly on
     `d` -- `True` iff it was completed (LVTM-0022 asks only "was the
     Task done", never "was it done on time"; a heatmap cell has no
@@ -153,8 +166,10 @@ def _dated_tasks_due_on(conn: sqlite3.Connection, d: date) -> list[bool]:
     in force on `d`."""
     due_on_d: list[bool] = []
     for item_id in all_item_ids_with_any_due_date_version(conn):
-        row = conn.execute("SELECT kind, status FROM item WHERE id = ?", (item_id,)).fetchone()
+        row = conn.execute("SELECT kind, status, area_id FROM item WHERE id = ?", (item_id,)).fetchone()
         if row is None or row["kind"] != "Task":
+            continue
+        if area_id is not None and row["area_id"] != area_id:
             continue
         if not in_force_on(conn, "item", item_id, d):
             continue
@@ -164,9 +179,14 @@ def _dated_tasks_due_on(conn: sqlite3.Connection, d: date) -> list[bool]:
     return due_on_d
 
 
-def mark_for_day(conn: sqlite3.Connection, d: date) -> MarkState:
+def mark_for_day(conn: sqlite3.Connection, d: date, area_id: int | None = None) -> MarkState:
     """The Mark for one calendar day -- `satisfied / required`, drawn as
     one of six states (LVTM-0022).
+
+    ⚠️ `area_id=None` (every caller but the Areas hub) is the global Mark,
+    unchanged. A given `area_id` folds only that Area's Habits, Allowances
+    and dated Tasks through the identical per-entity fold, so the hub's
+    week dots are the same economy cut by Area, never a second account.
 
     A `PAUSED` verdict is excluded from both `required` and `satisfied`
     -- "nothing was due" (LVTM-0014) is treated exactly like a
@@ -194,9 +214,9 @@ def mark_for_day(conn: sqlite3.Connection, d: date) -> MarkState:
     prices. Every other outcome (FAILED/SHIELDED/PAUSED, and every
     non-graded MET period) contributes exactly as before -- `Fraction(1)`
     is `== 1` and arithmetic with it is unchanged."""
-    habit_entries = _habit_verdicts_closing_on(conn, d)
-    allowance_outcomes = _allowance_verdicts_closing_on(conn, d)
-    task_met = _dated_tasks_due_on(conn, d)
+    habit_entries = _habit_verdicts_closing_on(conn, d, area_id)
+    allowance_outcomes = _allowance_verdicts_closing_on(conn, d, area_id)
+    task_met = _dated_tasks_due_on(conn, d, area_id)
 
     habit_outcomes = [o for o, _ in habit_entries]
     all_outcomes = habit_outcomes + allowance_outcomes

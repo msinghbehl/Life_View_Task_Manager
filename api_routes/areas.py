@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import sqlite3
 
+from datetime import date
+
 from fastapi import APIRouter, Depends
 
-from api_routes.deps import get_conn
+from api_routes.deps import get_conn, get_today
+from core.area_summary import area_summary
 from core.areas import list_live_areas
 
 router = APIRouter(prefix="/areas", tags=["areas"])
@@ -24,3 +27,19 @@ def list_areas_route(conn: sqlite3.Connection = Depends(get_conn)) -> list[dict[
     rows = [row for row in list_live_areas(conn) if not row["is_unsorted"]]
     rows.sort(key=lambda row: (not row["pinned"], row["id"]))
     return [{"id": row["id"], "name": row["label"], "pinned": bool(row["pinned"])} for row in rows]
+
+
+@router.get("/summary")
+def areas_summary_route(
+    conn: sqlite3.Connection = Depends(get_conn), today: date = Depends(get_today)
+) -> dict[str, object]:
+    """One request behind the Areas hub (ticket: area page and hub). Same
+    rows and order as `GET /areas`; `Unsorted` gets none (CLAUDE.md "Never
+    give Unsorted a route")."""
+    rows = [row for row in list_live_areas(conn) if not row["is_unsorted"]]
+    rows.sort(key=lambda row: (not row["pinned"], row["id"]))
+    return {
+        "items": [
+            {**area_summary(conn, row["id"], today), "name": row["label"]} for row in rows
+        ]
+    }

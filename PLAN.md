@@ -1,5 +1,59 @@
 # PLAN
 
+## ⏩ IN FLIGHT (2026-11-03): Growth month-by-month as a bar chart; Areas/Measured audit
+
+- **Chart:** the user picked **diverging** from [`prototypes/23-month-by-month-chart.html`](./prototypes/23-month-by-month-chart.html).
+  Stacked was rejected because it misreports any month that loses more than it
+  earns. Three views: Growth (net), Earned & lost, Lost. The strip scrolls
+  sideways with one y-scale across all months, and tapping a month shows the
+  per-Area detail. Earned is `growth_xp − lost_xp`, derived at render. Nothing
+  is summed across months (LVTM-0012). Chart tokens: light `#c9690c`/`#b81d2a`,
+  dark `#cf801e`/`#d9437f`, validated with the dataviz `validate_palette.js`.
+  Being built on branch `growth-month-chart`.
+- **Audit result:** the server's Measured arithmetic is correct. The Area page
+  chart shows it wrong, because `MeasureChart` never receives `current_value`,
+  `progress` or `measure_kind` (`AreaPage.tsx:296`):
+  - the headline is the last bucket's mean, so weight reads 182.5 instead of
+    182.1, and Bench at M reads 203.6 instead of 210.0;
+  - the delta runs from the first bucket, not from the start value;
+  - `sum` goals are averaged, so a 700 min goal reads "28 min";
+  - the x axis is index-spaced, so a 13-day gap draws as one step.
+
+  Also found: Goals are listed under both Goals and Measured, and Allowances
+  under both Allowances and Discipline; streak capsules read as "0000";
+  Discipline's name wraps letter by letter on the phone; the Allowance copy
+  ("day/max") is cryptic; the hub is thin; the Mac page is one column.
+- **Areas rebuild (approved by the user 2026-11-03)**, per
+  [`prototypes/24-area-page-and-hub.html`](./prototypes/24-area-page-and-hub.html):
+  - One block per Goal: server current value, change since start, progress
+    "x of y" plus %, the chart (time-spaced; `sum` drawn as a running total),
+    then "What serves it" holding the linked Habits/Allowances, which appear
+    nowhere else on the page (LVTM-0019).
+  - Loose Habits and Allowances (not linked to a Goal) get their own lists.
+    An Allowance is one row: gauge plus wording like "1,650 left · 550 of
+    2,200 logged".
+  - Streak strips become micro-columns.
+  - D/W/M targets are at least 40×32, and the grain never changes the headline.
+  - The hub gets per-Area summary rows (icon, summary line, week dots, streak
+    note) from one request, with every figure in `.num`.
+  - The Mac gets two columns.
+
+  **Built and verified (2026-11-03, uncommitted, on branch
+  `growth-month-chart`, next to the chart).** Checks: ruff clean; pytest
+  3968 passed; Playwright 746 passed / 4 skipped, which I re-ran after the
+  snapshot regeneration. Each of B1–B7, plus "a linked item renders once",
+  has a regression test, and each test was shown to fail when its fix is
+  reverted. The real app's headline/delta/progress match hand arithmetic
+  at D, W and M. New endpoint: `GET /areas/summary` (`core/area_summary.py`).
+  It composes existing folds and stores nothing; `core/economy/heatmap.py`
+  gained an optional `area_id`, and existing callers are unchanged.
+  **Open product gap:** nothing in the web or bot links a Habit or Allowance
+  to a Goal; only `core.goal_progress.link_to_goal` does. The live DB has
+  8 Goals and 1 link, so most "What serves it" lists will be empty until a
+  linking form exists. It belongs on the web (LVTM-0009: configuration).
+  The Area page's "Last 30 days" heatmap is still all-Areas
+  (`/widgets/heatmap` ignores `area_id` by design).
+
 ## ⏩ IN FLIGHT (2026-11-03): UI refresh — Dusk glass (C) built, awaiting commit OK
 
 Branch `ui-dusk-glass`, uncommitted. Decision: [LVTM-0036](./docs/adr/0036-the-visual-language-is-dusk-glass.md).

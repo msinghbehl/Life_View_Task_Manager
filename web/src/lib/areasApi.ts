@@ -3,9 +3,11 @@
  */
 import { api } from './apiClient';
 import type { AreaRow } from './types';
+import type { AreaSummary } from './areaSummaryTypes';
 
 export const areasApi = {
   list: () => api.get<AreaRow[]>('/areas'),
+  summary: () => api.get<{ items: AreaSummary[] }>('/areas/summary'),
 };
 
 /** The seed Areas CONTEXT.md documents as shipping by default. Used only

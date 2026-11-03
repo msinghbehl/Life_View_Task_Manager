@@ -21,6 +21,37 @@ export const AREAS = [
   { id: 3, name: 'Work', pinned: false },
 ];
 
+const WEEK_DATES = Array.from({ length: 7 }, (_, i) => `2026-08-${String(25 + i).padStart(2, '0')}`);
+const weekOf = (states: string[]) => WEEK_DATES.map((date, i) => ({ date, state: states[i] }));
+
+/** One summary row per fixture Area: a populated one, one with a Cap, and
+ * an empty one -- the three shapes the hub row has to draw. */
+export const DEFAULT_AREAS_SUMMARY = {
+  items: [
+    {
+      area_id: 1, name: 'Fitness', counts: { goals: 3, habits: 4, allowances: 2 },
+      highlights: [
+        { kind: 'goal_progress', name: 'Body weight', percent: 53 },
+        { kind: 'allowance_remaining', name: 'Calories', direction: 'cap', period: 'day', unit: 'CALORIES', remaining: 1650 },
+      ],
+      week: weekOf(['all_satisfied', 'all_satisfied', 'none_met', 'all_satisfied', 'partial', 'nothing_due', 'all_satisfied']),
+      best_streak: { name: 'Log weight', days: 5 },
+    },
+    {
+      area_id: 2, name: 'Financial', counts: { goals: 0, habits: 0, allowances: 1 },
+      highlights: [
+        { kind: 'allowance_remaining', name: 'Discretionary', direction: 'cap', period: 'week', unit: 'USD', remaining: 8580 },
+      ],
+      week: weekOf(Array(7).fill('all_satisfied')),
+      best_streak: null,
+    },
+    {
+      area_id: 3, name: 'Work', counts: { goals: 0, habits: 0, allowances: 0 },
+      highlights: [], week: weekOf(Array(7).fill('nothing_due')), best_streak: null,
+    },
+  ],
+};
+
 export interface MockScenario {
   gauges?: unknown;
   habitsToday?: unknown;
@@ -44,6 +75,7 @@ export interface MockScenario {
   dayEntries?: unknown;
   coachingNotes?: unknown[];
   areas?: unknown[];
+  areasSummary?: unknown;
 }
 
 const DEFAULT_GAUGE_ITEM = {
@@ -141,6 +173,10 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
     if (type !== 'fetch' && type !== 'xhr') return route.continue();
     return route.fulfill({ json: scenario.areas ?? AREAS });
   });
+
+  await page.route('**/areas/summary', (route) =>
+    route.fulfill({ json: scenario.areasSummary ?? DEFAULT_AREAS_SUMMARY }),
+  );
 
   await page.route('**/widgets/remaining-gauge*', (route) =>
     route.fulfill({

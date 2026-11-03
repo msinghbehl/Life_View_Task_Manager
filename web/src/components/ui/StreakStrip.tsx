@@ -1,22 +1,31 @@
-import { Mark } from './Mark';
+import './streak-strip.css';
 import type { PeriodOutcome } from '../../lib/types';
 
-const OUTCOME_TO_MARK: Record<PeriodOutcome, Parameters<typeof Mark>[0]['state']> = {
-  met: 'met',
-  failed: 'miss',
-  shielded: 'shield',
-  paused: 'pause',
-  none: 'none',
-};
-
-/** Renders a Habit/Allowance's last-up-to-30 folded period outcomes as a
- * row of Marks (CONTEXT.md "Mark", 12 D8's row-not-card rhythm). */
+/** A Habit/Allowance's last-up-to-30 folded period outcomes as
+ * micro-columns.
+ *
+ * ⚠️ Not the heatmap's `Mark`. A row of seven-pixel rings read as "0000"
+ * whenever periods were missed. Here a met period is a full-height column
+ * and a missed one a short stub, so a run reads as a chart; paused is a
+ * flat track-coloured stub. Shielded keeps the met height with a ring cap
+ * so a saved period is not mistaken for an earned one. The last column is
+ * outlined: it is the open period. The six heatmap shapes (LVTM-0022)
+ * stay in `mark.css`. */
 export function StreakStrip({ outcomes }: { outcomes: PeriodOutcome[] }) {
   return (
-    <span className="strip">
+    <span className="streak-strip" role="img" aria-label={summary(outcomes)}>
       {outcomes.map((o, i) => (
-        <Mark key={i} state={OUTCOME_TO_MARK[o]} size="strip" />
+        <i
+          key={i}
+          data-o={o}
+          className={i === outcomes.length - 1 ? 'streak-strip__today' : undefined}
+        />
       ))}
     </span>
   );
+}
+
+function summary(outcomes: PeriodOutcome[]): string {
+  const met = outcomes.filter((o) => o === 'met' || o === 'shielded').length;
+  return `${met} of the last ${outcomes.length} periods met`;
 }

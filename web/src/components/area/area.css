@@ -1,14 +1,263 @@
 /* The one Area-page stylesheet (LVTM-0017) -- shared by every Area, so
  * improving this file improves all six (or sixty) Areas at once. */
 
-.strip {
-  display: inline-flex;
-  gap: 2px;
-  margin: 0 8px;
+.area-summary {
+  margin: 4px var(--gutter, 16px) 14px;
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.area-summary b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.area-training {
+  margin-bottom: 14px;
+}
+
+.area-training:empty {
+  display: none;
+}
+
+/* Phone: one column. Mac: goals left, everything loose right -- both
+   unbounded, so no column ever truncates (LVTM-0021). */
+.area-cols {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .area-cols {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+
+.area-col {
+  min-width: 0;
+}
+
+/* ---- Goal block ---- */
+.goal__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 0 4px;
+}
+
+.goal__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.goal__name small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+.goal__pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.goal__pill[data-reached] {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.goal-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 6px 0 2px;
+}
+
+.goal-now__value {
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.goal-now__delta {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.goal-now__delta[data-good='true'] {
+  color: var(--good);
+}
+
+.goal-now__delta small {
+  font-family: var(--font-body);
+  font-weight: 400;
+  color: var(--ink2);
+}
+
+.goal-bar {
+  position: relative;
+  height: 8px;
+  margin: 10px 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.goal-bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+}
+
+.goal-bar[data-reached] i {
+  background: var(--good);
+}
+
+.goal-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink2);
+}
+
+.goal-ends span {
+  white-space: nowrap;
+}
+
+/* ---- What serves it ---- */
+.serves {
+  margin-top: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+}
+
+.serves__title {
+  padding: 6px 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+/* ---- Rows shared by Goal blocks and the loose lists ----
+   ⚠️ Own class, not `.row-name`: that one is `overflow-wrap: anywhere`,
+   which split "Calories" into "Cal/orie/s" beside a wide figure. A name
+   here wraps between words only; the figure column shrinks instead. */
+.area-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.area-row {
+  display: grid;
+  /* The name column never shrinks below its longest word; the figure
+     column (which can wrap at spaces) gives way instead. */
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, auto);
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.area-row:first-child {
+  border-top: 0;
+}
+
+.area-row__name {
+  min-width: 0;
+  font-size: 15.5px;
+  font-weight: 500;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.area-row__name small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+
+.area-row__fig {
+  text-align: right;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.area-row[data-state='breach'] .area-row__fig {
+  color: var(--bad);
+}
+
+.area-row[data-state='met'] .area-row__fig {
+  color: var(--good);
+}
+
+.area-row__fig small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+
+.area-row__streak {
+  font-size: 13px;
+  color: var(--ink2);
+  text-align: right;
+}
+
+.area-row__streak b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.area-row__wide {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.area-gauge {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.area-gauge i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+}
+
+.area-row[data-state='breach'] .area-gauge i {
+  background: var(--bad);
+}
+
+.area-row[data-state='met'] .area-gauge i {
+  background: var(--good);
 }
 
 /* The day-one/empty-section create affordance (D3's settled decision) --
- * a quiet pill inside its panel (LVTM-0036), formerly a dashed chip. */
+ * a quiet pill inside its panel (LVTM-0036). */
 .area-create-affordance {
   display: inline-flex;
   align-items: center;
@@ -22,6 +271,11 @@
   font-weight: 600;
   text-decoration: none;
   transition: background-color 200ms, color 200ms;
+}
+
+.area-col > .area-create-affordance {
+  align-self: flex-start;
+  margin: 0 var(--gutter, 0);
 }
 
 .area-create-affordance:hover,

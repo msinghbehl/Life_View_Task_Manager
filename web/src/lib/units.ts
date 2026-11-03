@@ -68,3 +68,11 @@ export function parseAmount(text: string, unit: string): number {
   if (Number.isNaN(value)) throw new Error(`${text} is not a valid amount for ${unit}`);
   return Math.round(value * scale);
 }
+
+/** `formatAmount` without the trailing unit word, for "7.9 of 15.0 lb"
+ * where the unit is said once at the end. */
+export function formatAmountNoSuffix(amount: number, unit: string): string {
+  const text = formatAmount(amount, unit);
+  const suffix = SUFFIX[unit] ?? '';
+  return suffix && text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
+}

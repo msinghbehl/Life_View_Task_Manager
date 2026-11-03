@@ -21,7 +21,7 @@ test('a fully empty Area still renders every section with a designed empty state
   const headingTexts = await page.$$eval('h2.eyebrow', (nodes) =>
     nodes.map((n) => n.querySelector('span')?.textContent?.trim()),
   );
-  expect(headingTexts).toEqual(['Allowances', 'Habits', 'Discipline', 'Goals', 'Measured', 'Last 30 days']);
+  expect(headingTexts).toEqual(['Goals', 'Habits', 'Allowances', 'Last 30 days']);
   // At least the populated widget's empty-state component rendered
   // (not an unhandled blank div).
   await expect(page.locator('[data-empty-kind]').first()).toBeVisible();

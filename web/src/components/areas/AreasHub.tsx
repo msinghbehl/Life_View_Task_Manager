@@ -2,10 +2,14 @@ import './areas.css';
 import '../ui/layout.css';
 import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { useAreas } from '../../hooks/useAreas';
+import { useAreas, useAreaSummaries } from '../../hooks/useAreas';
 import { pinningApi } from '../../lib/viewsApi';
 import { EmptyState } from '../ui/EmptyState';
 import { ThemeToggle } from '../shell/ThemeToggle';
+import { AreaGlyph } from './AreaGlyph';
+import { AreaRowSummary } from './AreaRowSummary';
+import type { AreaSummary } from '../../lib/areaSummaryTypes';
+import type { HeatmapState } from '../../lib/types';
 
 /**
  * The Areas hub behind the third bottom-bar slot (LVTM-0020) — a
@@ -16,14 +20,13 @@ import { ThemeToggle } from '../shell/ThemeToggle';
  */
 export function AreasHub() {
   const { data: areas } = useAreas();
+  const { data: summaries } = useAreaSummaries();
+  const summaryById = new Map((summaries ?? []).map((s) => [s.area_id, s]));
 
   const togglePin = useMutation({
     mutationFn: ({ id, pinned }: { id: number; pinned: boolean }) =>
       pinningApi.setPinned('area', id, pinned),
   });
-
-  const pinned = (areas ?? []).filter((a) => a.pinned);
-  const rest = (areas ?? []).filter((a) => !a.pinned);
 
   return (
     <main className="page" data-testid="areas-hub">
@@ -32,7 +35,8 @@ export function AreasHub() {
           <h1>Areas</h1>
         </header>
 
-        <div className="panel-stack">
+        <div className="hub-cols">
+         <div className="panel-stack">
           {!areas || areas.length === 0 ? (
             <div className="section panel">
               <EmptyState
@@ -43,33 +47,27 @@ export function AreasHub() {
               />
             </div>
           ) : (
-            <>
-              {pinned.length > 0 && (
-                <section className="section panel" aria-labelledby="pinned-areas-heading">
-                  <h2 className="eyebrow" id="pinned-areas-heading">
-                    <span>Pinned</span>
-                  </h2>
-                  <ul className="rows">
-                    {pinned.map((a) => (
-                      <AreaRow key={a.id} id={a.id} name={a.name} pinned onTogglePin={togglePin.mutate} />
-                    ))}
-                  </ul>
-                </section>
-              )}
-              <section className="section panel" aria-labelledby="all-areas-heading">
-                <h2 className="eyebrow" id="all-areas-heading">
-                  <span>All Areas</span>
-                  <span className="n">{rest.length}</span>
-                </h2>
-                <ul className="rows">
-                  {rest.map((a) => (
-                    <AreaRow key={a.id} id={a.id} name={a.name} pinned={false} onTogglePin={togglePin.mutate} />
-                  ))}
-                </ul>
-              </section>
-            </>
+            <section className="section panel areas-list" aria-labelledby="all-areas-heading">
+              <h2 className="eyebrow" id="all-areas-heading">
+                <span>All Areas</span>
+                <span className="n">{areas.length}</span>
+              </h2>
+              <ul className="area-list">
+                {areas.map((a) => (
+                  <AreaRow
+                    key={a.id}
+                    id={a.id}
+                    name={a.name}
+                    pinned={a.pinned}
+                    summary={summaryById.get(a.id)}
+                    onTogglePin={togglePin.mutate}
+                  />
+                ))}
+              </ul>
+            </section>
           )}
-
+         </div>
+         <div className="panel-stack">
           <section className="section panel" aria-labelledby="curation-heading">
             <h2 className="eyebrow" id="curation-heading">
               <span>Curation</span>
@@ -99,27 +97,57 @@ export function AreasHub() {
           <section className="section panel areas-appearance" aria-label="Appearance">
             <ThemeToggle variant="hub" />
           </section>
+         </div>
         </div>
       </div>
     </main>
   );
 }
 
+const WEEK_SHAPE: Record<HeatmapState, string> = {
+  all_satisfied: 'met',
+  shielded: 'met',
+  partial: 'part',
+  none_met: 'miss',
+  nothing_due: 'none',
+  paused: 'none',
+};
+
 function AreaRow({
   id,
   name,
   pinned,
+  summary,
   onTogglePin,
 }: {
   id: number;
   name: string;
   pinned: boolean;
+  summary: AreaSummary | undefined;
   onTogglePin: (v: { id: number; pinned: boolean }) => void;
 }) {
   return (
-    <li>
-      <Link to={`/areas/${id}`} className="row-name">
-        {name}
+    <li className="area-item">
+      <Link to={`/areas/${id}`} className="area-item__link" aria-label={`${name} Area`}>
+        <AreaGlyph label={name} />
+        <span className="area-item__text">
+          <span className="area-item__name">{name}</span>
+          <span className="area-item__sub">{summary ? <AreaRowSummary s={summary} /> : ' '}</span>
+        </span>
+        {summary && (
+          <span className="area-item__side">
+            <span className="area-week" aria-hidden="true">
+              {summary.week.map((d) => (
+                <i key={d.date} data-s={WEEK_SHAPE[d.state]} />
+              ))}
+            </span>
+            {summary.best_streak && (
+              <span className="area-item__quiet">
+                <span className="num">{summary.best_streak.days}</span>-day streak
+              </span>
+            )}
+          </span>
+        )}
       </Link>
       <button
         type="button"
