@@ -84,7 +84,7 @@ export function BlockReviewPage() {
           />
         ) : (
           <>
-            <section className="section block-review-block-info">
+            <section className="section panel block-review-block-info">
               <p className="section-hint">
                 Current Block opened{' '}
                 <span className="num">{formatShort(status.data.block.started_on)}</span>
@@ -92,7 +92,7 @@ export function BlockReviewPage() {
             </section>
 
             {!status.data.gate.ok ? (
-              <section className="section">
+              <section className="section panel">
                 <EmptyState
                   kind="empty-and-correct"
                   level="h2"
@@ -108,13 +108,13 @@ export function BlockReviewPage() {
                 </ul>
               </section>
             ) : !status.data.due ? (
-              <section className="section">
+              <section className="section panel">
                 <p className="section-hint" data-testid="block-review-not-due">
                   Every series has enough data. The next review fires when this Block ends.
                 </p>
               </section>
             ) : !generate.data ? (
-              <section className="section">
+              <section className="section panel">
                 <p className="section-hint">This Block is ready for review.</p>
                 {generate.isError && (
                   <p className="form-notice" role="alert">
@@ -136,7 +136,7 @@ export function BlockReviewPage() {
             ) : null}
 
             {generate.data && generate.data.status === 'generated' && (
-              <section className="section block-review-result">
+              <section className="section panel block-review-result">
                 <h2 className="eyebrow">Note</h2>
                 <p className="block-review-note" data-testid="block-review-note">
                   {generate.data.note}

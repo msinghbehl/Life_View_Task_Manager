@@ -1,30 +1,20 @@
+@import './panel.css';
+
 .page {
+  /* Side gutter shared by every direct child. 16px on a phone; on the Mac
+     `.page__scroll` carries the 40px instead, so panels never double up. */
+  --gutter: 16px;
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 
-/* Desktop framing for a page that renders at the document root, outside
- * `ShellLayout`'s `.app-shell` (the create form, Inbox, curation
- * surfaces) -- mirrors `.app-shell`'s own desktop treatment
- * (`shell.css`) so every route reads as the same centered app column on
- * a wide window rather than full-bleed stretched text. Below this width
- * (phones, small tablets) nothing changes -- see `shell.css`'s own note. */
-@media (min-width: 640px) {
-  .standalone-page {
-    width: 100%;
-    max-width: 480px;
-    margin: 24px auto;
-    min-height: calc(100dvh - 48px);
-    background: var(--bg);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-xl);
-    box-shadow:
-      0 10px 15px -3px var(--shadow),
-      0 4px 6px -2px var(--shadow);
-    overflow: hidden;
-  }
+/* Routes outside `ShellLayout` (the create form, Inbox, Train, curation)
+   have no sidebar to sit beside. On a wide window they centre at a
+   readable column with no frame (LVTM-0036) -- a phone is unchanged. */
+.standalone-page {
+  width: 100%;
 }
 
 .page__scroll {
@@ -33,14 +23,45 @@
   padding-bottom: 24px;
 }
 
+@media (min-width: 900px) {
+  .page {
+    --gutter: 0px;
+  }
+
+  .page__scroll {
+    width: 100%;
+    max-width: var(--content-max);
+    margin-inline: auto;
+    padding: 34px 40px 60px;
+  }
+
+  .standalone-page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 40px 60px;
+  }
+}
+
 .page__head {
-  padding: 14px 16px 10px;
+  padding: 14px var(--gutter) 10px;
 }
 
 .page__head h1 {
-  font-size: 23px;
-  font-weight: 700;
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1.05;
   letter-spacing: -0.03em;
+}
+
+@media (min-width: 900px) {
+  .page__head {
+    padding-top: 0;
+    padding-bottom: 22px;
+  }
+
+  .page__head h1 {
+    font-size: 44px;
+  }
 }
 
 .page__head .sub {
@@ -53,7 +74,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 16px 14px;
+  padding: 10px var(--gutter, 16px) 14px;
   border-bottom: 1px solid var(--rule-faint);
 }
 
@@ -74,7 +95,7 @@
 }
 
 .section {
-  padding: 0 16px;
+  padding: 0 var(--gutter, 16px);
 }
 
 .section + .section {
@@ -86,20 +107,16 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink3);
+  font-size: 13px;
+  color: var(--ink2);
   margin: 0 0 7px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .eyebrow .n {
   font-family: var(--font-num);
   color: var(--ink2);
   font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .section-hint {
@@ -139,13 +156,11 @@
 
 .row-badge {
   flex: none;
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 11px;
   color: var(--ink3);
   border: 1px solid var(--rule);
   border-radius: var(--radius-pill);
-  padding: 2px 7px;
+  padding: 2px 8px;
 }
 
 .row-age {
@@ -157,9 +172,7 @@
 .row-area {
   flex: none;
   color: var(--ink3);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 12px;
 }
 
 .field {
@@ -182,10 +195,18 @@
   width: 100%;
   border: 1px solid var(--rule);
   background: var(--bg2);
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
   padding: 11px 12px;
   font-size: 15px;
   color: var(--ink);
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
 }
 
 .field .hint {
@@ -210,37 +231,124 @@
   align-items: baseline;
   justify-content: space-between;
   margin: 14px 0 2px;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
 }
 
 .subhead:first-of-type {
   margin-top: 6px;
 }
 
-/* The control that finishes a Task. Sized to the row, not to the page —
-   `.btn` is a full-width form button and would collapse its siblings
-   (the bug ticket 49 fixed in the Inbox). */
+/* The control that finishes a Task or ticks a Habit. Sized to the row, not
+   to the page -- `.btn` is a full-width form button and would collapse its
+   siblings (the bug ticket 49 fixed in the Inbox).
+   Done is `--accent-strong` (your own activity, LVTM-0028) with a check
+   that draws itself; the pop and burst play only on `--pop`, which the
+   click that succeeded sets (see `TickGlyph.tsx`). */
 .task-check {
+  position: relative;
   flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
-  border: 1.5px solid var(--rule);
-  background: var(--bg2);
-  color: var(--accent);
-  font-size: 12px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ink3) 55%, transparent);
+  background: var(--surface);
+  color: var(--ink2);
+  font-size: 14px;
   line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  transition:
+    background var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    transform 120ms ease;
 }
 
-.task-check:active {
+.task-check:active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+.task-check__mark {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+}
+
+.task-check--done {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.task-check--done .task-check__mark {
+  stroke-dashoffset: 0;
+}
+
+.task-check--pop {
+  animation: task-check-pop 420ms var(--ease-spring);
+}
+
+.task-check--pop .task-check__mark {
+  animation: task-check-draw 300ms 60ms var(--ease-out-expo) both;
+}
+
+@keyframes task-check-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes task-check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Transform and opacity only, so the burst stays on the compositor. */
+.task-check__burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.task-check__burst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--fill);
+  animation: task-check-fly 520ms var(--ease-out-expo) forwards;
+}
+
+@keyframes task-check-fly {
+  from {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(0.2);
+    opacity: 0;
+  }
 }
 
 .task-check--none {
@@ -257,12 +365,6 @@
 .rows > li.task-row[data-done='yes'] .row-name {
   color: var(--ink3);
   text-decoration: line-through;
-}
-
-.task-check--done {
-  border-color: var(--good);
-  background: var(--good);
-  color: var(--on-accent, #fff);
 }
 
 
@@ -408,10 +510,10 @@
   gap: 10px;
   margin: 0 0 12px;
   padding: 10px 12px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--surface-rule);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-md);
-  background: var(--bg2);
+  background: var(--surface);
   color: var(--ink3);
   font-size: 12px;
 }
@@ -444,13 +546,11 @@
 .row-paused,
 .gauge-row__paused {
   flex: none;
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
   color: var(--ink3);
   border: 1px solid var(--rule);
   border-radius: var(--radius-pill);
-  padding: 1px 6px;
+  padding: 1px 8px;
 }
 
 /* The row recedes, so a glance down the list separates "still owed" from
@@ -496,20 +596,14 @@
   border-color: var(--rule);
 }
 
-/* ⚠️ `flex-basis: 100%` needs the row to wrap, and `.gauge-row` is a
-   non-wrapping flex line. Scoped with `:has()` so a closed row's layout
-   is untouched -- the same targeting `.row-error` uses (ticket 75). */
-.gauge-row:has(.gauge-row__drawer) {
-  flex-wrap: wrap;
-}
-
+/* The drawer is the gauge grid's third row, so it spans the width on its
+   own. */
 .gauge-row__drawer {
-  flex-basis: 100%;
-  margin: 6px 0 2px;
+  margin: 0 0 2px;
   padding: 8px 10px;
   border: 1px solid var(--rule-faint);
   border-radius: var(--radius-md);
-  background: var(--bg2);
+  background: var(--track);
 }
 
 .entries-list {
@@ -587,15 +681,14 @@
    a penalty: nothing is blocked and the number was always true. */
 .freeze {
   flex: none;
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
   font-family: var(--font-num);
   color: var(--ink3);
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  padding: 1px 6px;
+  padding: 3px 8px;
+  min-height: 28px;
   cursor: pointer;
   transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease;
 }
@@ -640,11 +733,7 @@
   }
 
   .freeze {
-    padding: 1px 4px;
-  }
-
-  .gauge-row {
-    gap: 7px;
+    padding: 3px 6px;
   }
 }
 

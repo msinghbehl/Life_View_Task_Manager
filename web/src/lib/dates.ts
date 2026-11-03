@@ -133,3 +133,14 @@ export function lastDayOfMonth(month: string): string {
   const [year, monthNo] = month.split('-').map(Number);
   return isoDate(new Date(year, monthNo, 0));
 }
+
+/** "Tuesday, November 3" for the Today hero, read in Pacific like
+ * `todayIso` so the page names the same day the folds are about. */
+export function todayEyebrow(): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: PACIFIC,
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date());
+}

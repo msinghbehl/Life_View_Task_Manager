@@ -1,33 +1,77 @@
-.gauge-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: var(--row-pad-y) 0;
+/* ⚠️ `.rows > li` is a flex row with its own padding and min-height;
+   without the doubled selector it wins on specificity and the grid
+   below silently never applies. */
+.gauge-row,
+.rows > .gauge-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  min-height: 0;
   border-bottom: 1px solid var(--rule-faint);
-  min-height: var(--row-min-height);
   list-style: none;
+}
+
+.rows > .gauge-row:last-child {
+  border-bottom: 0;
+}
+
+/* Line 1: who, then how much. Baseline-aligned so the name and the big
+   figure share a text line even when the name wraps. */
+.gauge-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gauge-row__who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
 }
 
 .gauge-row__flag {
   flex: none;
-  width: 12px;
   color: var(--bad);
-  font-size: 12px;
+  font-size: 13px;
 }
 
+.gauge-row__flag:empty {
+  display: none;
+}
+
+/* ⚠️ Never truncated (LVTM-0021, LVTM-0036). The old 104px ellipsis is
+   gone with the line it belonged to; a long name wraps instead. */
 .gauge-row__name {
+  font-size: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.gauge-row__figs {
   flex: none;
-  width: 104px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* Line 2: the bar at full width, then the row's controls. The bar takes
+   its 200px floor first; a control that would squeeze it wraps to a line
+   of its own rather than shrinking a gauge to nothing. */
+.gauge-row__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .gauge-row__bar {
   position: relative;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 200px;
+  min-width: 200px;
   height: 8px;
   background: var(--track);
   border-radius: var(--radius-pill);
@@ -73,7 +117,7 @@
 }
 
 .gauge-row__buffer-label {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--ink3);
 }
 
@@ -102,8 +146,6 @@
 }
 
 .gauge-row__nums {
-  flex: none;
-  width: 78px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -112,38 +154,36 @@
 
 .gauge-row__num {
   text-align: right;
-  font-size: 13.5px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 /* What has been logged this period, under what is left. Deliberately
    quieter: `remaining` is the number you act on, `logged` is the one you
    are reassured by. */
 .gauge-row__done {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--ink3);
 }
 
 .gauge-row__per {
-  flex: none;
-  width: 34px;
   display: flex;
   flex-direction: column;
   line-height: 1.3;
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
+  font-size: 12px;
   color: var(--ink3);
-  text-transform: uppercase;
 }
 
 .gauge-row__add {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: 1px solid var(--rule);
-  background: var(--bg2);
+  border: 1px solid var(--surface-rule);
+  background: var(--track);
   color: var(--accent);
-  font-size: 16px;
+  font-size: 20px;
+  line-height: 1;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -160,10 +200,8 @@
    apart was previously a colour that only appears at the extremes
    (`--bad` on breach, `--good` on met). */
 .gauge-row__dir {
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
+  font-size: 11px;
   color: var(--ink3);
-  text-transform: none;
 }
 
 

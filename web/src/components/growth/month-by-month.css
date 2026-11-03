@@ -20,20 +20,15 @@
 }
 
 .mbm__legend {
-  padding: 0 8px 6px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  padding: 4px 8px 6px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--ink3);
   text-align: right;
 }
 
 .mbm__month {
-  border-top: 1px solid var(--rule);
-}
-
-.mbm__month:last-child {
-  border-bottom: 1px solid var(--rule);
+  border-top: 1px solid var(--rule-faint);
 }
 
 .mbm__row {
@@ -51,7 +46,7 @@
 }
 
 .mbm__row:hover {
-  background: var(--bg2);
+  background: var(--track);
 }
 
 .mbm__row:focus-visible {
@@ -68,7 +63,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 

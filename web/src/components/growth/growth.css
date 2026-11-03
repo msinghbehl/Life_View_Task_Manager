@@ -1,37 +1,86 @@
+/* ── Hero: the since date as the eyebrow, a light title ──────────────
+   ⚠️ The `since` stays on the page head and in `.num`: every Growth
+   figure carries it (LVTM-0012). */
+.growth-hero__eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+.growth-hero h1 {
+  margin: 2px 0 0;
+}
+
+.growth-range {
+  margin-bottom: 14px;
+}
+
+/* ── Two unbounded columns on the Mac (LVTM-0021, LVTM-0036) ──────── */
+.growth-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 900px) {
+  .growth-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 14px;
+  }
+}
+
+/* ── The headline figure ───────────────────────────────────────────── */
 .growth-header {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 10px;
 }
 
 .growth-header__xp {
-  font-size: 28px;
-  font-weight: 700;
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   color: var(--accent);
 }
 
+.growth-header__unit {
+  font-size: 0.32em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink2);
+}
+
 .growth-header__since {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ink3);
+}
+
+@media (min-width: 900px) {
+  .growth-header__xp {
+    font-size: 64px;
+  }
 }
 
 .area-share-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 0 8px;
 }
 
 .area-share-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 0;
+  gap: 12px;
+  padding: 8px 0;
 }
 
 .area-share-row__name {
-  flex: 0 0 96px;
-  font-size: 13px;
+  flex: 0 0 92px;
+  font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -39,7 +88,7 @@
 
 .area-share-row__bar {
   flex: 1;
-  height: 8px;
+  height: 10px;
   border-radius: var(--radius-pill);
   background: var(--track);
   overflow: hidden;
@@ -57,51 +106,50 @@
   flex: none;
   width: 4ch;
   text-align: right;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink2);
 }
 
-/* Lost/Forgone -- two cards, deliberately unlike each other in tone so
- * they never read as one number doubled (ticket 28 story 13). */
+/* Lost/Forgone -- two blocks on one tinted ground, deliberately unlike
+ * each other in tone so they never read as one number doubled (ticket 28
+ * story 13). Only Lost borrows `--bad`: it is realized destruction
+ * (LVTM-0014); Forgone is a counterfactual and stays neutral. */
 .lost-forgone {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 14px;
+  margin: 4px 0 10px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--track);
 }
 
 .lost-forgone__card {
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border: 1px solid var(--rule);
-  background: var(--bg2);
-}
-
-.lost-forgone__card--lost {
-  border-left: 3px solid var(--bad);
-}
-
-.lost-forgone__card--forgone {
-  border-left: 3px solid var(--ink3);
+  min-width: 0;
 }
 
 .lost-forgone__label {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
 }
 
 .lost-forgone__value {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.lost-forgone__card--lost .lost-forgone__value {
+  color: var(--bad);
 }
 
 .lost-forgone__hint {
-  font-size: 10.5px;
-  color: var(--ink3);
+  font-size: 12px;
+  color: var(--ink2);
   line-height: 1.4;
 }
 
@@ -109,52 +157,68 @@
 .level-marker {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 0;
+  gap: 14px;
+  padding: 10px 0 14px;
 }
 
+/* A rotated-square gem. ⚠️ Only the backdrop is rotated: turning the
+   element would tilt the numeral with it. */
 .level-marker__glyph {
-  color: var(--accent);
-  font-size: 20px;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: var(--on-accent);
+}
+
+.level-marker__glyph::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 9px;
+  background: var(--accent-strong);
+  transform: rotate(45deg);
 }
 
 .level-marker__num {
-  font-size: 24px;
-  font-weight: 700;
+  position: relative;
+  font-size: 20px;
+  font-weight: 600;
 }
 
 .level-marker__hint {
-  font-size: 11.5px;
-  color: var(--ink3);
-  margin-left: 4px;
+  font-size: 13px;
+  color: var(--ink2);
+  line-height: 1.4;
 }
 
 /* Ticket 113: two distinct series (monthly / Block Review), never one
  * merged current/superseded list -- see CoachingArchive.tsx's own
  * docstring for the bug this structure replaces. */
+.coaching-archive__series {
+  padding-bottom: 10px;
+}
+
 .coaching-archive__series + .coaching-archive__series {
-  margin-top: 20px;
-  padding-top: 16px;
+  padding-top: 12px;
   border-top: 1px solid var(--rule-faint);
 }
 
 .coaching-archive__series-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--ink2);
   margin: 0 0 8px;
 }
 
 .coaching-archive__note {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--ink2);
   line-height: 1.55;
-  font-style: italic;
   padding: 12px 14px;
-  background: var(--bg2);
-  border: 1px solid var(--rule);
+  background: var(--track);
   border-radius: var(--radius-md);
 }
 
@@ -162,8 +226,8 @@
   margin-top: 8px;
   background: none;
   border: none;
-  color: var(--ink3);
-  font-size: 11.5px;
+  color: var(--ink2);
+  font-size: 12.5px;
   text-decoration: underline;
   padding: 4px 0;
 }
@@ -181,17 +245,16 @@
   border: 0;
   background: none;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12.5px;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .forgone-detail {
-  margin-top: 10px;
-  border: 1px solid var(--rule);
+  margin: 0 0 10px;
   border-radius: var(--radius-md);
-  background: var(--bg2);
-  padding: 10px 12px;
+  background: var(--track);
+  padding: 12px 14px;
 }
 
 .forgone-detail__rows {

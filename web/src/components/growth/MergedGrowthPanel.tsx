@@ -29,13 +29,14 @@ export function MergedGrowthPanel({ since, until }: MergedGrowthPanelProps) {
   const total = growth?.growth_xp ?? null;
 
   return (
-    <section className="section" aria-labelledby="growth-heading">
+    <section className="section panel" aria-labelledby="growth-heading">
       <h2 className="eyebrow" id="growth-heading">
         <span>Growth</span>
       </h2>
       <div className="growth-header">
         <span className="growth-header__xp num" data-testid="growth-total-xp">
-          {total != null ? `+${total}` : '—'} XP
+          {total != null ? `+${total}` : '—'}{' '}
+          <small className="growth-header__unit">XP</small>
         </span>
         <span className="growth-header__since num">{formatSince(since)}</span>
       </div>

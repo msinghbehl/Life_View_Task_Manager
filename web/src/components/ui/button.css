@@ -4,7 +4,7 @@
   text-align: center;
   appearance: none;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   font-size: 15px;
   font-weight: 600;
   padding: 14px;
@@ -29,9 +29,9 @@
 }
 
 .btn--secondary {
-  background: transparent;
-  border: 1px solid var(--rule);
-  color: var(--ink2);
+  background: var(--surface);
+  border: 1px solid var(--surface-rule);
+  color: var(--ink);
   font-weight: 500;
   font-size: 13px;
   padding: 10px;
@@ -43,7 +43,8 @@
   font-weight: 500;
   font-size: 14px;
   padding: 12px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--surface-rule);
+  background: var(--surface);
 }
 
 .btn--quiet {

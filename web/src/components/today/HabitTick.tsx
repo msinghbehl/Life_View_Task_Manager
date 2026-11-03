@@ -1,4 +1,6 @@
 import { useHabitTick } from '../../hooks/useCommitmentEdits';
+import { TickGlyph } from './TickGlyph';
+import { tickClass, useJustDone } from './tickState';
 
 interface HabitTickProps {
   habitId: number;
@@ -37,20 +39,28 @@ export function HabitTick({ habitId, day, done, name, notDue }: HabitTickProps) 
   const { tick, untick } = useHabitTick(habitId, day);
   const pending = tick.isPending || untick.isPending;
   const failed = tick.isError || untick.isError;
+  const { justDone, markDone, reset } = useJustDone();
 
   if (notDue) return <span className="task-check task-check--none" aria-hidden="true" />;
 
   return (
     <button
       type="button"
-      className={`task-check${done ? ' task-check--done' : ''}`}
+      className={tickClass(done, justDone)}
       aria-label={done ? `Un-mark "${name}" done` : `Mark "${name}" done`}
       aria-pressed={done}
       disabled={pending}
       title={failed ? "Couldn't save that — try again" : undefined}
-      onClick={() => (done ? untick.mutate() : tick.mutate())}
+      onClick={() => {
+        if (done) {
+          reset();
+          untick.mutate();
+        } else {
+          tick.mutate(undefined, { onSuccess: markDone });
+        }
+      }}
     >
-      {pending ? '…' : done ? '✓' : ''}
+      {pending ? '…' : <TickGlyph burst={done && justDone} onSettled={reset} />}
     </button>
   );
 }

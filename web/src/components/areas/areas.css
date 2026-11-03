@@ -10,3 +10,15 @@
 .area-row__pin[aria-pressed='true'] {
   color: var(--accent);
 }
+
+.areas-appearance .theme-toggle {
+  padding-inline: 0;
+}
+
+/* The sidebar carries the control on the Mac; an empty panel would be
+   left behind otherwise. */
+@media (min-width: 900px) {
+  .areas-appearance {
+    display: none;
+  }
+}

@@ -101,7 +101,7 @@ export function SweepPreview() {
         <h1>Sweep preview</h1>
       </header>
       <div className="page__scroll">
-        <section className="section">
+        <section className="section panel">
           <div className="field">
             <label htmlFor="sweep-to-area">Re-attribute mis-filed items to</label>
             <select
@@ -120,7 +120,7 @@ export function SweepPreview() {
         </section>
 
         {appliedBatch && (
-          <section className="section">
+          <section className="section panel">
             <div className="sweep-applied" data-testid="sweep-applied">
               <p>Sweep applied.</p>
               <Button variant="secondary" onClick={() => undo.mutate(appliedBatch)} disabled={undo.isPending}>
@@ -131,7 +131,7 @@ export function SweepPreview() {
         )}
 
         {toAreaId !== '' && !appliedBatch && (
-          <section className="section">
+          <section className="section panel">
             {preview.isError ? (
               <EmptyState
                 kind="empty-and-broken"

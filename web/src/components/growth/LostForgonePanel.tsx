@@ -35,7 +35,7 @@ export function LostForgonePanel({ since, until }: LostForgonePanelProps) {
   const forgoneXp = data?.forgone_xp ?? 0;
 
   return (
-    <section className="section" aria-labelledby="lost-forgone-heading">
+    <section className="section panel" aria-labelledby="lost-forgone-heading">
       <h2 className="eyebrow" id="lost-forgone-heading">
         <span>Lost &amp; Forgone</span>
         <span className="growth-header__since num">{formatSince(since)}</span>

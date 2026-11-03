@@ -1,9 +1,8 @@
 .zone {
   background: var(--zone-bg);
-  border-top: 1px solid var(--zone-rule);
-  border-bottom: 1px solid var(--zone-rule);
-  padding: 10px 16px;
-  margin-bottom: var(--sec-gap);
+  border: 1px solid var(--zone-rule);
+  border-radius: var(--radius-panel);
+  padding: 6px 16px;
 }
 
 .zone ul {
@@ -55,38 +54,22 @@
 
 .zone__terminal {
   color: var(--bad);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   flex: none;
 }
 
-.win {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: var(--row-pad-y) 0;
-  color: var(--good);
-  font-size: 14px;
-}
-
-.win__tick {
-  font-weight: 700;
-}
-
-.win__chev {
-  margin-left: auto;
-  color: var(--ink3);
-}
-
 .inbox-row {
-  margin-top: var(--sec-gap);
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--rule);
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 14px;
+  padding: 16px;
+  border: 1px solid var(--surface-rule);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--lift);
+  font-size: 15px;
+  font-weight: 500;
   text-decoration: none;
   color: inherit;
 }
@@ -96,8 +79,155 @@
   color: var(--ink3);
 }
 
+/* ⚠️ A drained queue is the one win this row carries: `--good` text on
+   `--good-bg`, as before the re-skin. */
 .inbox-row--clear {
   color: var(--good);
+  background: var(--good-bg);
+  border-color: var(--good-rule);
+  font-weight: 600;
+}
+
+.inbox-row__check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The banners and the alert zone sit in the same stack as the panels, so
+   they take the same side gutter. */
+.panel-stack > .stale-banner,
+.panel-stack > .freeze-banner,
+.panel-stack > .zone,
+.panel-stack > .inbox-row {
+  margin-inline: var(--gutter, 16px);
+}
+
+.panel-stack > .stale-banner,
+.panel-stack > .freeze-banner {
+  margin-bottom: 0;
+}
+
+/* ── Hero: date, title, one status line, and the day's ring ───────── */
+.today-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-items: center;
+  padding-bottom: 18px;
+}
+
+.today-hero > :not(.hero__body) {
+  grid-column: 1;
+}
+
+.hero__body {
+  display: contents;
+}
+
+.hero__text {
+  grid-column: 1;
+}
+
+.today-hero__eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+.today-hero h1 {
+  margin: 2px 0 4px;
+}
+
+.hero__status {
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+.hero__status[data-complete='yes'] {
+  color: var(--good);
+  font-weight: 600;
+}
+
+.today-hero .freeze-row {
+  justify-content: flex-start;
+  margin: 10px 0 0;
+}
+
+.today-hero .freeze-row__set {
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border-color: var(--surface-rule);
+  min-height: 30px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.ring {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  width: 72px;
+  height: 72px;
+}
+
+.ring svg {
+  width: 72px;
+  height: 72px;
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.ring__track {
+  stroke: var(--track);
+}
+
+.ring__val {
+  stroke: url(#ring-dusk);
+  transition:
+    stroke-dashoffset 600ms var(--ease-spring),
+    stroke 300ms;
+}
+
+.ring[data-complete='yes'] .ring__val {
+  stroke: var(--good);
+}
+
+.ring__label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ── Two unbounded columns on the Mac (LVTM-0021, LVTM-0036) ──────── */
+.today-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 900px) {
+  .today-cols {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    align-items: start;
+    gap: 14px;
+  }
 }
 
 /* ── A past day (ticket 104) ────────────────────────────────────────
@@ -121,7 +251,7 @@
    versus "as it looked then" is exactly the thing a reader would
    otherwise assume wrongly, and a fold can only ever answer the first. */
 .day-note {
-  margin: 0 0 var(--sec-gap);
+  margin: 0 var(--gutter, 16px) var(--sec-gap);
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--ink3);

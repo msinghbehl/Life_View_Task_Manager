@@ -105,3 +105,29 @@ export function EmptyStateFromServer({
     />
   );
 }
+
+/** A drained list inside a panel: one quiet line, not a card. The panel is
+ * already the surface, and a big green block inside it would shout over
+ * the rows that still need doing (LVTM-0036). Keeps the empty-state kind
+ * attribute so the shared tests and styling hooks still find it. */
+export function QuietWin({ text }: { text: string }) {
+  return (
+    <p className="quiet-win" data-empty-kind="empty-and-complete">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+      {text}
+    </p>
+  );
+}
+
+/** An empty-and-correct slot inside a panel: one quiet line, not a circle
+ * and a headline. Nothing is wrong, so nothing is made to look like an
+ * event (LVTM-0036). */
+export function QuietNote({ title, body }: { title: string; body: string }) {
+  return (
+    <p className="quiet-note" data-empty-kind="empty-and-correct">
+      <strong>{title}.</strong> {body}
+    </p>
+  );
+}

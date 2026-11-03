@@ -44,18 +44,10 @@ import { UnavailableExercises } from './UnavailableExercises';
  * returns nothing, so a two-of-seven-populated Area never reads as
  * broken.
  *
- * ⚠️ Review-fix note: the day-one/empty treatment originally had zero
- * create affordances anywhere on the page, leaving no in-context way to
- * create anything from a genuinely empty Area. The settled decision
- * (updates/shipped/21-empty-states-and-app-shell.md, D3) and
- * `prototypes/21-empty-states-and-app-shell.html`'s own day-one surface
- * both show "exactly one create affordance per section" (`+ Add a
- * Goal`/`+ Add a Habit`/etc, dashed chips). `CreateAffordance` below adds
- * this to the three genuinely-creatable entity sections (Allowances,
- * Habits, Goals) -- Discipline and Measured are secondary VIEWS of the
- * same Allowance/Goal rows shown above them, not separately-creatable
- * entities, so they deliberately don't get their own affordance (that
- * would just invite a duplicate).
+ * ⚠️ Each creatable section (Allowances, Habits, Goals) carries exactly one
+ * create affordance (updates/shipped/21 D3), now a quiet pill inside its
+ * panel. Discipline and Measured are secondary views of those same rows,
+ * so they get none -- it would only invite a duplicate.
  */
 function CreateAffordance({ kind, areaId, label }: { kind: string; areaId: number; label: string }) {
   return (
@@ -135,202 +127,204 @@ export function AreaPage() {
             row itself renders nothing for any Area with no linked,
             active training Program, so five of six Areas show nothing
             extra here). */}
-        <TrainEntryLink areaId={areaId} className="train-entry--area" withBlockReview />
-        {/* Ticket 110: renders iff this Area has a live, active training
-            Program (LVTM-0017) -- nothing extra for five of six Areas. */}
-        <CoveragePanel areaId={areaId} />
-        {/* Ticket 123: exercises flagged unavailable at this gym -- quiet,
-            empty-renders-nothing. */}
-        <UnavailableExercises areaId={areaId} />
-        <section className="section" aria-labelledby="area-gauges-heading">
-          <h2 className="eyebrow" id="area-gauges-heading">
-            <span>Allowances</span>
-            <span className="n">{gauges?.items.length ?? 0}</span>
-          </h2>
-          {gauges?.empty ? (
-            <>
-              <EmptyStateFromServer
-                reason={gauges.empty.reason}
-                message={gauges.empty.message}
-                fixAction={gauges.empty.fix_action}
-              />
-              {gauges.empty.reason === 'empty-and-correct' && (
-                <CreateAffordance kind="allowance" areaId={areaId} label="Add an Allowance" />
-              )}
-            </>
-          ) : (
-            <>
-              <ul className="rows" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                {gauges?.items.map((g) => (
-                  <li key={g.allowance_id} style={{ display: 'block', border: 'none', padding: 0 }}>
-                    <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                      <GaugeRow
-                        name={g.name}
-                        remaining={g.remaining}
+        <div className="panel-stack">
+          <TrainEntryLink areaId={areaId} className="train-entry--area" withBlockReview />
+          {/* Ticket 110: renders iff this Area has a live, active training
+              Program (LVTM-0017) -- nothing extra for five of six Areas. */}
+          <CoveragePanel areaId={areaId} />
+          {/* Ticket 123: exercises flagged unavailable at this gym -- quiet,
+              empty-renders-nothing. */}
+          <UnavailableExercises areaId={areaId} />
+          <section className="section panel" aria-labelledby="area-gauges-heading">
+            <h2 className="eyebrow" id="area-gauges-heading">
+              <span>Allowances</span>
+              <span className="n">{gauges?.items.length ?? 0}</span>
+            </h2>
+            {gauges?.empty ? (
+              <>
+                <EmptyStateFromServer
+                  reason={gauges.empty.reason}
+                  message={gauges.empty.message}
+                  fixAction={gauges.empty.fix_action}
+                />
+                {gauges.empty.reason === 'empty-and-correct' && (
+                  <CreateAffordance kind="allowance" areaId={areaId} label="Add an Allowance" />
+                )}
+              </>
+            ) : (
+              <>
+                <ul className="rows" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                  {gauges?.items.map((g) => (
+                    <li key={g.allowance_id} style={{ display: 'block', border: 'none', padding: 0 }}>
+                      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                        <GaugeRow
+                          name={g.name}
+                          remaining={g.remaining}
+                          unit={g.unit}
+                          period={g.period}
+                          breached={g.breached}
+                          pace={g.pace}
+                          fillFraction={loggedFillFraction(g)}
+                          logged={loggedAmount(g)}
+                          buffer={g.buffer}
+                          bufferBandStart={bufferBandStart(g)}
+                          direction={g.direction}
+                        />
+                      </ul>
+                      <VersionManager
+                        entityKind="allowance"
+                        entityId={g.allowance_id}
+                        field="bound"
+                        currentValue={String(g.bound)}
                         unit={g.unit}
-                        period={g.period}
-                        breached={g.breached}
-                        pace={g.pace}
-                        fillFraction={loggedFillFraction(g)}
-                        logged={loggedAmount(g)}
-                        buffer={g.buffer}
-                        bufferBandStart={bufferBandStart(g)}
-                        direction={g.direction}
+                        granularity={g.period === 'day' ? 'day' : g.period === 'month' ? 'month' : 'week'}
                       />
-                    </ul>
-                    <VersionManager
-                      entityKind="allowance"
-                      entityId={g.allowance_id}
-                      field="bound"
-                      currentValue={String(g.bound)}
-                      unit={g.unit}
-                      granularity={g.period === 'day' ? 'day' : g.period === 'month' ? 'month' : 'week'}
+                    </li>
+                  ))}
+                </ul>
+                <CreateAffordance kind="allowance" areaId={areaId} label="Add an Allowance" />
+              </>
+            )}
+          </section>
+
+          <section className="section panel" aria-labelledby="area-habits-heading">
+            <h2 className="eyebrow" id="area-habits-heading">
+              <span>Habits</span>
+              <span className="n">{habitStreaks?.items.length ?? 0}</span>
+            </h2>
+            {habitStreaks?.empty ? (
+              <>
+                <EmptyStateFromServer
+                  reason={habitStreaks.empty.reason}
+                  message={habitStreaks.empty.message}
+                  fixAction={habitStreaks.empty.fix_action}
+                />
+                {habitStreaks.empty.reason === 'empty-and-correct' && (
+                  <CreateAffordance kind="habit" areaId={areaId} label="Add a Habit" />
+                )}
+              </>
+            ) : (
+              <>
+                <ul className="rows">
+                  {habitStreaks?.items.map((h) => (
+                    <li key={h.entity_id}>
+                      <span className="row-name">{h.name}</span>
+                      {h.period_outcomes && <StreakStrip outcomes={h.period_outcomes} />}
+                      <span className="row-age num">{habitFigure(streakById.get(h.entity_id))}</span>
+                    </li>
+                  ))}
+                </ul>
+                <CreateAffordance kind="habit" areaId={areaId} label="Add a Habit" />
+              </>
+            )}
+          </section>
+
+          <section className="section panel" aria-labelledby="area-allowance-streaks-heading">
+            <h2 className="eyebrow" id="area-allowance-streaks-heading">
+              <span>Discipline</span>
+              <span className="n">{allowanceStreaks?.items.length ?? 0}</span>
+            </h2>
+            {allowanceStreaks?.empty ? (
+              <EmptyStateFromServer
+                reason={allowanceStreaks.empty.reason}
+                message={allowanceStreaks.empty.message}
+                fixAction={allowanceStreaks.empty.fix_action}
+              />
+            ) : (
+              <ul className="rows">
+                {allowanceStreaks?.items.map((a) => (
+                  <li key={a.entity_id}>
+                    <span className="row-name">{a.name}</span>
+                    {a.period_outcomes && <StreakStrip outcomes={a.period_outcomes} />}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="section panel" aria-labelledby="area-goals-heading">
+            <h2 className="eyebrow" id="area-goals-heading">
+              <span>Goals</span>
+              <span className="n">{goals?.items.length ?? 0}</span>
+            </h2>
+            {goals?.empty ? (
+              <>
+                <EmptyStateFromServer
+                  reason={goals.empty.reason}
+                  message={goals.empty.message}
+                  fixAction={goals.empty.fix_action}
+                />
+                {goals.empty.reason === 'empty-and-correct' && (
+                  <CreateAffordance kind="goal" areaId={areaId} label="Add a Goal" />
+                )}
+              </>
+            ) : (
+              <>
+                <ul className="rows">
+                  {goals?.items.map((g) => (
+                    <li key={g.goal_id}>
+                      <span className="row-name">{g.name}</span>
+                      <span className="row-badge">{g.rung}</span>
+                    </li>
+                  ))}
+                </ul>
+                <CreateAffordance kind="goal" areaId={areaId} label="Add a Goal" />
+              </>
+            )}
+          </section>
+
+          <section className="section panel" aria-labelledby="area-measures-heading">
+            <h2 className="eyebrow" id="area-measures-heading">
+              <span>Measured</span>
+              <span className="n">{measures?.items.length ?? 0}</span>
+            </h2>
+            {measures?.empty ? (
+              <EmptyStateFromServer
+                reason={measures.empty.reason}
+                message={measures.empty.message}
+                fixAction={measures.empty.fix_action}
+              />
+            ) : (
+              <ul className="rows">
+                {measures?.items.map((m) => (
+                  <li key={m.goal_id} className="measure-row">
+                    <span className="row-name">{m.name}</span>
+                    {/* ⚠️ The chart replaces the bare current value, which
+                        showed the Goal's START value whenever no Reading
+                        existed — indistinguishable from a real measurement
+                        that happened to equal it. */}
+                    <MeasureChart
+                      readings={m.readings}
+                      unit={m.unit}
+                      targetValue={m.target_value}
+                      startValue={m.start_value}
                     />
                   </li>
                 ))}
               </ul>
-              <CreateAffordance kind="allowance" areaId={areaId} label="Add an Allowance" />
-            </>
-          )}
-        </section>
+            )}
+          </section>
 
-        <section className="section" aria-labelledby="area-habits-heading">
-          <h2 className="eyebrow" id="area-habits-heading">
-            <span>Habits</span>
-            <span className="n">{habitStreaks?.items.length ?? 0}</span>
-          </h2>
-          {habitStreaks?.empty ? (
-            <>
-              <EmptyStateFromServer
-                reason={habitStreaks.empty.reason}
-                message={habitStreaks.empty.message}
-                fixAction={habitStreaks.empty.fix_action}
+          <section className="section panel" aria-labelledby="area-heatmap-heading">
+            <h2 className="eyebrow" id="area-heatmap-heading">
+              <span>Last 30 days</span>
+            </h2>
+            {heatmap?.items && heatmap.items.length > 0 ? (
+              <Heatmap
+                days={heatmap.items}
+                onSelectDay={(day) => {
+                  if (day.date === today) setLogSheetOpen(true);
+                }}
               />
-              {habitStreaks.empty.reason === 'empty-and-correct' && (
-                <CreateAffordance kind="habit" areaId={areaId} label="Add a Habit" />
-              )}
-            </>
-          ) : (
-            <>
-              <ul className="rows">
-                {habitStreaks?.items.map((h) => (
-                  <li key={h.entity_id}>
-                    <span className="row-name">{h.name}</span>
-                    {h.period_outcomes && <StreakStrip outcomes={h.period_outcomes} />}
-                    <span className="row-age num">{habitFigure(streakById.get(h.entity_id))}</span>
-                  </li>
-                ))}
-              </ul>
-              <CreateAffordance kind="habit" areaId={areaId} label="Add a Habit" />
-            </>
-          )}
-        </section>
-
-        <section className="section" aria-labelledby="area-allowance-streaks-heading">
-          <h2 className="eyebrow" id="area-allowance-streaks-heading">
-            <span>Discipline</span>
-            <span className="n">{allowanceStreaks?.items.length ?? 0}</span>
-          </h2>
-          {allowanceStreaks?.empty ? (
-            <EmptyStateFromServer
-              reason={allowanceStreaks.empty.reason}
-              message={allowanceStreaks.empty.message}
-              fixAction={allowanceStreaks.empty.fix_action}
-            />
-          ) : (
-            <ul className="rows">
-              {allowanceStreaks?.items.map((a) => (
-                <li key={a.entity_id}>
-                  <span className="row-name">{a.name}</span>
-                  {a.period_outcomes && <StreakStrip outcomes={a.period_outcomes} />}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="section" aria-labelledby="area-goals-heading">
-          <h2 className="eyebrow" id="area-goals-heading">
-            <span>Goals</span>
-            <span className="n">{goals?.items.length ?? 0}</span>
-          </h2>
-          {goals?.empty ? (
-            <>
-              <EmptyStateFromServer
-                reason={goals.empty.reason}
-                message={goals.empty.message}
-                fixAction={goals.empty.fix_action}
+            ) : (
+              <EmptyState
+                kind="empty-and-correct"
+                title="No history yet"
+                body="Nothing folds into a heatmap until this Area has a first logged day."
               />
-              {goals.empty.reason === 'empty-and-correct' && (
-                <CreateAffordance kind="goal" areaId={areaId} label="Add a Goal" />
-              )}
-            </>
-          ) : (
-            <>
-              <ul className="rows">
-                {goals?.items.map((g) => (
-                  <li key={g.goal_id}>
-                    <span className="row-name">{g.name}</span>
-                    <span className="row-badge">{g.rung}</span>
-                  </li>
-                ))}
-              </ul>
-              <CreateAffordance kind="goal" areaId={areaId} label="Add a Goal" />
-            </>
-          )}
-        </section>
-
-        <section className="section" aria-labelledby="area-measures-heading">
-          <h2 className="eyebrow" id="area-measures-heading">
-            <span>Measured</span>
-            <span className="n">{measures?.items.length ?? 0}</span>
-          </h2>
-          {measures?.empty ? (
-            <EmptyStateFromServer
-              reason={measures.empty.reason}
-              message={measures.empty.message}
-              fixAction={measures.empty.fix_action}
-            />
-          ) : (
-            <ul className="rows">
-              {measures?.items.map((m) => (
-                <li key={m.goal_id} className="measure-row">
-                  <span className="row-name">{m.name}</span>
-                  {/* ⚠️ The chart replaces the bare current value, which
-                      showed the Goal's START value whenever no Reading
-                      existed — indistinguishable from a real measurement
-                      that happened to equal it. */}
-                  <MeasureChart
-                    readings={m.readings}
-                    unit={m.unit}
-                    targetValue={m.target_value}
-                    startValue={m.start_value}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="section" aria-labelledby="area-heatmap-heading">
-          <h2 className="eyebrow" id="area-heatmap-heading">
-            <span>Last 30 days</span>
-          </h2>
-          {heatmap?.items && heatmap.items.length > 0 ? (
-            <Heatmap
-              days={heatmap.items}
-              onSelectDay={(day) => {
-                if (day.date === today) setLogSheetOpen(true);
-              }}
-            />
-          ) : (
-            <EmptyState
-              kind="empty-and-correct"
-              title="No history yet"
-              body="Nothing folds into a heatmap until this Area has a first logged day."
-            />
-          )}
-        </section>
+            )}
+          </section>
+        </div>
       </div>
 
       {logSheetOpen && (

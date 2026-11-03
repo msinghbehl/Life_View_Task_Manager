@@ -8,27 +8,30 @@
  * instead of `--bad`'s alarm red. */
 
 .coverage-panel__window {
-  display: flex;
-  gap: 8px;
-  margin: 0 0 10px;
+  display: inline-flex;
+  gap: 2px;
+  margin: 2px 0 10px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
 }
 
 .coverage-panel__window button {
   appearance: none;
-  border: 1px solid var(--rule);
-  background: var(--bg2);
+  border: 0;
+  background: transparent;
   color: var(--ink2);
   font-family: var(--font-num);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 7px 16px;
   border-radius: var(--radius-pill);
+  transition: background-color 250ms, color 250ms;
 }
 
 .coverage-panel__window button[aria-checked='true'] {
   background: var(--accent-strong);
   color: var(--on-accent);
-  border-color: var(--accent-strong);
 }
 
 .coverage-panel__muscle {

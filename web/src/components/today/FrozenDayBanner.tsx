@@ -21,15 +21,21 @@ import { todayIso } from '../../lib/dates';
  * where the page is open across midnight — a vanishing control there is
  * right, because the day genuinely closed and freezing it retroactively
  * is a different act (LVTM-0025), not a greyed-out version of this one.
+ *
+ * ⚠️ Two parts of one state, rendered in two places (LVTM-0036): the
+ * `control` pill lives in the hero under the status line, and the
+ * `banner` stays full width above everything. Each part renders nothing
+ * in the other's state, so the page never shows the control and the
+ * banner together.
  */
-export function FrozenDayBanner() {
+export function FrozenDayBanner({ part }: { part: 'control' | 'banner' }) {
   const day = todayIso();
   const { state, freeze, unfreeze } = useDayFreeze(day);
 
   if (!state) return null;
 
   if (!state.frozen) {
-    if (!state.can_change) return null;
+    if (part === 'banner' || !state.can_change) return null;
     return (
       <div className="freeze-row">
         {/* ⚠️ The label alone left "does that freeze everything?"
@@ -48,6 +54,8 @@ export function FrozenDayBanner() {
       </div>
     );
   }
+
+  if (part === 'control') return null;
 
   return (
     <div className="freeze-banner" role="status">

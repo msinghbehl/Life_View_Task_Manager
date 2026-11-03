@@ -74,7 +74,7 @@ export function MonthByMonth({ since, until }: MonthByMonthProps) {
 
   if (isError) {
     return (
-      <section className="section" aria-labelledby="mbm-heading">
+      <section className="section panel" aria-labelledby="mbm-heading">
         <h2 className="eyebrow" id="mbm-heading"><span>Month by month</span></h2>
         <EmptyState
           kind="empty-and-broken"
@@ -97,7 +97,7 @@ export function MonthByMonth({ since, until }: MonthByMonthProps) {
     });
 
   return (
-    <section className="section" aria-labelledby="mbm-heading">
+    <section className="section panel" aria-labelledby="mbm-heading">
       <h2 className="eyebrow" id="mbm-heading"><span>Month by month</span></h2>
       <div className="mbm__legend" aria-hidden="true">
         <span />

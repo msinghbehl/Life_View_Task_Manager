@@ -73,7 +73,7 @@ export function InboxPage() {
           />
         ) : (
           <>
-            <section className="section" aria-labelledby="unclassified-heading">
+            <section className="section panel" aria-labelledby="unclassified-heading">
               <h2 className="eyebrow" id="unclassified-heading">
                 <span>Unclassified</span>
                 <span className="n">{unclassifiedCount}</span>
@@ -111,7 +111,7 @@ export function InboxPage() {
               )}
             </section>
 
-            <section className="section" aria-labelledby="unsorted-heading">
+            <section className="section panel" aria-labelledby="unsorted-heading">
               <h2 className="eyebrow" id="unsorted-heading">
                 <span>Unsorted</span>
                 <span className="n">{unsortedCount}</span>

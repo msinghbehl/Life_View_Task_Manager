@@ -6,8 +6,8 @@ const LABEL: Record<GrowthWindow, string> = { '30d': '30d', '6mo': '6mo', '1yr':
 const WINDOWS: GrowthWindow[] = ['30d', '6mo', '1yr', 'all'];
 
 /**
- * Horizontal-scroll window chips — the "segmentHero" winner from
- * prototypes/19-growth-view-in-full.html (?opt=segmentHero). Growth's
+ * Pill range control with a sliding thumb (LVTM-0036). The
+ * options come from prototypes/19-growth-view-in-full.html (?opt=segmentHero). Growth's
  * only range control; Today never gets one (LVTM-0020).
  *
  * ⚠️ `aria-checked` alone, never `aria-pressed` alongside it --
@@ -23,7 +23,13 @@ export function WindowPicker({
   onChange: (w: GrowthWindow) => void;
 }) {
   return (
-    <div className="window-scroll" role="radiogroup" aria-label="Growth window">
+    <div
+      className="window-scroll"
+      role="radiogroup"
+      aria-label="Growth window"
+      style={{ '--i': WINDOWS.indexOf(value) } as React.CSSProperties}
+    >
+      <span className="window-scroll__thumb" aria-hidden="true" />
       {WINDOWS.map((w) => (
         <button
           key={w}

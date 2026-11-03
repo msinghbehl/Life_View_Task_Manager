@@ -24,7 +24,7 @@ export function UnavailableExercises({ areaId }: UnavailableExercisesProps) {
   if (!hasProgram || !rows || rows.length === 0) return null;
 
   return (
-    <section className="section unavailable-exercises" aria-labelledby="unavailable-heading">
+    <section className="section panel unavailable-exercises" aria-labelledby="unavailable-heading">
       <h2 className="eyebrow" id="unavailable-heading">
         <span>Not at my gym</span>
         <span className="n">{rows.length}</span>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useCoachingArchive } from '../../hooks/useGaps';
 import type { CoachingNote } from '../../lib/economyApi';
-import { EmptyState } from '../ui/EmptyState';
+import { QuietNote } from '../ui/EmptyState';
 
 /** Ticket 113. `fitness-<block_id>` is a wholly separate series from the
  * monthly `YYYY-MM` key -- a Block Review and the monthly note describe
@@ -46,7 +46,7 @@ function SeriesBlock({
     <div className="coaching-archive__series" data-testid={testId}>
       <h3 className="coaching-archive__series-label">{label}</h3>
       {!current ? (
-        <EmptyState kind="empty-and-correct" level="h3" title={emptyTitle} body={emptyBody} />
+        <QuietNote title={emptyTitle} body={emptyBody} />
       ) : (
         <>
           <p className="coaching-archive__note">{current.body}</p>
@@ -106,7 +106,7 @@ export function CoachingArchive() {
   const monthlyNotes = data.filter((n) => !isFitnessPeriod(n.period_key));
 
   return (
-    <section className="section coaching-archive" aria-labelledby="coaching-heading">
+    <section className="section panel coaching-archive" aria-labelledby="coaching-heading">
       <h2 className="eyebrow" id="coaching-heading">
         <span>Coaching note</span>
       </h2>

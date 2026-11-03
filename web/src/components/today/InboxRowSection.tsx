@@ -22,9 +22,9 @@ export function InboxRowSection() {
   if (total === 0) {
     return (
       <Link to="/inbox" className="inbox-row inbox-row--clear">
-        <span className="win__tick" aria-hidden="true">
-          ✓
-        </span>
+        <svg className="inbox-row__check" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
         <span>Inbox clear</span>
         <span className="inbox-row__chev" aria-hidden="true">
           ›

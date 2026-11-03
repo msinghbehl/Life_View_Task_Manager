@@ -12,10 +12,8 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--accent-strong);
   border: 1px solid color-mix(in oklch, var(--accent) 35%, transparent);
   border-radius: var(--radius-pill);
@@ -56,7 +54,7 @@
 
 .train-entry--secondary:hover,
 .train-entry--secondary:focus-visible {
-  background: var(--bg2);
+  background: var(--track);
 }
 
 /* ── Preview (no open Session yet) ───────────────────────────────── */
@@ -68,10 +66,16 @@
 }
 
 /* ── One exercise block ──────────────────────────────────────────── */
+/* The list is one panel (LVTM-0036); the footer's 100px clearance moves
+   to the margin so the glass surface does not extend under it. */
 .training-exercises {
   list-style: none;
-  margin: 0;
-  padding: 0 16px 100px;
+  margin: 0 16px 100px;
+  padding: 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--surface-rule);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--lift);
 }
 
 .training-exercise {
@@ -178,9 +182,8 @@
 .training-increment-prompt {
   margin-top: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--rule);
   border-radius: var(--radius-md);
-  background: var(--bg2);
+  background: var(--track);
 }
 
 .training-increment-prompt__copy {
@@ -290,8 +293,10 @@
   align-items: center;
   gap: 12px;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: var(--bg2);
-  border-top: 1px solid var(--rule);
+  background: var(--bar-glass);
+  border-top: 1px solid var(--surface-rule);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
 }
 
 .training-footer__count {
@@ -305,7 +310,7 @@
   min-height: 44px;
   padding: 0 22px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--good-strong);
   color: var(--on-good);
   font-size: 15px;

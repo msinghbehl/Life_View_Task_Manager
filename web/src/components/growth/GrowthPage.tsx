@@ -63,40 +63,50 @@ export function GrowthPage() {
   return (
     <main className="page" data-testid="growth-page">
       <div className="page__scroll">
-        <header className="page__head">
-          <h1>Growth</h1>
-          <p className="sub" data-testid="growth-since">
+        <header className="page__head growth-hero">
+          <p className="growth-hero__eyebrow num" data-testid="growth-since">
             {formatSince(since)}
           </p>
+          <h1>Growth</h1>
         </header>
-        <div className="section">
+        <div className="section growth-range">
           <WindowPicker value={window} onChange={setWindow} />
         </div>
-        <MergedGrowthPanel since={since} until={today} />
-        <LostForgonePanel since={since} until={today} />
-        {/* ⚠️ Ticket 124 — from launch, not from the picker's `since`:
-          * it reviews whole months, like the calendar below. */}
-        <MonthByMonth since={LAUNCH_DATE} until={today} />
-        <section className="section" aria-labelledby="heatmap-heading">
-          <h2 className="eyebrow" id="heatmap-heading">
-            <span>Consistency</span>
-          </h2>
-          {/* ⚠️ Ticket 104 — `onSelectDay` is the way into a past day.
-            * Tapping a Mark to see what produced it is LVTM-0022's
-            * heatmap read the obvious way, and it keeps the range
-            * control on the review surface where LVTM-0020 puts it
-            * rather than on `Today`. */}
-          <MonthCalendar
-            month={month}
-            days={heatmapData?.items ?? []}
-            today={today}
-            onPrev={month > firstMonth ? () => setMonth(shiftMonth(month, -1)) : null}
-            onNext={month < thisMonth ? () => setMonth(shiftMonth(month, 1)) : null}
-            onSelectDay={(day) => navigate(`/growth/day/${day.date}`)}
-          />
-        </section>
-        <LevelMarker />
-        <CoachingArchive />
+        {/* ⚠️ Two unbounded stacks, not a grid of tiles (LVTM-0021,
+          * LVTM-0036). On a phone they are one column in the fixed order
+          * (ticket 28); on the Mac the figures take the left and the
+          * review surfaces the right. */}
+        <div className="growth-cols">
+          <div className="panel-stack">
+            <MergedGrowthPanel since={since} until={today} />
+            <LostForgonePanel since={since} until={today} />
+            {/* ⚠️ Ticket 124 — from launch, not from the picker's `since`:
+              * it reviews whole months, like the calendar. */}
+            <MonthByMonth since={LAUNCH_DATE} until={today} />
+          </div>
+          <div className="panel-stack">
+            <section className="section panel" aria-labelledby="heatmap-heading">
+              <h2 className="eyebrow" id="heatmap-heading">
+                <span>Consistency</span>
+              </h2>
+              {/* ⚠️ Ticket 104 — `onSelectDay` is the way into a past day.
+                * Tapping a Mark to see what produced it is LVTM-0022's
+                * heatmap read the obvious way, and it keeps the range
+                * control on the review surface where LVTM-0020 puts it
+                * rather than on `Today`. */}
+              <MonthCalendar
+                month={month}
+                days={heatmapData?.items ?? []}
+                today={today}
+                onPrev={month > firstMonth ? () => setMonth(shiftMonth(month, -1)) : null}
+                onNext={month < thisMonth ? () => setMonth(shiftMonth(month, 1)) : null}
+                onSelectDay={(day) => navigate(`/growth/day/${day.date}`)}
+              />
+            </section>
+            <LevelMarker />
+            <CoachingArchive />
+          </div>
+        </div>
       </div>
     </main>
   );

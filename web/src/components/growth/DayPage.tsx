@@ -73,8 +73,10 @@ export function DayPage() {
           As it stands now — including anything backfilled or corrected since.
           Logging here is a <strong>Backfill</strong>, not today&rsquo;s tick.
         </p>
-        <CommitmentsByPeriod asOf={date} />
-        <NutritionTodaySection day={date} />
+        <div className="panel-stack">
+          <CommitmentsByPeriod asOf={date} />
+          <NutritionTodaySection day={date} />
+        </div>
       </div>
     </main>
   );

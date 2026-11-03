@@ -42,7 +42,7 @@ export function NutritionTodaySection({ day }: NutritionTodaySectionProps = {}) 
   const protein = data.reduce((sum, r) => sum + r.protein_g, 0);
 
   return (
-    <section className="section" aria-labelledby="nutrition-today-heading">
+    <section className="section panel" aria-labelledby="nutrition-today-heading">
       <h2 className="eyebrow" id="nutrition-today-heading">
         <button
           type="button"

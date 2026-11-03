@@ -7,12 +7,11 @@
   grid-template-columns: repeat(7, 1fr);
   gap: var(--heatmap-cell-gap);
   font-family: var(--font-body);
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--ink3);
   text-align: center;
-  margin-bottom: 5px;
-  text-transform: uppercase;
+  margin-bottom: 6px;
 }
 
 .heatmap__grid {
@@ -49,8 +48,7 @@
 .heatmap__daysheet {
   margin-top: 14px;
   padding: 12px 13px;
-  background: var(--bg2);
-  border: 1px solid var(--rule);
+  background: var(--track);
   border-radius: var(--radius-md);
 }
 
@@ -68,22 +66,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .cal__label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .cal__nav {
   appearance: none;
-  border: 1px solid var(--rule);
-  background: var(--bg2);
+  border: 1px solid var(--surface-rule);
+  background: var(--surface);
   color: var(--ink2);
   border-radius: var(--radius-pill);
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   font-size: 14px;
   line-height: 1;
 }
@@ -113,4 +111,12 @@
   justify-content: center;
   font-size: 10px;
   color: var(--ink3);
+}
+
+/* The legend names six shapes, so its marks are real discs rather than the
+   streak strip's 7x14 capsule. */
+.heatmap__legend .mk--strip {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
 }

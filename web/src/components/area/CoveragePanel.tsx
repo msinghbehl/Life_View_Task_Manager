@@ -77,7 +77,7 @@ export function CoveragePanel({ areaId }: CoveragePanelProps) {
   if (!program) return null;
 
   return (
-    <section className="section coverage-panel" aria-labelledby="coverage-heading">
+    <section className="section panel coverage-panel" aria-labelledby="coverage-heading">
       <h2 className="eyebrow" id="coverage-heading">
         <span>Coverage</span>
         <span className="n">{data ? data.items.length : ''}</span>

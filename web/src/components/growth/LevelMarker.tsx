@@ -16,15 +16,14 @@ export function LevelMarker() {
   if (!data) return null;
 
   return (
-    <section className="section" aria-labelledby="level-heading">
+    <section className="section panel" aria-labelledby="level-heading">
       <h2 className="eyebrow" id="level-heading">
         <span>Level</span>
       </h2>
       <div className="level-marker" data-testid="level-marker">
-        <span className="level-marker__glyph" aria-hidden="true">
-          ◆
+        <span className="level-marker__glyph">
+          <span className="level-marker__num num">{data.level}</span>
         </span>
-        <span className="level-marker__num num">{data.level}</span>
         <span className="level-marker__hint">A milestone, not a meter — it never falls.</span>
       </div>
     </section>

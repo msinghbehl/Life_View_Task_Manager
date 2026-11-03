@@ -37,23 +37,26 @@
   margin-left: auto;
   display: inline-flex;
   gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
 }
 
 .measure-chart__grain-btn {
   appearance: none;
-  border: 1px solid var(--rule);
-  background: var(--bg2);
-  color: var(--ink3);
+  border: 0;
+  background: transparent;
+  color: var(--ink2);
   border-radius: var(--radius-pill);
-  width: 24px;
-  height: 22px;
-  font-size: 11px;
+  width: 28px;
+  height: 26px;
+  font-size: 12px;
   font-weight: 600;
+  transition: background-color 250ms, color 250ms;
 }
 
 .measure-chart__grain-btn[aria-pressed='true'] {
   background: var(--accent-strong);
-  border-color: var(--accent-strong);
   color: var(--on-accent);
 }
 

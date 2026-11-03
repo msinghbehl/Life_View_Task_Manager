@@ -1,3 +1,5 @@
+@import '../ui/chip.css';
+
 /* Shared field rhythm for every form surface in this directory —
  * LogEntrySheet, CreateEntityForm, SupersedeSheet, CorrectSheet. One
  * shared stylesheet so a "form" always reads as the same kind of thing
@@ -34,7 +36,7 @@
   flex-direction: column;
   gap: 0;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
   overflow: hidden;
 }
 

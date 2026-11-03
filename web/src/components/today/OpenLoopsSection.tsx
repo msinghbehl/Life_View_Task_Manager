@@ -1,4 +1,4 @@
-import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
+import { EmptyState, EmptyStateFromServer, QuietWin } from '../ui/EmptyState';
 import { useFilteredList } from '../../hooks/useWidgets';
 import { TaskRow } from './TaskRow';
 
@@ -26,7 +26,7 @@ export function OpenLoopsSection() {
 
   if (isError || !data) {
     return (
-      <section className="section" aria-labelledby="open-loops-heading">
+      <section className="section panel" aria-labelledby="open-loops-heading">
         <h2 className="eyebrow" id="open-loops-heading">
           <span>Anytime</span>
         </h2>
@@ -36,12 +36,16 @@ export function OpenLoopsSection() {
   }
 
   return (
-    <section className="section" aria-labelledby="open-loops-heading">
+    <section className="section panel" aria-labelledby="open-loops-heading">
       <h2 className="eyebrow" id="open-loops-heading">
         <span>Anytime</span>
         <span className="n">{data.items.length}</span>
       </h2>
-      {data.empty ? (
+      {data.empty?.reason === 'empty-and-complete' ? (
+        // ⚠️ The server's message repeats the title ("Nothing outstanding —
+        // the queue is drained"), so the quiet line carries the title alone.
+        <QuietWin text="Nothing outstanding" />
+      ) : data.empty ? (
         <EmptyStateFromServer
           reason={data.empty.reason}
           message={data.empty.message}

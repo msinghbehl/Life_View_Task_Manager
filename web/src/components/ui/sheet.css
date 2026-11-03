@@ -11,9 +11,15 @@
 .sheet {
   width: 100%;
   max-width: 480px;
+  /* ⚠️ Opaque, not glass. A sheet is a form you read: at `--bar-glass`
+     alpha, and even at 94%, Today's rows and the tab bar read straight
+     through the fields and the Cancel button. The scrim behind already
+     separates it from the page, so blur would buy nothing (LVTM-0036). */
   background: var(--bg2);
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--surface-rule);
+  border-bottom: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  box-shadow: var(--float);
   max-height: 88vh;
   display: flex;
   flex-direction: column;

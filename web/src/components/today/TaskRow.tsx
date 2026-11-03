@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useAreaName } from '../../hooks/useAreas';
 import { itemsApi } from '../../lib/itemsApi';
+import { TickGlyph } from './TickGlyph';
+import { tickClass, useJustDone } from './tickState';
 
 interface TaskRowProps {
   id: number;
@@ -34,6 +36,8 @@ export function TaskRow({ id, body, areaId, completable, done = false }: TaskRow
   const areaName = useAreaName(areaId);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  const { justDone, markDone, reset } = useJustDone();
+
   const complete = useMutation({
     mutationFn: () => itemsApi.complete(id),
   });
@@ -45,8 +49,8 @@ export function TaskRow({ id, body, areaId, completable, done = false }: TaskRow
   return (
     <li className="task-row" data-done={done ? 'yes' : complete.isPending ? 'pending' : 'no'}>
       {done ? (
-        <span className="task-check task-check--done" aria-label="Done">
-          ✓
+        <span className={tickClass(true, justDone)} role="img" aria-label="Done">
+          <TickGlyph burst={justDone} onSettled={reset} />
         </span>
       ) : completable ? (
         <button
@@ -54,9 +58,9 @@ export function TaskRow({ id, body, areaId, completable, done = false }: TaskRow
           className="task-check"
           aria-label={`Mark "${body}" done`}
           disabled={complete.isPending}
-          onClick={() => complete.mutate()}
+          onClick={() => complete.mutate(undefined, { onSuccess: markDone })}
         >
-          {complete.isPending ? '…' : ''}
+          {complete.isPending ? '…' : <TickGlyph burst={false} onSettled={reset} />}
         </button>
       ) : (
         /* ⚠️ The slot stays blank rather than holding the delete control.

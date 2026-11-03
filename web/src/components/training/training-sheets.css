@@ -39,8 +39,6 @@
 .training-numpad__reps-label {
   font-size: 13px;
   color: var(--ink3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .training-numpad__grid {
@@ -82,8 +80,6 @@
 .training-numpad__load-label {
   font-size: 12px;
   color: var(--ink3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   min-width: 42px;
 }
 
@@ -180,8 +176,6 @@
   margin-top: 6px;
   font-size: 11px;
   color: var(--ink3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 /* ── Cues ──────────────────────────────────────────────────────────── */

@@ -52,8 +52,12 @@ interface GaugeRowProps {
   freeze?: React.ReactNode;
 }
 
-/** 12 D8 / LVTM-0028: a gauge is a dense row, never a card. Name column
- * fixed at 104px so `Discretionary` never truncates to `Discretion…`. */
+/** A gauge is a row, never a tile (12 D8), drawn on two lines (LVTM-0036):
+ * who and how much, then the bar at full width with the row's controls.
+ *
+ * ⚠️ One line made the bar `flex: 1` beside six fixed-width siblings, and
+ * at 390px it lost: it rendered 0px wide, so the screen's most important
+ * glyph vanished. The name wraps rather than truncating (LVTM-0021). */
 export function GaugeRow({
   name,
   remaining,
@@ -99,86 +103,93 @@ export function GaugeRow({
       data-paused={paused ? 'yes' : undefined}
       data-state={over && direction === 'cap' ? 'breach' : achieved ? 'met' : 'ok'}
     >
-      <span className="gauge-row__flag" aria-hidden="true">
-        {breached ? '⚠' : ''}
-      </span>
-      <span className="gauge-row__name" title={name}>
-        {name}
-      </span>
-      {/* ⚠️ A word, not a colour or an icon alone. The six heatmap states
-          are encoded by shape because colour alone does not survive a
-          re-skin or a colour-blind reader (LVTM-0022/LVTM-0028), and the
-          same reasoning applies to a row: "paused" has to be legible as
-          text. */}
-      {paused && (
-        <span className="gauge-row__paused" title="Not due today — paused">
-          paused
-        </span>
-      )}
-      <span className="gauge-row__bar">
-        {/* ⚠️ Ticket 69 -- drawn BEFORE the fill in DOM order, so the
-            fill paints over it once logging reaches that far. This is
-            the buffer *as a buffer*: the bound itself never moves (it
-            still reads 2500 via VersionManager below), this is a
-            reserved margin drawn on top of the same bar, before it. */}
-        {buffer > 0 && (
-          <span
-            className="gauge-row__buffer-band"
-            style={{ left: `${Math.min(1, Math.max(0, bufferBandStart)) * 100}%` }}
-            title={`${formatAmount(buffer, unit)} ${unit} assumed unlogged`}
-          />
-        )}
-        <i style={{ width: `${Math.min(1, Math.max(0, fillFraction)) * 100}%` }} />
-        {paceNum != null && (
-          <b style={{ left: `${Math.min(1, Math.max(0, paceNum)) * 100}%` }} />
-        )}
-      </span>
-      <span className="gauge-row__nums">
-        <span className="gauge-row__num num">{shown}</span>
-        <span className="gauge-row__done num">{formatAmount(logged, unit)} in</span>
-        {buffer > 0 && (
-          <span className="gauge-row__buffer-label num">
-            +{formatAmount(buffer, unit)} buffer
+      <div className="gauge-row__head">
+        <span className="gauge-row__who">
+          <span className="gauge-row__flag" aria-hidden="true">
+            {breached ? '⚠' : ''}
           </span>
+          <span className="gauge-row__name" title={name}>
+            {name}
+          </span>
+          {/* ⚠️ A word, not a colour or an icon alone. The six heatmap
+              states are encoded by shape because colour alone does not
+              survive a re-skin or a colour-blind reader (LVTM-0022/
+              LVTM-0028), and the same reasoning applies to a row:
+              "paused" has to be legible as text. */}
+          {paused && (
+            <span className="gauge-row__paused" title="Not due today — paused">
+              paused
+            </span>
+          )}
+        </span>
+        <span className="gauge-row__figs">
+          <span className="gauge-row__nums">
+            <span className="gauge-row__num num">{shown}</span>
+            <span className="gauge-row__done num">{formatAmount(logged, unit)} in</span>
+            {buffer > 0 && (
+              <span className="gauge-row__buffer-label num">
+                +{formatAmount(buffer, unit)} buffer
+              </span>
+            )}
+          </span>
+          <span className="gauge-row__per">
+            {period}
+            {/* ⚠️ A Cap and a Floor rendered identically — same amber bar
+                filling left to right, same number beside it — so nothing
+                on the row said whether you were spending toward a limit
+                or building toward a target. The bound is the same shape
+                in both; only its *meaning* differs, so the row has to
+                say which. */}
+            <span className="gauge-row__dir">{direction === 'cap' ? 'max' : 'min'}</span>
+          </span>
+        </span>
+      </div>
+      <div className="gauge-row__line">
+        <span className="gauge-row__bar">
+          {/* ⚠️ Ticket 69 -- drawn BEFORE the fill in DOM order, so the
+              fill paints over it once logging reaches that far. This is
+              the buffer *as a buffer*: the bound itself never moves (it
+              still reads 2500 via VersionManager below), this is a
+              reserved margin drawn on top of the same bar, before it. */}
+          {buffer > 0 && (
+            <span
+              className="gauge-row__buffer-band"
+              style={{ left: `${Math.min(1, Math.max(0, bufferBandStart)) * 100}%` }}
+              title={`${formatAmount(buffer, unit)} ${unit} assumed unlogged`}
+            />
+          )}
+          <i style={{ width: `${Math.min(1, Math.max(0, fillFraction)) * 100}%` }} />
+          {paceNum != null && (
+            <b style={{ left: `${Math.min(1, Math.max(0, paceNum)) * 100}%` }} />
+          )}
+        </span>
+        {onToggleEntries && (
+          /* ⚠️ Separate from `+`, not a long-press or a swipe on it. Adding
+             and removing are opposite acts and must not share one gesture —
+             and a hidden gesture is undiscoverable, which is how the row
+             came to look add-only in the first place. */
+          <button
+            type="button"
+            className="gauge-row__entries"
+            aria-label={`${expanded ? 'Hide' : 'Show'} what was logged against ${name}`}
+            aria-expanded={expanded}
+            onClick={onToggleEntries}
+          >
+            {expanded ? '▾' : '▸'}
+          </button>
         )}
-      </span>
-      <span className="gauge-row__per">
-        {period}
-        {/* ⚠️ A Cap and a Floor rendered identically — same amber bar
-            filling left to right, same number beside it — so nothing on
-            the row said whether you were spending toward a limit or
-            building toward a target. The user reasonably concluded their
-            calorie Cap had been configured as a Floor. The bound is the
-            same shape in both; only its *meaning* differs, so the row has
-            to say which. */}
-        <span className="gauge-row__dir">{direction === 'cap' ? 'max' : 'min'}</span>
-      </span>
-      {onToggleEntries && (
-        /* ⚠️ Separate from `+`, not a long-press or a swipe on it. Adding
-           and removing are opposite acts and must not share one gesture —
-           and a hidden gesture is undiscoverable, which is how the row
-           came to look add-only in the first place. */
-        <button
-          type="button"
-          className="gauge-row__entries"
-          aria-label={`${expanded ? 'Hide' : 'Show'} what was logged against ${name}`}
-          aria-expanded={expanded}
-          onClick={onToggleEntries}
-        >
-          {expanded ? '▾' : '▸'}
-        </button>
-      )}
-      {freeze}
-      {onLog && (
-        <button
-          type="button"
-          className="gauge-row__add"
-          aria-label={`Log an entry against ${name}`}
-          onClick={onLog}
-        >
-          +
-        </button>
-      )}
+        {freeze}
+        {onLog && (
+          <button
+            type="button"
+            className="gauge-row__add"
+            aria-label={`Log an entry against ${name}`}
+            onClick={onLog}
+          >
+            +
+          </button>
+        )}
+      </div>
       {expanded && entries && <div className="gauge-row__drawer">{entries}</div>}
     </li>
   );

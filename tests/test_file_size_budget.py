@@ -23,7 +23,7 @@ LIMIT = 300
 # Recorded 2026-11-01 (ticket 126, item 5), after bot.py's split.
 # Lower a number when you shrink a file; delete the line once it is under LIMIT.
 CEILINGS = {
-    "web/src/components/today/CommitmentsByPeriod.tsx": 531,
+    "web/src/components/today/CommitmentsByPeriod.tsx": 502,
     "core/allowance_log.py": 456,
     "api_routes/widgets/gauges.py": 437,
     "bot_ops/classifier_prompt.py": 410,
@@ -33,7 +33,7 @@ CEILINGS = {
     "core/habits.py": 361,
     "web/src/lib/types.ts": 359,
     "core/entries.py": 348,
-    "web/src/components/area/AreaPage.tsx": 341,
+    "web/src/components/area/AreaPage.tsx": 335,
     "web/src/components/forms/CreateEntityForm.tsx": 339,
     "core/food.py": 338,
     "scripts/allowances.py": 313,

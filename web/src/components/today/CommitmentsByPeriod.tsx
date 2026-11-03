@@ -4,6 +4,7 @@ import { GaugeRow } from '../ui/GaugeRow';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
 import { useFilteredList, useRemainingGauge, useStreakPanel } from '../../hooks/useWidgets';
 import { TaskRow } from './TaskRow';
+import { commitmentCounts } from './commitmentCounts';
 import { FreezeButton } from './FreezeButton';
 import { HabitTick } from './HabitTick';
 import { EntriesForAllowance } from './EntriesForAllowance';
@@ -176,7 +177,7 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
   // unreachable stays neutral and names Tailscale).
   if (gaugesError || habitsError || !gauges || !habits) {
     return (
-      <section className="section" aria-labelledby="commitments-broken-heading">
+      <section className="section panel" aria-labelledby="commitments-broken-heading">
         <h2 className="eyebrow" id="commitments-broken-heading">
           <span>Today</span>
         </h2>
@@ -210,7 +211,7 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
     (gauges.items.length === 0 && habits.items.length === 0 && nothingDue ? benign : undefined);
   if (serverEmpty) {
     return (
-      <section className="section" aria-labelledby="commitments-empty-heading">
+      <section className="section panel" aria-labelledby="commitments-empty-heading">
         <h2 className="eyebrow" id="commitments-empty-heading">
           <span>Today</span>
         </h2>
@@ -235,43 +236,14 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
         const total = groupHabits.length + groupGauges.length + groupTasks.length;
         if (total === 0) return null;
 
-        // ⚠️ Both Allowance directions count as achieved, at opposite
-        // ends of the same bar (ticket 55, user decision — this reverses
-        // 52 D2, which had excluded Caps on the argument that you cannot
-        // "complete" a limit).
-        //
-        // The reversal is right: staying under a ceiling IS the thing
-        // succeeding, and unlike a Floor it is true at every moment
-        // rather than only once a threshold is crossed. A Cap counts
-        // while `remaining >= 0`; a Floor counts only once it has
-        // reached its minimum (`remaining <= 0`). Same comparison,
-        // opposite sign, because the bound means opposite things.
-        const habitsDone = groupHabits.filter(
-          (h) =>
-            (h.period_required ?? 0) > 0 &&
-            !h.paused &&
-            (h.period_done ?? 0) >= (h.period_required ?? 0),
-        ).length;
-        // ⚠️ A paused Habit is not DUE, so it leaves the denominator —
-        // otherwise "8/11 done" would keep counting something the user
-        // has explicitly set aside, and the count would never reach its
-        // total however much they did.
-        const habitsDue = groupHabits.filter(
-          (h) => (h.period_required ?? 0) > 0 && !h.paused,
-        ).length;
-        const tasksDone = groupTasks.filter((i) => i.status === 'Done').length;
-        const gaugesOk = groupGauges.filter(
-          (g) => !g.paused && (g.direction === 'cap' ? g.remaining >= 0 : g.remaining <= 0),
-        ).length;
-        // ⚠️ Paused gauges leave the denominator for the same reason
-        // paused Habits do: a counter that includes what you have set
-        // aside can never reach its own total.
-        const gaugesDue = groupGauges.filter((g) => !g.paused).length;
-        const over = groupGauges.filter((g) => g.direction === 'cap' && g.remaining < 0).length;
+        // ⚠️ The counts are folded in `commitmentCounts` (shared with
+        // Today's progress ring, so the two cannot disagree).
+        const { habitsDone, habitsDue, tasksDone, gaugesOk, gaugesDue, over, done, due } =
+          commitmentCounts(groupHabits, groupGauges, groupTasks);
 
         const isOpen = open[key] ?? false;
         return (
-          <section className="section" key={key} aria-labelledby={`period-${key}`}>
+          <section className="section panel" key={key} aria-labelledby={`period-${key}`}>
             <h2 className="eyebrow" id={`period-${key}`}>
               <button
                 type="button"
@@ -285,8 +257,7 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                 {label}
               </button>
               <span className="n">
-                {habitsDone + tasksDone + gaugesOk}/
-                {habitsDue + groupTasks.length + gaugesDue} done
+                {done}/{due} done
               </span>
             </h2>
 

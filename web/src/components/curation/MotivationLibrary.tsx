@@ -45,7 +45,7 @@ export function MotivationLibrary() {
         <h1>Motivation library</h1>
       </header>
       <div className="page__scroll">
-        <section className="section">
+        <section className="section panel">
           {isError ? (
             <EmptyState
               kind="empty-and-broken"
