@@ -20,7 +20,7 @@ test('lists each flagged exercise with its equipment and date', async ({ page })
   await expect(list.getByText('Lying Leg Curl')).toBeVisible();
   await expect(list.getByText('machine')).toBeVisible();
   await expect(list.getByText('2026-10-12')).toBeVisible();
-  await expect(list.locator('.num').first()).toHaveCSS('font-family', /Plex Mono/);
+  await expect(list.locator('.num').first()).toHaveCSS('font-family', /JetBrains Mono/);
 });
 
 test('renders nothing while nothing is flagged', async ({ page }) => {

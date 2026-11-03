@@ -22,15 +22,19 @@ body {
   min-height: 100dvh;
 }
 
-/* Desktop only: a muted backdrop so the centered app column
- * (`.app-shell` in shell.css, `.standalone-page` in layout.css) reads as
- * a framed card instead of blending into a same-colored, empty-looking
- * expanse. Phones and small tablets (below this width) see none of
- * this -- `body`'s background stays exactly `--bg` there, unchanged. */
-@media (min-width: 640px) {
-  body {
-    background: var(--rule-faint);
-  }
+/* The ambient ground (LVTM-0036), painted once on a fixed layer rather
+ * than with `background-attachment: fixed`, which iOS Safari ignores.
+ * Panels over it are translucent but NOT blurred: the ground is smooth
+ * gradients, so a per-panel `backdrop-filter` would cost scroll frames
+ * for no visible difference. Blur is reserved for chrome that real
+ * content scrolls under (the tab bar, sheets). */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ground);
+  pointer-events: none;
 }
 
 #root {
