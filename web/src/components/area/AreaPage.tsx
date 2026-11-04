@@ -12,7 +12,7 @@ import {
   useRemainingGauge,
   useStreakPanel,
 } from '../../hooks/useWidgets';
-import { useAreaName } from '../../hooks/useAreas';
+import { useAreaName, useAreas } from '../../hooks/useAreas';
 import { todayIso, windowSince } from '../../lib/dates';
 import { TrainEntryLink } from '../training/TrainEntryLink';
 import { CoveragePanel } from './CoveragePanel';
@@ -51,6 +51,7 @@ export function AreaPage() {
   const navigate = useNavigate();
   const areaId = Number(params.id);
   const areaName = useAreaName(areaId);
+  const { data: areas } = useAreas();
   const scope = { area_id: [areaId] };
 
   const { data: gauges } = useRemainingGauge(scope);
@@ -75,7 +76,10 @@ export function AreaPage() {
 
   const [logSheetOpen, setLogSheetOpen] = useState(false);
 
-  if (Number.isNaN(areaId)) {
+  // ⚠️ A well-formed id is not a real one: `/areas/9999` used to render
+  // "Area 9999" over a page of empty sections, which reads as an Area with
+  // nothing in it rather than a dead link. Wait for the list before deciding.
+  if (Number.isNaN(areaId) || (areas !== undefined && !areas.some((a) => a.id === areaId))) {
     return (
       <main className="page">
         <EmptyState kind="empty-and-broken" level="h1" title="No such Area" body="This link doesn't point at a real Area." />

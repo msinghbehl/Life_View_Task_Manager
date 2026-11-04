@@ -1,9 +1,13 @@
 import { HabitRow } from './HabitRow';
 import { AllowanceRow } from './AllowanceRow';
+import { TickGlyph } from '../today/TickGlyph';
+import { tickClass } from '../today/tickState';
 import type { RowLookup } from './areaRows';
 import type { GoalProgressItem } from '../../lib/types';
 
-/** "What serves it" -- the Habits and Allowances linked to a Goal, drawn
+const noop = () => undefined;
+
+/** "What serves it" -- the Habits, Allowances and Tasks linked to a Goal, drawn
  * inside that Goal's block and nowhere else on this page (LVTM-0019). */
 export function ServesList({ linked, lookup }: { linked: GoalProgressItem['linked']; lookup: RowLookup }) {
   const { habits, allowances, tasks } = linked;
@@ -30,11 +34,22 @@ export function ServesList({ linked, lookup }: { linked: GoalProgressItem['linke
           />
         ))}
         {tasks.map((t) => (
-          <li key={`t${t.id}`} className="area-row">
+          <li key={`t${t.id}`} className="area-row" data-task-state={t.status === 'Done' ? 'done' : 'open'}>
             <span className="area-row__name" data-row-name>
+              {t.status === 'Done' && (
+                <span className={tickClass(true, false)} role="img" aria-label="Done">
+                  <TickGlyph burst={false} onSettled={noop} />
+                </span>
+              )}
               {t.name}
-              <small>task</small>
+              <small>{t.status === 'Done' ? 'task · done' : 'task · open'}</small>
             </span>
+            {t.due_date && (
+              <span className="area-row__fig num">
+                {t.due_date}
+                <small>due</small>
+              </span>
+            )}
           </li>
         ))}
       </ul>

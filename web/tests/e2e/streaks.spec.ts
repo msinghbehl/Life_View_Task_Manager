@@ -219,6 +219,46 @@ test.describe('Area page links', () => {
     await expect(page.locator('[data-row-name]', { hasText: 'Stretch 10 min' })).toHaveCount(1);
   });
 
+  test('link an open Task from the Goal block, see it inside the Goal with its due date', async ({ page }) => {
+    await mockFitness(page);
+    const posts: unknown[] = [];
+    let linked = false;
+    await page.route('**/goals/3/links', (route) => {
+      posts.push(route.request().postDataJSON());
+      linked = true;
+      return route.fulfill({ status: 201, json: { link_id: 7 } });
+    });
+    await page.route('**/widgets/filtered-list*', (route, request) => {
+      const u = new URL(request.url());
+      if (u.searchParams.get('status') !== 'Open' || u.searchParams.get('window') !== 'all') return route.fallback();
+      return route.fulfill({
+        json: env([
+          { id: 41, kind: 'Task', body: 'Book physio', area_id: 1, status: 'Open', due_date: '2026-09-03', created_at: '2026-08-01' },
+          { id: 42, kind: 'Idea', body: 'A marathon someday', area_id: 1, status: 'Open', due_date: null, created_at: '2026-08-01' },
+        ]),
+      });
+    });
+    await page.route('**/widgets/goal-progress*', (route) => {
+      const items = GOALS.items.map((g) =>
+        g.goal_id === 3 && linked
+          ? { ...g, linked: { ...g.linked, tasks: [{ id: 41, name: 'Book physio', home_area_id: 1, badged_home_area: false, status: 'Open', due_date: '2026-09-03' }] } }
+          : g,
+      );
+      return route.fulfill({ json: { items, empty: null } });
+    });
+    await page.goto('/areas/1');
+    const goal = page.locator('section.goal', { hasText: 'Run 600 minutes' });
+    await goal.getByRole('button', { name: '+ Link a habit or allowance' }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('checkbox', { name: /marathon/ })).toHaveCount(0);
+    await sheet.getByRole('checkbox', { name: /Book physio/ }).check();
+    await sheet.getByRole('button', { name: 'Save links' }).click();
+    await expect.poll(() => posts).toEqual([{ entity_kind: 'task', entity_id: 41 }]);
+    const row = goal.locator('.area-row', { hasText: 'Book physio' });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('.num')).toHaveText(/2026-09-03/);
+  });
+
   test('a failed link surfaces the error and keeps the sheet open', async ({ page }) => {
     await mockFitness(page);
     await page.route('**/goals/3/links', (route) =>

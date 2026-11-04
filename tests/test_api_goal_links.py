@@ -15,6 +15,8 @@ from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.goal_progress import LinkedKind, linked_entity_ids
 from core.goals import GoalKind, create_goal
 from core.habits import ScheduleKind, create_habit
+from core.items import Kind, complete_task, create_item, delete_item
+from core.sources import Source
 from core.units import Unit
 
 TODAY = date(2026, 9, 28)
@@ -68,7 +70,7 @@ def test_linking_twice_is_409_not_ok(conn, client_factory, world):
         (9999, "habit", "habit", 404),
         ("goal", "habit", 9999, 404),
         ("goal", "allowance", 9999, 404),
-        ("goal", "task", 1, 400),
+        ("goal", "task", 9999, 404),
         ("goal", "bogus", 1, 400),
         ("goal", "habit", "x", 400),
         ("goal", "habit", True, 400),
@@ -103,3 +105,60 @@ def test_unlinking_a_never_linked_pair_is_404(conn, client_factory, world):
     client = client_factory(today=TODAY)
     r = client.delete(f"/goals/{world['goal']}/links/allowance/{world['allowance']}")
     assert r.status_code == 404
+
+
+def _task(conn, kind=Kind.TASK, due=None):
+    return create_item(
+        conn, kind, "Open account", _area(conn, "Financial"), due, source=Source.WEB, today=TODAY
+    )
+
+
+def test_a_task_links_and_appears_in_goal_progress(conn, client_factory, world):
+    client = client_factory(today=TODAY)
+    task = _task(conn, due=date(2026, 10, 1))
+    r = _link(client, world["goal"], "task", task)
+    assert r.status_code == 201, r.text
+    assert linked_entity_ids(conn, world["goal"], LinkedKind.TASK) == [task]
+    items = client.get("/widgets/goal-progress?all_areas=true").json()["items"]
+    goal = next(i for i in items if i["goal_id"] == world["goal"])
+    linked = goal["linked"]["tasks"]
+    assert [t["id"] for t in linked] == [task]
+    assert (linked[0]["status"], linked[0]["due_date"]) == ("Open", "2026-10-01")
+
+
+def test_linking_a_task_twice_is_409(conn, client_factory, world):
+    client = client_factory(today=TODAY)
+    task = _task(conn)
+    assert _link(client, world["goal"], "task", task).status_code == 201
+    assert _link(client, world["goal"], "task", task).status_code == 409
+
+
+def test_a_deleted_task_cannot_be_linked(conn, client_factory, world):
+    client = client_factory(today=TODAY)
+    task = _task(conn)
+    delete_item(conn, task)
+    assert _link(client, world["goal"], "task", task).status_code == 404
+    assert linked_entity_ids(conn, world["goal"], LinkedKind.TASK) == []
+
+
+def test_an_idea_cannot_be_linked_as_a_task(conn, client_factory, world):
+    client = client_factory(today=TODAY)
+    assert _link(client, world["goal"], "task", _task(conn, Kind.IDEA)).status_code == 400
+
+
+def test_a_done_task_may_be_linked_and_reads_done(conn, client_factory, world):
+    client = client_factory(today=TODAY)
+    task = _task(conn)
+    complete_task(conn, task, completed_on=TODAY)
+    assert _link(client, world["goal"], "task", task).status_code == 201
+    items = client.get("/widgets/goal-progress?all_areas=true").json()["items"]
+    goal = next(i for i in items if i["goal_id"] == world["goal"])
+    assert goal["linked"]["tasks"][0]["status"] == "Done"
+
+
+def test_unlinking_a_task_round_trips(conn, client_factory, world):
+    client = client_factory(today=TODAY)
+    task = _task(conn)
+    _link(client, world["goal"], "task", task)
+    assert client.delete(f"/goals/{world['goal']}/links/task/{task}").status_code == 200
+    assert linked_entity_ids(conn, world["goal"], LinkedKind.TASK) == []

@@ -77,21 +77,27 @@ _LINKED_TABLE = {
 
 def _linked_block(conn: sqlite3.Connection, goal_id: int, goal_area_id: int, kind: LinkedKind) -> list[dict[str, Any]]:
     table, name_column = _LINKED_TABLE[kind]
+    # ⚠️ A Task also reports `status` and `due_date`: "what serves it" shows
+    # whether it is done and when it is due. Habits/Allowances have neither.
+    extra = ", status, due_date" if kind is LinkedKind.TASK else ""
     entries = []
     for entity_id in linked_entity_ids(conn, goal_id, kind):
         row = conn.execute(
-            f"SELECT id, {name_column} AS name, area_id FROM {table} WHERE id = ?", (entity_id,)
+            f"SELECT id, {name_column} AS name, area_id{extra} FROM {table} WHERE id = ?",
+            (entity_id,),
         ).fetchone()
         if row is None:  # pragma: no cover - defensive; link integrity guaranteed at write time
             continue
-        entries.append(
-            {
-                "id": row["id"],
-                "name": row["name"],
-                "home_area_id": row["area_id"],
-                "badged_home_area": row["area_id"] != goal_area_id,
-            }
-        )
+        entry = {
+            "id": row["id"],
+            "name": row["name"],
+            "home_area_id": row["area_id"],
+            "badged_home_area": row["area_id"] != goal_area_id,
+        }
+        if kind is LinkedKind.TASK:
+            entry["status"] = row["status"]
+            entry["due_date"] = row["due_date"]
+        entries.append(entry)
     return entries
 
 

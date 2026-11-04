@@ -242,7 +242,7 @@ export interface GoalProgressItem {
   linked: {
     habits: LinkedEntity[];
     allowances: LinkedEntity[];
-    tasks: LinkedEntity[];
+    tasks: (LinkedEntity & { status: string; due_date: string | null })[];
   };
 }
 

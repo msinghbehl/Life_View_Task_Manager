@@ -70,3 +70,10 @@ test('the same component renders two different Areas (LVTM-0017: no bespoke page
   const headingsFor = (html: string) => [...html.matchAll(/<h2 class="eyebrow"[^>]*>.*?<span[^>]*>([^<]+)</gs)].map((m) => m[1]);
   expect(headingsFor(areaOneMarkup)).toEqual(headingsFor(areaTwoMarkup));
 });
+
+test('a numeric id with no Area behind it says so, not "Area 9999" over empty sections', async ({ page }) => {
+  await mockApi(page, {});
+  await page.goto('/areas/9999');
+  await expect(page.getByRole('heading', { level: 1, name: 'No such Area' })).toBeVisible();
+  await expect(page.getByText('Area 9999')).toHaveCount(0);
+});

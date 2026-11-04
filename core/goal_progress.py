@@ -22,6 +22,11 @@ from core.goal_readings import current_value, progress
 from core.goals import GoalKind, get_goal_or_raise, get_live_goal_or_raise
 
 
+class NotLinkableError(ValueError):
+    """The entity exists but is the wrong sort of thing (an Idea or Note
+    named as a Task). A distinct type so the route answers 400, not 404."""
+
+
 class AlreadyLinkedError(ValueError):
     """The pair is already live-linked. A distinct type so a caller can
     answer 409 rather than guess from the message."""
@@ -73,9 +78,14 @@ def _validate_linked_entity_exists(
     `core.goal_readings` never need to know about Items/Habits/
     Allowances at all."""
     if entity_kind is LinkedKind.TASK:
-        from core.items import get_item_or_raise
+        from core.items import Kind, Status, get_item_or_raise
 
-        get_item_or_raise(conn, entity_id)
+        item = get_item_or_raise(conn, entity_id)
+        if item["kind"] != Kind.TASK.value:
+            raise NotLinkableError(f"item {entity_id} is a {item['kind']}, not a Task")
+        # ⚠️ Done is linkable (it still serves the Goal); Deleted/Promoted are gone.
+        if item["status"] not in (Status.OPEN.value, Status.DONE.value):
+            raise ValueError(f"Task id={entity_id} is {item['status']}")
     elif entity_kind is LinkedKind.HABIT:
         from core.habits import get_live_habit_or_raise
 

@@ -1,4 +1,4 @@
-"""Link and unlink a Habit or Allowance to a Goal from the web
+"""Link and unlink a Habit, Allowance or Task to a Goal from the web
 (LVTM-0009: the web configures; LVTM-0019: a Goal absorbs what serves it).
 
 Linking crosses Areas freely -- a gym Habit may serve a finance Goal --
@@ -8,8 +8,10 @@ so nothing here compares the entity's Area with the Goal's.
 already-linked pair is a 409 and unlinking a non-link is a 404. A caller
 that sends the same save twice must be told the second one did nothing.
 
-⚠️ `entity_kind` is a whitelist of exactly the two kinds a person links
-from the UI. A Task links through its own capture flow, not this route.
+⚠️ `entity_kind` is a whitelist of the three kinds a person links from the
+UI. A Task must be a live Task: a deleted or promoted one is a 404 and an
+Idea or Note a 400. A Done Task IS linkable -- finished work still serves
+the Goal, and it counts at the Task-share rung.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from api_routes.deps import get_conn
 from core.goal_progress import (
     AlreadyLinkedError,
     LinkedKind,
+    NotLinkableError,
     NotLinkedError,
     link_to_goal,
     unlink_from_goal,
@@ -31,7 +34,11 @@ from core.goal_progress import (
 # No prefix: mounted under `/goals` by `api_routes/goals_overdue.py`.
 router = APIRouter(tags=["goals"])
 
-_LINKABLE = {"habit": LinkedKind.HABIT, "allowance": LinkedKind.ALLOWANCE}
+_LINKABLE = {
+    "habit": LinkedKind.HABIT,
+    "allowance": LinkedKind.ALLOWANCE,
+    "task": LinkedKind.TASK,
+}
 
 
 class LinkRequest(BaseModel):
@@ -66,6 +73,8 @@ def link_route(
         link_id = link_to_goal(conn, goal_id, kind, entity_id)
     except AlreadyLinkedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except NotLinkableError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"link_id": link_id, "goal_id": goal_id, "entity_kind": kind.value, "entity_id": entity_id}

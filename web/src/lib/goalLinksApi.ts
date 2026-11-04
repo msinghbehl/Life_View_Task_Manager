@@ -1,5 +1,5 @@
 /**
- * Linking a Habit or Allowance to a Goal (LVTM-0009: the web configures;
+ * Linking a Habit, Allowance or Task to a Goal (LVTM-0009: the web configures;
  * LVTM-0019: a Goal absorbs what serves it). Links cross Areas freely.
  *
  * ⚠️ Nothing here refreshes a screen: `lib/queryClient.ts` invalidates
@@ -8,7 +8,7 @@
  */
 import { api } from './apiClient';
 
-export type LinkableKind = 'habit' | 'allowance';
+export type LinkableKind = 'habit' | 'allowance' | 'task';
 
 export const goalLinksApi = {
   link: (goalId: number, kind: LinkableKind, entityId: number) =>
