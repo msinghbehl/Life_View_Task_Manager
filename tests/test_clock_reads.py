@@ -38,3 +38,47 @@ def test_no_runtime_line_silences_the_timezone_lint() -> None:
         "Read today with core.periods.today_pacific(); a real exception goes in "
         "pyproject.toml [tool.ruff.lint.per-file-ignores]:\n" + "\n".join(found)
     )
+
+
+# A UTC *date* from SQLite is a domain day in the wrong zone from 17:00 Pacific
+# (ticket 114). A UTC *instant* (a format carrying `T%H`) is an audit
+# timestamp and is fine. Only the date-only forms are banned.
+SQL_UTC_DATE = re.compile(
+    r"strftime\(\s*'%Y-%m-%d'\s*,\s*'now'|\bdate\(\s*'now'|\bCURRENT_DATE\b|'localtime'",
+    re.IGNORECASE,
+)
+# (path, reason) pairs that may carry a SQL clock date. Empty on purpose:
+# every audit column (`deleted_at`, `voided_at`, `created_at`, ...) uses the
+# instant format, which this pattern does not match.
+SQL_CLOCK_DATE_ALLOWED: dict[str, str] = {}
+
+
+def sql_utc_dates(root: Path = ROOT) -> list[str]:
+    files: list[Path] = []
+    for entry in [*RUNTIME, "migrations"]:
+        path = root / entry
+        if path.is_dir():
+            files.extend(sorted([*path.rglob("*.py"), *path.rglob("*.sql")]))
+        elif path.exists():
+            files.append(path)
+    return [
+        f"{file.relative_to(root)}:{n}: {line.strip()}"
+        for file in files
+        if str(file.relative_to(root)) not in SQL_CLOCK_DATE_ALLOWED
+        for n, line in enumerate(file.read_text().splitlines(), start=1)
+        if SQL_UTC_DATE.search(line)
+    ]
+
+
+def test_no_runtime_sql_derives_a_day_from_sqlite_now() -> None:
+    found = sql_utc_dates()
+    assert not found, (
+        "SQLite 'now' is UTC. Take the day from core.periods.today_pacific() or an "
+        "injected `today` and bind it as a parameter:\n" + "\n".join(found)
+    )
+
+
+def test_the_utc_date_pattern_bites() -> None:
+    assert SQL_UTC_DATE.search("SET completed_on = strftime('%Y-%m-%d', 'now') ")
+    assert SQL_UTC_DATE.search("MIN(?, date('now'))")
+    assert not SQL_UTC_DATE.search("deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')")

@@ -122,7 +122,7 @@ def establish_due_date_at_creation(
     conn: sqlite3.Connection,
     item_id: int,
     due_date: str,
-    due_date_set_at: str | None,
+    due_date_set_at: str,
 ) -> None:
     """The very first due-date Version, inserted directly by
     `core.items.create_item` when an Item is captured *with* a due date
@@ -137,27 +137,15 @@ def establish_due_date_at_creation(
     `resolve_as_of` never finds this version when asked about its own due
     date.
 
-    `due_date_set_at` is `None` exactly when the caller relies on
-    `create_item`'s own wall-clock default for that column -- computed
-    here via the identical SQL `MIN(?, strftime('%Y-%m-%d', 'now'))`
-    expression `create_item` already uses for `due_date_set_at` itself,
-    so this stays inside the one wall-clock exception that function's own
-    docstring documents, rather than adding a second, Python-side
-    `date.today()` call this module's own convention otherwise bans.
+    ⚠️ `due_date_set_at` is always supplied (`create_item` resolves it to
+    the Pacific day). It was once defaulted in SQL via `'now'`, which is
+    UTC and named tomorrow from 17:00 Pacific (ticket 114).
     """
-    if due_date_set_at is not None:
-        effective_from = min(due_date_set_at, due_date)
-        conn.execute(
-            "INSERT INTO task_due_date_version (item_id, due_date, effective_from) "
-            "VALUES (?, ?, ?)",
-            (item_id, due_date, effective_from),
-        )
-    else:
-        conn.execute(
-            "INSERT INTO task_due_date_version (item_id, due_date, effective_from) "
-            "VALUES (?, ?, MIN(?, strftime('%Y-%m-%d', 'now')))",
-            (item_id, due_date, due_date),
-        )
+    conn.execute(
+        "INSERT INTO task_due_date_version (item_id, due_date, effective_from) "
+        "VALUES (?, ?, ?)",
+        (item_id, due_date, min(due_date_set_at, due_date)),
+    )
 
 
 def establish_or_supersede_due_date(

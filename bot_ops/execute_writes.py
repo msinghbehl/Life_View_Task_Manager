@@ -105,7 +105,9 @@ def _execute_item(conn: sqlite3.Connection, op: ItemOperation, today: date) -> R
             raise ValueError(f"Item op names area_id={area_id}, which does not exist")
         area_label = area_row["label"]
 
-    item_id = create_item_from_classifier(conn, Kind(op.item_kind), op.body, area_id, op.due_date)
+    item_id = create_item_from_classifier(
+        conn, Kind(op.item_kind), op.body, area_id, op.due_date, today=today
+    )
 
     text = f'📥 Captured #{item_id}: "{op.body}" → {area_label}'
     if op.due_date:

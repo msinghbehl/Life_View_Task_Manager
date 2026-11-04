@@ -1,6 +1,6 @@
 # 114 — Bug: a task completed after 5pm is dated tomorrow
 
-Status: **needs-verification then ready-for-agent** — found 2026-09-29
+Status: **shipped** 2026-11-03 (see Fixed) — found 2026-09-29
 Found by: the 107b fix pass, while fixing the identical bug in new code
 Severity: **HIGH if confirmed** — it mis-dates history, and history is folded
 
@@ -155,3 +155,34 @@ Inject the date, exactly as `record_completion` does and as
    PDT and a PST date (the offset differs, so test both).
 4. No `strftime('%Y-%m-%d', 'now')` remains anywhere a domain day is written —
    assert by grepping the source, so a new call site fails the suite.
+
+
+## Fixed (2026-11-03)
+
+**What was actually wrong.** The ticket's headline was already half-stale: both
+completion entrypoints (`api_routes/items.py`, `bot_ops/execute_actions.py`) pass
+`completed_on=today`, so a UI/bot completion was never dated by SQL. The live
+exposure was `core.items.create_item`'s default `due_date_set_at` and the first
+`task_due_date_version.effective_from` (`core/task_due_dates.py`), both
+`strftime('%Y-%m-%d','now')` (UTC), hit by every capture with a due date made
+17:00-24:00 Pacific (bot, scripts), and by `complete_task` when no day is passed.
+`due_date_set_at` is read by `core/economy/goal_task_units.py`'s earn rule.
+
+**Fix.** `create_item(..., today=)`, `create_item_from_classifier(..., today=)` and
+`complete_task(completed_on=)` take the day; the fallback is
+`core.periods.today_pacific()`, never SQL. `bot_ops/execute_writes.py` threads its
+injected `today`. `establish_due_date_at_creation` no longer has a SQL-clock branch.
+
+**Enforcer.** `tests/test_clock_reads.py::test_no_runtime_sql_derives_a_day_from_sqlite_now`
+bans date-only SQLite clock reads in runtime code and `migrations/` (allow-list empty;
+audit instants `...T%H...` are untouched). Verified to fail on the old `items.py`
+(lines 177 and 319). Regression: `tests/test_114_item_days_are_pacific.py`
+(PDT and PST instants, plus a real-clock test that fails 17:00-24:00 Pacific).
+
+**Repair status: none done, none decided.** No completion timestamp is stored
+(`item` has `created_at` only; `item.source` is creation surface; the regen queue is
+deduped per month), so a wrong `completed_on` is not recoverable, and the app never
+wrote one this way. A wrong `due_date_set_at` IS detectable from `created_at`
+(UTC instant): a candidate has `due_date_set_at` = UTC day of `created_at` != its
+Pacific day. Edits via `set_due_date` overwrite the column, so a candidate list is
+an upper bound. Any repair is a Correction (LVTM-0025) and the user's call.

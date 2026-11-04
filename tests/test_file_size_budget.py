@@ -26,7 +26,7 @@ CEILINGS = {
     "core/allowance_log.py": 456,
     "api_routes/widgets/gauges.py": 421,
     "bot_ops/classifier_prompt.py": 410,
-    "core/items.py": 383,
+    "core/items.py": 356,
     "bot_ops/execute_food_lookup.py": 361,
     "core/habit_log.py": 369,
     "core/habits.py": 361,

@@ -19,11 +19,9 @@ cannot price "a dated Task completed" without knowing *when* it was
 completed, nor apply LVTM-0013 D5's "due date set on an earlier day"
 earn rule without knowing *when* `due_date` was last written. Every
 signature stays backward-compatible: the new parameters are
-keyword-only with a default that reproduces the old behaviour (the
-column is populated from the real wall clock via `strftime('now')`,
-exactly the way `deleted_at`/`voided_at` already are elsewhere in this
-schema) so every one of phase 2's ~30 existing call sites keeps working
-unchanged. A caller that needs a deterministic date -- every test in
+keyword-only with a default (`today_pacific()` -- never SQLite's UTC
+`'now'`, ticket 114; `deleted_at`/`voided_at` are instants, so those stay
+UTC) so every older call site keeps working. A caller that needs a deterministic date -- every test in
 `core.economy_*` -- passes it explicitly instead, which is what the
 project's "no wall-clock calls" convention asks for everywhere a
 *business* date matters.
@@ -49,6 +47,7 @@ from datetime import date
 from enum import Enum
 
 from core.areas import get_area, validate_area_id
+from core.periods import today_pacific
 from core.repair_hooks import on_backfill
 from core.sources import Source
 
@@ -128,6 +127,7 @@ def create_item(
     source: Source,
     allow_unsorted: bool = False,
     due_date_set_at: date | None = None,
+    today: date | None = None,
 ) -> int:
     """Create a new Open Item. Returns its id.
 
@@ -141,10 +141,10 @@ def create_item(
 
     ⚠️ Phase 5 addition, additive only: when `due_date` is given,
     `item.due_date_set_at` records the day the field was written --
-    `due_date_set_at` itself if the caller supplies one (deterministic
-    tests), else today's real date (`strftime('now')`, matching
-    `created_at`'s own convention). Left `NULL` when no `due_date` is
-    given, since there is then nothing to have "set".
+    `due_date_set_at` itself if the caller supplies one, else the injected
+    `today`, else `today_pacific()`. ⚠️ Never SQLite's `'now'`: that is UTC,
+    so 17:00-24:00 Pacific it names tomorrow (ticket 114). Left `NULL` when
+    no `due_date` is given, since there is then nothing to have "set".
 
     ⚠️ **LVTM-0024 addition**: when `due_date` is given, this also
     inserts that Task's *first* due-date Version (see
@@ -158,25 +158,13 @@ def create_item(
     _validate_area_reference(conn, area_id, allow_unsorted=allow_unsorted)
     due_date_str = normalize_due_date(due_date)
 
-    if due_date_str is None:
-        cursor = conn.execute(
-            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at, source) "
-            "VALUES (?, ?, ?, ?, ?, NULL, ?)",
-            (kind.value, body, area_id, Status.OPEN.value, due_date_str, source.value),
-        )
-    elif due_date_set_at is not None:
-        cursor = conn.execute(
-            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at, source) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (kind.value, body, area_id, Status.OPEN.value, due_date_str,
-             due_date_set_at.isoformat(), source.value),
-        )
-    else:
-        cursor = conn.execute(
-            "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at, source) "
-            "VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%d', 'now'), ?)",
-            (kind.value, body, area_id, Status.OPEN.value, due_date_str, source.value),
-        )
+    set_on = due_date_set_at or today or today_pacific()
+    cursor = conn.execute(
+        "INSERT INTO item (kind, body, area_id, status, due_date, due_date_set_at, source) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (kind.value, body, area_id, Status.OPEN.value, due_date_str,
+         set_on.isoformat() if due_date_str is not None else None, source.value),
+    )
     if cursor.lastrowid is None:
         raise RuntimeError("INSERT into item did not produce a row id")
     item_id = cursor.lastrowid
@@ -184,12 +172,7 @@ def create_item(
     if due_date_str is not None:
         from core.task_due_dates import establish_due_date_at_creation
 
-        establish_due_date_at_creation(
-            conn,
-            item_id,
-            due_date_str,
-            due_date_set_at.isoformat() if due_date_set_at is not None else None,
-        )
+        establish_due_date_at_creation(conn, item_id, due_date_str, set_on.isoformat())
     conn.commit()
     return item_id
 
@@ -200,6 +183,8 @@ def create_item_from_classifier(
     body: str,
     area_id: int | None,
     due_date: date | str | None = None,
+    *,
+    today: date | None = None,
 ) -> int:
     """The one machine write path allowed to land an Item on Unsorted
     (phase 8's classifier). Everything else — every hand-facing create
@@ -211,7 +196,7 @@ def create_item_from_classifier(
     one (ticket 58)."""
     return create_item(
         conn, kind, body, area_id, due_date,
-        source=Source.BOT, allow_unsorted=True,
+        source=Source.BOT, allow_unsorted=True, today=today,
     )
 
 
@@ -282,8 +267,8 @@ def complete_task(
 
     ⚠️ Phase 5 addition, additive only: stamps `item.completed_on` --
     `completed_on` if the caller supplies one (deterministic tests,
-    and any future backdated-completion caller), else today's real date
-    (`strftime('now')`). LVTM-0026 named this column's absence a "gap":
+    and any future backdated-completion caller), else `today_pacific()`
+    (never SQLite's UTC `'now'`, ticket 114). LVTM-0026 named this column's absence a "gap":
     a Task flips a field and no shipped ticket ever said when.
 
     ⚠️ Ticket 26/30 wiring: also calls `core.repair_hooks.on_backfill`
@@ -308,23 +293,11 @@ def complete_task(
             f"item {item_id} is {status.value}, not Open — cannot complete"
         )
 
-    if completed_on is not None:
-        conn.execute(
-            "UPDATE item SET status = ?, completed_on = ? WHERE id = ?",
-            (Status.DONE.value, completed_on.isoformat(), item_id),
-        )
-        resolved_completed_on = completed_on
-    else:
-        conn.execute(
-            "UPDATE item SET status = ?, completed_on = strftime('%Y-%m-%d', 'now') "
-            "WHERE id = ?",
-            (Status.DONE.value, item_id),
-        )
-        resolved_completed_on = date.fromisoformat(
-            conn.execute(
-                "SELECT completed_on FROM item WHERE id = ?", (item_id,)
-            ).fetchone()["completed_on"]
-        )
+    resolved_completed_on = completed_on or today_pacific()
+    conn.execute(
+        "UPDATE item SET status = ?, completed_on = ? WHERE id = ?",
+        (Status.DONE.value, resolved_completed_on.isoformat(), item_id),
+    )
     conn.commit()
 
     on_backfill(conn, resolved_completed_on, resolved_completed_on)

@@ -375,6 +375,7 @@ this table in the same change (pstack `/correct`).
 | The UI only calls routes that exist | `tests/test_web_api_contract.py` matches every `api.*()` call in `web/src` against FastAPI's OpenAPI paths |
 | Each package imports only the layers below it; only `clients/`, `bot_transport/`, `bot.py` and `api_routes/deps.py` touch the network | `tests/test_package_layering.py` (AST, every import at any depth, HTTP libraries included) |
 | Today is read in Pacific, never the host's zone | `core.periods.today_pacific()`; ruff `DTZ` (selected in `pyproject.toml`); `tests/test_clock_reads.py` bans inline `# noqa: DTZ` in runtime code — exceptions live in `per-file-ignores` |
+| No UTC SQLite clock date in runtime SQL; audit instants (`T%H` format) are fine | `tests/test_clock_reads.py` bans `strftime('%Y-%m-%d','now')`, `date('now')`, `CURRENT_DATE`, `'localtime'` in runtime code and `migrations/`; the allow-list `SQL_CLOCK_DATE_ALLOWED` is empty |
 | No `print()` in runtime code | ruff `T20` (`scripts/` exempt — it is CLI output) |
 | A Backfill never lowers a shown peak | `tests/formal/` (Hypothesis, skill `formal-verify-backfill-peaks`) — currently a strict xfail: open finding |
 | A change works in the real app, not just in mocks | skill `verify-lifeview` journeys (isolated instance; never `web/dist` or `lifeview.db`) |
