@@ -22,6 +22,15 @@ from core.goal_readings import current_value, progress
 from core.goals import GoalKind, get_goal_or_raise, get_live_goal_or_raise
 
 
+class AlreadyLinkedError(ValueError):
+    """The pair is already live-linked. A distinct type so a caller can
+    answer 409 rather than guess from the message."""
+
+
+class NotLinkedError(ValueError):
+    """There is no live link to remove."""
+
+
 class LinkedKind(Enum):
     """What a `goal_link` row's `entity_id` names -- a Task (an `item`
     row of `core.items.Kind.TASK`), a Habit, or an Allowance
@@ -68,13 +77,13 @@ def _validate_linked_entity_exists(
 
         get_item_or_raise(conn, entity_id)
     elif entity_kind is LinkedKind.HABIT:
-        from core.habits import get_habit_or_raise
+        from core.habits import get_live_habit_or_raise
 
-        get_habit_or_raise(conn, entity_id)
+        get_live_habit_or_raise(conn, entity_id)
     else:
-        from core.allowances import get_allowance_or_raise
+        from core.allowances import get_live_allowance_or_raise
 
-        get_allowance_or_raise(conn, entity_id)
+        get_live_allowance_or_raise(conn, entity_id)
 
 
 def link_to_goal(
@@ -88,11 +97,11 @@ def link_to_goal(
     _validate_linked_entity_exists(conn, entity_kind, entity_id)
 
     existing = conn.execute(
-        "SELECT id FROM goal_link WHERE goal_id = ? AND entity_kind = ? AND entity_id = ?",
+        "SELECT id FROM goal_link_live WHERE goal_id = ? AND entity_kind = ? AND entity_id = ?",
         (goal_id, entity_kind.value, entity_id),
     ).fetchone()
     if existing is not None:
-        raise ValueError(
+        raise AlreadyLinkedError(
             f"{entity_kind.value} id={entity_id} is already linked to goal {goal_id}"
         )
 
@@ -110,14 +119,18 @@ def link_to_goal(
 def unlink_from_goal(
     conn: sqlite3.Connection, goal_id: int, entity_kind: LinkedKind, entity_id: int
 ) -> None:
-    """Remove a link outright -- `goal_link` is a pure relation, not a
-    log of an event, so there is nothing to void."""
+    """Soft-delete the live link (LVTM-0002); the tombstone keeps
+    `created_at` and a later `link_to_goal` inserts a fresh row.
+
+    ⚠️ The timestamp is written by SQLite, not read from a clock here --
+    this module takes no wall-clock reads."""
     cursor = conn.execute(
-        "DELETE FROM goal_link WHERE goal_id = ? AND entity_kind = ? AND entity_id = ?",
+        "UPDATE goal_link SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+        "WHERE goal_id = ? AND entity_kind = ? AND entity_id = ? AND deleted_at IS NULL",
         (goal_id, entity_kind.value, entity_id),
     )
     if cursor.rowcount == 0:
-        raise ValueError(
+        raise NotLinkedError(
             f"{entity_kind.value} id={entity_id} is not linked to goal {goal_id}"
         )
     conn.commit()
@@ -127,7 +140,7 @@ def linked_entity_ids(
     conn: sqlite3.Connection, goal_id: int, entity_kind: LinkedKind
 ) -> list[int]:
     rows = conn.execute(
-        "SELECT entity_id FROM goal_link WHERE goal_id = ? AND entity_kind = ? "
+        "SELECT entity_id FROM goal_link_live WHERE goal_id = ? AND entity_kind = ? "
         "ORDER BY id",
         (goal_id, entity_kind.value),
     ).fetchall()

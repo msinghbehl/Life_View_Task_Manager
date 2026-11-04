@@ -283,3 +283,54 @@
   background: var(--accent-strong);
   color: var(--on-accent);
 }
+
+/* ---- Page title: big and light, like Today and Growth ---- */
+.area-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.area-hero__back {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink2);
+  font: 500 13px var(--font-body);
+  cursor: pointer;
+}
+
+.area-hero h1 {
+  margin: 0;
+}
+
+.area-caption {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+.goal__link {
+  margin: 8px 0 4px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  color: var(--ink2);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.goal__link:hover,
+.goal__link:focus-visible {
+  color: var(--ink);
+}
+
+.area-row__streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -26,6 +26,7 @@ export function ServesList({ linked, lookup }: { linked: GoalProgressItem['linke
             name={a.name}
             gauge={lookup.gauges.get(a.id)}
             outcomes={lookup.allowanceOutcomes.get(a.id)}
+            now={lookup.allowanceNow.get(a.id)}
           />
         ))}
         {tasks.map((t) => (

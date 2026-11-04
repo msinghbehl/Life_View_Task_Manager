@@ -67,6 +67,7 @@ export function AreaPage() {
   const { data: allHabits30d } = useStreakPanel(EVERYWHERE, 'habit', '30d');
   const { data: allHabitsNow } = useStreakPanel(EVERYWHERE, 'habit', 'today');
   const { data: allAllowances30d } = useStreakPanel(EVERYWHERE, 'allowance', '30d');
+  const { data: allAllowancesNow } = useStreakPanel(EVERYWHERE, 'allowance', 'today');
 
   const today = todayIso();
   const since = windowSince(today, '30d', today);
@@ -86,6 +87,7 @@ export function AreaPage() {
     habitOutcomes: new Map((allHabits30d?.items ?? []).map((h) => [h.entity_id, h.period_outcomes ?? []])),
     habitNow: new Map((allHabitsNow?.items ?? []).map((h) => [h.entity_id, h])),
     allowanceOutcomes: new Map((allAllowances30d?.items ?? []).map((a) => [a.entity_id, a.period_outcomes ?? []])),
+    allowanceNow: new Map((allAllowancesNow?.items ?? []).map((a) => [a.entity_id, a])),
     gauges: new Map((allGauges?.items ?? []).map((g) => [g.allowance_id, g])),
   };
   const measureById = new Map((measures?.items ?? []).map((m) => [m.goal_id, m]));
@@ -101,13 +103,13 @@ export function AreaPage() {
 
   return (
     <main className="page" data-testid="area-page">
-      <header className="header">
-        <button type="button" className="header__back" onClick={() => navigate('/areas')} aria-label="Back to Areas">
-          ‹
-        </button>
-        <h1>{areaName}</h1>
-      </header>
       <div className="page__scroll">
+        <header className="page__head area-hero">
+          <button type="button" className="area-hero__back" onClick={() => navigate('/areas')} aria-label="Back to Areas">
+            <span aria-hidden="true">‹</span> Areas
+          </button>
+          <h1>{areaName}</h1>
+        </header>
         <AreaSummaryLine
           areaId={areaId}
           goals={goalItems.length}
@@ -153,11 +155,16 @@ export function AreaPage() {
               gauges={looseGauges}
               empty={gauges?.empty}
               outcomes={new Map((allowanceStreaks?.items ?? []).map((a) => [a.entity_id, a.period_outcomes ?? []]))}
+              now={lookup.allowanceNow}
             />
             <section className="section panel" aria-labelledby="area-heatmap-heading">
               <h2 className="eyebrow" id="area-heatmap-heading">
                 <span>Last 30 days</span>
               </h2>
+              {/* ⚠️ Scoped to this Area (the server honours one Area now).
+                  It used to draw everyone's commitments, so a miss in
+                  Fitness painted Finance's page too. */}
+              <p className="area-caption">Everything in {areaName}</p>
               {heatmap?.items && heatmap.items.length > 0 ? (
                 <Heatmap
                   days={heatmap.items}

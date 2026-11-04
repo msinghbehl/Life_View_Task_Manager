@@ -1,86 +1,14 @@
 import '../ui/layout.css';
 import { useState } from 'react';
-import { GaugeRow } from '../ui/GaugeRow';
 import { LogEntrySheet } from '../forms/LogEntrySheet';
 import { useFilteredList, useRemainingGauge, useStreakPanel } from '../../hooks/useWidgets';
 import { TaskRow } from './TaskRow';
 import { commitmentCounts } from './commitmentCounts';
-import { FreezeButton } from './FreezeButton';
-import { HabitTick } from './HabitTick';
-import { EntriesForAllowance } from './EntriesForAllowance';
+import { TodayHabitRow } from './TodayHabitRow';
+import { AllowanceGaugeRow } from './AllowanceGaugeRow';
 import { todayIso } from '../../lib/dates';
 import { EmptyState, EmptyStateFromServer } from '../ui/EmptyState';
-import { bufferBandStart, loggedAmount, loggedFillFraction } from '../../lib/types';
-import { TrainEntryLink } from '../training/TrainEntryLink';
-import type { RemainingGaugeItem, StreakPanelItem } from '../../lib/types';
-
-/** `· resets Mon` for a weekly Habit (ticket 116).
- *
- * ⚠️ An n-per-week Habit's week is anchored to its own `start_date`
- * (LVTM-0008), so two Habits created on different weekdays reset on
- * different days — and neither matches the Sunday-start week that weekly
- * Allowances and the heatmap use. That is deliberate and it was
- * invisible: the row said `4/3` and nothing about when the 3 resets, so a
- * considered design read as a bug.
- *
- * ⚠️ Only for `week` rows. A daily Habit resets at midnight like
- * everything else; saying so on every row would bury the one case where
- * it matters.
- *
- * ⚠️ Parsed as LOCAL midnight, never `new Date(iso)`, which is UTC and
- * would name the wrong weekday west of Greenwich — the defect ticket 56
- * fixed in `todayIso`, which this suite has already re-learned once.
- */
-/** `· resets Sun` for a whole Allowance group (ticket 118).
- *
- * ⚠️ Every Allowance in a period group shares one fixed calendar
- * boundary, so this is stated once per group rather than once per row.
- * Returns nothing when the group disagrees — which cannot happen today
- * and must not silently claim otherwise if it ever does.
- *
- * ⚠️ `day` says nothing: it resets every midnight like everything else,
- * and naming a weekday there implies it were weekly — the error shipped
- * in 117 as `Fruit portions · day · resets Mon`. */
-function gaugeResetLabel(gauges: RemainingGaugeItem[]): string {
-  const period = gauges[0]?.period;
-  if (!period || period === 'day') return '';
-  const resets = new Set(gauges.map((g) => g.period_resets_on).filter(Boolean));
-  if (resets.size !== 1) return '';
-  const iso = [...resets][0] as string;
-  // Local midnight, never `new Date(iso)` — UTC would name the wrong day
-  // west of Greenwich (the defect ticket 56 fixed in `todayIso`).
-  const d = new Date(`${iso}T00:00:00`);
-  const when =
-    period === 'month'
-      ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-      : d.toLocaleDateString(undefined, { weekday: 'short' });
-  return ` · resets ${when}`;
-}
-
-/** `· resets Mon` for a whole Habit group, when they agree (ticket 118).
- *
- * ⚠️ Unlike an Allowance, an n-per-week Habit's week is anchored to its
- * OWN start_date (LVTM-0008), so two Habits really can reset on
- * different days. When they all agree — the normal case, and true of
- * every Habit here — stating it once on the heading beats repeating it
- * on six rows. When they disagree the heading says nothing and each row
- * carries its own, because a heading that spoke for all of them would
- * then be lying about some. */
-function habitGroupResetLabel(habits: StreakPanelItem[]): string {
-  const weekly = habits.filter((h) => h.cadence === 'week' && h.period_resets_on);
-  if (weekly.length === 0) return '';
-  const resets = new Set(weekly.map((h) => h.period_resets_on));
-  if (resets.size !== 1) return '';
-  const d = new Date(`${[...resets][0]}T00:00:00`);
-  return ` · resets ${d.toLocaleDateString(undefined, { weekday: 'short' })}`;
-}
-
-function resetsSuffix(h: StreakPanelItem): string {
-  if (h.cadence !== 'week' || !h.period_resets_on) return '';
-  const d = new Date(`${h.period_resets_on}T00:00:00`);
-  return ` · resets ${d.toLocaleDateString(undefined, { weekday: 'short' })}`;
-}
-
+import { gaugeResetLabel, habitGroupResetLabel } from './resetLabels';
 
 /**
  * Today's commitments, grouped by **cadence** rather than by entity type
@@ -134,6 +62,8 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
     isLoading: habitsLoading,
     isError: habitsError,
   } = useStreakPanel({ all_areas: true }, 'habit', 'today', asOf);
+  // The Allowances' streaks, for the chip on each gauge row.
+  const { data: allowanceStreaks } = useStreakPanel({ all_areas: true }, 'allowance', 'today', asOf);
   // Tasks due today belong IN today, not in a separate section at the
   // bottom of the page. "What do I owe today" is one question.
   const { data: dueToday } = useFilteredList(
@@ -151,30 +81,19 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
   // letting every gauge expand at once would bury the thing being looked
   // for under the rows either side of it.
   const [openEntries, setOpenEntries] = useState<number | null>(null);
-  // ⚠️ Only the day group opens. `Today` grew to ~32 rows once week and
-  // month joined it, which is the "too busy" the user hit.
-  //
-  // A fourth bottom-bar tab was the obvious alternative and is refused
-  // here: LVTM-0020 fixes the bar at three slots (Today · Growth ·
-  // Areas), and a weekly Allowance is not a *review* surface — its
-  // current period is live right now, which is `Today`'s own job. The
-  // page stays one page; the horizons you are not acting on this minute
-  // are folded away with their counters still visible.
+  // ⚠️ Only the day group opens: `Today` grew to ~32 rows once week and
+  // month joined it. A fourth bottom-bar tab is refused (LVTM-0020 fixes
+  // three slots) because a weekly Allowance's current period is live
+  // now, which is `Today`'s own job.
   const [open, setOpen] = useState<Record<string, boolean>>({ day: true });
 
   if (gaugesLoading || habitsLoading) return null;
 
-  // ⚠️ A failure here used to `return null`, so `Today`'s main section
-  // simply vanished — no error, no empty state, just a page missing its
-  // largest block. Ticket 21 settled the four empty/failure states as a
-  // required, shared component precisely so a failure can never render as
-  // absence, and the regrouping in ticket 57 dropped that branch when it
-  // replaced `GaugesSection`.
-  //
-  // ⚠️ The server's own `empty` envelope is honoured when it sends one:
-  // it distinguishes `empty-and-broken` from `unreachable`, and only the
-  // server knows which (ticket 21 D1 — broken borrows `--bad`,
-  // unreachable stays neutral and names Tailscale).
+  // ⚠️ A failure used to `return null`, so `Today`'s main section vanished
+  // with no error or empty state. Ticket 21 made the four empty/failure
+  // states a shared component so a failure can never render as absence;
+  // the server's own `empty` envelope is honoured when it sends one
+  // (broken borrows `--bad`, unreachable stays neutral).
   if (gaugesError || habitsError || !gauges || !habits) {
     return (
       <section className="section panel" aria-labelledby="commitments-broken-heading">
@@ -275,116 +194,15 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                   </span>
                 </p>
               <ul className="rows">
-                {groupHabits.map((h) => {
-                  const done = h.period_done ?? 0;
-                  const required = h.period_required ?? 0;
-                  // ⚠️ `required === 0` is "nothing due", not "unmet"
-                  // (LVTM-0022's own distinction). It must not read as an
-                  // outstanding obligation.
-                  const notDue = required === 0;
-                  // ⚠️ Ticket 102. `complete` is "this PERIOD is
-                  // satisfied"; `doneToday` is "I logged one TODAY".
-                  // They coincide for a daily Habit and diverge for an
-                  // n-per-week one, so the row's *state* reads from the
-                  // period while the *tick* reads from today — a tick
-                  // driven by the period showed as ticked on an untouched
-                  // day and flipped its own click to untick, making a
-                  // fourth gym session in a 3/week Habit unloggable.
-                  const complete = !notDue && done >= required;
-                  const doneToday = h.done_today ?? complete;
-                  return (
-                    <li
-                      key={h.entity_id}
-                      className="habit-row"
-                      data-done={complete ? 'yes' : 'no'}
-                      data-paused={h.paused ? 'yes' : undefined}
-                    >
-                      {/* ⚠️ The tick leads the row, exactly as a Task's
-                          does (ticket 50), so the two kinds of "done"
-                          share one column and the page scans down a
-                          single line of checkboxes rather than two. A
-                          period that is not SCHEDULED gets the blank
-                          slot, because there is no period to log against.
-
-                          ⚠️ A PAUSED period is not that (ticket 115). It
-                          exists, it is simply not owed — and LVTM-0024's
-                          "met wins over paused" means logging it still
-                          closes MET and still earns. Folding `paused`
-                          into `notDue` removed the tick on every rest
-                          day, so the one thing a rest day explicitly
-                          promises ("I still want to do some of these and
-                          earn from it") was the one thing it prevented.
-                          This is LVTM-0022's `nothing_due != paused`
-                          applied to the control. */}
-                      <HabitTick
-                        habitId={h.entity_id}
-                        day={day}
-                        done={doneToday}
-                        name={h.name}
-                        notDue={notDue}
-                      />
-                      <span className="row-name">{h.name}</span>
-                      {/* Ticket 107: the one named entry point into
-                          `/train` on this page. Renders nothing unless a
-                          live, active Program is actually linked to this
-                          Habit (TrainEntryLink's own guard) -- most
-                          Habits are not "Gym" and must not grow a dead
-                          link. */}
-                      {!past && <TrainEntryLink habitId={h.entity_id} />}
-                      {/* ⚠️ A word, not a colour alone — the same reason
-                          the heatmap encodes by shape (LVTM-0022). */}
-                      {h.paused && (
-                        <span className="row-paused" title="Not due today — paused">
-                          paused
-                        </span>
-                      )}
-                      {(h.shields_held ?? 0) > 0 && (
-                        <span className="row-badge" title="Shields held">
-                          🛡 <span className="num">{h.shields_held}</span>
-                        </span>
-                      )}
-                      {/* ⚠️ Ticket 98. Sits beside the streak on
-                          purpose: the freeze count is only honest where
-                          it can be read against the number it protected. */}
-                      {!past && (
-                      <FreezeButton
-                        kind="habit"
-                        entityId={h.entity_id}
-                        day={day}
-                        name={h.name}
-                        paused={!!h.paused}
-                        pauseId={h.pause_id}
-                        pauseUndoableHere={h.pause_undoable_here}
-                        pauseDayFrozen={h.pause_day_frozen}
-                        pauseRestDay={h.pause_rest_day}
-                        frozenDaysThisMonth={h.frozen_days_this_month}
-                      />
-                      )}
-                      <span className="row-age num">
-                        {notDue
-                          ? '—'
-                          : /* ⚠️ For an n-per-week Habit the streak is 0
-                               until the week is satisfied (ticket 37 D2),
-                               so "streak 0" after a gym visit reads as
-                               "that did not register". Show the progress
-                               that is actually moving.
-
-                               ⚠️ Past the target it keeps counting rather
-                               than pinning at `required` (ticket 102):
-                               4/3 is the honest record of a fourth gym
-                               session, and clamping it would hide the
-                               very thing the user could not log. */
-                            h.cadence === 'week'
-                            ? `${done}/${required}${
-                                habitGroupResetLabel(groupHabits) ? '' : resetsSuffix(h)
-                              }`
-                            : complete
-                              ? `✓ ${h.current_streak ?? 0}d`
-                              : `${h.current_streak ?? 0}d`}
-                      </span>
-                    </li>
-                  );
-                })}
+                {groupHabits.map((h) => (
+                  <TodayHabitRow
+                    key={h.entity_id}
+                    habit={h}
+                    day={day}
+                    past={past}
+                    resetStatedOnce={habitGroupResetLabel(groupHabits) !== ''}
+                  />
+                ))}
               </ul>
               </>
             )}
@@ -411,52 +229,17 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
                 </p>
               <ul className="rows">
                 {groupGauges.map((g) => (
-                  <GaugeRow
+                  <AllowanceGaugeRow
                     key={g.allowance_id}
-                    /* ⚠️ Expanding shows what was LOGGED, with the
-                       control that takes a row back. The row had `+` and
-                       nothing else, so its only affordance could make the
-                       number bigger and never smaller (ticket 90). */
+                    gauge={g}
+                    streak={allowanceStreaks?.items.find((a) => a.entity_id === g.allowance_id)}
+                    day={day}
+                    past={past}
                     expanded={openEntries === g.allowance_id}
                     onToggleEntries={() =>
                       setOpenEntries((cur) => (cur === g.allowance_id ? null : g.allowance_id))
                     }
-                    entries={
-                      openEntries === g.allowance_id ? (
-                        <EntriesForAllowance allowanceId={g.allowance_id} day={day} />
-                      ) : null
-                    }
-                    name={g.name}
-                    remaining={g.remaining}
-                    unit={g.unit}
-                    period={g.period}
-                    breached={g.breached}
-                    paused={g.paused}
-                    pace={g.pace}
-                    fillFraction={loggedFillFraction(g)}
-                    logged={loggedAmount(g)}
-                    buffer={g.buffer}
-                    bufferBandStart={bufferBandStart(g)}
-                    direction={g.direction}
-                    onLog={() =>
-                      setLogTarget({ id: g.allowance_id, name: g.name, unit: g.unit })
-                    }
-                    freeze={
-                      past ? null : (
-                      <FreezeButton
-                        kind="allowance"
-                        entityId={g.allowance_id}
-                        day={day}
-                        name={g.name}
-                        paused={!!g.paused}
-                        pauseId={g.pause_id}
-                        pauseUndoableHere={g.pause_undoable_here}
-                        pauseDayFrozen={g.pause_day_frozen}
-                        pauseRestDay={g.pause_rest_day}
-                        frozenDaysThisMonth={g.frozen_days_this_month}
-                      />
-                      )
-                    }
+                    onLog={() => setLogTarget({ id: g.allowance_id, name: g.name, unit: g.unit })}
                   />
                 ))}
               </ul>

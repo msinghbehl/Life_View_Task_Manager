@@ -10,6 +10,7 @@ export interface RowLookup {
   habitOutcomes: Map<number, PeriodOutcome[]>;
   habitNow: Map<number, StreakPanelItem>;
   allowanceOutcomes: Map<number, PeriodOutcome[]>;
+  allowanceNow: Map<number, StreakPanelItem>;
   gauges: Map<number, RemainingGaugeItem>;
 }
 

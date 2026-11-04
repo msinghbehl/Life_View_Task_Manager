@@ -174,7 +174,7 @@ def measured_goals_awaiting_reading(
     return conn.execute(
         """
         SELECT g.* FROM goal_live g
-        JOIN goal_link gl ON gl.goal_id = g.id
+        JOIN goal_link_live gl ON gl.goal_id = g.id
         WHERE gl.entity_kind = 'habit'
           AND gl.entity_id = ?
           AND g.measure_kind IS NOT NULL

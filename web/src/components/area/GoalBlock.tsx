@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { LinkSheet } from '../links/LinkSheet';
 import { GoalMeasure } from './GoalMeasure';
 import { ServesList } from './ServesList';
 import { fractionPercent, measureFigures } from '../../lib/measureSeries';
@@ -33,6 +35,7 @@ export function GoalBlock({
   measure: MeasureChartItem | undefined;
   lookup: RowLookup;
 }) {
+  const [linking, setLinking] = useState(false);
   const f = measure ? measureFigures(measure) : null;
   const plain = measure ? null : plainHeader(goal);
   const pill = f ? (f.percent === null ? null : `${f.reached ? '✓ ' : ''}${f.percent}%`) : plain?.pill;
@@ -60,6 +63,10 @@ export function GoalBlock({
         )
       )}
       <ServesList linked={goal.linked} lookup={lookup} />
+      <button type="button" className="goal__link" onClick={() => setLinking(true)}>
+        + Link a habit or allowance
+      </button>
+      {linking && <LinkSheet mode="goal" goal={goal} onClose={() => setLinking(false)} />}
     </section>
   );
 }

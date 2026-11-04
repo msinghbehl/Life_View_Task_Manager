@@ -59,11 +59,13 @@ export function LooseAllowances({
   gauges,
   empty,
   outcomes,
+  now,
 }: {
   areaId: number;
   gauges: RemainingGaugeItem[];
   empty: EmptyStateShape | null | undefined;
   outcomes: Map<number, PeriodOutcome[]>;
+  now: Map<number, StreakPanelItem>;
 }) {
   return (
     <section className="section panel" aria-labelledby="area-gauges-heading">
@@ -74,7 +76,7 @@ export function LooseAllowances({
       {empty ? <Empty empty={empty} /> : (
         <ul className="area-rows">
           {gauges.map((g) => (
-            <AllowanceRow key={g.allowance_id} name={g.name} gauge={g} outcomes={outcomes.get(g.allowance_id)} />
+            <AllowanceRow key={g.allowance_id} name={g.name} gauge={g} outcomes={outcomes.get(g.allowance_id)} now={now.get(g.allowance_id)} />
           ))}
         </ul>
       )}

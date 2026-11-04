@@ -1,5 +1,62 @@
 # PLAN
 
+## ✅ MERGED (2026-11-04): streaks, shields, freeze, linking — run `scripts/deploy.sh ship`
+
+Branch `streaks-shields-linking`, uncommitted. The user picked the B+A mix
+(ring on Today, chip on dense rows), Freeze behind `⋯`, and an Area-scoped
+"Last 30 days".
+
+Server changes:
+- `next_shield_at`, `prev_shield_at` and `shield_cap` on the streak panel.
+- `POST /goals/{id}/links` and `DELETE /goals/{id}/links/{kind}/{id}`.
+  Unlinking soft-deletes; a duplicate link is 409; `entity_kind` is
+  whitelisted to habit/allowance.
+- `/widgets/heatmap` honours a single `area_id`.
+
+⚠️ **Migration `0039_goal_link_soft_delete.sql`.** It adds `deleted_at`, makes
+the unique index partial on live rows, and adds the `goal_link_live` view.
+It was verified against a copy of the live DB: schema 38 → 39, and the 1
+existing link stays live. It is append-only from its first ship.
+
+Checks: pytest 4009 passed; Playwright 797 passed / 4 skipped (full run,
+re-run by me). Every rule has a mutation proof.
+
+My fix on top: a never-used "Anytime" had shown a big card reading "Nothing
+here yet / Nothing here yet."; it is now a quiet line.
+
+**Shield announcement (the user chose option 1).** `shields_held` folds
+CLOSED periods only, so a Shield is announced the period AFTER it was
+earned. `FoldResult.shield_earned_by_last_period`, read through
+`core/shield_announcement.py`, feeds the panel's `shield_earned_at`. The
+ring/chip then shows `data-new` and the sheet says "New Shield, earned at
+N when the last day closed". It is derived, stores no "seen" flag, and
+clears itself after one period. The tick-driven toast and its arming were
+deleted, because they could never fire in the live app. Proved with
+mutations (core and UI), and in the real app with 10 days ending yesterday.
+
+### Earlier: the brainstorm
+
+Shipped first: `0bf7b5e` (month chart) and `a18e136` (Areas), both merged to
+`main`. Prototype:
+[`prototypes/25-streaks-shields-freeze-linking.html`](./prototypes/25-streaks-shields-freeze-linking.html).
+
+The streak treatment is waiting on the user's pick:
+- A chip: a flame and the count in one pill, with held Shields as pips.
+- B ring: the arc fills toward the next Shield milestone.
+- C quiet: the number only.
+
+Agreed constraints:
+- Shield and Freeze are neutral ink, never a new hue (LVTM-0036).
+- `next_shield_at` comes from the server and is never re-derived in the client.
+- The row's freeze moves behind `⋯`, but ticket 98's count must stay visible:
+  it shows on the action, and on the row once it passes the threshold.
+- Linking is a web sheet (LVTM-0009) reached from the Goal block and from a
+  row's `⋯`.
+
+Open: whether the Area page's "Last 30 days" should become Area-scoped. The
+old reason it could not ("core has no per-Area cut") stopped being true when
+`heatmap.py` gained `area_id`.
+
 ## ⏩ IN FLIGHT (2026-11-03): Growth month-by-month as a bar chart; Areas/Measured audit
 
 - **Chart:** the user picked **diverging** from [`prototypes/23-month-by-month-chart.html`](./prototypes/23-month-by-month-chart.html).

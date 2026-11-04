@@ -1,15 +1,18 @@
 """`Heatmap`, `ProgressionBadge` and `AreaShare` (ticket 27).
 
-⚠️ **`Heatmap` and `ProgressionBadge` are genuinely global figures, not
-Area-scoped ones.** `core.economy.heatmap.mark_for_day` folds every Habit/
-Allowance/dated-Task in the whole database for one calendar day with no
-per-Area filter in its signature (LVTM-0022's Mark is "the XP economy
-drawn a second way", and that economy has no per-Area cut in `core`
-either), and `core.economy.level.level` is LVTM-0012's explicit "no
-per-Area levels" figure. Both routes accept `area_id`/`all_areas` purely
-so all nine widget endpoints share one calling convention (the Area #7
-test scopes every endpoint identically) -- the parameters are accepted
-and ignored, documented here rather than silently dropped.
+⚠️ **`ProgressionBadge` is a genuinely global figure**
+(`core.economy.level.level` is LVTM-0012's explicit "no per-Area levels"
+number); it accepts `area_id`/`all_areas` purely so all the widget
+endpoints share one calling convention, and ignores them.
+
+⚠️ **`Heatmap` honours exactly one Area.** It used to ignore `area_id`
+because `core.economy.heatmap.mark_for_day` had no per-Area cut. `core`
+now has it (`area_id`), and ignoring it was a real contradiction: an Area
+page's "Last 30 days" drew everyone's commitments next to the hub's
+per-Area week dots, so a miss in Fitness painted Finance's page. A
+request naming one Area (`area_id=N`, no `all_areas`) gets that Area's
+cut; `all_areas` or no scope (Today, Growth) is unchanged, and several
+Areas are refused (400) rather than silently widened to everything.
 
 `AreaShare` is the one widget that is genuinely inapplicable outside a
 single-Area scope (ticket 27) -- a multi-Area or all-Areas request gets a
@@ -46,7 +49,12 @@ def heatmap(
     conn: sqlite3.Connection = Depends(get_conn),
     today: date = Depends(get_today),
 ) -> dict[str, object]:
-    del area_id, all_areas  # global figure -- see module docstring
+    if all_areas or not area_id:
+        scoped_area: int | None = None
+    elif len(set(area_id)) == 1:
+        scoped_area = area_id[0]
+    else:
+        raise HTTPException(status_code=400, detail="heatmap takes one Area, or all_areas")
     if since > until:
         raise HTTPException(status_code=400, detail="since must not be after until")
     if until > today:
@@ -56,7 +64,7 @@ def heatmap(
     items = []
     for n in range(days):
         d = since + timedelta(days=n)
-        items.append({"date": d.isoformat(), "state": mark_for_day(conn, d).value})
+        items.append({"date": d.isoformat(), "state": mark_for_day(conn, d, scoped_area).value})
     return list_envelope(items, None)
 
 

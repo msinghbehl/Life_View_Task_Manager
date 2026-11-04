@@ -47,9 +47,14 @@ interface GaugeRowProps {
   /** The drawer's contents, rendered only while open so a closed row
    * costs no request. */
   entries?: React.ReactNode;
-  /** The freeze control (ticket 98), passed in rather than built here so
-   * `GaugeRow` stays presentational and does not learn to mutate. */
-  freeze?: React.ReactNode;
+  /** Slots passed in rather than built here, so `GaugeRow` stays
+   * presentational and does not learn to mutate: the "Resting today"
+   * chip, the Allowance's streak chip, the `⋯` menu button (Freeze lives
+   * behind it, ticket 98) and the sheets those open. */
+  resting?: React.ReactNode;
+  streak?: React.ReactNode;
+  menu?: React.ReactNode;
+  sheets?: React.ReactNode;
 }
 
 /** A gauge is a row, never a tile (12 D8), drawn on two lines (LVTM-0036):
@@ -74,7 +79,10 @@ export function GaugeRow({
   onLog,
   expanded = false,
   onToggleEntries,
-  freeze,
+  resting,
+  streak,
+  menu,
+  sheets,
   entries,
 }: GaugeRowProps) {
   const paceNum = fractionToNumber(pace);
@@ -111,16 +119,10 @@ export function GaugeRow({
           <span className="gauge-row__name" title={name}>
             {name}
           </span>
-          {/* ⚠️ A word, not a colour or an icon alone. The six heatmap
-              states are encoded by shape because colour alone does not
-              survive a re-skin or a colour-blind reader (LVTM-0022/
-              LVTM-0028), and the same reasoning applies to a row:
-              "paused" has to be legible as text. */}
-          {paused && (
-            <span className="gauge-row__paused" title="Not due today — paused">
-              paused
-            </span>
-          )}
+          {/* ⚠️ A word and a glyph, never a colour alone: "Resting today"
+              has to be legible as text (LVTM-0022/LVTM-0028). */}
+          {resting}
+          {streak}
         </span>
         <span className="gauge-row__figs">
           <span className="gauge-row__nums">
@@ -178,7 +180,7 @@ export function GaugeRow({
             {expanded ? '▾' : '▸'}
           </button>
         )}
-        {freeze}
+        {menu}
         {onLog && (
           <button
             type="button"
@@ -191,6 +193,7 @@ export function GaugeRow({
         )}
       </div>
       {expanded && entries && <div className="gauge-row__drawer">{entries}</div>}
+      {sheets}
     </li>
   );
 }

@@ -351,8 +351,9 @@ test.describe('a paused commitment says so (ticket 87)', () => {
     await page.goto('/');
     const protein = page.locator('.gauge-row', { hasText: 'Protein' });
     const calories = page.locator('.gauge-row', { hasText: 'Calories' });
-    await expect(protein.locator('.gauge-row__paused')).toHaveText(/paused/i);
-    await expect(calories.locator('.gauge-row__paused')).toHaveCount(0);
+    // The word is now "Resting today" with a snowflake (streak redesign).
+    await expect(protein.locator('.row-resting')).toHaveText(/Resting today/i);
+    await expect(calories.locator('.row-resting')).toHaveCount(0);
   });
 
   test('it is a word, not colour alone', async ({ page }) => {
@@ -361,7 +362,7 @@ test.describe('a paused commitment says so (ticket 87)', () => {
     // a row deserves the same, so the state must be readable as text.
     await mockApi(page, { gauges: pausedGauge });
     await page.goto('/');
-    await expect(page.locator('.gauge-row[data-paused="yes"]')).toContainText(/paused/i);
+    await expect(page.locator('.gauge-row[data-paused="yes"]')).toContainText(/Resting today/i);
   });
 
   test('a paused row leaves the "ok" denominator', async ({ page }) => {
@@ -449,7 +450,7 @@ test.describe('ticking a Habit and taking back an Entry (ticket 90)', () => {
       },
     });
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /Bath/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^(Mark|Un-mark) "Bath" done$/ })).toHaveCount(1);
   });
 
   test('a gauge row can show what was logged, and remove one', async ({ page }) => {
@@ -565,16 +566,22 @@ test('a frozen habit offers a way out, and only when this row can take it', asyn
   });
   await page.goto('/');
 
+  // Freeze now lives behind the row's `⋯` menu (streak redesign): the
+  // accessible names `Freeze "x" for <day>` / `Un-freeze "x" for <day>` are
+  // unchanged, they are just inside the sheet.
   const own = page.locator('.rows > li', { hasText: 'Own pause' });
-  const undo = own.getByRole('button', { name: /Un-freeze "Own pause"/ });
+  await own.getByRole('button', { name: 'More for Own pause' }).click();
+  const undo = page.getByRole('button', { name: /Un-freeze "Own pause"/ });
   await expect(undo).toHaveCount(1);
 
   // ⚠️ The rest-day row gets NO button — asserting only that the first
   // row has one would pass for a control rendered on both.
-  const rest = page.locator('.rows > li', { hasText: 'Rest day one' });
-  await expect(rest.getByRole('button', { name: /Un-freeze/ })).toHaveCount(0);
-  await expect(rest).toContainText('rest day');
-
   await undo.click();
   await expect.poll(() => deleted).toContain('/habits/7/pause/16');
+
+  const rest = page.locator('.rows > li', { hasText: 'Rest day one' });
+  await expect(rest).toContainText('Resting today');
+  await rest.getByRole('button', { name: 'More for Rest day one' }).click();
+  await expect(page.getByRole('button', { name: /Un-freeze/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toContainText('rest day');
 });

@@ -52,7 +52,6 @@ from api_routes.goal_absorption import absorbed_entity_ids
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.allowances import has_started_by
 from core.pause_visibility import (
-    pause_cause_on,
     pause_days_in_month,
     pause_days_in_window,
 )
@@ -79,30 +78,13 @@ from core.habit_log import current_streak as habit_current_streak
 from core.habit_log import period_outcomes_for as habit_period_outcomes_for
 from core.habit_log import shields_held as habit_shields_held
 from core.period_outcomes import fold_period_outcomes
+from api_routes.widgets.pause_fields import pause_cause_fields
+from api_routes.widgets.shield_fields import shield_fields
 from core.views import Scope
 
 router = APIRouter(prefix="/widgets", tags=["widgets"])
 
 _VALID_WINDOWS = {"today", "30d"}
-
-
-def _pause_cause_fields(
-    conn: sqlite3.Connection, entity_kind: str, entity_id: int, day: date
-) -> dict[str, object]:
-    """The pause reason, flattened for the widget payload (ticket 119).
-
-    ⚠️ `pause_undoable_here` is the one the UI acts on, and it is
-    deliberately computed in `core` rather than left to the client to
-    derive from the three flags. A client re-deriving it would be a
-    second copy of the rule, and the two would drift — the shape of bug
-    this project keeps finding."""
-    cause = pause_cause_on(conn, entity_kind, entity_id, day)
-    return {
-        "pause_id": cause.own_pause_id,
-        "pause_day_frozen": cause.day_frozen,
-        "pause_rest_day": cause.rest_day,
-        "pause_undoable_here": cause.undoable_here,
-    }
 
 
 def _fraction_to_json(value: Fraction | None) -> dict[str, int] | None:
@@ -230,7 +212,7 @@ def remaining_gauge(
                 # "unfreeze" while a rest-day rule also covered the day
                 # would void the pause, change nothing visible, and look
                 # broken.
-                **_pause_cause_fields(conn, "allowance", row["id"], viewing),
+                **pause_cause_fields(conn, "allowance", row["id"], viewing),
                 # ⚠️ The same boundary a weekly Habit row got in 116. An
                 # Allowance week is a FIXED Sunday-start calendar week
                 # while a Habit week anchors to its own start day
@@ -365,7 +347,7 @@ def streak_panel(
                 conn, entity_kind, entity_id, viewing.year, viewing.month
             ).days,
             # ⚠️ Ticket 119 — see the gauge's twin above.
-            **_pause_cause_fields(conn, entity_kind, entity_id, viewing),
+            **pause_cause_fields(conn, entity_kind, entity_id, viewing),
         }
         if window == "today":
             if entity_kind == "habit":
@@ -410,6 +392,8 @@ def streak_panel(
                 entry["current_streak"] = allowance_current_streak(conn, entity_id, viewing)
                 entry["shields_held"] = allowance_shields_held(conn, entity_id, viewing)
                 entry["best_streak"] = allowance_best_streak(conn, entity_id, viewing)
+            streak_now = int(entry["current_streak"])  # type: ignore[call-overload]
+            entry.update(shield_fields(conn, entity_kind, entity_id, viewing, streak_now))
         else:  # "30d" -- last up to 30 folded periods, see module docstring
             raw = (
                 # ⚠️ `viewing`, so `window=30d` on a historical day shows

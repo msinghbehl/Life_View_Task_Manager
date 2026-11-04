@@ -1,8 +1,9 @@
 import { StreakStrip } from '../ui/StreakStrip';
+import { StreakChipSheet } from '../streak/StreakChipSheet';
 import { habitText } from './areaRows';
 import type { PeriodOutcome, StreakPanelItem } from '../../lib/types';
 
-/** One Habit: name and cadence, the streak in words, then the strip. */
+/** One Habit: name and cadence, the streak chip, then the strip. */
 export function HabitRow({
   name,
   outcomes,
@@ -20,13 +21,12 @@ export function HabitRow({
         {sub && <small>{sub}</small>}
       </span>
       <span className="area-row__streak">
-        {streak ? (
+        {streak && now?.cadence === 'week' && (
           <>
-            <b className="num">{streak.lead}</b> {streak.text}
+            <b className="num">{streak.lead}</b> {streak.text}{' '}
           </>
-        ) : (
-          <span className="num">—</span>
         )}
+        {streak ? <StreakChipSheet name={name} item={now} unit={now?.cadence ?? 'day'} /> : <span className="num">—</span>}
       </span>
       {outcomes && outcomes.length > 0 && (
         <span className="area-row__wide">

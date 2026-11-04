@@ -70,6 +70,31 @@ def _is_shield_milestone(streak: int) -> bool:
     return streak > _SHIELD_BASE_MILESTONES[-1] and streak % _SHIELD_MILESTONE_STEP == 0
 
 
+def next_shield_milestone(streak: int) -> int:
+    """The smallest shield milestone strictly above `streak` -- the streak
+    length at which the next Shield would be earned (if fewer than
+    `SHIELD_CAP` are held by then).
+
+    ⚠️ Derived on every read from the one milestone rule above, never
+    stored (LVTM-0006). A streak sitting exactly on a milestone has
+    already earned it, so the answer is the one after.
+    """
+    for milestone in _SHIELD_BASE_MILESTONES:
+        if streak < milestone:
+            return milestone
+    return (streak // _SHIELD_MILESTONE_STEP + 1) * _SHIELD_MILESTONE_STEP
+
+
+def previous_shield_milestone(streak: int) -> int:
+    """The largest shield milestone at or below `streak`, or 0 before the
+    first. Paired with `next_shield_milestone` it bounds the stretch a
+    progress ring draws; kept here so the client never copies the rule."""
+    reached = [m for m in _SHIELD_BASE_MILESTONES if m <= streak]
+    if streak >= _SHIELD_BASE_MILESTONES[-1]:
+        return (streak // _SHIELD_MILESTONE_STEP) * _SHIELD_MILESTONE_STEP
+    return reached[-1] if reached else 0
+
+
 @dataclass(frozen=True)
 class FoldResult:
     """Everything a caller needs to read off the fold, and nothing more.
@@ -85,6 +110,24 @@ class FoldResult:
     shielded_period_indices: tuple[int, ...]
     current_streak: int
     shields_held: int
+    shield_earned_indices: tuple[int, ...] = ()
+
+    @property
+    def shield_earned_by_last_period(self) -> int | None:
+        """The streak at which a Shield was earned **if the most recently
+        closed period earned it**, else `None`.
+
+        This is how a Shield gets announced without a stored "seen" flag
+        (CLAUDE.md: never store a consumed-flag). The answer is true for
+        exactly one period, the one after the milestone closes, and goes
+        away by itself when the next period closes. A Shield cannot be
+        announced on the tick, because it does not exist until its period
+        closes.
+        """
+        last = len(self.outcomes) - 1
+        if last >= 0 and self.shield_earned_indices[-1:] == (last,):
+            return self.streak_after[last]
+        return None
 
     @property
     def best_streak(self) -> int:
@@ -129,6 +172,7 @@ def fold_period_outcomes(closed_periods: Sequence[RawOutcome]) -> FoldResult:
     outcomes: list[FoldedOutcome] = []
     streak_after: list[int] = []
     shielded_indices: list[int] = []
+    earned_indices: list[int] = []
 
     for index, raw in enumerate(closed_periods):
         if raw is RawOutcome.PAUSED:
@@ -141,6 +185,7 @@ def fold_period_outcomes(closed_periods: Sequence[RawOutcome]) -> FoldResult:
             outcomes.append(FoldedOutcome.MET)
             if shields_held < SHIELD_CAP and _is_shield_milestone(streak):
                 shields_held += 1
+                earned_indices.append(index)
             streak_after.append(streak)
             continue
 
@@ -161,4 +206,5 @@ def fold_period_outcomes(closed_periods: Sequence[RawOutcome]) -> FoldResult:
         shielded_period_indices=tuple(shielded_indices),
         current_streak=streak,
         shields_held=shields_held,
+        shield_earned_indices=tuple(earned_indices),
     )
