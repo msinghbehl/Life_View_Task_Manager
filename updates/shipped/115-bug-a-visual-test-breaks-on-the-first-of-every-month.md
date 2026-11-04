@@ -1,6 +1,6 @@
 # 115 — Bug: a visual test breaks on the first of every month
 
-Status: **ready-for-agent** — found 2026-10-01
+Status: **shipped** (fix in `833b862`, verified 2026-11-03) — found 2026-10-01
 Found by: the 107d review, while confirming an E2E failure was not a regression
 Severity: MEDIUM — it breaks no product code, but it makes the suite lie
 
@@ -62,3 +62,21 @@ Pin the clock, the way the fixtures already can:
 2. No remaining visual spec renders an unpinned current date. Assert by
    grepping the specs for a clock-freezing call, so a new unpinned visual spec
    fails the suite rather than silently waiting for the next month boundary.
+
+
+## Fixed
+
+The pin was already in the tree (`833b862`): `heatmap-greyscale.visual.spec.ts` calls
+`page.clock.setFixedTime(FIXED_INSTANT)` (2026-09-15T12:00Z) before `goto` in both
+tests, and its fixtures derive from the same constant. This ticket was left in
+backlog. Verified 2026-11-03 (real date November, baseline September):
+
+- Pin removed (mutation): both tests fail, `toHaveCount(6)` receives 0 and the
+  screenshot differs by 1997 pixels (ratio 0.04).
+- Pin restored: both pass against the unchanged September baseline.
+
+Not done: the "grep every visual spec for a clock pin" enforcer (test 2). Eleven other
+`*.visual.spec.ts` files have no clock call and several are fine without one; making
+the grep meaningful needs a per-spec audit, which is its own ticket. The system clock
+was not set to a 1st-of-month (macOS, no faketime); the pin's independence from the
+real date is shown by the Nov-vs-Sep pass above.

@@ -74,9 +74,10 @@ for a, b in ((${JSON.stringify(pacific(2))}, ${JSON.stringify(pacific(1))}), (${
   ]);
   await expect(row(NINE).locator('.streak-ring')).toHaveText('10');
   const after = (await streakPanel('habit')).find((h) => h.name === NINE);
-  const toast = await page.locator('.shield-toast').count();
+  if (after.shields_held !== 0) throw new Error('a Shield exists only once its period closes; ticking the 10th must not earn one');
+  await expect(row(NINE).getByTestId('shield-badges')).toHaveCount(0);
   await step('after-tick-to-10');
-  console.log(`observed: before ${JSON.stringify({ s: before.current_streak, sh: before.shields_held })} after ${JSON.stringify({ s: after.current_streak, sh: after.shields_held, next: after.next_shield_at })} toast=${toast}`);
+  console.log(`observed: before ${JSON.stringify({ s: before.current_streak, sh: before.shields_held })} after ${JSON.stringify({ s: after.current_streak, sh: after.shields_held, next: after.next_shield_at })}`);
 
   await row(NINE).getByRole('button', { name: `More for ${NINE}` }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Freeze "/ })).toContainText('0 this month');

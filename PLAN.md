@@ -1,5 +1,24 @@
 # PLAN
 
+## ✅ BUILT (2026-11-04), awaiting the commit OK: Batch 1 (branch `batch1-fixes`)
+
+- **114:** completion dates were already Pacific. The live bug was
+  `due_date_set_at` and the first `effective_from` being written with SQLite
+  UTC `'now'`. A Task captured after 5pm and completed the next day therefore
+  earned 0 XP (LVTM-0013 D5 needs set_at < completed_on). Fixed, with an
+  enforcer in `tests/test_clock_reads.py` and a row in CLAUDE.md.
+  **Repair pending the user's decision:** 3 live candidates (item ids 9, 10,
+  12), found by a read-only scan. That is an upper bound.
+- **Task → Goal linking** from the Goal block (Today's Task rows have no `⋯`).
+- **115:** already fixed in `833b862`, so the ticket was moved.
+  **123:** shipped in `1e59a6a`, so the ticket was moved.
+- **verify-lifeview:** maintained; the outcome was "changed". The feature
+  map was rewritten for Areas/Today/Growth, 3 journeys were fixed, and
+  `dusk-shell-growth.mjs` was added.
+- **My fix:** `/areas/9999` showed "Area 9999" over empty sections. It now
+  shows "No such Area", covered by an e2e test.
+- **Checks:** pytest 4028 passed; Playwright 803 passed / 4 skipped.
+
 ## ✅ MERGED (2026-11-04): streaks, shields, freeze, linking — run `scripts/deploy.sh ship`
 
 Branch `streaks-shields-linking`, uncommitted. The user picked the B+A mix

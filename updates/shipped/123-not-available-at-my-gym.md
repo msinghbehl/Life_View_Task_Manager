@@ -1,6 +1,6 @@
 # 123 — Not available at my gym
 
-Status: **built, unreviewed** — 2026-10-12 (not committed)
+Status: **shipped** — committed in `1e59a6a` (2026-10-11). The note's own 2026-10-12 date postdates the commit.
 Asked for by: the user, the night before starting to train
 
 > Start training tomorrow; does not yet know what the apartment gym has.

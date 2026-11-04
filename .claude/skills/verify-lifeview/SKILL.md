@@ -44,6 +44,11 @@ Journeys are Node scripts on Playwright (resolved from `web/node_modules`, so th
 node .claude/skills/verify-lifeview/journeys/tick-habit.mjs
 node .claude/skills/verify-lifeview/journeys/create-habit.mjs ["Habit name"]
 node .claude/skills/verify-lifeview/journeys/complete-task.mjs
+node .claude/skills/verify-lifeview/journeys/streaks-shields-linking.mjs   # needs a fresh `up`
+node .claude/skills/verify-lifeview/journeys/area-page-redesign.mjs
+node .claude/skills/verify-lifeview/journeys/link-task-to-goal.mjs
+node .claude/skills/verify-lifeview/journeys/dusk-shell-growth.mjs
+LV_DEVICE='Desktop Chrome' LV_SCHEME=dark node .claude/skills/verify-lifeview/journeys/dusk-shell-growth.mjs   # width and theme
 ```
 
 To prove a new change, write a journey next to these on top of `scripts/pw.mjs`:
