@@ -1,4 +1,4 @@
-import { EmptyState, EmptyStateFromServer, QuietWin } from '../ui/EmptyState';
+import { EmptyState, EmptyStateFromServer, QuietNote, QuietWin } from '../ui/EmptyState';
 import { useFilteredList } from '../../hooks/useWidgets';
 import { TaskRow } from './TaskRow';
 
@@ -45,6 +45,11 @@ export function OpenLoopsSection() {
         // ⚠️ The server's message repeats the title ("Nothing outstanding —
         // the queue is drained"), so the quiet line carries the title alone.
         <QuietWin text="Nothing outstanding" />
+      ) : data.empty?.reason === 'empty-and-correct' && !data.empty.fix_action ? (
+        // ⚠️ Same duplication as above: the server's "Nothing here yet."
+        // repeated the card's own title, in a card taller than the rows it
+        // stands in for. A quiet line says what will land here instead.
+        <QuietNote title="Nothing here yet" body="Ideas, notes and dateless tasks you capture land here." />
       ) : data.empty ? (
         <EmptyStateFromServer
           reason={data.empty.reason}
