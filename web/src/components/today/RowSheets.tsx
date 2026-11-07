@@ -5,7 +5,7 @@ import { LinkGlyph, MoreGlyph, ShieldGlyph } from '../streak/glyphs';
 import { StreakDetailSheet } from '../streak/StreakDetailSheet';
 import type { StreakView } from '../streak/streakModel';
 import { LinkSheet } from '../links/LinkSheet';
-import { FreezeAction } from './FreezeAction';
+import { FreezeAction, type FreezePeriod } from './FreezeAction';
 import type { RowSheet } from './useRowSheet';
 import { FREEZE_VISIBLE_AT, freezeIsLoud, type FreezeState } from './freezeRules';
 
@@ -55,9 +55,11 @@ interface RowSheetsProps {
   view: StreakView | null;
   /** Past days are read-only: the menu is not offered at all. */
   past: boolean;
+  /** The commitment's period: a one-day freeze of a weekly item lets the whole week off. */
+  period: FreezePeriod;
 }
 
-export function RowSheets({ sheet, onSheet, kind, entityId, name, day, freeze, view, past }: RowSheetsProps) {
+export function RowSheets({ sheet, onSheet, kind, entityId, name, day, freeze, view, past, period }: RowSheetsProps) {
   const close = () => onSheet(null);
   return (
     <>
@@ -70,7 +72,7 @@ export function RowSheets({ sheet, onSheet, kind, entityId, name, day, freeze, v
                 Streak {view.streak} · Best {view.best}
               </p>
             )}
-            <FreezeAction kind={kind} entityId={entityId} day={day} name={name} onDone={close} {...freeze} />
+            <FreezeAction kind={kind} entityId={entityId} day={day} name={name} period={period} onDone={close} {...freeze} />
             {view && (
               <button type="button" className="act" onClick={() => onSheet('streak')}>
                 <ShieldGlyph />

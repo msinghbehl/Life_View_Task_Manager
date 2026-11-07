@@ -93,6 +93,19 @@ test.describe('Freeze lives behind the row menu', () => {
     await expect.poll(() => body).toMatchObject({ reason: 'flying' });
   });
 
+  test('a weekly Habit offers "Freeze this week", because a pause lets its whole week off (ticket 127)', async ({ page }) => {
+    await mockApi(page, {
+      habitsToday: env([habit(2, 'Gym', { cadence: 'week', period_done: 1, period_required: 3 })]),
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: /This week/ }).click();
+    await row(page, 'Gym').getByRole('button', { name: 'More for Gym' }).click();
+    const freeze = page.getByRole('button', { name: 'Freeze "Gym" for this week' });
+    await expect(freeze).toContainText('Freeze this week');
+    await expect(freeze).toContainText('This week is not owed');
+    await expect(freeze).not.toContainText('today');
+  });
+
   test('the count rides the row only from the loud threshold (3 this month)', async ({ page }) => {
     await mockApi(page, {
       habitsToday: env([

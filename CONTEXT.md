@@ -27,7 +27,11 @@ forward unchanged from Task_IQ.
 _Avoid_: entry, record, thing, todo (when used generically)
 
 **Task**:
-An Item with a concrete action you intend to complete.
+An Item with a concrete action you intend to complete. Completed by its id
+(`done 7`), or by its **name** only when exactly one open Task could be
+meant, and always on a confirming tap. A capture that matches an open
+Task is still captured, never held back; you say it was the same Task with
+one tap.
 _Avoid_: todo, action item (as separate concepts)
 
 **Idea**:
@@ -253,6 +257,15 @@ indefinitely.
 A Pause means nothing was ever expected, so it must never cost a period you
 had already earned.
 _Avoid_: deactivate (that is **Archive**), stop, disable
+
+**Frozen day**:
+A whole day declared off. It excuses every **Period** that *is* that day,
+and a longer Period only when every one of its days is frozen: one frozen
+Thursday leaves a 3-per-week Habit's week, and a monthly Allowance's month,
+still owed. To let one weekly or monthly commitment off, **Pause** it on
+its own. A frozen day removes the obligation, never the reward: anything
+logged on it still counts. Tasks are never covered.
+_Avoid_: rest day (that is the standing weekly rule), Shield
 
 **Allowance**:
 A quantity tracked against a bound, per period — "how much am I still

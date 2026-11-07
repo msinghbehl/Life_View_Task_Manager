@@ -3,6 +3,7 @@ import { StreakChip } from '../streak/StreakChip';
 import { streakView } from '../streak/streakModel';
 import { EntriesForAllowance } from './EntriesForAllowance';
 import { FrozenCount, RestingChip, RowMoreButton, RowSheets } from './RowSheets';
+import type { FreezePeriod } from './FreezeAction';
 import { useRowSheet } from './useRowSheet';
 import { freezeStateOf } from './freezeRules';
 import { bufferBandStart, loggedAmount, loggedFillFraction } from '../../lib/types';
@@ -59,6 +60,7 @@ export function AllowanceGaugeRow({ gauge: g, streak, day, past, expanded, onTog
         <RowSheets
           sheet={sheet} onSheet={setSheet} kind="allowance" entityId={g.allowance_id} name={g.name}
           day={day} freeze={freezeStateOf(g)} view={view} past={past}
+          period={g.period as FreezePeriod}
         />
       }
     />

@@ -23,7 +23,7 @@ LIMIT = 300
 # Recorded 2026-11-01 (ticket 126, item 5), after bot.py's split.
 # Lower a number when you shrink a file; delete the line once it is under LIMIT.
 CEILINGS = {
-    "core/allowance_log.py": 456,
+    "core/allowance_log.py": 451,
     "api_routes/widgets/gauges.py": 421,
     "bot_ops/classifier_prompt.py": 410,
     "core/items.py": 356,
@@ -36,7 +36,7 @@ CEILINGS = {
     "core/food.py": 338,
     "scripts/allowances.py": 313,
     "core/sweep.py": 313,
-    "core/habit_streak.py": 311,
+    "core/habit_streak.py": 308,
     "api.py": 310,
     "core/economy/explain.py": 309,
     "web/src/lib/trainingApi.ts": 307,

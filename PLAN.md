@@ -1,6 +1,39 @@
 # PLAN
 
-## ✅ BUILT (2026-11-04), awaiting the commit OK: Batch 1 (branch `batch1-fixes`)
+## ✅ MERGED (2026-11-06): 127, a frozen day excused the whole week — run `scripts/deploy.sh ship`
+
+A freeze now excuses a period only when it covers every day of it; a weekly
+or monthly item is let off on its own via its `⋯` "Freeze this week". No
+migration, no versioning: the live DB's single freeze (11-05) sits in open
+periods, and a copy of the live DB shows every closed verdict unchanged.
+Details: [updates/shipped/127-…](updates/shipped/127-bug-a-frozen-day-excused-the-whole-week.md).
+The ticket 74 decision docs were committed alongside it.
+
+## 🧭 DECIDED (2026-11-04), awaiting the build OK: ticket 74, the classifier sees open Tasks
+
+Grilled with `/grill-with-docs`. The full decisions and acceptance criteria
+are in
+[updates/backlog/74-…](updates/backlog/74-design-the-classifier-cannot-see-your-open-tasks.md):
+- every open Task in the context, uncapped;
+- a name completes only on exactly one candidate, behind ✅;
+- the model nominates, code decides;
+- a capture matching an open Task lands immediately, with a stateless
+  `dup:` "That was #7" button;
+- ids rendered prefixed (`H7`/`A13`/`G2`), and a bare "verb + id" skips the
+  model via `parse_ref`.
+
+No migration. Files: `bot_ops/classifier_prompt.py`, `classifier_parse.py`,
+`bot_transport/messages.py` + `callbacks.py`. ⚠️ `classifier_prompt.py`
+sits **exactly at its 410-line pin** and `classifier_parse.py` is at 294/300,
+so the new prompt section, the candidate validation and the fast path each
+go in new modules (e.g. `bot_ops/task_candidates.py`,
+`bot_ops/exact_ref.py`); neither existing file may grow.
+
+Next decision tickets after 74: 125, 84, 94, 46; the CLAUDE.md gaps
+(Inbox retry → Telegram, notifier dedupe, motivation `tags`); 121
+(publishing; grill before any push).
+
+## ✅ SHIPPED (2026-11-04): Batch 1. The 114 repair is applied live (items 9, 10, 12; backup in `~/LifeView-backups/`)
 
 - **114:** completion dates were already Pacific. The live bug was
   `due_date_set_at` and the first `effective_from` being written with SQLite

@@ -58,15 +58,16 @@ def build_freeze_confirmation(
         reason = f"\nReason: {op.reason}" if op.reason else ""
         prompt = (
             f"🧊 Freeze {when} ({op.day})?{reason}\n"
-            "Every Habit and Allowance stops being due for that day — no misses, "
+            "Every daily Habit and Allowance stops being due for that day — no misses, "
             "no forgone XP, no broken streaks.\n"
+            "⚠️ Weekly and monthly ones still count; pause one on its own if it needs the week off.\n"
             "⚠️ Tasks are NOT affected; anything due that day stays due.\n"
             "Anything you log anyway still counts and still earns."
         )
     else:
         prompt = (
             f"🔥 Un-freeze {when} ({op.day})?\n"
-            "Every Habit and Allowance becomes due again for that day."
+            "Every daily Habit and Allowance becomes due again for that day."
         )
     return PendingConfirmation(op, prompt, proposed_date=today)
 
@@ -82,7 +83,7 @@ def confirm_freeze(conn: sqlite3.Connection, op: FreezeOperation, today: date) -
     if op.freeze:
         freeze_day(conn, day, today, op.reason, source=Source.BOT)
         return Receipt(
-            f"🧊 {op.day} is frozen. Nothing is due — log whatever you like, it still counts.",
+            f"🧊 {op.day} is frozen. Nothing daily is due — log whatever you like, it still counts.",
             "day_freeze",
             0,
         )

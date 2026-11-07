@@ -4,11 +4,20 @@ import { SnowGlyph } from '../streak/glyphs';
 import { FreezeTrend } from './FreezeTrend';
 import type { FreezeState } from './freezeRules';
 
+export type FreezePeriod = 'day' | 'week' | 'month';
+
 interface FreezeActionProps extends FreezeState {
   kind: 'habit' | 'allowance';
   entityId: number;
   day: string;
   name: string;
+  /**
+   * ⚠️ Ticket 127. A pause excuses every period it touches, so freezing a
+   * weekly item for one day lets its WHOLE week off. Since a whole-day
+   * freeze no longer reaches weekly items, this is the way to do that, and
+   * the label must say so rather than "today".
+   */
+  period: FreezePeriod;
   /** Closes the row menu once a freeze or un-freeze has been written. */
   onDone: () => void;
 }
@@ -43,6 +52,7 @@ export function FreezeAction({
   entityId,
   day,
   name,
+  period,
   onDone,
   paused,
   pauseId,
@@ -106,13 +116,16 @@ export function FreezeAction({
       <button
         type="button"
         className="act"
-        aria-label={`Freeze "${name}" for ${day}`}
+        aria-label={period === 'day' ? `Freeze "${name}" for ${day}` : `Freeze "${name}" for this ${period}`}
         onClick={() => setConfirming(true)}
       >
         <SnowGlyph />
         <span>
-          Freeze today
-          <small>Not due today. The streak holds and nothing is earned.</small>
+          {period === 'day' ? 'Freeze today' : `Freeze this ${period}`}
+          <small>
+            {period === 'day' ? 'Not due today' : `This ${period} is not owed`}. The streak holds and
+            nothing is earned.
+          </small>
         </span>
         {count}
       </button>

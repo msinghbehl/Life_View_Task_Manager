@@ -32,6 +32,8 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from core.periods import Period
+
 _TABLE = {
     "habit": ("habit_pause", "habit_id"),
     "allowance": ("allowance_pause", "allowance_id"),
@@ -208,7 +210,7 @@ def pause_cause_on(
     conn: sqlite3.Connection, entity_kind: str, entity_id: int, day: date
 ) -> PauseCause:
     """Every reason `day` is not owed for this commitment."""
-    from core.day_freeze import is_frozen
+    from core.day_freeze import frozen_days, period_is_frozen
     from core.periods import Period
     from core.rest_days import period_is_rest, rest_weekdays_on
 
@@ -232,8 +234,21 @@ def pause_cause_on(
 
     return PauseCause(
         own_pause_id=int(row["id"]) if row else None,
-        day_frozen=is_frozen(conn, day),
+        # ⚠️ Ticket 127: a freeze excuses only a period it covers whole,
+        # so a weekly item on one frozen day is NOT frozen.
+        day_frozen=period_is_frozen(_period_on(conn, entity_kind, entity_id, day), set(frozen_days(conn))),
         # ⚠️ A rest day excuses only a period that IS that day (ticket
         # 103), so the single-day period is the right thing to test.
         rest_day=period_is_rest(Period(start=day, end=day), rest_weekdays_on(conn, day)),
     )
+
+
+def _period_on(conn: sqlite3.Connection, entity_kind: str, entity_id: int, day: date) -> Period:
+    """This commitment's period containing `day`. A Habit with nothing due
+    that day (unscheduled, or not yet started) falls back to the day."""
+    from core.allowance_log import current_period as allowance_period
+    from core.habit_streak import current_period as habit_period
+
+    if entity_kind == "allowance":
+        return allowance_period(conn, entity_id, day)
+    return habit_period(conn, entity_id, day) or Period(start=day, end=day)

@@ -46,7 +46,7 @@ export function FrozenDayBanner({ part }: { part: 'control' | 'banner' }) {
           type="button"
           className="freeze-row__set"
           disabled={freeze.isPending}
-          title="Every Habit and Allowance stops being due today. Tasks are not affected."
+          title="Every daily Habit and Allowance stops being due today. Weekly and monthly ones still count. Tasks are not affected."
           onClick={() => freeze.mutate()}
         >
           {freeze.isPending ? 'Freezing…' : 'Freeze today'}
@@ -60,9 +60,12 @@ export function FrozenDayBanner({ part }: { part: 'control' | 'banner' }) {
   return (
     <div className="freeze-banner" role="status">
       <span className="freeze-banner__text">
-        <strong>Today is frozen.</strong> Every Habit and Allowance stops being due — nothing
-        is missed and no streak breaks. Anything you log still counts and still earns.{' '}
-        <em>Tasks are not affected.</em>
+        <strong>Today is frozen.</strong> Every daily Habit and Allowance stops being due —
+        nothing is missed and no streak breaks. Anything you log still counts and still earns.{' '}
+        <em>
+          Weekly and monthly ones still count (freeze one on its own from its ⋯), and Tasks are
+          not affected.
+        </em>
         {state.reason ? ` (${state.reason})` : ''}
       </span>
       {state.can_change && (

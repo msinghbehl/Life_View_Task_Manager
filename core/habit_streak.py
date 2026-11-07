@@ -19,7 +19,7 @@ from core.habits import (
 )
 from core.period_outcomes import RawOutcome
 from core.periods import Period, anchored_week_period, weekday_period
-from core.day_freeze import frozen_day_intervals
+from core.day_freeze import frozen_period_intervals
 from core.rest_days import period_is_rest, rest_weekdays_on
 from core.versions import any_pause_covers, resolve_as_of
 
@@ -35,15 +35,9 @@ def live_completion_dates(conn: sqlite3.Connection, habit_id: int) -> set[str]:
 
 def live_pauses(conn: sqlite3.Connection, habit_id: int) -> list[tuple[date, date | None]]:
     """Every live pause interval covering this entity -- its own pauses,
-    plus every frozen day (ticket 83).
-
-    ⚠️ A day freeze is folded in HERE, at the one place pauses are
-    loaded, rather than taught to every consumer. A frozen day *is* a
-    one-day pause covering everything, so the streak fold, the economy
-    fold and the heatmap's six Mark states all inherit it unchanged, and
-    `core.versions.any_pause_covers` -- the single interval-overlap test
-    both entity kinds already share -- did not need touching at all.
-    """
+    plus each of its periods a day freeze covers ENTIRELY (tickets 83,
+    127). Folded in here, at the one place pauses are loaded, so every
+    fold inherits it; see `core.day_freeze.frozen_period_intervals`."""
     rows = conn.execute(
         "SELECT paused_from, paused_until FROM habit_pause "
         "WHERE habit_id = ? AND voided_at IS NULL",
@@ -56,7 +50,10 @@ def live_pauses(conn: sqlite3.Connection, habit_id: int) -> list[tuple[date, dat
         )
         for r in rows
     ]
-    return own + frozen_day_intervals(conn)
+    if ScheduleKind(schedule_versions_for(conn, habit_id)[0]["schedule_kind"]) is ScheduleKind.WEEKDAY_SET:
+        return own + frozen_period_intervals(conn, lambda d: Period(start=d, end=d))
+    anchor = date.fromisoformat(get_habit_or_raise(conn, habit_id)["anchor_date"])
+    return own + frozen_period_intervals(conn, lambda d: anchored_week_period(d, anchor))
 
 
 def outcome_for_period(

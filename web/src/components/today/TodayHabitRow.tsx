@@ -74,7 +74,7 @@ export function TodayHabitRow({ habit: h, day, past, resetStatedOnce }: TodayHab
       {!past && <RowMoreButton name={h.name} onOpen={() => setSheet('menu')} />}
       <RowSheets
         sheet={sheet} onSheet={setSheet} kind="habit" entityId={h.entity_id} name={h.name}
-        day={day} freeze={frozen} view={notDue ? null : view} past={past}
+        day={day} freeze={frozen} view={notDue ? null : view} past={past} period={h.cadence ?? 'day'}
       />
     </li>
   );

@@ -1,7 +1,10 @@
 """A whole day declared off (ticket 83).
 
-Every Habit and Allowance is treated as paused for a frozen day: nothing
-is due, nothing is forgone, and no streak breaks. ⚠️ **Anything logged
+Every Habit and Allowance whose period IS that day is treated as paused:
+nothing is due, nothing is forgone, and no streak breaks. ⚠️ A week or a
+month is excused only when every one of its days is frozen (ticket 127);
+one frozen day inside a week leaves the week owed, and a weekly
+commitment is let off on its own, by pausing it. ⚠️ **Anything logged
 anyway still earns** — that needed no change at all, because
 [LVTM-0024](../docs/adr/0024-anything-the-closed-period-fold-reads-is-versioned.md)'s
 "met wins over paused" already decides a met period is MET even when a
@@ -27,8 +30,10 @@ due.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from collections.abc import Callable
+from datetime import date, timedelta
 
+from core.periods import Period
 from core.sources import Source
 
 
@@ -108,27 +113,52 @@ def is_frozen(conn: sqlite3.Connection, day: date) -> bool:
     return row is not None
 
 
-def frozen_day_intervals(conn: sqlite3.Connection) -> list[tuple[date, date | None]]:
-    """Every live freeze, shaped as the `(paused_from, paused_until)`
-    intervals the pause machinery already speaks.
+def frozen_period_intervals(
+    conn: sqlite3.Connection, period_of: Callable[[date], Period]
+) -> list[tuple[date, date | None]]:
+    """Every period this entity's `period_of` puts a frozen day in, kept
+    only when **every** day of that period is frozen -- shaped as the
+    `(paused_from, paused_until)` intervals the pause machinery speaks.
 
-    ⚠️ This is the whole integration. A frozen day *is* a one-day pause
-    covering every entity, so both pause loaders append these and every
-    downstream fold — streaks, the economy, the heatmap, the six Mark
-    states — inherits the behaviour with no further change. Nothing new
-    had to learn what a freeze is, and `core.versions.any_pause_covers`
-    (the single interval-overlap test both entity kinds already share)
-    was not touched.
+    ⚠️ Ticket 127. This used to return every frozen day as a one-day
+    interval, and `core.versions.any_pause_covers` tests OVERLAP, so one
+    frozen Thursday excused every n-per-week Habit's whole week and every
+    monthly Allowance's whole month. A freeze now follows ticket 103's
+    rest-day rule: it removes a DAY's obligation, never a WEEK's. For a
+    daily period the day *is* the period, so nothing changed there; a
+    week or month is excused only when all of it is frozen.
+
+    ⚠️ Still the whole integration: both pause loaders append these, so
+    the streak fold, the economy fold and the heatmap inherit the rule
+    with no further change. `period_of` is the caller's because only the
+    caller knows its period -- a Habit's week is anchored, an
+    Allowance's is the versioned calendar week (ticket 122).
     """
-    rows = conn.execute(
-        "SELECT day FROM day_freeze WHERE voided_at IS NULL ORDER BY day"
-    ).fetchall()
-    return [(_parse(r["day"]), _parse(r["day"])) for r in rows]
+    frozen = set(frozen_days(conn))
+    seen: set[Period] = set()
+    intervals: list[tuple[date, date | None]] = []
+    for day in sorted(frozen):
+        period = period_of(day)
+        if period in seen:
+            continue
+        seen.add(period)
+        if period_is_frozen(period, frozen):
+            intervals.append((period.start, period.end))
+    return intervals
+
+
+def period_is_frozen(period: Period, frozen: set[date]) -> bool:
+    """Whether every day of `period` is in `frozen`."""
+    span = (period.end - period.start).days + 1
+    return all(period.start + timedelta(days=i) in frozen for i in range(span))
 
 
 def frozen_days(conn: sqlite3.Connection) -> list[date]:
-    """Every live frozen day, oldest first — for display."""
-    return [start for start, _ in frozen_day_intervals(conn)]
+    """Every live frozen day, oldest first."""
+    rows = conn.execute(
+        "SELECT day FROM day_freeze WHERE voided_at IS NULL ORDER BY day"
+    ).fetchall()
+    return [_parse(r["day"]) for r in rows]
 
 
 def freeze_reason(conn: sqlite3.Connection, day: date) -> str | None:

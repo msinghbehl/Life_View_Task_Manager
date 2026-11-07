@@ -146,10 +146,14 @@ class TestTheStructuralGuard:
         freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)
         assert build_last_call(conn, TODAY) is None
 
-    def test_a_frozen_day_produces_no_pace_warnings(self, conn):
+    def test_a_frozen_day_produces_no_pace_warnings_for_what_it_excuses(self, conn):
+        """⚠️ Ticket 127: a frozen day excuses only DAY periods, so the
+        weekly Floor is still owed this week and its Pace line is a real
+        question. Only the daily ones fall silent."""
         self._populate(conn)
         freeze_day(conn, TODAY, TODAY, source=Source.SCRIPT)
-        assert allowance_pace_warnings(conn, TODAY) == []
+        warned = [w.text for w in allowance_pace_warnings(conn, TODAY)]
+        assert len(warned) == 1 and "Weekly protein" in warned[0]
 
     def test_a_frozen_day_does_not_change_what_the_checkin_can_ask(self, conn):
         """⚠️ The right claim about Check-in, arrived at by getting it
