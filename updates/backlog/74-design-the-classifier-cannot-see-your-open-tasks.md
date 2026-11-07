@@ -1,6 +1,6 @@
 # 74 — Design: the classifier cannot see your open Tasks
 
-Status: needs-decision — **documented only, deliberately not implemented**
+Status: **decided 2026-11-04** (`/grill-with-docs`), ready-for-agent — see *Decisions* below
 Raised by: the user, 2026-09-12, from real use
 
 > *"I had a telegram voice message earlier in the day to run the
@@ -110,3 +110,87 @@ rather than one that always refuses."* Working as intended; the earlier
 "Buy a walking pad" **Task** (#1) is `Done`. Worth noting only because two
 near-identical bodies now exist in two different kinds, which is its own
 small source of confusion.
+
+## Decisions (2026-11-04, `/grill-with-docs`)
+
+Re-measured first: the live DB has **0 open Tasks** (14 done), so the
+context cost in (1) is negligible today and stays small at any plausible
+size (~10 tokens a line).
+
+**D1 — Every open Task enters the context, uncapped.** `load_context` adds
+`kind = 'Task' AND status = 'Open'` from `item_live`, one line each:
+`7: run the dishwasher (due 2026-11-04)`, no suffix when dateless. Ideas and
+Notes are excluded: they never reach Done, so they can never be a candidate.
+**No cap**, deliberately: a cap silently drops the oldest Tasks, and a
+`done` for one of those becomes exactly the duplicate capture this ticket
+exists to fix. Revisit only if the open count ever nears ~200.
+
+**D2 — A name may complete a Task only on exactly one candidate, and always
+behind ✅.** Ticket 36's discrimination rule, applied to Tasks. Completion
+moves XP and closes a Task, so it is a `PendingConfirmation` like every
+other `ActionOperation`, never a direct write.
+
+**D3 — The model nominates; code decides.** The model returns **every**
+plausible open-Task candidate id it sees, never a single best guess. Code
+re-checks each against the live DB (a live, `Open`, `kind = 'Task'` row)
+and drops the rest. Then:
+- **one** valid candidate → the ✅ prompt, quoting the **stored** name and
+  due date (`Done Task #7 "run the dishwasher" (due 2026-11-04)?`), never
+  the model's paraphrase;
+- **two or more** → ask, one button per valid candidate, naming each;
+- **none** → ordinary handling: a capture if the model produced one,
+  otherwise ticket 41's "nothing logged … /retry".
+
+"Exactly one" is enforced by code, so a model that over-nominates can only
+produce a question, never a wrong completion.
+
+**D4 — Ambiguity never holds a capture hostage.** `state.PENDING` is
+in-memory, so anything that withholds a capture until a tap can lose it on
+a restart, breaking the inbox's "never dropped" promise. Split by the
+message's intent as the model reads it:
+- **Completion-phrased** ("done …", "finished …", "ran the dishwasher") with
+  candidates → D3's ✅ / ask. Nothing is written until the tap, which is
+  safe: an unconfirmed completion loses nothing.
+- **Reads as a new to-do** while a matching open Task exists → **capture
+  immediately**, as today, and the receipt carries one button when there is
+  **exactly one** valid candidate:
+  `📝 Added #15 "run the dishwasher" · #7 is still open — [That was #7: mark it done]`.
+  The tap completes #7 and soft-deletes #15 (never a hard delete). With two
+  or more candidates there is no button: the capture stands, and the web is
+  where to sort it out.
+- The button's callback is **stateless**: a new namespace (e.g.
+  `dup:<new_id>:<task_id>`) routed in `bot_transport/callbacks.py` before
+  the `state.PENDING` lookup, the same as `reminder_done:` (ticket 99). It
+  survives a restart. On tap, both ids are re-validated (#7 still open, #15
+  still live and untouched); if either has moved, it answers why and writes
+  nothing.
+
+**D5 — Ids are shown the way they are typed, and an exact id skips the
+model.**
+- `build_prompt` renders `H7: Gym`, `A13: Protein`, `G2: Weight`, and Tasks
+  as bare `7: …`. No bare number in the prompt names anything but an Item.
+  This is the root cause of `done 7 → H7`.
+- A message that is **only** a verb from `ActionVerb` plus one reference,
+  optionally followed by a `YYYY-MM-DD` argument (`done 7`, `done H3`,
+  `void E19`, `pause A5 2026-11-07`), is parsed in code with
+  `bot_ops.ids.parse_ref` and becomes the same `ActionOperation` and ✅
+  prompt, **without a model call**. The id grammar stays in one place
+  (`ids.py`). Anything else, including natural-language arguments
+  ("pause A5 friday"), still goes to the model.
+
+**(5) Silent no-ops — already answered**, by ticket 41: an empty
+classification holds the text and replies "nothing logged … /retry".
+Re-confirmed in `bot_transport/messages.py`; no change.
+
+### Acceptance (each test proven by reintroducing the bug)
+- `done 7` resolves to Item 7, via the fast path, with no model call (spy on
+  the `ModelCaller` actually called from the bot path).
+- The rendered prompt contains no unprefixed Habit, Allowance or Goal id.
+- A model response nominating a deleted, Done or non-Task id never
+  reaches a ✅; two valid nominations ask, never complete.
+- A capture with one open match lands **immediately** and carries the
+  `dup:` button; a tap after a simulated restart (empty `state.PENDING`)
+  still completes #7 and soft-deletes the new item; a tap after #7 was
+  completed elsewhere writes nothing and says so.
+- The live classifier, re-run read-only on the four phrasings measured
+  above, now produces a ✅ or a capture-with-button for each: never silence.
