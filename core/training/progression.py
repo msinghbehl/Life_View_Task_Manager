@@ -8,10 +8,11 @@ by this module**, and nothing in it ever constructs an LLM client -- see
 
 ```
 progress(slot) reads that Slot's most recent FINISHED Session:
-  every set at rep_hi and RIR 3+  -> load + 2 increments, target reps -> rep_lo
-  every set at rep_hi and RIR 0-2 -> load + 1 increment,  target reps -> rep_lo
-  any set below rep_hi            -> HOLD load and target
-  no logged set at all            -> HOLD (nothing was observed)
+  all prescribed sets at rep_hi, RIR 3+  -> load + 2 increments, reps -> rep_lo
+  all prescribed sets at rep_hi, RIR 0-2 -> load + 1 increment,  reps -> rep_lo
+  any set below rep_hi                   -> HOLD load and target
+  fewer sets than prescribed            -> HOLD (incomplete; never advances)
+  no logged set at all                  -> HOLD (nothing was observed)
 
 stall(slot)            = load held on two consecutive finished Sessions
 deload_candidate(prog) = more than one Slot stalled at once
@@ -103,6 +104,7 @@ def _progress_for_prescribed_set(
         equipment=equipment,
         logged_reps=reps,
         rir=rir,
+        target_sets=prescribed_set["target_sets"],
         slot_increment=slot_increment,
     )
 
@@ -141,6 +143,7 @@ def progress_for_slot(conn: sqlite3.Connection, slot_id: int) -> dict:
             equipment=exercise["equipment"],
             logged_reps=[],
             rir=None,
+            target_sets=slot["target_sets"],
             slot_increment=slot["increment"],
         )
     return _progress_for_prescribed_set(conn, recent[0], exercise["equipment"], slot["increment"])

@@ -1,6 +1,6 @@
 # 129 — The load you earned opens your next Session
 
-Status: needs-spec (decided by the user 2026-11-07: automatic)
+Status: ready-for-agent (decided by the user 2026-11-07: automatic)
 Batch: gym ideas from openGym (128–136)
 Blocked by: [128 — a Session cut short still earns a load jump](./128-bug-a-short-session-earns-a-load-jump.md)
 
@@ -30,3 +30,109 @@ changes.
 - What prescription a Session gets when the last Session of that Slot
   was incomplete (128), or voided.
 - The ADR amendment to LVTM-0032/0033.
+
+# Implementation spec
+
+The rule that already exists (`progress_for_slot`) becomes the source of
+the next prescription. The Slot is the **seed**: what a Session opens at
+when there is no history after the Slot was last set by hand.
+
+```
+next_prescription(slot):
+    last = most recent FINISHED, non-voided Session of this Slot's
+           (card_id, exercise_id) pair whose id > slot.seeded_after_session_id
+    if last is None:              -> the Slot's own values      (the seed)
+    r = progress over last's frozen prescribed_set and its logged sets
+    if r.status == "progress":    -> last's target_sets, r.next_rep_lo,
+                                     r.next_rep_hi, r.next_load
+    else (hold, needs_increment): -> last's frozen prescription, unchanged
+```
+
+## Decisions
+
+- **D1. A hand edit re-seeds, by Session id, not by clock.** Migration
+  `0040_slot_seed.sql` adds `slot.seeded_after_session_id INTEGER NOT
+  NULL DEFAULT 0` (existing Slots get 0: every past Session counts).
+  `create_slot`, and `edit_slot` whenever it writes `exercise_id`,
+  `target_sets`, `rep_lo`, `rep_hi` or `load`, set it to
+  `(SELECT COALESCE(MAX(id), 0) FROM session)`. Editing only
+  `increment` or `position` does not re-seed. Ids are AUTOINCREMENT, so
+  this is monotonic and tie-free, which a timestamp comparison is not.
+  An edit made while a Session is open re-seeds past that Session: your
+  edit wins over its result.
+  - It is an event record (which Sessions came after the edit), not a
+    derived number, so the "never store a derived number" rule holds.
+    Say so in the migration's header comment.
+- **D2. One floor for every reader.**
+  `progression._recent_finished_prescribed_sets_for_slot` filters
+  `s.id > slot["seeded_after_session_id"]`. So `progress_for_slot`,
+  `stall` and `deload_candidate` all restart after a hand edit; a stall
+  under the old prescription is not a stall under the new one.
+- **D3. `next_prescription(conn, slot) -> dict`** with keys
+  `target_sets, rep_lo, rep_hi, load`, in a new module
+  `core/training/prescription.py` (progression.py is near its budget).
+  Pure read, nothing written. It reuses `progress_for_slot`'s result, not
+  a copy of the rule.
+- **D4. `open_session` freezes `next_prescription(slot)`**, not the raw
+  Slot values, and still runs `_validate_prescription` on what it
+  freezes. LVTM-0032's freeze is unchanged: whatever is frozen stays
+  frozen.
+- **D5. The preview agrees with the open.** `GET /sessions/today`'s
+  preview branch (`api_routes/training_sessions.py`) overlays
+  `next_prescription` onto each `_slot_summary` (same keys, same shape),
+  so the web needs no change, and what you preview is what opens.
+- **D6. The Block Review's diff saves where you are back to the
+  template.** `build_program_diff` emits an entry when
+  `next_prescription(slot)`'s `(load, rep_lo, rep_hi)` differs from the
+  Slot's stored values (`status: "progress"`, `applicable: True`,
+  `current` = Slot values, `next` = `next_prescription`), plus the
+  existing `needs_increment` entries (unchanged). Summary for a
+  progress entry: `template 135 lb × 8–12 → you're at 145 lb × 8–12`
+  (reuse `format_load`). Applying goes through `edit_slot`, which
+  re-seeds (D1); because the seed now equals where you are, the next
+  Session opens at the same prescription.
+- **D7. Docs.** Amend LVTM-0033 (the rule now opens the next Session; the
+  Slot is a seed; a hand edit re-seeds) and LVTM-0032 (a Session freezes
+  `next_prescription`, not the raw Slot). Dated `## Amended 2026-11-07
+  (ticket 129)` sections at the bottom of each. Update the docstrings in
+  `sessions.py`, `progression.py` and `block_review_diff.py` that say
+  only the Block Review moves a load.
+- **D8. Budgets.** Every touched runtime file stays under 300 lines, or
+  under its pin in `tests/test_file_size_budget.py`.
+
+## Tests (new file `tests/test_129_the_earned_load_opens_the_next_session.py`)
+
+1. Finish a Session at 3 × 12 at 135 lb (barbell, RIR 2) → the next
+   `open_session` freezes 145 lb; `slot.load` is still 135.
+2. A held Session (one set short) → next opens at the same frozen load.
+3. A 128-incomplete Session → next opens unchanged.
+4. A chain: 135 → earn → 145 → earn → 155 across three Sessions, the Slot
+   never written.
+5. Hand edit after a Session: earn at 135, then `edit_slot(load=1000)` →
+   next opens at 100 lb, not 145.
+6. Hand edit during an open Session (edit, then finish that Session with
+   all sets at rep_hi) → next opens at the edited value.
+7. Editing only `increment` does **not** re-seed: next still opens at the
+   earned load.
+8. A voided Session is ignored: the next opens from the Session before it.
+9. Bodyweight Slot: earning bumps `rep_hi` on the next opened Session.
+10. `needs_increment` (machine, no override) → next opens unchanged.
+11. Preview route: `GET /sessions/today` preview shows 145 lb after test
+    1's Session, matching what `POST /sessions` then freezes.
+12. Block Review diff: after test 4, one entry `current.load 1350 →
+    next.load 1550`; applying it writes 1550 to the Slot, and the next
+    Session still opens at 155.
+13. `stall` restarts after a hand edit: two holds, edit, one hold → False.
+14. Migration: an existing Slot reads `seeded_after_session_id == 0`.
+
+**Mutation proof required:** (a) `open_session` freezing raw Slot values
+→ 1, 4, 11 fail; (b) drop the floor filter → 5, 6, 13 fail; (c) re-seed on
+every edit including `increment` → 7 fails; (d) diff comparing against
+`progress_for_slot` instead of `next_prescription` → 12 fails.
+
+## Out of scope
+
+- A load logged different from the prescribed one still progresses from
+  the prescribed load.
+- Showing "next: 145 lb" in the Card/Slot editor.
+- 131's warm-ups and 132's plate math.

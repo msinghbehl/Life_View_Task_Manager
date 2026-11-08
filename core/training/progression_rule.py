@@ -6,10 +6,11 @@ inputs come from.
 
 ```
 progress(slot) reads that Slot's most recent FINISHED Session:
-  every set at rep_hi and RIR 3+  -> load + 2 increments, target reps -> rep_lo
-  every set at rep_hi and RIR 0-2 -> load + 1 increment,  target reps -> rep_lo
-  any set below rep_hi            -> HOLD load and target
-  no logged set at all            -> HOLD (nothing was observed)
+  all prescribed sets at rep_hi, RIR 3+  -> load + 2 increments, reps -> rep_lo
+  all prescribed sets at rep_hi, RIR 0-2 -> load + 1 increment,  reps -> rep_lo
+  any set below rep_hi                   -> HOLD load and target
+  fewer sets than prescribed            -> HOLD (incomplete; never advances)
+  no logged set at all                  -> HOLD (nothing was observed)
 ```
 
 ## Increment resolution (ticket 108's follow-up, migration `0033_slot_
@@ -142,6 +143,11 @@ def _validate_rir(rir: int | None) -> None:
         raise ValueError("rir must be None or one of 0 (failed), 1 (1-2 left), 3 (3+ left)")
 
 
+def _validate_target_sets(target_sets: int) -> None:
+    if isinstance(target_sets, bool) or not isinstance(target_sets, int) or target_sets <= 0:
+        raise ValueError("target_sets must be a positive int")
+
+
 def _validate_slot_increment(slot_increment: int | None) -> None:
     """Defense-in-depth mirror of `core.training.slots._validate_increment` --
     this module has no DB access and trusts its caller, but a value that
@@ -165,6 +171,7 @@ def progress_from_log(
     equipment: str | None,
     logged_reps: list[int],
     rir: int | None,
+    target_sets: int,
     slot_increment: int | None = None,
 ) -> dict:
     """The pure rule, over one prescribed_set's own (already-live-filtered)
@@ -185,6 +192,7 @@ def progress_from_log(
     docstring's `resolve_increment_kind` for the full resolution order."""
     _validate_logged_reps(logged_reps)
     _validate_rir(rir)
+    _validate_target_sets(target_sets)
     _validate_slot_increment(slot_increment)
 
     if not logged_reps:
@@ -201,6 +209,19 @@ def progress_from_log(
         }
 
     reps_str = ",".join(str(r) for r in logged_reps)
+
+    if len(logged_reps) < target_sets:
+        return {
+            "status": "hold",
+            "reason": "incomplete",
+            "increments": 0,
+            "next_load": load,
+            "next_rep_lo": rep_lo,
+            "next_rep_hi": rep_hi,
+            "next_target_reps": rep_hi,
+            "basis": {"reps": logged_reps, "rir": rir},
+            "summary": f"held — {len(logged_reps)} of {target_sets} sets",
+        }
 
     if any(reps < rep_hi for reps in logged_reps):
         return {

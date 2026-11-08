@@ -185,6 +185,104 @@ class TestHoldOnShort:
 
 
 # ---------------------------------------------------------------------------
+# 2b. Fewer sets than prescribed holds (ticket 128; LVTM-0033 amendment)
+# ---------------------------------------------------------------------------
+
+
+class TestIncompleteSession:
+    def test_one_of_three_sets_logged_holds_as_incomplete(self, conn: sqlite3.Connection):
+        """Mutant: delete the `len(logged_reps) < target_sets` check --
+        this test then gets `progress` (the single set at 12 clears
+        rep_hi), and the `reason`/summary assertions fail."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[12], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "hold"
+        assert result["reason"] == "incomplete"
+        assert result["next_load"] == 1000
+        assert "1 of 3 sets" in result["summary"]
+
+    def test_two_of_three_sets_at_rep_hi_holds_as_incomplete(self, conn: sqlite3.Connection):
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "hold"
+        assert result["reason"] == "incomplete"
+
+    def test_three_of_three_sets_at_rep_hi_progresses(self, conn: sqlite3.Connection):
+        """The boundary: exactly the prescribed count still progresses."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+
+    def test_four_of_three_sets_at_rep_hi_progresses(self, conn: sqlite3.Connection):
+        """D3: an extra set neither helps nor hurts."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10, 10], rir=3)
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "progress"
+
+    def test_voided_set_does_not_count_toward_the_prescribed_sets(
+        self, conn: sqlite3.Connection
+    ):
+        """Three logged, one voided -> two live sets against three
+        prescribed -> incomplete. `_logged_reps_and_rir` already filters
+        voided rows, so the completeness check sees only live sets.
+
+        Mutant: count every logged_set row, voided or not, in the
+        `_logged_reps_and_rir` query -- this test then reads three live
+        sets and progresses, so it fails."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
+        ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
+        log_set(conn, session_id, ps["id"], 10, ps["load"], source=Source.SCRIPT)
+        log_set(conn, session_id, ps["id"], 10, ps["load"], source=Source.SCRIPT)
+        voided_id = log_set(conn, session_id, ps["id"], 10, ps["load"], source=Source.SCRIPT)
+        void_set(conn, session_id, voided_id, today=date(2030, 1, 1))
+        set_rir(conn, session_id, ps["id"], 3)
+        finish_session(conn, session_id, today=date(2030, 1, 1))
+
+        result = progress_for_slot(conn, slot_id)
+        assert result["status"] == "hold"
+        assert result["reason"] == "incomplete"
+
+    def test_two_consecutive_incomplete_sessions_is_a_stall(self, conn: sqlite3.Connection):
+        """D5: an incomplete Session is a hold, so two in a row stall."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        _run_session(conn, program_id, date(2026, 1, 1), sets=[10], rir=3)
+        _run_session(conn, program_id, date(2026, 1, 8), sets=[10], rir=3)
+
+        assert stall(conn, slot_id) is True
+
+    def test_target_sets_must_be_a_positive_int(self):
+        """Mutant: drop `_validate_target_sets` -- `True`, `0` and `-1`
+        then fall through to the fold and no ValueError is raised."""
+        for bad in (True, 0, -1):
+            with pytest.raises(ValueError):
+                progress_from_log(
+                    rep_lo=8, rep_hi=10, load=1000, equipment="barbell",
+                    logged_reps=[10, 10, 10], rir=3, target_sets=bad,
+                )
+
+
+# ---------------------------------------------------------------------------
 # 3. Bodyweight progresses reps, never load
 # ---------------------------------------------------------------------------
 
@@ -682,20 +780,20 @@ class TestPureRuleGuards:
         with pytest.raises(ValueError):
             progress_from_log(
                 rep_lo=8, rep_hi=10, load=1000, equipment="barbell",
-                logged_reps=[True, True], rir=3,
+                logged_reps=[True, True], rir=3, target_sets=3,
             )
 
     def test_progress_from_log_rejects_bool_rir(self):
         with pytest.raises(ValueError):
             progress_from_log(
                 rep_lo=8, rep_hi=10, load=1000, equipment="barbell",
-                logged_reps=[10, 10], rir=True,
+                logged_reps=[10, 10], rir=True, target_sets=2,
             )
 
     def test_needs_increment_summary_never_contains_a_number_for_next_load(self):
         result = progress_from_log(
             rep_lo=8, rep_hi=10, load=400, equipment="machine",
-            logged_reps=[10, 10, 10], rir=3,
+            logged_reps=[10, 10, 10], rir=3, target_sets=3,
         )
         assert result["next_load"] is None
         assert result["status"] == "needs_increment"

@@ -13,9 +13,10 @@ writes prose at a block boundary and nothing else.**
 ```
 next(exercise)  =  fold over that exercise's logged sets
 
-  all sets at rep_hi        and RIR >= 3   ->  load + 2 increments,  reps to rep_lo
-  all sets at rep_hi        and RIR 0-2    ->  load + 1 increment,   reps to rep_lo
-  any set below rep_hi                     ->  HOLD load, same target
+  all prescribed sets at rep_hi and RIR >= 3 -> load + 2 increments, reps to rep_lo
+  all prescribed sets at rep_hi and RIR 0-2  -> load + 1 increment,  reps to rep_lo
+  any set below rep_hi                       ->  HOLD load, same target
+  fewer sets than prescribed                 ->  HOLD load, same target
   held twice, and >1 exercise held         ->  flag STALLED  (deload candidate)
 
 increment = smallest real jump for that slot's equipment class
@@ -81,3 +82,15 @@ time` is not the system's opinion, it is **the user's own configured rule played
 back over their own log**, and the UI must say which logged sets produced it.
 Prose stays observational; the number stays mechanical; neither is a model's
 view on the user's body.
+
+## Amended 2026-11-07 (ticket 128)
+
+A Session with fewer live logged sets than prescribed now HOLDs. Before this,
+the rule only looked at the sets that were logged: a Session that fell apart
+after one set (3 prescribed, 1 logged at rep_hi) read as "every set hit
+rep_hi" and earned a load jump. A Session that fell apart must never advance
+load, so the rule reads the prescription's own `target_sets` (the frozen value
+on `prescribed_set`, LVTM-0032) and HOLDs when fewer live sets were logged.
+Extra sets beyond the prescription change nothing. This matches LVTM-0034's
+`Completeness`, which already denominates a Session by its prescribed sets.
+Two incomplete Sessions in a row are a stall, as for any other hold.
