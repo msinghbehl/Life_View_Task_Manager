@@ -7,7 +7,8 @@ by this module**, and nothing in it ever constructs an LLM client -- see
 `docs/adr/0033-progression-is-a-fold-not-a-coach.md`.
 
 ```
-progress(slot) reads that Slot's most recent FINISHED Session:
+progress(slot) reads that Slot's most recent FINISHED Session after its
+seed (ticket 129: `slot.seeded_after_session_id`, a hand edit re-seeds):
   all prescribed sets at rep_hi, RIR 3+  -> load + 2 increments, reps -> rep_lo
   all prescribed sets at rep_hi, RIR 0-2 -> load + 1 increment,  reps -> rep_lo
   any set below rep_hi                   -> HOLD load and target
@@ -25,6 +26,12 @@ this project's ~300-line convention -- see that module's docstring for
 override, migration `0033`, wins unconditionally over the equipment-class
 table) and for the missing-RIR decision (treated as the smaller, +1,
 bump rather than refusing to progress).
+
+Ticket 129 (LVTM-0033 amended): the Slot is the seed. `core.training.
+prescription.next_prescription` opens the next Session at this fold's
+verdict, so the Session a Slot's load is earned on opens at that load. This
+module's `progress_for_slot` is the fold; it stays the one place the rule's
+verdict is computed.
 
 `progress_for_slot`/`stall` read `slot["increment"]` directly, since both
 already hold the Slot row. `session_progression` has no Slot id to hand
@@ -59,15 +66,22 @@ def _recent_finished_prescribed_sets_for_slot(
     """Up to `limit` most recent frozen `prescribed_set` rows this Slot's
     own (card_id, exercise_id) pair produced, newest first -- this Slot's
     own last `limit` outings, never a plain "last Session of the
-    Program" (a different Card's Slot may have been trained since)."""
+    Program" (a different Card's Slot may have been trained since).
+
+    Ticket 129 (D2): only Sessions whose id is past
+    `slot.seeded_after_session_id` count. A hand edit to the prescription
+    re-seeds the Slot, so `progress_for_slot`, `stall` and
+    `deload_candidate` all restart from that edit -- a stall under the old
+    prescription is not a stall under the new one."""
     return conn.execute(
         "SELECT ps.* FROM prescribed_set ps "
         "JOIN session s ON s.id = ps.session_id "
         "WHERE s.card_id = ? AND ps.exercise_id = ? "
         "AND s.finished_at IS NOT NULL AND s.deleted_at IS NULL "
+        "AND s.id > ? "
         "ORDER BY s.finished_at DESC, s.id DESC "
         "LIMIT ?",
-        (slot["card_id"], slot["exercise_id"], limit),
+        (slot["card_id"], slot["exercise_id"], slot["seeded_after_session_id"], limit),
     ).fetchall()
 
 

@@ -47,6 +47,10 @@ class _Unset:
 
 _UNSET = _Unset()
 
+# Ticket 129 (D1): the newest Session id that exists right now, `0` if none.
+# Session ids are AUTOINCREMENT, so this is monotonic and tie-free.
+_MAX_SESSION_ID_SQL = "(SELECT COALESCE(MAX(id), 0) FROM session)"
+
 
 def get_slot(conn: sqlite3.Connection, slot_id: int) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM slot WHERE id = ?", (slot_id,)).fetchone()
@@ -156,10 +160,13 @@ def create_slot(
         ).fetchone()
         position = int(row["next_position"])
 
+    # Ticket 129 (D1): a new Slot is a new seed -- every Session already on
+    # record is history before it, never the basis of its first prescription.
     cursor = conn.execute(
         "INSERT INTO slot "
-        "(card_id, exercise_id, position, target_sets, rep_lo, rep_hi, load, increment) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "(card_id, exercise_id, position, target_sets, rep_lo, rep_hi, load, increment, "
+        "seeded_after_session_id) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, " + _MAX_SESSION_ID_SQL + ")",
         (card_id, exercise_id, position, target_sets, rep_lo, rep_hi, load, increment),
     )
     slot_id = cursor.lastrowid
@@ -221,6 +228,14 @@ def edit_slot(
         conn.execute("UPDATE slot SET load = ? WHERE id = ?", (load, slot_id))
     if increment is not _UNSET:
         conn.execute("UPDATE slot SET increment = ? WHERE id = ?", (increment, slot_id))
+    # Ticket 129 (D1): a hand edit to the prescription re-seeds the Slot past
+    # every Session that exists right now, so the edit wins over history. An
+    # increment-only edit is not a new prescription and does not re-seed.
+    if any(v is not None for v in (exercise_id, target_sets, rep_lo, rep_hi, load)):
+        conn.execute(
+            "UPDATE slot SET seeded_after_session_id = " + _MAX_SESSION_ID_SQL + " WHERE id = ?",
+            (slot_id,),
+        )
     if (
         any(v is not None for v in (exercise_id, target_sets, rep_lo, rep_hi, load))
         or increment is not _UNSET

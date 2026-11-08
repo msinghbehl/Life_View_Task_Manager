@@ -29,6 +29,7 @@ from datetime import date
 
 from core.training.programs import get_live_program_or_raise
 from core.repair_hooks import on_backfill, on_correction
+from core.training.prescription import next_prescription
 from core.training.ring import next_card
 from core.training.slots import _validate_prescription, live_slots_for_card
 from core.sources import Source
@@ -69,6 +70,12 @@ def open_session(
     row: the pre-insert check catches the ordinary case, and the
     `IntegrityError` from `ux_session_one_open_per_program_day` (migration
     `0030`) catches a genuine race between two writers.
+
+    Ticket 129 (LVTM-0032 amended): each frozen row is
+    `core.training.prescription.next_prescription(slot)` -- the rule's
+    verdict on the Card's last finished Session of that Slot, or the Slot's
+    own values when there is no history since it was last set by hand. The
+    freeze itself is unchanged: once written, nothing here reads it back.
 
     Raises `ValueError` if the resolved Card has no live Slots -- opening
     a Session against an empty Card would freeze `prescribed_sets = 0`,
@@ -112,6 +119,10 @@ def open_session(
         raise RuntimeError("INSERT into session did not produce a row id")
 
     for slot in slots:
+        # Ticket 129 (D4): freeze what the progression fold says this Slot
+        # opens at (`next_prescription`), not the raw Slot values. Whatever is
+        # frozen here is permanent history from this line on, LVTM-0032 as before.
+        prescription = next_prescription(conn, slot)
         # Defence-in-depth (L4): re-validate what is about to be frozen,
         # even though `create_slot`/`edit_slot` already guard the Slot
         # table itself -- a value that reached `slot` via raw SQL rather
@@ -121,7 +132,10 @@ def open_session(
         # silently truncate a float (22.5 -> 22) instead of catching it,
         # exactly the bug this guard exists to refuse.
         _validate_prescription(
-            slot["target_sets"], slot["rep_lo"], slot["rep_hi"], slot["load"]
+            prescription["target_sets"],
+            prescription["rep_lo"],
+            prescription["rep_hi"],
+            prescription["load"],
         )
         conn.execute(
             "INSERT INTO prescribed_set "
@@ -131,10 +145,10 @@ def open_session(
                 session_id,
                 slot["exercise_id"],
                 slot["position"],
-                slot["target_sets"],
-                slot["rep_lo"],
-                slot["rep_hi"],
-                slot["load"],
+                prescription["target_sets"],
+                prescription["rep_lo"],
+                prescription["rep_hi"],
+                prescription["load"],
             ),
         )
     conn.commit()

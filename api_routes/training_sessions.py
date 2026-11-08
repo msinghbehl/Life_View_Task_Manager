@@ -38,6 +38,7 @@ from pydantic import BaseModel, ConfigDict
 from api_routes.deps import get_conn, get_today
 from api_routes.training_slots import _slot_summary
 from core.training.programs import get_program_or_raise
+from core.training.prescription import next_prescription
 from core.training.ring import next_card
 from core.training.session_log import log_set, session_detail, set_rir, void_set
 from core.training.sessions import finish_session, get_session_or_raise, open_session, void_session
@@ -104,6 +105,16 @@ def _open_session_id_for_today(
     return int(row["id"]) if row is not None else None
 
 
+def _previewed_slot_summary(conn: sqlite3.Connection, slot: sqlite3.Row) -> dict[str, object]:
+    """Ticket 129 (D5): the preview shows the prescription the next Session
+    opens at (`next_prescription`), with the same keys as `_slot_summary`,
+    so what you preview is what `POST /sessions` freezes."""
+    summary = _slot_summary(slot)
+    opens_at = next_prescription(conn, slot)
+    summary.update({key: opens_at[key] for key in ("target_sets", "rep_lo", "rep_hi", "load")})
+    return summary
+
+
 @router.get("/sessions/today")
 def get_today_session_route(
     program_id: int = Query(...),
@@ -128,7 +139,7 @@ def get_today_session_route(
     return {
         "status": "preview",
         "card": {"id": card["id"], "name": card["name"], "position": card["position"]},
-        "slots": [_slot_summary(slot) for slot in slots],
+        "slots": [_previewed_slot_summary(conn, slot) for slot in slots],
     }
 
 

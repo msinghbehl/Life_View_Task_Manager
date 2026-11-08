@@ -94,3 +94,14 @@ one remaining route to the self-reported-magnitude loophole LVTM-0034 otherwise
 closes: lower yesterday's denominator and you manufacture full marks. Making it
 a Correction makes it visible and re-folds the economy, which is the whole point
 of having exactly two acts that move a closed verdict.
+
+## Amended 2026-11-07 (ticket 129)
+
+A Session freezes **the next prescription**, not the raw Slot values. Opening
+a Session writes, for each Slot, `core.training.prescription.next_prescription`
+-- the progression fold's verdict on that Card's last finished Session of the
+Slot, or the Slot's own values when there is no history since the Slot was last
+set by hand (LVTM-0033, amended). Once written, the frozen rows are unchanged
+history exactly as before: nothing in the freeze reads a Slot back, and no
+Session's targets are ever re-derived. `open_session` still re-validates every
+value it freezes.

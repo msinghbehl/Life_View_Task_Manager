@@ -1,0 +1,35 @@
+-- 0040_slot_seed.sql
+--
+-- Ticket 129: the load you earned opens your next Session.
+--
+-- A Slot is the SEED: what a Session opens at when there is no finished
+-- Session of its (card, exercise) pair after the Slot was last set by hand.
+-- Every Session after that point is history the progression fold reads
+-- (`core.training.progression`), and `core.training.prescription` opens the
+-- next Session at where that history says you are.
+--
+-- ## An event record, not a derived number
+--
+-- `seeded_after_session_id` is the id of the newest Session that existed at
+-- the moment a person last set this Slot's prescription by hand. It names
+-- which Sessions came after that edit. It is a foreign-key-shaped pointer
+-- into an append-only log, not a value computed from one, so CLAUDE.md's
+-- "never store a derived number" does not apply. Session ids are
+-- AUTOINCREMENT (0030), so "after" is an integer comparison, monotonic and
+-- tie-free, which a timestamp comparison would not be.
+--
+-- It is written by `core.training.slots.create_slot`, and by `edit_slot`
+-- whenever it writes exercise_id, target_sets, rep_lo, rep_hi or load. It is
+-- NOT written by an increment-only or position-only edit.
+--
+-- Existing Slots get 0: every Session already on record counts as history.
+--
+-- `slot_live` (0030) is `SELECT *`, and SQLite (3.53, verified by
+-- `tests/test_129_the_earned_load_opens_the_next_session.py`) expands that at
+-- query time, so the view already exposes the new column and is not
+-- recreated here.
+--
+-- The migration runner (core/db.py) wraps this file in one atomic
+-- transaction with schema_version bookkeeping.
+
+ALTER TABLE slot ADD COLUMN seeded_after_session_id INTEGER NOT NULL DEFAULT 0;

@@ -94,3 +94,29 @@ on `prescribed_set`, LVTM-0032) and HOLDs when fewer live sets were logged.
 Extra sets beyond the prescription change nothing. This matches LVTM-0034's
 `Completeness`, which already denominates a Session by its prescribed sets.
 Two incomplete Sessions in a row are a stall, as for any other hold.
+
+## Amended 2026-11-07 (ticket 129)
+
+The fold now **opens the next Session**, not only the Block Review. Before
+this, a Slot's load moved only when the Block Review's diff was applied, so a
+Session that earned 145 lb opened the next one at 135 lb for up to six weeks.
+The Slot is now the **seed**: what a Session opens at when no finished Session
+of its (card, exercise) pair exists after the Slot was last set by hand. Once
+one does, the fold's verdict is the next prescription
+(`core.training.prescription.next_prescription`): `progress` opens at the
+computed load and reps; `hold` and `needs_increment` reopen the last frozen
+prescription unchanged. Python still computes every number, so this ADR's
+"the coach sets no numbers" holds.
+
+A **hand edit re-seeds** the Slot. `edit_slot` writes
+`slot.seeded_after_session_id` (migration `0040`) whenever it writes
+`exercise_id`, `target_sets`, `rep_lo`, `rep_hi` or `load`, and the fold reads
+only Sessions after that id. Editing `increment` alone does not re-seed. The
+stored value is an event record (which Sessions came after the edit), not a
+derived number. The fold's floor applies to every Slot-level reader
+(`progress_for_slot`, `stall`, `deload_candidate`), so a stall under the old
+prescription is not a stall under the new one.
+
+The Block Review keeps its own role: it proposes saving the opened-at
+prescription back to the Slot's template, and applying an entry is still the
+only write a review performs (LVTM-0009's confirmation gate is unchanged).
