@@ -9,7 +9,8 @@ browser supports it). Borrowed from openGym's `rest-alert.js`.
 
 Constraints:
 
-- Page-only state. Nothing stored, no API route, no migration.
+- Page-only state. Nothing stored server-side, no API route, no
+  migration (browser storage holds per-viewer conveniences only; D3/D4).
 - **No Telegram push.** LVTM-0015 allows three push kinds, and a rest
   alert is none of them. Any alert is in the page (vibrate/flash where
   supported).
