@@ -2,8 +2,7 @@
  * Typed wrappers over ticket 107c's training HTTP API
  * (`api_routes/training_programs.py`, `training_slots.py`,
  * `training_sessions.py`, `training_exercises.py`) -- read directly from
- * those route handlers, not guessed. Every route here already exists on
- * the server; this phase (107d) adds no new route.
+ * those route handlers. Every route here already exists on the server.
  *
  * ⚠️ `reps`/`load`/`rir` are sent as plain numbers, never booleans.
  * `core.training.session_log._validate_reps_and_load`/`set_rir` both guard against
@@ -106,6 +105,7 @@ export interface SessionExerciseDetail {
   logged_sets: LoggedSet[];
   /** 0 (failed) / 1 (1-2 left) / 3 (3+ left) -- `null` until set once. */
   rir: 0 | 1 | 3 | null;
+  warmups: { load: number; reps: number }[]; // ticket 131, display only
 }
 
 export interface SessionDetail {

@@ -47,7 +47,7 @@ async function mockOpenInfoSheet(page: Page) {
             source: 'web',
             deleted_at: null,
           },
-          exercises: [{ prescribed_set: PRESCRIBED_SET, logged_sets: [], rir: null }],
+          exercises: [{ prescribed_set: PRESCRIBED_SET, logged_sets: [], rir: null, warmups: [] }],
           prescribed_sets: PRESCRIBED_SET.target_sets,
           logged_sets: 0,
         },

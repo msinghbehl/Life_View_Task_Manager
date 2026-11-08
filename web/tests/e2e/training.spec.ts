@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockTraining, psIdForSlot } from './trainingFixtures';
+import { DEFAULT_SLOTS, mockTraining, psIdForSlot } from './trainingFixtures';
 
 /**
  * `/train` (ticket 107d) -- the preview-never-writes guarantee, opening
@@ -222,4 +222,51 @@ test('a running rest survives a reload with the correct remaining time', async (
   await page.reload();
   await expect(page.getByText('1 of 6 sets')).toBeVisible();
   await expect(page.getByRole('timer')).toHaveText('Rest 1:00');
+});
+
+/**
+ * Ticket 131 -- the warm-up ramp line. A compound Slot shows it until its
+ * first set is logged; an isolation Slot never gets one. Warm-ups are
+ * display only, so logging a set is the only thing that removes the line.
+ */
+const LATERAL_RAISE_SLOT = {
+  id: 13,
+  card_id: 1,
+  exercise_id: 104,
+  position: 2,
+  target_sets: 2,
+  rep_lo: 12,
+  rep_hi: 15,
+  load: 200,
+  deleted: false,
+};
+
+test('a compound exercise shows its warm-up line, an isolation one does not', async ({ page }) => {
+  await mockTraining(page, { openSessionId: 501, slots: [...DEFAULT_SLOTS, LATERAL_RAISE_SLOT] });
+  await page.goto('/train?program_id=1');
+
+  const bench = page.locator('.training-exercise', { hasText: 'Bench Press' });
+  const lateral = page.locator('.training-exercise', { hasText: 'Lateral Raise' });
+  await expect(bench).toBeVisible();
+  await expect(bench.locator('.training-warmup')).toContainText('Warm up');
+  await expect(bench.getByText('65 lb × 8 · 100 lb × 4')).toBeVisible();
+  await expect(lateral).toBeVisible();
+  await expect(lateral.locator('.training-warmup')).toHaveCount(0);
+});
+
+test('the warm-up line disappears once that exercise has a logged set', async ({ page }) => {
+  await mockTraining(page, { openSessionId: 501 });
+  await page.goto('/train?program_id=1');
+
+  const bench = page.locator('.training-exercise', { hasText: 'Bench Press' });
+  const squat = page.locator('.training-exercise', { hasText: 'Back Squat' });
+  await expect(bench.locator('.training-warmup')).toHaveCount(1);
+
+  await bench.locator('.training-chip').first().click();
+  await page.getByRole('button', { name: 'Log set' }).click();
+
+  await expect(page.getByText('1 of 6 sets')).toBeVisible();
+  await expect(bench.locator('.training-warmup')).toHaveCount(0);
+  // The other exercise has nothing logged yet, so its warm-up stays.
+  await expect(squat.locator('.training-warmup')).toHaveCount(1);
 });

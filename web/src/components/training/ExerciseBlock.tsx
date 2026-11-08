@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import './warmup.css';
 import { useSetExerciseUnavailable, useUnavailableExercises } from '../../hooks/useExerciseAvailability';
-import { formatAmount, parseAmount } from '../../lib/units';
+import { formatAmount, formatAmountNoSuffix, parseAmount } from '../../lib/units';
 import {
   useExerciseDetail,
   useLogSet,
@@ -31,6 +32,12 @@ interface ExerciseBlockProps {
   /** Fires only from a confirmed log's `onSuccess` (ticket 130 D1), so a
    * failed log never starts the rest timer. */
   onSetLogged?: () => void;
+}
+
+/** `250` -> `"25 lb × 8"` (ticket 131). Scaled ints, one decimal (LVTM-0007). */
+function formatWarmup(w: { load: number; reps: number }): string {
+  const text = formatAmountNoSuffix(w.load, 'POUNDS');
+  return `${text.endsWith('.0') ? text.slice(0, -2) : text} lb × ${w.reps}`;
 }
 
 /** 0 = failed, 1 = 1-2 left, 3 = 3+ left (LVTM-0032/`core.training.session_log`).
@@ -66,7 +73,7 @@ export function ExerciseBlock({
   slotId,
   onSetLogged,
 }: ExerciseBlockProps) {
-  const { prescribed_set: set, logged_sets: logged, rir } = exercise;
+  const { prescribed_set: set, logged_sets: logged, rir, warmups } = exercise;
   const { data: exerciseDetail } = useExerciseDetail(set.exercise_id);
   const name = exerciseDetail?.name ?? `Exercise ${set.exercise_id}`;
   const equipmentClass = exerciseDetail?.equipment ?? null;
@@ -151,6 +158,13 @@ export function ExerciseBlock({
           ? `${set.target_sets} × ${set.rep_lo}-${set.rep_hi} — pick your weight`
           : `${set.target_sets} × ${set.rep_lo}-${set.rep_hi} @ ${formatAmount(effectiveLoad, 'POUNDS')}`}
       </p>
+
+      {logged.length === 0 && warmups.length > 0 && (
+        <p className="training-warmup">
+          <span className="training-warmup__label">Warm up</span>
+          <span className="num">{warmups.map(formatWarmup).join(' · ')}</span>
+        </p>
+      )}
 
       {toggleAvailability.isSuccess && toggleAvailability.variables?.exerciseId === set.exercise_id && (
         <p className="training-equipment-note" role="status">

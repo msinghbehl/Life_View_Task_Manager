@@ -26,6 +26,21 @@ const EXERCISE_NAMES: Record<number, string> = {
   101: 'Bench Press',
   102: 'Back Squat',
   103: 'Barbell Row',
+  104: 'Lateral Raise',
+};
+
+/** Server-computed warm-up ramps (ticket 131), precomputed per exercise:
+ * 1350 and 1850 at the default step (barbell, 5 lb) round down to these. */
+const WARMUPS_BY_EXERCISE: Record<number, { load: number; reps: number }[]> = {
+  101: [
+    { load: 650, reps: 8 },
+    { load: 1000, reps: 4 },
+  ],
+  102: [
+    { load: 900, reps: 8 },
+    { load: 1350, reps: 4 },
+  ],
+  104: [],
 };
 
 function exerciseDetail(id: number) {
@@ -34,8 +49,8 @@ function exerciseDetail(id: number) {
     slug: `exercise-${id}`,
     name: EXERCISE_NAMES[id] ?? `Exercise ${id}`,
     force: 'push',
-    mechanic: 'compound',
-    equipment: 'barbell',
+    mechanic: id === 104 ? 'isolation' : 'compound',
+    equipment: id === 104 ? 'dumbbell' : 'barbell',
     level: 'intermediate',
     cues: ['Brace your core.', 'Keep a neutral spine.'],
     images: [],
@@ -113,6 +128,10 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
     };
   }
 
+  function warmupsFor(slot: (typeof DEFAULT_SLOTS)[number]) {
+    return slot.load === 0 ? [] : (WARMUPS_BY_EXERCISE[slot.exercise_id] ?? []);
+  }
+
   function currentOpenDetail() {
     const exercises = slots.map((slot) => {
       const prescribed = prescribedSetFromSlot(slot);
@@ -130,6 +149,7 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
         prescribed_set: prescribed,
         logged_sets: logged,
         rir: rirByPrescribed[prescribed.id] ?? null,
+        warmups: warmupsFor(slot),
       };
     });
     return {

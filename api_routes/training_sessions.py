@@ -43,6 +43,7 @@ from core.training.ring import next_card
 from core.training.session_log import log_set, session_detail, set_rir, void_set
 from core.training.sessions import finish_session, get_session_or_raise, open_session, void_session
 from core.training.slots import live_slots_for_card
+from core.training.warmup import session_warmups
 from core.sources import Source
 
 router = APIRouter(tags=["training-sessions"])
@@ -73,9 +74,10 @@ def _row_dict(row: sqlite3.Row) -> dict[str, object]:
     return dict(row)
 
 
-def _session_detail_json(detail: dict[str, object]) -> dict[str, object]:
+def _session_detail_json(conn: sqlite3.Connection, detail: dict[str, object]) -> dict[str, object]:
     exercises = detail["exercises"]
     assert isinstance(exercises, list)
+    warmups = session_warmups(conn, detail["session"]["id"])  # type: ignore[index]
     return {
         "session": _row_dict(detail["session"]),  # type: ignore[arg-type]
         "exercises": [
@@ -83,6 +85,7 @@ def _session_detail_json(detail: dict[str, object]) -> dict[str, object]:
                 "prescribed_set": _row_dict(exercise["prescribed_set"]),
                 "logged_sets": [_row_dict(s) for s in exercise["logged_sets"]],
                 "rir": exercise["rir"],
+                "warmups": warmups.get(exercise["prescribed_set"]["id"], []),  # type: ignore[index]
             }
             for exercise in exercises
         ],
@@ -129,7 +132,7 @@ def get_today_session_route(
     existing_id = _open_session_id_for_today(conn, program_id, today)
     if existing_id is not None:
         detail = session_detail(conn, existing_id)
-        return {"status": "open", "session": _session_detail_json(detail)}
+        return {"status": "open", "session": _session_detail_json(conn, detail)}
 
     try:
         card = next_card(conn, program_id)
@@ -168,7 +171,7 @@ def get_session_route(
         get_session_or_raise(conn, session_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return _session_detail_json(session_detail(conn, session_id))
+    return _session_detail_json(conn, session_detail(conn, session_id))
 
 
 @router.get("/sessions")

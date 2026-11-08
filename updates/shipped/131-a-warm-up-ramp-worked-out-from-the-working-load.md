@@ -1,6 +1,6 @@
 # 131 — A warm-up ramp worked out from the working load
 
-Status: ready-for-agent (after 130: both edit ExerciseBlock)
+Status: shipped 2026-11-07 on branch `gym-opengym-ideas`
 Batch: gym ideas from openGym (128–136)
 Blocked by: [129 — the load you earned opens your next Session](./129-the-earned-load-opens-the-next-session.md)
 
@@ -85,3 +85,29 @@ instead of the frozen load → 8 fails.
 
 - Warm-up preferences per Slot ("own" / "none"), and barbell plates (132).
 - Logging warm-up sets.
+
+## Comments
+
+**Shipped 2026-11-07.** `core/training/warmup.py` (pure `warmup_ramp` +
+`session_warmups`), served as `warmups` on each exercise of `GET
+/sessions/{id}` and the open branch of `GET /sessions/today`, rendered
+under the target line until the exercise's first set is logged. 10 Python
+tests; full suite 4109 passed + the known strict xfail; ruff, tsc, oxlint
+clean; e2e 827 passed before the 6 snapshot updates, and the affected specs
+96 passed after them.
+
+Mutation proof:
+- round up instead of down → 1, 4, 5, 8 fail (implementer). Test 7 can't
+  catch it: the `rung >= load` guard already drops any rung that rounds
+  up to the working load, so the spec's "1 and 7" was wrong about 7;
+- `mechanic` check dropped → only 2 fails (re-run by the orchestrator);
+- warm-ups from the live Slot's load → only 8 fails (re-run by the
+  orchestrator).
+
+Snapshots updated deliberately, 6 and no others, after inspecting both
+themes: `availability.visual` "/train flagged exercise" (4) and
+`training.visual` "open session (partly logged)" (2). Each gains only the
+warm-up line, e.g. Back Squat 185 lb → `90 lb × 8 · 135 lb × 4`.
+
+`trainingApi.ts` is ratchet-pinned at 307 lines, so its header comment was
+reflowed to make room for the `warmups` type.
