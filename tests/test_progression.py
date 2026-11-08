@@ -235,6 +235,26 @@ class TestIncompleteSession:
         result = progress_for_slot(conn, slot_id)
         assert result["status"] == "progress"
 
+    def test_the_frozen_set_count_judges_the_session_not_the_live_slot(
+        self, conn: sqlite3.Connection
+    ):
+        """D4 / LVTM-0032: raising the Slot to 5 sets afterwards must not
+        turn a finished 3-of-3 Session into `incomplete`. Read through
+        `session_progression`, which judges the Session's own frozen rows
+        (ticket 129's re-seed makes `progress_for_slot` start over after
+        an edit, so it can't carry this check).
+
+        Mutant: pass the live Slot's `target_sets` in
+        `_progress_for_prescribed_set` -- this test then reads `hold`."""
+        program_id, _, slot_id, _ = _program_with_slot(
+            conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
+        )
+        session_id, _ = _run_session(conn, program_id, date(2026, 1, 1), sets=[10, 10, 10], rir=3)
+        edit_slot(conn, slot_id, target_sets=5)
+
+        (exercise,) = session_progression(conn, session_id)["exercises"]
+        assert exercise["status"] == "progress"
+
     def test_voided_set_does_not_count_toward_the_prescribed_sets(
         self, conn: sqlite3.Connection
     ):

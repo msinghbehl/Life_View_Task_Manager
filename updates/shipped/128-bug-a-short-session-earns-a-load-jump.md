@@ -1,6 +1,6 @@
 # 128 — Bug: a Session cut short still earns a load jump
 
-Status: ready-for-agent
+Status: shipped 2026-11-07 (branch `gym-opengym-ideas`)
 Raised by: comparing our progression rule with openGym's, 2026-11-07
 Batch: gym ideas from openGym (128–136)
 
@@ -86,3 +86,25 @@ and 4 fail.
 - Which load the rule bases its jump on when you log a different load from
   the prescribed one. Still the prescribed load.
 - Any web change: nothing reads `reason`, and the summary already renders.
+
+## Comments
+
+**Shipped 2026-11-07** (`7885bd5`, plus the D4 test). 41 progression
+tests; full suite 4079 passed + the known strict xfail; ruff clean.
+
+Mutation proof, run by the orchestrator:
+- check disabled → 4 fail (1 of 3, 2 of 3, voided set, stall);
+- `<` → `<=` → 18 fail (the 3-of-3 boundary and every existing full
+  Session);
+- `target_sets` read from the live Slot → only
+  `test_the_frozen_set_count_judges_the_session_not_the_live_slot` fails.
+  The validator found this gap: nothing previously held D4.
+
+Spec correction: test 4 (4 of 3) cannot catch the `<=` mutant; test 3
+alone covers that boundary.
+
+Behaviour change noted by the validator: mid-workout, the readout now
+says `held — 1 of 3 sets` until every prescribed set is logged, so the
+"set the increment" prompt on a machine Slot appears only once the
+exercise is done. Previously it could appear after one set, which was
+the bug.
