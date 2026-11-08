@@ -1,6 +1,6 @@
 # 130 — A rest timer between sets
 
-Status: ready-for-agent
+Status: shipped 2026-11-07 on branch `gym-opengym-ideas`
 Batch: gym ideas from openGym (128–136)
 
 After you log a set, `/train` starts a rest countdown and keeps the phone
@@ -93,3 +93,30 @@ test 6 fails; (b) decrement state instead of deriving from `startedAt`
 - Per-exercise rest lengths; sounds; any server-side state.
 - Visual snapshots: if an existing visual spec logs a set, update its
   snapshot deliberately and say so.
+
+## Comments
+
+**Shipped 2026-11-07.** `useRestTimer` (remaining = length − elapsed since
+a stored start instant), `useWakeLock`, `RestTimer` in the sticky footer.
+7 e2e tests in `training.spec.ts`; the spec passes 41/41 (+1 pre-existing
+webkit skip) three runs in a row on chromium, firefox and webkit; the full
+e2e suite passed 827 before the test-only rewrite; `tsc -b` and `oxlint`
+clean.
+
+Tests use `page.clock.setFixedTime`, not `install()` + `runFor()`: a
+paused clock stalls TanStack Query's mutation callbacks, and an unpaused
+one drifts, which had forced a regex on the reload test. A frozen
+`Date.now()` with real timers gives exact figures.
+
+Mutation proof, re-run by the orchestrator:
+- start on click instead of `onSuccess` → only "a failed set log starts
+  no rest timer" fails;
+- remaining counted from mount time → the reload test fails on all three
+  browsers (implementer; expected `Rest 1:00`, received `Rest 1:30`).
+
+Deviations: `training.css` was already over 300 lines, so the styles
+live in `rest-timer.css`. `npm run build` was not run (it writes
+`web/dist`); `tsc -b` covers it.
+
+Not verified: wake lock and vibrate on a real iPhone. iOS Safari has no
+Vibration API, so there you only see "Rest done".

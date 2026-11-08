@@ -1,0 +1,80 @@
+/* Rest timer in the open-Session footer (ticket 130). Figures use
+ * `.num` (JetBrains Mono, tabular); colours come only from tokens.css. */
+
+/* The footer now carries a fourth item on narrow phones; let it wrap
+ * rather than squeeze the Finish button. */
+.training-footer {
+  flex-wrap: wrap;
+}
+
+.rest-timer__announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.rest-timer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rest-timer__figure {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--surface-rule);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rest-timer__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.rest-timer--done .rest-timer__figure {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.rest-timer__extend {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rest-timer__figure:focus-visible,
+.rest-timer__extend:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rest-timer--done .rest-timer__figure {
+    animation: rest-timer-settle 300ms var(--ease-out-expo) both;
+  }
+}
+
+@keyframes rest-timer-settle {
+  from {
+    transform: scale(0.96);
+    opacity: 0.4;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

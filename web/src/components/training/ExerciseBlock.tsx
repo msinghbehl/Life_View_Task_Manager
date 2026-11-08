@@ -28,6 +28,9 @@ interface ExerciseBlockProps {
    * `PATCH` without it and hides its own write control rather than
    * failing silently against a stale id. */
   slotId?: number;
+  /** Fires only from a confirmed log's `onSuccess` (ticket 130 D1), so a
+   * failed log never starts the rest timer. */
+  onSetLogged?: () => void;
 }
 
 /** 0 = failed, 1 = 1-2 left, 3 = 3+ left (LVTM-0032/`core.training.session_log`).
@@ -61,6 +64,7 @@ export function ExerciseBlock({
   sessionId,
   progression,
   slotId,
+  onSetLogged,
 }: ExerciseBlockProps) {
   const { prescribed_set: set, logged_sets: logged, rir } = exercise;
   const { data: exerciseDetail } = useExerciseDetail(set.exercise_id);
@@ -256,7 +260,12 @@ export function ExerciseBlock({
           onConfirm={(reps, load) =>
             logSet.mutate(
               { prescribedSetId: set.id, reps, load },
-              { onSuccess: () => setLoggingSetNo(null) },
+              {
+                onSuccess: () => {
+                  setLoggingSetNo(null);
+                  onSetLogged?.();
+                },
+              },
             )
           }
         />

@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
 import { ExerciseBlock } from './ExerciseBlock';
+import { RestTimer } from './RestTimer';
+import { useRestTimer } from '../../hooks/useRestTimer';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import {
   useFinishSession,
   useProgramDetail,
@@ -49,6 +52,9 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
     return map;
   }, [programDetail]);
 
+  const rest = useRestTimer(detail.session.id);
+  useWakeLock();
+
   return (
     <>
       <ul className="training-exercises">
@@ -58,6 +64,7 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
             exercise={exercise}
             programId={programId}
             sessionId={detail.session.id}
+            onSetLogged={rest.start}
             progression={progressionByPrescribedSet.get(exercise.prescribed_set.id)}
             slotId={slotIdByCardExercise.get(
               `${detail.session.card_id}:${exercise.prescribed_set.exercise_id}`,
@@ -69,6 +76,12 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
         <span className="training-footer__count num">
           {detail.logged_sets} of {detail.prescribed_sets} sets
         </span>
+        <RestTimer
+          status={rest.status}
+          remainingSeconds={rest.remainingSeconds}
+          onExtend={rest.extend}
+          onSkip={rest.skip}
+        />
         <button
           type="button"
           className="training-footer__finish"
