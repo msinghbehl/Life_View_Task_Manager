@@ -1,6 +1,6 @@
 # 131 — A warm-up ramp worked out from the working load
 
-Status: needs-spec
+Status: ready-for-agent (after 130: both edit ExerciseBlock)
 Batch: gym ideas from openGym (128–136)
 Blocked by: [129 — the load you earned opens your next Session](./129-the-earned-load-opens-the-next-session.md)
 
@@ -18,3 +18,70 @@ Constraints:
   Nothing stored.
 - Rounding uses 132's loadable weights once that ships; until then, the
   equipment class's increment.
+
+# Implementation spec
+
+## Decisions
+
+- **D1. Who gets warm-ups: `exercise.mechanic == 'compound'`, a load
+  above 0, and equipment that carries load** (not `body only`, not
+  `bands`, not NULL). We have the `mechanic` field that openGym lacks
+  (its generator guesses compound-vs-isolation from the exercise name),
+  so read it, never the name. In the live Program that is 11 Slots
+  (Leg Press, Hack Squat, Goblet Squat, the presses and rows); isolation
+  lifts warm up on their first working set. A load of 0 (ticket 112's
+  "pick your weight") gets none: there is nothing to ramp from.
+- **D2. The ramp: two rungs, 50% × 8 then 75% × 4** of the working load.
+  A fixed shape, no tuned "heavy/medium/light" thresholds. A rung that
+  rounds to 0, equals the previous rung, or reaches the working load is
+  dropped, so a very light working load yields one rung or none.
+- **D3. Rounding is always down**, to the Slot's step: `slot.increment`
+  when set, else the equipment-class step
+  (`progression_rule.LOAD_INCREMENT_BY_EQUIPMENT`), else 5 lb (`50`) for
+  machine/cable/kettlebells with no known step. A warm-up doesn't need
+  the exact stack pin, and rounding down can never put a warm-up above
+  where you're going.
+- **D4. A pure function, in Python.** `core/training/warmup.py`:
+  `warmup_ramp(*, load, mechanic, equipment, step) -> list[dict]`, each
+  `{"load": int, "reps": int}`, scaled integers (LVTM-0007). No DB access,
+  nothing stored. It is display-only, so Completeness (LVTM-0034),
+  coverage and progression never read it.
+- **D5. Served with the Session.** `GET /sessions/{id}` and the open
+  branch of `GET /sessions/today` add `warmups` to each exercise,
+  computed from that exercise's **frozen** `prescribed_set.load`
+  (LVTM-0032) and the live Slot's step. Update the TypeScript type in
+  `web/src/lib/trainingApi.ts`.
+- **D6. The web shows it as one line, not chips.** In `ExerciseBlock`,
+  under the target line, only while this exercise has no logged set this
+  Session: `Warm up  25 lb × 8 · 35 lb × 4`, figures in `--font-num`
+  with tabular numerals, `--ink2`. Nothing to tap: warm-ups are never
+  logged. No line when `warmups` is empty.
+
+## Tests
+
+Python (`tests/test_131_a_warm_up_ramp.py`):
+1. Compound dumbbell at 50 lb, step 5 → `[25 × 8, 35 × 4]` (37.5 rounds
+   down to 35).
+2. Isolation at any load → `[]`.
+3. Compound `body only`, and compound with load 0 → `[]`.
+4. Compound machine with no increment → rounds down to 5 lb.
+5. A Slot `increment` override is the step used.
+6. Very light (compound, 10 lb, step 5) → `[5 × 8]` only (75% = 7.5
+   rounds to 5, equal to the previous rung, dropped).
+7. No rung ever ≥ the working load (parametrised over loads 5–500 lb and
+   steps 5/10/25 lb).
+8. API: `GET /sessions/{id}` carries `warmups` from the frozen load:
+   edit the Slot's load after opening, and the warm-ups don't move.
+
+e2e (`web/tests/e2e/training.spec.ts` + fixtures):
+9. A compound exercise shows the warm-up line; an isolation one doesn't.
+10. The line disappears once that exercise's first set is logged.
+
+**Mutation proof:** (a) round up instead of down → 1 and 7 fail;
+(b) drop the `mechanic` check → 2 fails; (c) compute from the live Slot
+instead of the frozen load → 8 fails.
+
+## Out of scope
+
+- Warm-up preferences per Slot ("own" / "none"), and barbell plates (132).
+- Logging warm-up sets.
