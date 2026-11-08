@@ -28,6 +28,7 @@ from bot_ops.operations import (
     FreezeOperation,
     ItemOperation,
     ReadingOperation,
+    TaskChoiceOperation,
 )
 
 
@@ -40,6 +41,10 @@ class Receipt:
     text: str
     entity_table: str | None = None
     entity_id: int | None = None
+    # `(label, callback_data)` pairs, one button each. Only ever a
+    # STATELESS callback (ticket 74's `dup:`): a receipt is sent after the
+    # write, so there is nothing in memory for a button to point at.
+    buttons: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -55,7 +60,10 @@ class Question:
     # Question rather than an exception, because `bot.py`'s poller turns a
     # raise into complete silence, and silence after "freeze today" reads
     # exactly like success.
-    operation: EntryOperation | CompletionOperation | FreezeOperation
+    operation: EntryOperation | CompletionOperation | FreezeOperation | TaskChoiceOperation
+    # As on `Receipt`: stateless `(label, callback_data)` buttons, so a
+    # choice survives a restart (ticket 74's `taskdone:`).
+    buttons: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)

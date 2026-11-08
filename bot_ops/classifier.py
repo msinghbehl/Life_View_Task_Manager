@@ -14,7 +14,7 @@ keep each under this project's ~300-line convention -- both are
 re-exported here so `bot_ops.classifier` stays the one public import
 site for "the classifier" as a whole.
 
-One model call per message on the happy path; up to two attempts total
+One model call per message on the happy path (none for an exact id); up to two attempts total
 when the model is unreachable or returns something that fails to parse
 as valid Operations -- after two failures `classify_message` returns
 `None`, and the caller (`bot_ops.dispatch`) holds the message as
@@ -30,6 +30,7 @@ from datetime import date
 
 from bot_ops.classifier_parse import parse_response
 from bot_ops.classifier_prompt import ClassifierContext, build_prompt, load_context
+from bot_ops.exact_ref import parse_exact_ref
 from bot_ops.operations import Operation
 from core.model_caller import ModelCaller
 
@@ -60,7 +61,13 @@ def classify_message(
 ) -> ClassificationResult | None:
     """One message in, up to `max_attempts` model calls out. Returns
     `None` once every attempt has failed -- the caller then holds the
-    message as `Unclassified` rather than dropping it."""
+    message as `Unclassified` rather than dropping it.
+
+    ⚠️ A bare verb + id (`done 7`) is parsed in code and makes no model
+    call at all (ticket 74 D5). Checked HERE so `/retry` takes it too."""
+    exact = parse_exact_ref(message)
+    if exact is not None:
+        return ClassificationResult(operations=[exact], raw_response="")
     context = load_context(conn)
     prompt = build_prompt(context, message, today)
 

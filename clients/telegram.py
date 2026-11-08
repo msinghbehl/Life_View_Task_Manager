@@ -100,6 +100,14 @@ def message_link(chat_id: int, message_id: int) -> str:
     return f"tg://openmessage?chat_id={chat_id}&message_id={message_id}"
 
 
+def buttons_keyboard(buttons: tuple[tuple[str, str], ...]) -> dict[str, Any] | None:
+    """One button per row for `(label, callback_data)` pairs, or `None`
+    so a reply with no buttons is sent exactly as before."""
+    if not buttons:
+        return None
+    return {"inline_keyboard": [[{"text": label, "callback_data": data}] for label, data in buttons]}
+
+
 def confirmation_keyboard(pending_key: str) -> dict[str, Any]:
     return {
         "inline_keyboard": [

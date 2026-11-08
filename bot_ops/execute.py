@@ -43,17 +43,10 @@ from bot_ops.execute_voice import (
     build_voice_reading_confirmation,
 )
 from bot_ops.humanize_refusal import humanize_refusal
+from bot_ops.open_tasks import task_choice_question
 from bot_ops.operations import (
-    ActionOperation,
-    CreateOperation,
-    CompletionOperation,
-    EntryOperation,
-    FoodLookupProposal,
-    FoodOperation,
-    FreezeOperation,
-    ItemOperation,
-    Operation,
-    ReadingOperation,
+    ActionOperation, CompletionOperation, CreateOperation, EntryOperation, FoodLookupProposal,
+    FoodOperation, FreezeOperation, ItemOperation, Operation, ReadingOperation, TaskChoiceOperation,
 )
 from bot_ops.food_entry_guard import partition_echoed_entries
 from bot_ops.receipts import ExecutionResult, PendingConfirmation, Question, Receipt
@@ -200,6 +193,9 @@ def _execute_one(  # noqa: PLR0913 -- mirrors execute_operations' own signature
         # raise reaches the user as silence, and silence after "freeze
         # today" reads exactly like success.
         _dispatch_pending(result, build_freeze_confirmation(conn, op, today=today))
+    elif isinstance(op, TaskChoiceOperation):
+        # Ticket 74 D3: two or more open Tasks fit a "done", so it asks.
+        result.questions.append(task_choice_question(conn, op))
     else:  # pragma: no cover - defensive, the Union above is exhaustive
         raise TypeError(f"unknown operation type {type(op).__name__}")
 

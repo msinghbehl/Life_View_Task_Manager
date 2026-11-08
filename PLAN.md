@@ -9,25 +9,13 @@ periods, and a copy of the live DB shows every closed verdict unchanged.
 Details: [updates/shipped/127-…](updates/shipped/127-bug-a-frozen-day-excused-the-whole-week.md).
 The ticket 74 decision docs were committed alongside it.
 
-## 🧭 DECIDED (2026-11-04), awaiting the build OK: ticket 74, the classifier sees open Tasks
+## ✅ SHIPPED TO MAIN (2026-11-07): ticket 74, the classifier sees open Tasks
 
-Grilled with `/grill-with-docs`. The full decisions and acceptance criteria
-are in
-[updates/backlog/74-…](updates/backlog/74-design-the-classifier-cannot-see-your-open-tasks.md):
-- every open Task in the context, uncapped;
-- a name completes only on exactly one candidate, behind ✅;
-- the model nominates, code decides;
-- a capture matching an open Task lands immediately, with a stateless
-  `dup:` "That was #7" button;
-- ids rendered prefixed (`H7`/`A13`/`G2`), and a bare "verb + id" skips the
-  model via `parse_ref`.
-
-No migration. Files: `bot_ops/classifier_prompt.py`, `classifier_parse.py`,
-`bot_transport/messages.py` + `callbacks.py`. ⚠️ `classifier_prompt.py`
-sits **exactly at its 410-line pin** and `classifier_parse.py` is at 294/300,
-so the new prompt section, the candidate validation and the fast path each
-go in new modules (e.g. `bot_ops/task_candidates.py`,
-`bot_ops/exact_ref.py`); neither existing file may grow.
+[updates/shipped/74-…](updates/shipped/74-design-the-classifier-cannot-see-your-open-tasks.md)
+holds the decisions, what was built and the proof: 32 tests, 11/11 mutants
+caught, and a live-model run where every measured phrasing gets a ✅ and
+every new-to-do phrasing is captured with the `dup:` button. No migration.
+**You run `scripts/deploy.sh ship`** to make it live; the bot restarts with it.
 
 Next decision tickets after 74: 125, 84, 94, 46; the CLAUDE.md gaps
 (Inbox retry → Telegram, notifier dedupe, motivation `tags`); 121
@@ -617,7 +605,7 @@ build.
 | 69 | a daily calorie buffer for what never gets logged | user wants it **week of 2026-09-20** |
 | 70 | a fitness coach over food, weight and workouts | ⚠️ **partly resolved 2026-09-27** — workout half carved into 113; food/weight half still **data**-gated, see below |
 | 71 | ingesting a workout log kept elsewhere | ✅ **resolved 2026-09-27 — superseded by 107**; its premise inverted and its XP constraint was overturned |
-| 74 | the classifier cannot see your open Tasks | needs a decision |
+| 74 | the classifier cannot see your open Tasks | shipped 2026-11-07 |
 | 84 | freezing a day that has already closed | needs a decision; LVTM-0025 bears on it |
 | 94 | a verbatim capture log | four open design questions (D1–D4) |
 | **107** | **the workout log and the frozen Session** | ✅ **ready — build first, blocks 108–113** |

@@ -16,6 +16,7 @@ import sqlite3
 from datetime import date
 from fractions import Fraction
 
+from bot_ops.open_tasks import repeat_offer
 from bot_ops.operations import (
     CompletionOperation,
     EntryOperation,
@@ -112,7 +113,9 @@ def _execute_item(conn: sqlite3.Connection, op: ItemOperation, today: date) -> R
     text = f'📥 Captured #{item_id}: "{op.body}" → {area_label}'
     if op.due_date:
         text += f" (due {op.due_date})"
-    return Receipt(text, "item", item_id)
+    # Ticket 74 D4: captured regardless; a repeat of one open Task gets a fix.
+    suffix, buttons = repeat_offer(conn, item_id, op.item_kind, op.repeat_of)
+    return Receipt(text + suffix, "item", item_id, buttons=buttons)
 
 
 def _execute_entry(conn: sqlite3.Connection, op: EntryOperation, today: date) -> Receipt | Question:

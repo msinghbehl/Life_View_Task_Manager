@@ -12,13 +12,14 @@ from bot_ops.execute import confirm_operation
 from bot_ops.execute_decline import decline_operation
 from bot_ops.humanize_refusal import humanize_refusal
 from bot_ops.offset import set_chat_id
+from bot_ops.task_buttons import answer_task_button
 from bot_transport import state
 from bot_transport.messages import handle_message
 from core.model_caller import ModelCaller
 from core.periods import today_pacific
 from notifier_ops.answers import answer_checkin, parse_checkin_callback
 from notifier_ops.reminder import handle_done, handle_snooze
-from clients.telegram import TelegramClient
+from clients.telegram import TelegramClient, buttons_keyboard
 
 def handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[str, Any], today: date) -> None:
     data = callback.get("data", "")
@@ -37,6 +38,12 @@ def handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[st
         return
     if data.startswith(("reminder_done:", "reminder_snooze:")):
         _handle_reminder_callback(conn, telegram, callback, data, chat_id, today)
+        return
+    # Ticket 74: stateless Task buttons, answered from the DB alone.
+    task_reply = answer_task_button(conn, data, today)
+    if task_reply is not None:
+        telegram.send_message(chat_id, task_reply)
+        telegram.answer_callback_query(callback["id"], "Got it.")
         return
 
     action, _, key = data.partition(":")
@@ -59,7 +66,7 @@ def handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[st
             # the day they were captured (ticket 42 D2).
             confirm_date = pending.proposed_date if pending.proposed_date is not None else today
             receipt = confirm_operation(conn, pending.operation, confirm_date)
-            telegram.send_message(chat_id, receipt.text)
+            telegram.send_message(chat_id, receipt.text, reply_markup=buttons_keyboard(receipt.buttons))
         except ValueError as exc:
             humanized = humanize_refusal(conn, str(exc))
             telegram.send_message(chat_id, f"⚠️ {humanized}")

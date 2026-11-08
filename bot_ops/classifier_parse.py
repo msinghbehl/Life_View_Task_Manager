@@ -1,6 +1,5 @@
 """Parsing a model's raw JSON response into a validated `Operation` list
-(04 D1). Split out of `bot_ops.classifier` purely to keep each file
-under this project's ~300-line convention.
+(04 D1). Split out of `bot_ops.classifier` for the file-size convention.
 
 Every function here raises (`ValueError`/`TypeError`/`KeyError`/
 `json.JSONDecodeError`) on anything malformed -- `bot_ops.classifier.
@@ -18,7 +17,8 @@ from datetime import date
 from fractions import Fraction
 
 from bot_ops.classifier_prompt import ClassifierContext
-from bot_ops.ids import parse_ref
+from bot_ops.ids import EntityTable, parse_ref, table_id
+from bot_ops.open_tasks import parse_task_done, valid_candidates
 from bot_ops.operations import (
     FreezeOperation,
     ActionOperation,
@@ -50,23 +50,25 @@ def parse_response(context: ClassifierContext, raw: str) -> list[Operation]:
     habit_ids = {h["id"] for h in context.habits}
     allowance_ids = {a["id"] for a in context.allowances}
     goal_units = {g["id"]: g["unit"] for g in context.measured_goals}
+    open_ids = {t["id"] for t in context.open_tasks}
+    # ⚠️ A `task_done` whose nominations all fail the live check parses to
+    # None and is dropped, never refused (ticket 74 D3).
+    parsed = (_parse_one(op, area_ids, habit_ids, allowance_ids, goal_units, open_ids) for op in raw_ops)
+    return [op for op in parsed if op is not None]
 
-    return [_parse_one(op, area_ids, habit_ids, allowance_ids, goal_units) for op in raw_ops]
 
-
-def _parse_one(
-    op: object,
-    area_ids: set[int],
-    habit_ids: set[int],
-    allowance_ids: set[int],
-    goal_units: dict[int, str],
-) -> Operation:
+def _parse_one(  # noqa: PLR0913 -- one id set per list in the prompt
+    op: object, area_ids: set[int], habit_ids: set[int], allowance_ids: set[int],
+    goal_units: dict[int, str], open_ids: set[int],
+) -> Operation | None:
     if not isinstance(op, dict):
         raise TypeError("each operation must be a JSON object")
     op_type = op.get("type")
 
     if op_type == "item":
-        return _parse_item(op, area_ids)
+        return _parse_item(op, area_ids, open_ids)
+    if op_type == "task_done":
+        return parse_task_done(op, open_ids)
     if op_type == "entry":
         return _parse_entry(op, allowance_ids)
     if op_type == "completion":
@@ -104,7 +106,7 @@ def _parse_freeze(op: dict) -> FreezeOperation:
     return FreezeOperation(day=day, freeze=freeze, reason=reason or None)
 
 
-def _parse_item(op: dict, area_ids: set[int]) -> ItemOperation:
+def _parse_item(op: dict, area_ids: set[int], open_ids: set[int]) -> ItemOperation:
     item_kind = ItemKind(op["item_kind"])  # raises ValueError if off-enum
     body = str(op["body"]).strip()
     if not body:
@@ -117,7 +119,10 @@ def _parse_item(op: dict, area_ids: set[int]) -> ItemOperation:
     due_date = op.get("due_date")
     if due_date is not None:
         date.fromisoformat(due_date)  # raises ValueError if not a real ISO date
-    return ItemOperation(item_kind=item_kind.value, body=body, area_id=area_id, due_date=due_date)
+    return ItemOperation(
+        item_kind=item_kind.value, body=body, area_id=area_id, due_date=due_date,
+        repeat_of=valid_candidates(op.get("repeat_of"), open_ids),
+    )
 
 
 def _parse_entry(op: dict, allowance_ids: set[int]) -> EntryOperation:
@@ -126,7 +131,7 @@ def _parse_entry(op: dict, allowance_ids: set[int]) -> EntryOperation:
     occurred_on = op["occurred_on"]
     date.fromisoformat(occurred_on)
     raw_ids = op.get("allowance_ids", [])
-    resolved_ids = tuple(int(i) for i in raw_ids)
+    resolved_ids = tuple(table_id(i, EntityTable.ALLOWANCE) for i in raw_ids)
     for allowance_id in resolved_ids:
         if allowance_id not in allowance_ids:
             raise ValueError(f"allowance_id {allowance_id} is not a live Allowance")
@@ -141,7 +146,7 @@ def _parse_entry(op: dict, allowance_ids: set[int]) -> EntryOperation:
 def _parse_completion(op: dict, habit_ids: set[int]) -> CompletionOperation:
     habit_id = op.get("habit_id")
     if habit_id is not None:
-        habit_id = int(habit_id)
+        habit_id = table_id(habit_id, EntityTable.HABIT)
         if habit_id not in habit_ids:
             raise ValueError(f"habit_id {habit_id} is not a live Habit")
     habit_name = str(op["habit_name"]).strip()
@@ -153,7 +158,7 @@ def _parse_completion(op: dict, habit_ids: set[int]) -> CompletionOperation:
 
 
 def _parse_reading(op: dict, goal_units: dict[int, str]) -> ReadingOperation:
-    goal_id = int(op["goal_id"])
+    goal_id = table_id(op["goal_id"], EntityTable.GOAL)
     if goal_id not in goal_units:
         raise ValueError(f"goal_id {goal_id} is not a live Measured Goal")
     unit = Unit(goal_units[goal_id])

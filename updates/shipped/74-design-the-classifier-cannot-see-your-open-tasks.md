@@ -1,6 +1,6 @@
 # 74 — Design: the classifier cannot see your open Tasks
 
-Status: **decided 2026-11-04** (`/grill-with-docs`), ready-for-agent — see *Decisions* below
+Status: **built 2026-11-06** on branch `ticket-74-open-tasks`, awaiting the live-model check and the commit OK — see *Decisions* and *Built* below
 Raised by: the user, 2026-09-12, from real use
 
 > *"I had a telegram voice message earlier in the day to run the
@@ -194,3 +194,40 @@ Re-confirmed in `bot_transport/messages.py`; no change.
   completed elsewhere writes nothing and says so.
 - The live classifier, re-run read-only on the four phrasings measured
   above, now produces a ✅ or a capture-with-button for each: never silence.
+
+## Built (2026-11-06)
+
+New modules, because `classifier_prompt.py` sat at its pin and
+`classifier_parse.py`/`execute.py` at 294/299:
+- `bot_ops/open_tasks.py`: loads open Tasks (D1), the `task_done` prompt
+  section, checks nominations against the live list, and builds the choice
+  question and the repeat offer (D3, D4).
+- `bot_ops/classifier_lists.py`: every context list rendered as typed:
+  `H7`, `A13`, `G2`, and a bare number for an open Task (D5). Moving the
+  lists here took `classifier_prompt.py` from 410 to 406, so its pin was
+  lowered.
+- `bot_ops/exact_ref.py`: `done|void|delete|pause` + one id, optionally a
+  `YYYY-MM-DD` for `pause`, is parsed in code. It is called at the top of
+  `classify_message`, so `/retry` takes it too.
+- `bot_ops/task_buttons.py`: the stateless `taskdone:<id>` and
+  `dup:<new>:<task>` callbacks. Both re-check every row before writing.
+
+Also changed:
+- `bot_ops.ids.table_id` accepts `"H7"` in `habit_id` (and the matching
+  prefix in the other numeric fields), and refuses a wrong prefix.
+- `Receipt`/`Question` carry stateless `buttons`.
+- The ✅ prompt for a Task reads `Done Task #7 "…" (due …)?`.
+
+**Proof:** `tests/test_74_the_classifier_sees_open_tasks.py` (32 tests,
+through `handle_message`/`handle_callback_query` wherever the bot path
+exists). 11 mutants were applied and all 11 were caught. Full check:
+4072 passed.
+
+**Live model (2026-11-07)**, read-only on a copy of the live DB with one open
+Task, "run the dishwasher". All four measured phrasings, plus "ran the
+dishwasher", now return `Done Task #16 "run the dishwasher" (due 2026-11-06)?`;
+none is silent. A bare "run the dishwasher" is read as a completion rather
+than a repeat, which is safe under D4: an unconfirmed ✅ writes nothing.
+Four phrasings that read as a new to-do ("run the dishwasher again
+tomorrow", "add a task: …", "need to … tonight", "remind me to …") each
+captured #17 at once with the `dup:17:16` button.

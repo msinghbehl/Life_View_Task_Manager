@@ -37,6 +37,7 @@ class OperationKind(Enum):
     FOOD = "food"
     FOOD_LOOKUP = "food_lookup"
     FREEZE = "freeze"
+    TASK_CHOICE = "task_choice"
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,10 @@ class ItemOperation:
     body: str
     area_id: int | None
     due_date: str | None = None  # ISO date, or None
+    # ⚠️ Ticket 74 D4: open Tasks this capture may repeat, already checked
+    # against the live list. Never blocks the capture; exactly one earns
+    # the receipt a "That was #7" button.
+    repeat_of: tuple[int, ...] = ()
     kind: OperationKind = field(default=OperationKind.ITEM, init=False)
 
 
@@ -249,6 +254,17 @@ class FreezeOperation:
     kind: OperationKind = field(default=OperationKind.FREEZE, init=False)
 
 
+@dataclass(frozen=True)
+class TaskChoiceOperation:
+    """"Done" said of an open Task by name, where two or more open Tasks
+    fit (ticket 74 D3). Never a write: it asks, one button per Task.
+    One fit becomes an `ActionOperation` instead, and none is dropped."""
+
+    said: str
+    candidates: tuple[int, ...]
+    kind: OperationKind = field(default=OperationKind.TASK_CHOICE, init=False)
+
+
 Operation = (
     ItemOperation
     | EntryOperation
@@ -258,4 +274,5 @@ Operation = (
     | CreateOperation
     | FoodOperation
     | FreezeOperation
+    | TaskChoiceOperation
 )

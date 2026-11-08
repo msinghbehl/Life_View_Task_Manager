@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 
 import bot
-from bot_ops.receipts import ExecutionResult, PendingConfirmation
+from bot_ops.receipts import ExecutionResult, PendingConfirmation, Receipt
 from bot_transport import callbacks, messages, state
 
 
@@ -59,12 +59,9 @@ def test_the_tap_confirms_the_exact_prompt_the_message_sent(
     confirm_data = keyboard["inline_keyboard"][0][0]["callback_data"]
     confirmed: list[tuple[object, date]] = []
 
-    class _Receipt:
-        text = "✅ Logged."
-
-    def _confirm(conn: Any, op: object, day: date) -> _Receipt:
+    def _confirm(conn: Any, op: object, day: date) -> Receipt:
         confirmed.append((op, day))
-        return _Receipt()
+        return Receipt("✅ Logged.")
 
     monkeypatch.setattr(callbacks, "confirm_operation", _confirm)
     callbacks.handle_callback_query(conn, telegram, _tap(5, confirm_data), date(2026, 9, 2))

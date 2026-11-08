@@ -19,6 +19,7 @@ import sqlite3
 from datetime import date
 
 from bot_ops.ids import EntityTable
+from bot_ops.open_tasks import task_label
 from bot_ops.operations import ActionOperation, ActionVerb
 from bot_ops.receipts import PendingConfirmation, Receipt
 from core.allowance_log import add_pause as add_allowance_pause
@@ -53,7 +54,11 @@ def build_pending_confirmation(conn: sqlite3.Connection, op: ActionOperation, pr
 
     if ref.table is EntityTable.ITEM:
         item = get_item_or_raise(conn, ref.id)
+        # ⚠️ Ticket 74: the STORED body and due date, so a ✅ reached by
+        # name shows which Task it really is, never the model's paraphrase.
         label = f'Item #{ref.id} "{item["body"]}"'
+        if item["kind"] == Kind.TASK.value:
+            label = "Task " + task_label(item)
     elif ref.table is EntityTable.HABIT:
         habit = get_habit_or_raise(conn, ref.id)
         label = f'Habit #{ref.id} "{habit["name"]}"'

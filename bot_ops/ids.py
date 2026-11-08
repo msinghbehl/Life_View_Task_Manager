@@ -70,3 +70,20 @@ def parse_ref(text: str) -> EntityRef:
     if table is None:
         raise ValueError(f"unknown id prefix {prefix!r} in {text!r}")
     return EntityRef(table, int(digits))
+
+
+def table_id(value: object, table: EntityTable) -> int:
+    """A numeric id field (`habit_id`, `allowance_ids`, `goal_id`) read
+    leniently: `7`, `"7"`, or `"H7"` for a Habit field (ticket 74).
+
+    ⚠️ The prompt lists these ids prefixed, the way the user types them,
+    so the model may copy the prefix across. Accepting the RIGHT prefix
+    costs nothing; a WRONG one ("A7" in `habit_id`) is refused, because it
+    names a different table and guessing which was meant is the bug."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    ref = parse_ref(str(value).lstrip("#"))
+    bare_number = ref.table is EntityTable.ITEM
+    if ref.table is not table and not bare_number:
+        raise ValueError(f"{value!r} is not a {table.value} id")
+    return ref.id

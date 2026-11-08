@@ -25,7 +25,7 @@ from core.periods import today_pacific
 from core.unclassified import hold_unclassified
 from core.units import Unit
 from clients.openrouter import call_openrouter_audio
-from clients.telegram import TelegramClient, confirmation_keyboard, message_link
+from clients.telegram import TelegramClient, buttons_keyboard, confirmation_keyboard, message_link
 
 _logger = logging.getLogger(__name__)
 
@@ -41,10 +41,10 @@ KNOWN_COMMANDS = frozenset({"/start", "/help", "/remaining", "/quote", "/retry"}
 def reply_execution_result(telegram: TelegramClient, chat_id: int, result: Any) -> None:
     has_messages = bool(result.receipts or result.questions or result.pending)
 
-    for receipt in result.receipts:
-        telegram.send_message(chat_id, receipt.text)
-    for question in result.questions:
-        telegram.send_message(chat_id, question.text)
+    # Buttons on a receipt or question are stateless (ticket 74), so they
+    # need no `state.PENDING` entry, unlike the ✅ prompts below.
+    for reply in (*result.receipts, *result.questions):
+        telegram.send_message(chat_id, reply.text, reply_markup=buttons_keyboard(reply.buttons))
     for pending in result.pending:
         key = uuid.uuid4().hex[:12]
         state.PENDING[key] = pending

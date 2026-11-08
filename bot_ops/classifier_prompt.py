@@ -12,6 +12,8 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from bot_ops.classifier_lists import ID_NOTE, render_lists
+from bot_ops.open_tasks import TASK_SPEC, load_open_tasks
 from bot_ops.operations import ActionVerb
 from core.areas import list_live_areas
 from core.units import Unit
@@ -36,6 +38,8 @@ class ClassifierContext:
     # that builds a context by hand -- keeps working. An empty list is a
     # real state anyway: a fresh install has no foods.
     foods: list[sqlite3.Row] = field(default_factory=list)
+    # Ticket 74 D1: every open Task, uncapped. Defaulted for the same reason.
+    open_tasks: list[sqlite3.Row] = field(default_factory=list)
 
 
 def load_context(conn: sqlite3.Connection) -> ClassifierContext:
@@ -53,7 +57,7 @@ def load_context(conn: sqlite3.Connection) -> ClassifierContext:
     foods = conn.execute("SELECT id, name, aliases FROM food_live ORDER BY id").fetchall()
     return ClassifierContext(
         areas=areas, habits=habits, allowances=allowances,
-        measured_goals=measured_goals, foods=foods,
+        measured_goals=measured_goals, foods=foods, open_tasks=load_open_tasks(conn),
     )
 
 
@@ -94,22 +98,7 @@ def _day_reference_table(today: date, back: int = 7, forward: int = 7) -> str:
 def build_prompt(context: ClassifierContext, message: str, today: date) -> str:
     """Pure string formatting -- no DB access, so prompt *content* is
     testable independent of prompt *loading* (`load_context`)."""
-    area_lines = "\n".join(f"- id={a['id']}: {a['label']} — {a['description']}" for a in context.areas)
-    habit_lines = "\n".join(f"- id={h['id']}: {h['name']}" for h in context.habits) or "(none yet)"
-    allowance_lines = (
-        "\n".join(f"- id={a['id']}: {a['name']} ({a['unit']})" for a in context.allowances) or "(none yet)"
-    )
-    food_lines = (
-        "\n".join(
-            f"- {f['name']}" + (f" (also: {f['aliases']})" if f["aliases"] else "")
-            for f in context.foods
-        )
-        or "(none yet)"
-    )
-    goal_lines = (
-        "\n".join(f"- id={g['id']}: {g['name']} ({g['unit']}, {g['measure_kind']})" for g in context.measured_goals)
-        or "(none yet)"
-    )
+    lists = render_lists(context)
 
     return f"""You are the capture classifier for a personal task/habit/goal manager.
 Today is {today.strftime('%A')} {today.isoformat()}. Resolve every relative
@@ -158,7 +147,7 @@ Reply with ONLY a single JSON object of the shape:
 {{"operations": [ ... ]}}
 
 Each element has a "type" field, one of "item", "entry", "completion",
-"reading", "action", "food":
+"reading", "action", "food", "task_done":
 
 - item: {{"type": "item", "item_kind": "Task"|"Idea"|"Note", "body": str,
   "area_id": int or null, "due_date": "YYYY-MM-DD" or null}}
@@ -391,20 +380,27 @@ Each element has a "type" field, one of "item", "entry", "completion",
   A Goal created here is open-ended and unmeasured -- emit only
   commitment_kind, name and area_id for it.
 
+{TASK_SPEC}
+
+{ID_NOTE}
+
 Live Areas (never offer "Unsorted" -- abstain with null instead):
-{area_lines}
+{lists["area_lines"]}
 
 Live Habits:
-{habit_lines}
+{lists["habit_lines"]}
 
 Live Allowances:
-{allowance_lines}
+{lists["allowance_lines"]}
 
 Live Measured Goals:
-{goal_lines}
+{lists["goal_lines"]}
+
+Open Tasks:
+{lists["task_lines"]}
 
 Known foods (use the EXACT name from this list when the message names one):
-{food_lines}
+{lists["food_lines"]}
 
 Message: {message!r}
 """
