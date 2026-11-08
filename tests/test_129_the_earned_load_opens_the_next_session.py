@@ -18,6 +18,7 @@ from datetime import date
 from pathlib import Path
 
 from core.db import MIGRATIONS_DIR, connect, run_migrations
+from core.training.block_review import _build_prompt
 from core.sources import Source
 from core.training.block_review_diff import apply_program_diff, build_program_diff
 from core.training.prescription import next_prescription
@@ -387,3 +388,94 @@ def test_next_prescription_writes_nothing(conn: sqlite3.Connection):
     assert next_prescription(conn, slot)["load"] == 1450
     assert progress_for_slot(conn, slot_id)["next_load"] == 1450
     assert conn.total_changes == before
+
+
+# ---------------------------------------------------------------------------
+# 15. The diff reads where you are, not the last verdict (addendum, D10).
+# ---------------------------------------------------------------------------
+
+
+def test_15_the_diff_reads_where_you_are_after_a_held_session(conn: sqlite3.Connection):
+    """S1 earns 135 -> 145. S2 opens at 145 and holds one rep short. The diff
+    compares where S2 opens (145) with the template (135), so one entry.
+
+    Mutant (i) -- `_diff_entry` takes `progress_for_slot`'s values instead of
+    `next_prescription` -- is EQUIVALENT to the current code for every status
+    this path reaches: a hold's `next_*` are the last prescribed set's own
+    values, which is exactly what `next_prescription` returns. See the ticket
+    report for the kill-result.
+
+    Mutant (i-alt) -- gate the diff on `progress_for_slot` returning "hold" --
+    fails this test (zero entries), as test 12 also shows."""
+    program_id, _, slot_id = _program_with_slot(conn)
+    _run_session(conn, program_id, date(2026, 1, 1), sets=[12, 12, 12], rir=3)  # -> 1450
+    _run_session(conn, program_id, date(2026, 1, 8), sets=[12, 12, 11])  # held, opened at 1450
+
+    diff = build_program_diff(conn, program_id)
+    assert len(diff) == 1
+    assert diff[0]["slot_id"] == slot_id
+    assert diff[0]["current"]["load"] == 1350
+    assert diff[0]["next"]["load"] == 1450
+
+
+# ---------------------------------------------------------------------------
+# 16. Apply during an open Session (addendum, D9).
+# ---------------------------------------------------------------------------
+
+
+def test_16_applying_during_an_open_session_keeps_its_result(conn: sqlite3.Connection):
+    """S1 and S2 earn: 135 -> 145 -> 155. S3 opens at 155 and is still open when
+    the diff is applied. The apply re-seeds the Slot at 155 with the floor set
+    just before S3, so S3's own earn still counts: S3 finishes at rep_hi and the
+    next Session opens one jump above it (165).
+
+    Mutant (ii) -- `apply_program_diff` drops the `seed_floor=` argument (so the
+    default `MAX(id)` floor is used, which is S3 itself) -- fails: the next
+    Session opens at 155, not 165."""
+    program_id, _, slot_id = _program_with_slot(conn)
+    _run_session(conn, program_id, date(2026, 1, 1), sets=[12, 12, 12], rir=3)  # -> 1450
+    _run_session(conn, program_id, date(2026, 1, 8), sets=[12, 12, 12], rir=3)  # -> 1550
+    s3, s3_ps = _open(conn, program_id, date(2026, 1, 15))  # opens at 1550, still open
+    assert s3_ps["load"] == 1550
+
+    diff = build_program_diff(conn, program_id)
+    assert apply_program_diff(conn, diff) == 1
+    assert get_slot_or_raise(conn, slot_id)["load"] == 1550
+
+    for _ in range(3):
+        log_set(conn, s3, s3_ps["id"], 12, s3_ps["load"], source=Source.SCRIPT)
+    set_rir(conn, s3, s3_ps["id"], 3)
+    finish_session(conn, s3, today=_TODAY)
+
+    assert _load_of_next_open(conn, program_id, date(2026, 1, 22)) == 1650  # 165 lb
+
+
+# ---------------------------------------------------------------------------
+# 18. Summary wording and the prompt label, asserted on strings (addendum, D10).
+# ---------------------------------------------------------------------------
+
+
+def test_18_diff_summary_says_where_you_stand_against_the_program(conn: sqlite3.Connection):
+    program_id, _, _ = _program_with_slot(conn)
+    _run_session(conn, program_id, date(2026, 1, 1), sets=[12, 12, 12], rir=3)
+
+    [entry] = build_program_diff(conn, program_id)
+    assert entry["summary"] == "now 145 lb × 8–12 (Program: 135 lb × 8–12)"
+
+
+def test_18_prompt_states_where_each_lift_stands_and_the_empty_fallback(
+    conn: sqlite3.Connection,
+):
+    program_id, _, _ = _program_with_slot(conn)
+    _run_session(conn, program_id, date(2026, 1, 1), sets=[12, 12, 12], rir=3)
+    diff = build_program_diff(conn, program_id)
+
+    with_lifts = _build_prompt(conn, program_id, date(2026, 1, 1), date(2026, 1, 8), diff)
+    assert "Where each lift stands now against the Program's written values" in with_lifts
+    assert "Mechanical progression results" not in with_lifts
+    assert "narrate them, never re-decide or contradict them" in with_lifts
+    assert "now 145 lb × 8–12 (Program: 135 lb × 8–12)" in with_lifts
+
+    empty = _build_prompt(conn, program_id, date(2026, 1, 1), date(2026, 1, 8), [])
+    assert "every lift is where the Program says" in empty
+    assert "no live Slot earned a change this Block" not in empty

@@ -138,7 +138,7 @@ def _build_prompt(
     stalled = deload_candidate(conn, program_id)
     progress_lines = (
         "; ".join(f"{entry['exercise_name']}: {entry['summary']}" for entry in diff)
-        or "no live Slot earned a change this Block"
+        or "every lift is where the Program says"
     )
 
     return (
@@ -154,7 +154,8 @@ def _build_prompt(
         "logged number were complete, and never recommend eating less because of it -- "
         "actual intake is at least this high, usually higher. "
         f"Deload candidate (more than one Slot stalled this Block): {stalled}. "
-        "Mechanical progression results this Block, already decided by a fold -- narrate "
+        "Where each lift stands now against the Program's written values, already decided "
+        "by a fold -- narrate "
         f"them, never re-decide or contradict them: {progress_lines}."
     )
 

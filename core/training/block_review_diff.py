@@ -86,8 +86,8 @@ def _diff_entry(conn: sqlite3.Connection, card: sqlite3.Row, slot: sqlite3.Row) 
     if (opens_at["load"], opens_at["rep_lo"], opens_at["rep_hi"]) == template:
         return None
     summary = (
-        f"template {format_load(slot['load'])} × {slot['rep_lo']}–{slot['rep_hi']} "
-        f"→ you're at {format_load(opens_at['load'])} × {opens_at['rep_lo']}–{opens_at['rep_hi']}"
+        f"now {format_load(opens_at['load'])} × {opens_at['rep_lo']}–{opens_at['rep_hi']} "
+        f"(Program: {format_load(slot['load'])} × {slot['rep_lo']}–{slot['rep_hi']})"
     )
     return _entry(
         card, slot, exercise_name, status="progress",
@@ -112,6 +112,16 @@ def build_program_diff(conn: sqlite3.Connection, program_id: int) -> list[dict]:
     return entries
 
 
+# Ticket 129 (D9): the seed floor an applied entry re-seeds past. The id just
+# before the oldest still-open Session, so a Session that is open right now and
+# has not finished keeps its result; with no open Session, the newest Session.
+_SEED_FLOOR_SQL = (
+    "SELECT COALESCE((SELECT MIN(id) - 1 FROM session "
+    "WHERE finished_at IS NULL AND deleted_at IS NULL), "
+    "(SELECT COALESCE(MAX(id), 0) FROM session))"
+)
+
+
 def apply_program_diff(conn: sqlite3.Connection, diff_entries: list[dict]) -> int:
     """Writes every APPLICABLE entry (`status == "progress"`) via
     `core.training.slots.edit_slot`. Nothing is written until this is called,
@@ -122,6 +132,7 @@ def apply_program_diff(conn: sqlite3.Connection, diff_entries: list[dict]) -> in
     own opt-in-per-item shape. Returns the count of Slots actually
     written."""
     written = 0
+    seed_floor = int(conn.execute(_SEED_FLOOR_SQL).fetchone()[0])
     for entry in diff_entries:
         if not entry.get("applicable"):
             continue
@@ -132,6 +143,7 @@ def apply_program_diff(conn: sqlite3.Connection, diff_entries: list[dict]) -> in
             load=int(next_values["load"]),
             rep_lo=int(next_values["rep_lo"]),
             rep_hi=int(next_values["rep_hi"]),
+            seed_floor=seed_floor,
         )
         written += 1
     return written

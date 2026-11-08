@@ -1,6 +1,6 @@
 # 129 — The load you earned opens your next Session
 
-Status: ready-for-agent (decided by the user 2026-11-07: automatic)
+Status: shipped 2026-11-07 on branch `gym-opengym-ideas` (decided by the user: automatic)
 Batch: gym ideas from openGym (128–136)
 Blocked by: [128 — a Session cut short still earns a load jump](./128-bug-a-short-session-earns-a-load-jump.md)
 
@@ -173,3 +173,31 @@ every edit including `increment` → 7 fails; (d) diff comparing against
 17. Test 6 (hand edit during an open Session wins) still passes
     unchanged.
 18. Summary wording and the prompt label, asserted on strings.
+
+## Comments
+
+**Shipped 2026-11-07** (`d083187` plus the addendum commit). 19 tests in
+`tests/test_129_…`; full suite 4099 passed + the known strict xfail;
+ruff clean. Migration `0040` is new: it goes live only with
+`scripts/deploy.sh ship`. The live DB has 0 Sessions, so no existing load
+moves.
+
+Mutation proof, re-run by the orchestrator:
+- (a) `open_session` freezes the raw Slot → 9 fail;
+- (b) seed floor dropped → 5, 6, 13 fail;
+- (c) re-seed on increment-only edits → 7 fails (implementer);
+- diff skips held Slots → 12 and 15 fail;
+- `apply_program_diff` without `seed_floor` → only 16 fails.
+
+The addendum's mutant (i), the diff taking `progress_for_slot`'s values,
+turned out **equivalent**: a hold's `next_*` are the last frozen values,
+which is what `next_prescription` returns. The validator's real failing
+scenario was the diff *skipping* held Slots, and test 15 kills that.
+
+Open, not fixed (predates 129): a finished Session is judged against the
+Slot's *current* `increment`, so changing an increment afterwards can
+change what an old Session is said to have earned.
+
+Also found: `scripts/check.sh` fails its privacy scan on private names in
+the 200 local `main` commits never pushed to `origin`. This branch's own
+commits scan clean (`--upstream main`). That is ticket 121's territory.

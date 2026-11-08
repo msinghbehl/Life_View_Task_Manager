@@ -186,8 +186,17 @@ def edit_slot(
     rep_hi: int | None = None,
     load: int | None = None,
     increment: int | None | _Unset = _UNSET,
+    seed_floor: int | None = None,
 ) -> None:
     """Edit Slot plain fields, explicit per-field updates.
+
+    `seed_floor` (ticket 129, D9; keyword-only, never exposed over HTTP) is the
+    Session id the Slot re-seeds past. `None` keeps the default, the newest
+    Session that exists right now (`MAX(id)`). `core.training.block_review_diff.
+    apply_program_diff` passes the id just before the oldest still-open Session
+    so an open Session's result still counts. It only applies to a write that
+    changes the prescription, so passing it alone is refused rather than
+    silently ignored.
 
     `increment` defaults to a sentinel, not `None` (L2, mirroring
     `core.training.programs.edit_program`'s `habit_id`): `None` is a legal value
@@ -207,6 +216,14 @@ def edit_slot(
             raise ValueError(f"exercise {exercise_id} is soft-deleted -- cannot slot it")
     if increment is not _UNSET and increment is not None:
         _validate_increment(increment)
+    prescription_write = any(v is not None for v in (exercise_id, target_sets, rep_lo, rep_hi, load))
+    if seed_floor is not None:
+        if isinstance(seed_floor, bool) or not isinstance(seed_floor, int):
+            raise ValueError(
+                f"seed_floor must be an int session id, got {type(seed_floor).__name__}"
+            )
+        if not prescription_write:
+            raise ValueError("seed_floor only applies to an edit that changes the prescription")
 
     resulting_target_sets = target_sets if target_sets is not None else int(slot["target_sets"])
     resulting_rep_lo = rep_lo if rep_lo is not None else int(slot["rep_lo"])
@@ -231,11 +248,16 @@ def edit_slot(
     # Ticket 129 (D1): a hand edit to the prescription re-seeds the Slot past
     # every Session that exists right now, so the edit wins over history. An
     # increment-only edit is not a new prescription and does not re-seed.
-    if any(v is not None for v in (exercise_id, target_sets, rep_lo, rep_hi, load)):
-        conn.execute(
-            "UPDATE slot SET seeded_after_session_id = " + _MAX_SESSION_ID_SQL + " WHERE id = ?",
-            (slot_id,),
-        )
+    if prescription_write:
+        if seed_floor is None:
+            conn.execute(
+                "UPDATE slot SET seeded_after_session_id = " + _MAX_SESSION_ID_SQL + " WHERE id = ?",
+                (slot_id,),
+            )
+        else:
+            conn.execute(
+                "UPDATE slot SET seeded_after_session_id = ? WHERE id = ?", (seed_floor, slot_id)
+            )
     if (
         any(v is not None for v in (exercise_id, target_sets, rep_lo, rep_hi, load))
         or increment is not _UNSET
