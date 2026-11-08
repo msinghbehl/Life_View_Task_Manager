@@ -136,3 +136,40 @@ every edit including `increment` → 7 fails; (d) diff comparing against
   the prescribed load.
 - Showing "next: 145 lb" in the Card/Slot editor.
 - 131's warm-ups and 132's plate math.
+
+# Spec addendum (validator findings, 2026-11-07)
+
+- **D9. Applying the Block Review never discards an open Session's
+  result.** A hand edit during an open Session wins over it (D1, test 6).
+  But `apply_program_diff` writes the values the open Session was already
+  opened at, so seeding past it throws its earn away. Sessions 1 and 2
+  earn, session 3 opens at 155, you apply, session 3 earns: the next
+  should open at 165, and today it opens at 155. `edit_slot` gains a
+  keyword-only `seed_floor: int | None = None`. `None` keeps today's
+  `MAX(id)`. `apply_program_diff` passes the floor *before the oldest
+  still-open Session*: `COALESCE((SELECT MIN(id) - 1 FROM session WHERE
+  finished_at IS NULL AND deleted_at IS NULL), (SELECT COALESCE(MAX(id),
+  0) FROM session))`. No HTTP route exposes `seed_floor`.
+- **D10. The diff's words say where you stand, not that you just
+  progressed.** Summary: `now 145 lb × 8–12 (Program: 135 lb × 8–12)`.
+  In `core/training/block_review.py::_build_prompt`, replace the label
+  "Mechanical progression results this Block, already decided by a
+  fold" with "Where each lift stands now against the Program's written
+  values, already decided by a fold". Keep the instruction "narrate
+  them, never re-decide or contradict them". The empty fallback
+  becomes "every lift is where the Program says".
+
+## Tests added
+
+15. **The diff reads where you are, not the last verdict.** Slot 135 →
+    S1 earns → S2 opens at 145 and holds (one rep short) → one entry,
+    `current.load 1350`, `next.load 1450`. Mutant: the diff takes
+    `progress_for_slot`'s values instead of `next_prescription` → this
+    fails (the validator ran exactly that mutant and all 15 passed).
+16. **Apply during an open Session.** S1, S2 earn, S3 opens, apply the
+    diff, S3 finishes at rep_hi → the next Session opens one jump above
+    S3's load. Mutant: `apply_program_diff` uses the default floor →
+    fails.
+17. Test 6 (hand edit during an open Session wins) still passes
+    unchanged.
+18. Summary wording and the prompt label, asserted on strings.
