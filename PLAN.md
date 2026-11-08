@@ -11,9 +11,9 @@ the next Session opens at the computed load, and a hand edit still wins.
 |---|---|---|
 | 128 | bug: a Session cut short still earns a load jump | ✅ shipped on the branch |
 | 129 | the earned load opens the next Session | spec written → implementing |
-| 130 | rest timer between sets | needs spec |
+| 130 | rest timer between sets | spec written (after 129) |
 | 131 | warm-up ramp from the working load | needs spec (blocked by 129) |
-| 132 | plate math | needs spec |
+| 132 | plate math | deferred: no barbell in the Program |
 | 133–136 | deload weight, best on receipt, backup per Slot, days since trained | later |
 
 Flow: spec in the ticket → Haiku implements → Sonnet validates → mutation
