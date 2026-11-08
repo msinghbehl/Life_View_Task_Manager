@@ -1,5 +1,24 @@
 # PLAN
 
+## 🔄 IN FLIGHT (2026-11-07): gym ideas from openGym, branch `gym-opengym-ideas`
+
+The user compared [openGym](https://github.com/DuarteSantos8/openGym) with
+our training module and chose to **borrow ideas, not replace it**. Tickets
+128–136 are filed in `updates/backlog/`. The user decided **129 = automatic**:
+the next Session opens at the computed load, and a hand edit still wins.
+
+| # | Ticket | State |
+|---|---|---|
+| 128 | bug: a Session cut short still earns a load jump | spec written → implementing |
+| 129 | the earned load opens the next Session | needs spec (blocked by 128) |
+| 130 | rest timer between sets | needs spec |
+| 131 | warm-up ramp from the working load | needs spec (blocked by 129) |
+| 132 | plate math | needs spec |
+| 133–136 | deload weight, best on receipt, backup per Slot, days since trained | later |
+
+Flow: spec in the ticket → Haiku implements → Sonnet validates → mutation
+proof checked by the orchestrator, one ticket at a time.
+
 ## ✅ MERGED (2026-11-06): 127, a frozen day excused the whole week — run `scripts/deploy.sh ship`
 
 A freeze now excuses a period only when it covers every day of it; a weekly
