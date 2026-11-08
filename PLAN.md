@@ -1,6 +1,11 @@
 # PLAN
 
-## 🔄 IN FLIGHT (2026-11-07): gym ideas from openGym, branch `gym-opengym-ideas`
+## ✅ READY TO MERGE (2026-11-07): gym ideas from openGym, branch `gym-opengym-ideas`
+
+128–131 are shipped on the branch (12 commits). `scripts/check.sh`: ruff, pytest
+4109 + the known xfail, tsc and oxlint all pass; the privacy scan fails only on the
+200 older `main` commits never pushed (`--upstream main` is clean). **Waiting on the
+user** to merge; then `scripts/deploy.sh ship` brings in migration `0040`.
 
 The user compared [openGym](https://github.com/DuarteSantos8/openGym) with
 our training module and chose to **borrow ideas, not replace it**. Tickets
