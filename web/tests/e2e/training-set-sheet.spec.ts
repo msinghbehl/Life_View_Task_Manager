@@ -101,7 +101,7 @@ test.describe('the keypad', () => {
     await field(dialog, 'Weight').click();
     await type(dialog, '1');
     await dialog.getByRole('button', { name: 'Decrease by 2.5' }).click();
-    await expect(field(dialog, 'Weight')).toHaveText('0.0 lb');
+    await expect(field(dialog, 'Weight')).toHaveText('Bodyweight');
     await dialog.getByRole('button', { name: 'Log set' }).click();
     await expect(page.getByText('1 of 6 sets')).toBeVisible();
   });

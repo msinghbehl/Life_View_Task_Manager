@@ -139,12 +139,6 @@
   cursor: not-allowed;
 }
 
-/* A short phone (an SE) cannot spare 48px keys; the sheet scrolls past this. */
-@media (max-height: 700px) {
-  .training-numpad__key {
-    min-height: 42px;
-  }
-}
 
 /* ── Effort: three buttons, nothing picked until you pick one ─────── */
 .training-numpad__effort {
@@ -202,6 +196,55 @@
 
 .training-numpad__footer .row-error {
   margin: 8px 0 0;
+}
+
+/* A short phone (a 320 x 568 SE) cannot spare the roomy layout: every control,
+ * the effort row included, must sit above the action bar with the sheet
+ * unscrolled (ticket 144 D5). It is used standing up, so the keys keep >= 40px;
+ * the savings come from the gaps, the readouts and the bar. The sheet may also
+ * take more of the screen, since nothing else on it is worth the 34px. */
+@media (max-height: 700px) {
+  .sheet:has(.training-numpad) {
+    max-height: 94dvh;
+  }
+
+  .training-numpad__target {
+    margin-bottom: 8px;
+  }
+
+  .training-numpad__field {
+    margin-bottom: 6px;
+  }
+
+  .training-numpad__value {
+    min-height: 44px;
+  }
+
+  .training-numpad__grid {
+    gap: 6px;
+    margin: 8px 0 10px;
+  }
+
+  .training-numpad__key {
+    min-height: 40px;
+  }
+
+  .training-numpad__effort-option {
+    min-height: 40px;
+  }
+
+  .training-numpad__footer {
+    margin-top: 6px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .training-numpad__footer .form-actions {
+    margin-top: 8px;
+  }
+
+  .training-numpad__footer .btn {
+    padding-block: 11px;
+  }
 }
 
 /* Ticket 112's ramp-in cue -- shown only while the load readout above is

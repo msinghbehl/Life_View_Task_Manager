@@ -4,24 +4,24 @@ import { formatWeekdayDate } from '../../lib/dates';
 import { formatAmount } from '../../lib/units';
 import { useExerciseDetail } from '../../hooks/useTraining';
 import { useLastFinishedSession } from '../../hooks/useSetEdits';
-import type { SlotSummary } from '../../lib/trainingApi';
+import type { PreviewSlot } from '../../lib/trainingApi';
 
-function PreviewSlotRow({ slot }: { slot: SlotSummary }) {
+function PreviewSlotRow({ slot }: { slot: PreviewSlot }) {
   const { data: exercise } = useExerciseDetail(slot.exercise_id);
-  // `load === 0` means unknown (ticket 112's ramp-in seed), never a real
-  // zero -- showing "0.0 lb" here would be read as a real target before
-  // the lifter has ever picked up the exercise. The preview has no
-  // logged-set history of its own to check (no Session is open yet), so
-  // `slot.load` alone is the whole signal.
-  const loadUnknown = slot.load === 0;
+  // `load === 0` means unknown (ticket 112's ramp-in seed) unless the server
+  // says it is bodyweight (ticket 144) -- showing "0.0 lb" would read as a
+  // real target before the lifter has ever picked up the exercise.
+  const shape = `${slot.target_sets} × ${slot.rep_lo}-${slot.rep_hi}`;
+  const line =
+    slot.load !== 0
+      ? `${shape} @ ${formatAmount(slot.load, 'POUNDS')}`
+      : slot.bodyweight
+        ? `${shape} · bodyweight`
+        : `${shape} — weight TBD`;
   return (
     <li>
       <span className="row-name">{exercise?.name ?? `Exercise ${slot.exercise_id}`}</span>
-      <span className="row-age num">
-        {loadUnknown
-          ? `${slot.target_sets} × ${slot.rep_lo}-${slot.rep_hi} — weight TBD`
-          : `${slot.target_sets} × ${slot.rep_lo}-${slot.rep_hi} @ ${formatAmount(slot.load, 'POUNDS')}`}
-      </span>
+      <span className="row-age num">{line}</span>
     </li>
   );
 }
@@ -29,7 +29,7 @@ function PreviewSlotRow({ slot }: { slot: SlotSummary }) {
 interface SessionPreviewProps {
   programId: number;
   cardName: string;
-  slots: SlotSummary[];
+  slots: PreviewSlot[];
   pending: boolean;
   error: boolean;
   onStart: () => void;

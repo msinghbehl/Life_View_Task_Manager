@@ -60,7 +60,22 @@ function exerciseDetail(id: number) {
   };
 }
 
-export const DEFAULT_SLOTS = [
+/** A Slot as the mock serves it. `bodyweight` is the server's history-and-equipment
+ * verdict (ticket 144); the mock adds the open Session's own all-zero sets itself. */
+export interface SlotFixture {
+  id: number;
+  card_id: number;
+  exercise_id: number;
+  position: number;
+  target_sets: number;
+  rep_lo: number;
+  rep_hi: number;
+  load: number;
+  deleted: boolean;
+  bodyweight?: boolean;
+}
+
+export const DEFAULT_SLOTS: SlotFixture[] = [
   { id: 11, card_id: 1, exercise_id: 101, position: 0, target_sets: 3, rep_lo: 8, rep_hi: 10, load: 1350, deleted: false },
   { id: 12, card_id: 1, exercise_id: 102, position: 1, target_sets: 3, rep_lo: 5, rep_hi: 8, load: 1850, deleted: false },
 ];
@@ -68,7 +83,7 @@ export const DEFAULT_SLOTS = [
 export const DEFAULT_PREVIEW = {
   status: 'preview' as const,
   card: { id: 1, name: 'Push day', position: 0 },
-  slots: DEFAULT_SLOTS,
+  slots: DEFAULT_SLOTS.map((s) => ({ ...s, bodyweight: false })),
 };
 
 /** `1000 + slot.id` everywhere a test needs to name a `prescribed_set`
@@ -110,7 +125,7 @@ export interface TrainingScenario {
    * alongside the two ordinary ones, without disturbing every existing
    * spec that never passes this and still gets `DEFAULT_SLOTS` exactly
    * as before. */
-  slots?: typeof DEFAULT_SLOTS;
+  slots?: SlotFixture[];
   /** Seed logged sets by `prescribed_set_id` (see `psIdForSlot`), as if
    * logged before the page loaded. */
   initialLogged?: Record<number, LoggedEntry[]>;
@@ -151,7 +166,15 @@ export async function mockTraining(
       .flat()
       .find((s) => s.id === id);
 
-  function prescribedSetFromSlot(slot: (typeof DEFAULT_SLOTS)[number]) {
+  /** Mirrors `core.training.bodyweight`: load 0, and either the server's own
+   * verdict or this Session's live sets all at 0. */
+  function bodyweightFor(slot: SlotFixture) {
+    if (slot.load !== 0) return false;
+    const own = (stored[psIdForSlot(slot.id)] ?? []).filter((s) => !s.voided);
+    return own.length > 0 ? own.every((s) => s.load === 0) : (slot.bodyweight ?? false);
+  }
+
+  function prescribedSetFromSlot(slot: SlotFixture) {
     return {
       id: psIdForSlot(slot.id),
       session_id: sessionId,
@@ -161,10 +184,11 @@ export async function mockTraining(
       rep_lo: slot.rep_lo,
       rep_hi: slot.rep_hi,
       load: slot.load,
+      bodyweight: bodyweightFor(slot),
     };
   }
 
-  function warmupsFor(slot: (typeof DEFAULT_SLOTS)[number]) {
+  function warmupsFor(slot: SlotFixture) {
     return slot.load === 0 ? [] : (WARMUPS_BY_EXERCISE[slot.exercise_id] ?? []);
   }
 
@@ -226,7 +250,11 @@ export async function mockTraining(
       json:
         sessionId != null && !finished
           ? currentOpenDetail()
-          : { status: 'preview' as const, card: DEFAULT_PREVIEW.card, slots },
+          : {
+            status: 'preview' as const,
+            card: DEFAULT_PREVIEW.card,
+            slots: slots.map((s) => ({ ...s, bodyweight: s.load === 0 && (s.bodyweight ?? false) })),
+          },
     }),
   );
 

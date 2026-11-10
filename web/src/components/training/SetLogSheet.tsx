@@ -53,7 +53,7 @@ const CORRECTION_NOTE =
  * ⚠️ Effort is never seeded. Carrying set 1's answer into set 2 is exactly the
  * dependence the lifter complained about, so it opens with nothing picked.
  * ⚠️ Ticket 112's ramp-in survives: an unknown weight reads "—" and the cue
- * stays until a weight is typed or stepped.
+ * stays until a weight is typed or stepped. A 0 reads "Bodyweight" (ticket 144).
  */
 export function SetLogSheet(props: SetLogSheetProps) {
   const { seed, pending, error, onCancel } = props;
@@ -95,7 +95,9 @@ export function SetLogSheet(props: SetLogSheetProps) {
           onStep={(direction) => dispatch({ type: 'step', field: 'weight', direction })}
         />
         {entry.weightUnknown && (
-          <p className="training-numpad__load-cue">Pick a weight you finish with 2–3 reps left.</p>
+          <p className="training-numpad__load-cue">
+            Pick a weight you finish with 2–3 reps left. Enter 0 for bodyweight.
+          </p>
         )}
 
         <SetKeypad

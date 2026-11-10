@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { DEFAULT_PROGRAM, DEFAULT_SLOTS } from './trainingFixtures';
+import { DEFAULT_PROGRAM, DEFAULT_SLOTS, type SlotFixture } from './trainingFixtures';
 
 /**
  * Extra `/train` route mocks for ticket 112b -- the equipment inventory
@@ -23,7 +23,7 @@ import { DEFAULT_PROGRAM, DEFAULT_SLOTS } from './trainingFixtures';
  * `exercise_id: 104` is otherwise unused by `trainingFixtures.ts`'s own
  * `DEFAULT_SLOTS`/`EXERCISE_NAMES`, so it falls back to `Exercise 104`
  * there unless `mockExerciseEquipment` below names it. */
-export const UNKNOWN_LOAD_SLOT = {
+export const UNKNOWN_LOAD_SLOT: SlotFixture = {
   id: 13,
   card_id: 1,
   exercise_id: 104,
@@ -33,6 +33,22 @@ export const UNKNOWN_LOAD_SLOT = {
   rep_hi: 10,
   load: 0,
   deleted: false,
+};
+
+/** Hanging Leg Raise: library equipment `body only`, so load 0 is bodyweight
+ * before a single set exists (ticket 144). `exercise_id: 105` is named by
+ * `mockExerciseEquipment`. */
+export const BODYWEIGHT_SLOT: SlotFixture = {
+  id: 14,
+  card_id: 1,
+  exercise_id: 105,
+  position: 3,
+  target_sets: 3,
+  rep_lo: 10,
+  rep_hi: 15,
+  load: 0,
+  deleted: false,
+  bodyweight: true,
 };
 
 export const DEFAULT_EQUIPMENT = [
@@ -94,7 +110,7 @@ export async function mockEquipment(page: Page, scenario: EquipmentScenario = {}
  * `needs_increment` prompt's own starting state). */
 export async function mockProgramDetail(
   page: Page,
-  slots: ReadonlyArray<(typeof DEFAULT_SLOTS)[number] & { increment?: number | null }> = DEFAULT_SLOTS,
+  slots: ReadonlyArray<SlotFixture & { increment?: number | null }> = DEFAULT_SLOTS,
 ) {
   await page.route(`**/programs/${DEFAULT_PROGRAM.id}`, (route) => {
     if (route.request().method() !== 'GET') return route.continue();
@@ -130,7 +146,7 @@ export interface ProgressionOverride {
  * `prescribed_set_id` (see `psIdForSlot`). */
 export async function mockProgression(
   page: Page,
-  slots: ReadonlyArray<(typeof DEFAULT_SLOTS)[number]>,
+  slots: ReadonlyArray<SlotFixture>,
   overridesByPrescribedSetId: Record<number, ProgressionOverride> = {},
 ) {
   await page.route('**/sessions/*/progression', (route) => {
@@ -146,6 +162,7 @@ export async function mockProgression(
         status: override?.status ?? 'hold',
         reason: override?.reason ?? 'no_data',
         calibrating_until: override?.calibrating_until ?? null,
+        bodyweight: slot.load === 0 && (slot.bodyweight ?? false),
         increments: 0,
         next_load: slot.load,
         next_rep_lo: slot.rep_lo,

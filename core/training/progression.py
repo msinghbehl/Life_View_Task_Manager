@@ -59,9 +59,11 @@ from __future__ import annotations
 
 import sqlite3
 
+from core.training.bodyweight import BODYWEIGHT_EQUIPMENT, is_bodyweight, slot_is_bodyweight
 from core.training.calibration import calibrated_verdict, calibration_window
 from core.training.exercises import get_exercise_or_raise
 from core.training.programs import get_live_program_or_raise, live_cards_for_program
+from core.training.progression_reads import live_loaded_sets, logged_reps_and_rir
 from core.training.progression_e1rm import epley_e1rm, exercise_pr_e1rm
 from core.training.progression_rule import progress_from_log
 from core.training.slots import get_slot_or_raise, live_slots_for_card
@@ -92,38 +94,6 @@ def _recent_finished_prescribed_sets_for_slot(
     ).fetchall()
 
 
-def _logged_reps_and_rir(
-    conn: sqlite3.Connection, prescribed_set_id: int
-) -> tuple[list[int], int | None]:
-    """Live (non-voided) logged reps, in `set_no` order, and this
-    prescribed_set's effort: the hardest (minimum) per-set `rir` among its
-    live sets, else the legacy per-exercise `session_rir` row, else `None`
-    (ticket 140). The hardest set decides, the conservative read."""
-    rows = conn.execute(
-        "SELECT reps, rir FROM logged_set WHERE prescribed_set_id = ? AND voided_at IS NULL "
-        "ORDER BY set_no",
-        (prescribed_set_id,),
-    ).fetchall()
-    efforts = [row["rir"] for row in rows if row["rir"] is not None]
-    if efforts:
-        return [row["reps"] for row in rows], min(efforts)
-    legacy = conn.execute(
-        "SELECT rir FROM session_rir WHERE prescribed_set_id = ?", (prescribed_set_id,)
-    ).fetchone()
-    return [row["reps"] for row in rows], (legacy["rir"] if legacy is not None else None)
-
-
-def _live_loaded_sets(conn: sqlite3.Connection, prescribed_set_id: int) -> list[tuple[int, int]]:
-    return [
-        (row["reps"], row["load"])
-        for row in conn.execute(
-            "SELECT reps, load FROM logged_set WHERE prescribed_set_id = ? AND voided_at IS NULL "
-            "ORDER BY set_no",
-            (prescribed_set_id,),
-        ).fetchall()
-    ]
-
-
 def _progress_for_prescribed_set(
     conn: sqlite3.Connection,
     prescribed_set: sqlite3.Row,
@@ -132,12 +102,20 @@ def _progress_for_prescribed_set(
 ) -> dict:
     """Ticket 139: inside the exercise's calibration window, or when the
     prescribed load is 0 but a load was lifted, the verdict settles a weight
-    (`calibrated_verdict`); only otherwise does double progression run."""
+    (`calibrated_verdict`); only otherwise does double progression run, and a
+    bodyweight set (ticket 144) then resolves as `body only`, never as its class."""
     session = conn.execute(
         "SELECT program_id, occurred_on FROM session WHERE id = ?", (prescribed_set["session_id"],)
     ).fetchone()
     window_end = calibration_window(conn, session, prescribed_set["exercise_id"])
-    loaded = _live_loaded_sets(conn, prescribed_set["id"])
+    loaded = live_loaded_sets(conn, prescribed_set["id"])
+    bodyweight = is_bodyweight(
+        conn,
+        program_id=session["program_id"],
+        exercise_id=prescribed_set["exercise_id"],
+        load=prescribed_set["load"],
+        session_id=prescribed_set["session_id"],
+    )
     never_lifted = prescribed_set["load"] == 0 and any(load > 0 for _, load in loaded)
     if window_end is not None or never_lifted:
         result = calibrated_verdict(
@@ -146,19 +124,23 @@ def _progress_for_prescribed_set(
             load=prescribed_set["load"],
             logged_sets=loaded,
         )
-        return {**result, "calibrating_until": window_end.isoformat() if window_end else None}
-    reps, rir = _logged_reps_and_rir(conn, prescribed_set["id"])
+        return {
+            **result,
+            "calibrating_until": window_end.isoformat() if window_end else None,
+            "bodyweight": bodyweight,
+        }
+    reps, rir = logged_reps_and_rir(conn, prescribed_set["id"])
     result = progress_from_log(
         rep_lo=prescribed_set["rep_lo"],
         rep_hi=prescribed_set["rep_hi"],
         load=prescribed_set["load"],
-        equipment=equipment,
+        equipment=BODYWEIGHT_EQUIPMENT if bodyweight else equipment,
         logged_reps=reps,
         rir=rir,
         target_sets=prescribed_set["target_sets"],
         slot_increment=slot_increment,
     )
-    return {**result, "calibrating_until": None}
+    return {**result, "calibrating_until": None, "bodyweight": bodyweight}
 
 
 def _live_slot_increment_for(
@@ -200,6 +182,7 @@ def progress_for_slot(conn: sqlite3.Connection, slot_id: int) -> dict:
                 slot_increment=slot["increment"],
             ),
             "calibrating_until": None,
+            "bodyweight": slot_is_bodyweight(conn, slot),
         }
     return _progress_for_prescribed_set(conn, recent[0], exercise["equipment"], slot["increment"])
 

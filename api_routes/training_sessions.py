@@ -38,6 +38,7 @@ from pydantic import BaseModel, ConfigDict
 from api_routes.deps import get_conn, get_today
 from api_routes.training_sets import router as sets_router
 from api_routes.training_slots import _slot_summary
+from core.training.bodyweight import is_bodyweight
 from core.training.programs import get_program_or_raise
 from core.training.prescription import next_prescription
 from core.training.ring import next_card
@@ -70,6 +71,20 @@ def _row_dict(row: sqlite3.Row) -> dict[str, object]:
     return dict(row)
 
 
+def _prescribed_set_json(
+    conn: sqlite3.Connection, session: sqlite3.Row, prescribed_set: sqlite3.Row
+) -> dict[str, object]:
+    """Ticket 144 (D3): the frozen line plus which load 0 means, a fold."""
+    bodyweight = is_bodyweight(
+        conn,
+        program_id=session["program_id"],
+        exercise_id=prescribed_set["exercise_id"],
+        load=prescribed_set["load"],
+        session_id=session["id"],
+    )
+    return {**_row_dict(prescribed_set), "bodyweight": bodyweight}
+
+
 def _session_detail_json(conn: sqlite3.Connection, detail: dict[str, object]) -> dict[str, object]:
     exercises = detail["exercises"]
     assert isinstance(exercises, list)
@@ -78,7 +93,9 @@ def _session_detail_json(conn: sqlite3.Connection, detail: dict[str, object]) ->
         "session": _row_dict(detail["session"]),  # type: ignore[arg-type]
         "exercises": [
             {
-                "prescribed_set": _row_dict(exercise["prescribed_set"]),
+                "prescribed_set": _prescribed_set_json(
+                    conn, detail["session"], exercise["prescribed_set"]  # type: ignore[arg-type]
+                ),
                 "logged_sets": [_row_dict(s) for s in exercise["logged_sets"]],
                 "warmups": warmups.get(exercise["prescribed_set"]["id"], []),  # type: ignore[index]
             }
@@ -103,13 +120,19 @@ def _open_session_id_for_today(
     return int(row["id"]) if row is not None else None
 
 
-def _previewed_slot_summary(conn: sqlite3.Connection, slot: sqlite3.Row) -> dict[str, object]:
+def _previewed_slot_summary(
+    conn: sqlite3.Connection, program_id: int, slot: sqlite3.Row
+) -> dict[str, object]:
     """Ticket 129 (D5): the preview shows the prescription the next Session
     opens at (`next_prescription`), with the same keys as `_slot_summary`,
-    so what you preview is what `POST /sessions` freezes."""
+    so what you preview is what `POST /sessions` freezes. Ticket 144 adds
+    `bodyweight` for that load."""
     summary = _slot_summary(slot)
     opens_at = next_prescription(conn, slot)
     summary.update({key: opens_at[key] for key in ("target_sets", "rep_lo", "rep_hi", "load")})
+    summary["bodyweight"] = is_bodyweight(
+        conn, program_id=program_id, exercise_id=slot["exercise_id"], load=opens_at["load"]
+    )
     return summary
 
 
@@ -137,7 +160,7 @@ def get_today_session_route(
     return {
         "status": "preview",
         "card": {"id": card["id"], "name": card["name"], "position": card["position"]},
-        "slots": [_previewed_slot_summary(conn, slot) for slot in slots],
+        "slots": [_previewed_slot_summary(conn, program_id, slot) for slot in slots],
     }
 
 

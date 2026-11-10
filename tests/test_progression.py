@@ -259,11 +259,11 @@ class TestIncompleteSession:
         self, conn: sqlite3.Connection
     ):
         """Three logged, one voided -> two live sets against three
-        prescribed -> incomplete. `_logged_reps_and_rir` already filters
+        prescribed -> incomplete. `logged_reps_and_rir` already filters
         voided rows, so the completeness check sees only live sets.
 
         Mutant: count every logged_set row, voided or not, in the
-        `_logged_reps_and_rir` query -- this test then reads three live
+        `logged_reps_and_rir` query -- this test then reads three live
         sets and progresses, so it fails."""
         program_id, _, slot_id, _ = _program_with_slot(
             conn, equipment="barbell", rep_lo=8, rep_hi=10, load=1000
@@ -655,12 +655,12 @@ class TestNothingIsStored:
     def test_a_mis_logged_and_voided_set_never_drags_down_the_finished_result(
         self, conn: sqlite3.Connection
     ):
-        """A sharper probe at `_logged_reps_and_rir`'s `voided_at IS NULL`
+        """A sharper probe at `logged_reps_and_rir`'s `voided_at IS NULL`
         filter than the test above: log a short (mistaken) set, void it,
         then log the three real working sets at rep_hi -- the FINISHED
         Session's live log is `[10, 10, 10]` and should progress.
 
-        Mutant: drop `AND voided_at IS NULL` from `_logged_reps_and_rir`'s
+        Mutant: drop `AND voided_at IS NULL` from `logged_reps_and_rir`'s
         SQL. Confirmed failing: the voided `reps=5` set then still counts,
         the live-looking reps become `[5, 10, 10, 10]`, "any set below
         rep_hi" fires, and `result["status"]` is `'hold'` instead of this

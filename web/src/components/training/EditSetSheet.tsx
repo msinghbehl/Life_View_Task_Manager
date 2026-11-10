@@ -10,6 +10,8 @@ interface EditSetSheetProps {
   exerciseName: string;
   repLo: number;
   repHi: number;
+  /** Load 0 is bodyweight on this exercise (ticket 144). */
+  bodyweight: boolean;
   /** True on a finished Session: the sheet says so (D5). */
   correction: boolean;
   onClose: () => void;
@@ -23,6 +25,7 @@ export function EditSetSheet({
   exerciseName,
   repLo,
   repHi,
+  bodyweight,
   correction,
   onClose,
 }: EditSetSheetProps) {
@@ -43,7 +46,7 @@ export function EditSetSheet({
       label={`Edit set ${position} — ${exerciseName}`}
       heading={`Edit set ${position}`}
       subheading={`${exerciseName} · target ${repLo}–${repHi}`}
-      seed={{ reps: set.reps, load: set.load, loadUnknown: false, rir: set.rir }}
+      seed={{ reps: set.reps, load: set.load, loadUnknown: false, bodyweight, rir: set.rir }}
       pending={pending}
       error={error}
       onCancel={onClose}

@@ -30,13 +30,8 @@ export interface SlotSummary {
   target_sets: number;
   rep_lo: number;
   rep_hi: number;
-  /** A scaled integer (LVTM-0007) -- 22.5 lb is `225`. Never divide this
-   * by hand; go through `formatAmount(load, 'POUNDS')` (lib/units.ts).
-   * `0` means **unknown**, never a real target -- ticket 112's ramp-in
-   * seed (every Slot in the one seeded Program starts at `load = 0`).
-   * Render through `loadIsUnknown`/the Slot's own logged history, never
-   * as `formatAmount(0, 'POUNDS')` ("0 lb" reads as a real target, which
-   * is the one lie this ticket exists to prevent). */
+  /** A scaled integer (LVTM-0007), shown via `formatAmount(load, 'POUNDS')`.
+   * `0` is unknown until the server says `bodyweight` (ticket 144), never "0 lb". */
   load: number;
   /** A scaled integer load-jump override, or `null` for "no override --
    * fall back to the equipment-class default, or `needs_increment` if
@@ -45,6 +40,11 @@ export interface SlotSummary {
    * `null` is a real, displayable state. */
   increment: number | null;
   deleted: boolean;
+}
+
+/** A Slot as the today preview serves it, plus whether its load 0 is bodyweight (ticket 144). */
+export interface PreviewSlot extends SlotSummary {
+  bodyweight: boolean;
 }
 
 export interface CardWithSlots {
@@ -76,6 +76,8 @@ export interface PrescribedSet {
   rep_lo: number;
   rep_hi: number;
   load: number;
+  /** Load 0 is bodyweight, not unknown (ticket 144): the server's fold, never derived here. */
+  bodyweight: boolean;
 }
 
 export interface LoggedSet {
@@ -128,7 +130,7 @@ export type TodaySessionResponse =
   | {
       status: 'preview';
       card: { id: number; name: string; position: number };
-      slots: SlotSummary[];
+      slots: PreviewSlot[];
     };
 
 export interface ExerciseDetail {
@@ -160,6 +162,7 @@ export interface ExerciseProgression {
   reason: string;
   /** End of the two-week calibration window, or null once past it. */
   calibrating_until: string | null;
+  bodyweight: boolean;
   increments: number;
   next_load: number | null;
   next_rep_lo: number;

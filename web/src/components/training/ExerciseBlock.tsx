@@ -50,11 +50,11 @@ function formatWarmup(w: { load: number; reps: number }): string {
  * `max(target_sets, live logged sets)`, so a lifter who logs a sixth set
  * against a 5-set target still sees every one of them, not `+1 more`.
  *
- * ⚠️ Ticket 112's ramp-in: `set.load === 0` means UNKNOWN, never a real
- * zero (`load < 0` is refused at the DB layer, so `0` is the one value
- * the domain reserves for "never priced yet"). Once this exercise has a
- * logged set THIS session, its own load is treated as known for the rest
- * of the session -- see `loadUnknown`/`effectiveLoad` below.
+ * ⚠️ Ticket 112's ramp-in: `set.load === 0` means UNKNOWN until the server
+ * says otherwise. Ticket 144: `set.bodyweight` (a fold over the logs, never
+ * worked out here) says the 0 is bodyweight, a real load. Once this exercise
+ * has a logged set THIS session, its own load is treated as known for the
+ * rest of the session -- see `loadUnknown`/`effectiveLoad` below.
  */
 export function ExerciseBlock({
   exercise,
@@ -87,7 +87,7 @@ export function ExerciseBlock({
   // seed the next set's pad with, even though the frozen `prescribed_set
   // .load` itself stays whatever it was when the Session opened.
   const lastLogged = logged.length > 0 ? logged[logged.length - 1] : null;
-  const loadUnknown = set.load === 0 && lastLogged == null;
+  const loadUnknown = set.load === 0 && lastLogged == null && !set.bodyweight;
   const effectiveLoad = lastLogged ? lastLogged.load : set.load;
 
   // Per-exercise (ticket 123), not per equipment class: flagging is a note
@@ -146,7 +146,7 @@ export function ExerciseBlock({
         </div>
       </div>
       <p className="training-exercise__target num" data-load={loadUnknown ? 'unknown' : undefined}>
-        {targetLine({ set, load: effectiveLoad, loadUnknown, progression })}
+        {targetLine({ set, load: effectiveLoad, loadUnknown, bodyweight: set.bodyweight, progression })}
       </p>
 
       {logged.length === 0 && warmups.length > 0 && (
@@ -227,6 +227,7 @@ export function ExerciseBlock({
             reps: lastLogged ? lastLogged.reps : set.rep_hi,
             load: effectiveLoad,
             loadUnknown,
+            bodyweight: set.bodyweight,
             rir: null,
           }}
           pending={logSet.isPending ? 'save' : null}
@@ -255,6 +256,7 @@ export function ExerciseBlock({
           exerciseName={name}
           repLo={set.rep_lo}
           repHi={set.rep_hi}
+          bodyweight={set.bodyweight}
           correction={false}
           onClose={() => setEditing(null)}
         />

@@ -44,6 +44,7 @@ function FinishedExercise({ exercise }: { exercise: SessionExerciseDetail }) {
           exerciseName={name}
           repLo={set.rep_lo}
           repHi={set.rep_hi}
+          bodyweight={set.bodyweight}
           correction
           onClose={() => setEditing(null)}
         />

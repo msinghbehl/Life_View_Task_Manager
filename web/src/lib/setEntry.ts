@@ -33,12 +33,14 @@ const MAX_WEIGHT_WHOLE_DIGITS = 4;
  * `fresh` is "the next key replaces this field" (a calculator's first key),
  * true on open and after selecting a field or stepping it.
  * `weightUnknown` is ticket 112's ramp-in: a brand-new exercise has no
- * weight yet, which is not the same thing as 0.
+ * weight yet, which is not the same thing as 0, and 0 is bodyweight (ticket 144).
  */
 export interface Entry {
   reps: string;
   weight: string;
   weightUnknown: boolean;
+  /** Ticket 144: load 0 on this exercise is bodyweight, so a typed weight is added to it. */
+  bodyweight: boolean;
   active: Field;
   fresh: boolean;
   rir: Rir | null;
@@ -56,6 +58,8 @@ export interface EntrySeed {
   /** A scaled integer (LVTM-0007). */
   load: number;
   loadUnknown: boolean;
+  /** The server's verdict that load 0 is bodyweight on this exercise (ticket 144). */
+  bodyweight: boolean;
   rir: Rir | null;
 }
 
@@ -64,6 +68,7 @@ export function initialEntry(seed: EntrySeed): Entry {
     reps: String(seed.reps),
     weight: formatAmountForInput(seed.load, 'POUNDS'),
     weightUnknown: seed.loadUnknown && seed.load === 0,
+    bodyweight: seed.bodyweight,
     active: 'reps',
     fresh: true,
     rir: seed.rir,
@@ -80,10 +85,12 @@ export function loadOf(entry: Entry): number {
   return parseAmount(entry.weight, 'POUNDS');
 }
 
-/** What the weight button shows: "—" until a weight exists, then the typed text. */
+/** What the weight button shows: "—" until a weight exists, "Bodyweight" at 0,
+ * then the typed text (added to bodyweight, on an exercise that is one). */
 export function weightLabel(entry: Entry): string {
   if (entry.weightUnknown) return '—';
-  return `${entry.weight === '' ? '0' : entry.weight} lb`;
+  if (loadOf(entry) === 0) return 'Bodyweight';
+  return `${entry.bodyweight ? 'BW + ' : ''}${entry.weight} lb`;
 }
 
 export function repsLabel(entry: Entry): string {
