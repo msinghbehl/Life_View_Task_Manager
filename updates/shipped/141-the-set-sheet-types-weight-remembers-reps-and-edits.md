@@ -1,6 +1,6 @@
 # 141 — The set sheet: typed weight, remembered reps, per-set effort, and editing
 
-Status: backlog
+Status: shipped on branch `gym-opengym-ideas` (a1d69bb), 2026-11-09, verified by the orchestrator (see PLAN.md).
 Batch: first live gym session feedback (137–143)
 Blocked by: 139 (`calibrating_until`) and 140 (routes)
 

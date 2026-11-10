@@ -78,6 +78,14 @@ both bugs in minutes.
     Correction banner; DB proof as above; the next preview's weight
     reflects the corrected set.
 
+- **D5b. Adopt 141's drive.** `.verify-runs/scratch/141-set-sheet.mjs`
+  and `141-sheets.mjs` (gitignored) proved 141 but **did not seed their own
+  preconditions**. On a fresh `up` the first failed with "Start session not
+  found" until the orchestrator seeded by hand. Every journey seeds itself
+  with `seed()`. Use 141's handles: the field toggles are exactly "Reps" and
+  "Weight" (use `exact: true`, scoped to the `dialog`), chips are `Edit set N:
+  …` where N is the **on-screen position**, not `set_no` (gaps remain after
+  a removal), and empty chips in a finished session are `role="img"`.
 - **D6. Run it all, then maintain.** Execute every journey, the old ones
   included (D3 touches all of them), and record PASS dates in the README
   like the other entries. Then run `maintain-verification-skill`'s pass over

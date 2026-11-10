@@ -50,6 +50,17 @@ progresses by reps; only its label is wrong.
     exercise shows `BW + 10 lb`.
   - The unknown cue gains "Enter 0 for bodyweight".
 
+- **D5. The effort row fits on a small phone.** Measured 2026-11-09 on the
+  real server at iPhone SE (375 × 667), dark: the effort buttons sit half
+  under the sheet's Cancel / Log set bar
+  (`.verify-runs/evidence/141-sheets/dark-se-set-sheet.png`). The
+  `@media (max-height: 700px)` rule in `training-sheets.css` already shrinks
+  the keys to 42px and is still about one row short. Make every control in
+  the sheet, the effort buttons included, fully visible without scrolling at
+  iPhone SE and iPhone 13, in both themes. Keep keys at least 40px tall
+  (it's used standing up). Proof: a real-server check that each effort
+  button's box lies above the action bar's top edge at SE.
+
 ## Tests
 
 - D1's rule, each branch: `body only` at 0 with no history → bodyweight; a
