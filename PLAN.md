@@ -1,6 +1,6 @@
 # PLAN
 
-## ⏩ RESUME HERE (2026-11-09): first live gym session feedback, tickets 137–143
+## ⏩ RESUME HERE (2026-11-09): first live gym session feedback, tickets 137–144
 
 The user ran their first real session on 2026-11-09 (live DB session 1, run on
 `main`, so **without** 128–131) and gave six pieces of feedback. Every one was
@@ -17,20 +17,33 @@ sessions (finished = labelled Correction); **one keypad, tap a field**.
 |---|---|---|
 | 137 | ⓘ blanks the app (muscles shape) + screen error boundary | ✅ fixed, proven on the real server |
 | 138 | smallest-jump input 22px wide | ✅ fixed, proven on the real server |
-| 139 | calibration session jumps from 0; 14-day calibration window | spec ready, **merge blocker** |
+| 139 | calibration session jumps from 0; 14-day calibration window | ✅ on the branch (`8ea0565`); orchestrator re-ran mutant (a) and the live-copy prediction: 35/140/35/17.5/100/100/40/0/0 lb |
 | 140 | per-set effort + `correct_set` (migration 0041) | spec ready |
 | 141 | set sheet: typed weight, remembered reps, effort, edit, finished-session view | spec ready |
 | 142 | verify-lifeview drives the gym (map, journeys, control-size probe, server-shaped fixtures) | spec ready |
 | 143 | formal-verify-progression (Hypothesis properties P1–P4) | spec ready |
+| 144 | bodyweight is a load, not an unknown (leg raise, calf raise) | spec ready, after 141 |
 
 Flow per ticket: spec in the ticket → `pstack:poteto-agent` implements (model
 per `~/.claude/rules/pstack-models.md`: sonnet high; 143 opus high) → a fresh
 validator reviews adversarially → the orchestrator re-runs the mutation proofs
 and the real-server journey. One at a time; commit before every dispatch.
 
-After 139–143: the user corrects the live Goblet Squat set (12 × 120 lb, likely
-a mis-entry) through 141's finished-session screen, then merges and runs
-`scripts/deploy.sh ship` (brings in migrations 0040 and 0041).
+Order: 140 → 141 → 144 → 142 → 143.
+
+**Live-data cleanup, after ship and before the next session.** Session 1's two
+Goblet Squat sets (12 × 120, 8 × 35) were really a **Smith Machine Squat** done
+by mistake: 10 × 50 lb and 8 × 70 lb total plates, 3+ left on both. The user
+will do real goblet squats next time, so the user **removes both sets**
+through 141's finished-session screen. They are not corrected to the Smith
+numbers, which would settle the kettlebell calibration at 70 lb. The program
+has no Smith slot, so those numbers live only here.
+
+User conventions (2026-11-09): plate-loaded machines are logged as **total
+plates, bar excluded**. Hanging Leg Raise and Standing Calf Raises are done at
+bodyweight (144).
+
+Then merge, and the user runs `scripts/deploy.sh ship` (migrations 0040 and 0041).
 
 ## ✅ READY TO MERGE (2026-11-07): gym ideas from openGym, branch `gym-opengym-ideas`
 

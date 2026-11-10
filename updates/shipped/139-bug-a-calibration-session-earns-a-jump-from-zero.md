@@ -1,6 +1,6 @@
 # 139 — bug: a calibration session earns a jump from zero, and two weeks to settle
 
-Status: backlog. **Blocks merging `gym-opengym-ideas`.**
+Status: shipped on branch `gym-opengym-ideas` (8ea0565), 2026-11-09. Verified by the orchestrator: mutant (a) fails 10 of 15 tests and reproduces 0/40/5/5/15 lb on the live copy; restored, the live copy opens at 35/140/35/17.5/100/100/40/0/0.
 Batch: first live gym session feedback (137–143)
 Found by: running the branch's fold against a copy of the live DB after the
 user's first session (2026-11-09).

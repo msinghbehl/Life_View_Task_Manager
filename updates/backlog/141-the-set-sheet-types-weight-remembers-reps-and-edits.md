@@ -70,7 +70,11 @@ iOS keyboard never opens over the sheet.
 
 - **D7. Calibrating label.** When the exercise's progression row says
   `calibrating_until`, the target line reads `3 × 8-10 · calibrating until
-  Nov 23`. Uses 139's field; never computed client-side.
+  Nov 23`. Uses 139's field; never computed client-side. ⚠️ As built,
+  139 also returns `status: 'calibrating'` with `calibrating_until: null`
+  (D3: a Session prescribed at 0 outside the window, where a load was
+  lifted). Key the label on `status`, not on the date being non-null. That
+  case reads `· settling your weight` with no date.
 
 - **D8. The ⓘ sheet is unreadable over the page.** Measured 2026-11-09:
   its content overflows a translucent panel, so the exercise cards behind
