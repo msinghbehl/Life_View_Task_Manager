@@ -1,5 +1,37 @@
 # PLAN
 
+## ⏩ RESUME HERE (2026-11-09): first live gym session feedback, tickets 137–143
+
+The user ran their first real session on 2026-11-09 (live DB session 1, run on
+`main`, so **without** 128–131) and gave six pieces of feedback. Every one was
+reproduced against the real server or the live data before any spec was
+written. **Branch `gym-opengym-ideas` must not merge until 139 ships:** its 129
+would open the next session at 40 lb leg curls / 5 lb bench / 15 lb rows.
+
+User decisions (2026-11-09): calibration = next session opens at the heaviest
+in-range weight, then **two weeks** of calibration per exercise; effort is
+**per set, optional, in the sheet**; editing works on **open and finished**
+sessions (finished = labelled Correction); **one keypad, tap a field**.
+
+| # | Ticket | State |
+|---|---|---|
+| 137 | ⓘ blanks the app (muscles shape) + screen error boundary | ✅ fixed, proven on the real server |
+| 138 | smallest-jump input 22px wide | ✅ fixed, proven on the real server |
+| 139 | calibration session jumps from 0; 14-day calibration window | spec ready, **merge blocker** |
+| 140 | per-set effort + `correct_set` (migration 0041) | spec ready |
+| 141 | set sheet: typed weight, remembered reps, effort, edit, finished-session view | spec ready |
+| 142 | verify-lifeview drives the gym (map, journeys, control-size probe, server-shaped fixtures) | spec ready |
+| 143 | formal-verify-progression (Hypothesis properties P1–P4) | spec ready |
+
+Flow per ticket: spec in the ticket → `pstack:poteto-agent` implements (model
+per `~/.claude/rules/pstack-models.md`: sonnet high; 143 opus high) → a fresh
+validator reviews adversarially → the orchestrator re-runs the mutation proofs
+and the real-server journey. One at a time; commit before every dispatch.
+
+After 139–143: the user corrects the live Goblet Squat set (12 × 120 lb, likely
+a mis-entry) through 141's finished-session screen, then merges and runs
+`scripts/deploy.sh ship` (brings in migrations 0040 and 0041).
+
 ## ✅ READY TO MERGE (2026-11-07): gym ideas from openGym, branch `gym-opengym-ideas`
 
 128–131 are shipped on the branch (12 commits). `scripts/check.sh`: ruff, pytest

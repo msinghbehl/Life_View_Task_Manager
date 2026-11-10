@@ -12,6 +12,7 @@ import { CreateEntityForm } from './components/forms/CreateEntityForm';
 import { SweepPreview } from './components/curation/SweepPreview';
 import { MotivationLibrary } from './components/curation/MotivationLibrary';
 import { OfflineAreaGate, OfflineGrowthGate } from './components/shell/OfflineGate';
+import { ScreenErrorBoundary } from './components/ui/ScreenErrorBoundary';
 
 /**
  * The full route table (ticket 28). Three surfaces share `ShellLayout`
@@ -24,6 +25,7 @@ import { OfflineAreaGate, OfflineGrowthGate } from './components/shell/OfflineGa
  */
 function App() {
   return (
+    <ScreenErrorBoundary>
     <Routes>
       <Route element={<ShellLayout />}>
         <Route path="/" element={<TodayPage />} />
@@ -66,6 +68,7 @@ function App() {
       <Route path="/curate/sweep" element={<SweepPreview />} />
       <Route path="/curate/motivation" element={<MotivationLibrary />} />
     </Routes>
+    </ScreenErrorBoundary>
   );
 }
 

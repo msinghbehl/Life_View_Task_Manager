@@ -67,11 +67,7 @@ async function mockOpenInfoSheet(page: Page) {
         cues: ['Brace your core before unracking.', 'Keep a neutral spine throughout.', 'Drive the bar in a straight line.'],
         images: ['Bench_Press/0.jpg', 'Bench_Press/1.jpg'],
         demo_url: 'https://example.com/bench-demo',
-        muscles: [
-          { muscle: 'chest', role: 'primary' },
-          { muscle: 'shoulders', role: 'primary' },
-          { muscle: 'triceps', role: 'secondary' },
-        ],
+        muscles: { primary: ['chest', 'shoulders'], secondary: ['triceps'] },
         deleted: false,
       },
     }),

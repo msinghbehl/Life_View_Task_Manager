@@ -143,7 +143,7 @@ export interface ExerciseDetail {
    * the one place that turns one into something an `<img>` can load. */
   images: string[];
   demo_url: string | null;
-  muscles: { muscle: string; role: 'primary' | 'secondary' }[];
+  muscles: { primary: string[]; secondary: string[] };
   deleted: boolean;
 }
 

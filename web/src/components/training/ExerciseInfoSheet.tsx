@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { useExerciseDetail } from '../../hooks/useTraining';
-import { exerciseImageUrl } from '../../lib/trainingApi';
+import { exerciseImageUrl, type ExerciseDetail } from '../../lib/trainingApi';
 
 interface ExerciseInfoSheetProps {
   exerciseId: number;
@@ -171,20 +171,14 @@ interface Fact {
  * because a dash reads as "this exercise has none" when the honest
  * answer is "the dataset didn't record one." */
 function buildFacts(
-  muscles: { muscle: string; role: 'primary' | 'secondary' }[],
+  muscles: ExerciseDetail['muscles'],
   force: string | null,
   mechanic: string | null,
   equipment: string | null,
   level: string | null,
 ): Fact[] {
-  const byRole = (role: 'primary' | 'secondary') =>
-    muscles
-      .filter((m) => m.role === role)
-      .map((m) => m.muscle)
-      .join(', ');
-
-  const primary = byRole('primary');
-  const secondary = byRole('secondary');
+  const primary = muscles.primary.join(', ');
+  const secondary = muscles.secondary.join(', ');
 
   const facts: Fact[] = [];
   if (primary) facts.push({ label: 'Primary muscles', value: primary });

@@ -55,10 +55,7 @@ function exerciseDetail(id: number) {
     cues: ['Brace your core.', 'Keep a neutral spine.'],
     images: [],
     demo_url: null,
-    muscles: [
-      { muscle: 'chest', role: 'primary' },
-      { muscle: 'triceps', role: 'secondary' },
-    ],
+    muscles: { primary: ['chest'], secondary: ['triceps'] },
     deleted: false,
   };
 }

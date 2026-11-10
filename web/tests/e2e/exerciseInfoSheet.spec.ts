@@ -33,7 +33,7 @@ interface ExerciseOverrides {
   cues?: string[];
   images?: string[];
   demo_url?: string | null;
-  muscles?: { muscle: string; role: 'primary' | 'secondary' }[];
+  muscles?: { primary: string[]; secondary: string[] };
 }
 
 function exerciseDetail(overrides: ExerciseOverrides = {}) {
@@ -48,10 +48,7 @@ function exerciseDetail(overrides: ExerciseOverrides = {}) {
     cues: overrides.cues ?? ['Brace your core.', 'Keep a neutral spine.'],
     images: overrides.images ?? ['Bench_Press/0.jpg', 'Bench_Press/1.jpg'],
     demo_url: overrides.demo_url !== undefined ? overrides.demo_url : null,
-    muscles: overrides.muscles ?? [
-      { muscle: 'chest', role: 'primary' as const },
-      { muscle: 'triceps', role: 'secondary' as const },
-    ],
+    muscles: overrides.muscles ?? { primary: ['chest'], secondary: ['triceps'] },
     deleted: false,
   };
 }

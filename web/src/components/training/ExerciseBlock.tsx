@@ -237,6 +237,7 @@ export function ExerciseBlock({
             />
             <Button
               variant="secondary"
+              className="btn--inline"
               disabled={setIncrement.isPending || parsedIncrement == null}
               onClick={() => {
                 if (parsedIncrement == null) return;

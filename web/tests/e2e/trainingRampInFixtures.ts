@@ -184,7 +184,7 @@ export async function mockExerciseEquipment(
         cues: [],
         images: [],
         demo_url: null,
-        muscles: [],
+        muscles: { primary: [], secondary: [] },
         deleted: false,
       },
     });
