@@ -18,7 +18,7 @@ sessions (finished = labelled Correction); **one keypad, tap a field**.
 | 137 | ⓘ blanks the app (muscles shape) + screen error boundary | ✅ fixed, proven on the real server |
 | 138 | smallest-jump input 22px wide | ✅ fixed, proven on the real server |
 | 139 | calibration session jumps from 0; 14-day calibration window | ✅ on the branch (`8ea0565`); orchestrator re-ran mutant (a) and the live-copy prediction: 35/140/35/17.5/100/100/40/0/0 lb |
-| 140 | per-set effort + `correct_set` (migration 0041) | spec ready |
+| 140 | per-set effort + `correct_set` (migration 0041) | ✅ on the branch (`272a4ff`); orchestrator: 0041 applies to the live copy, next weights unchanged, Goblet cleanup dry-run opens Goblet at 0, min→max mutant caught |
 | 141 | set sheet: typed weight, remembered reps, effort, edit, finished-session view | spec ready |
 | 142 | verify-lifeview drives the gym (map, journeys, control-size probe, server-shaped fixtures) | spec ready |
 | 143 | formal-verify-progression (Hypothesis properties P1–P4) | spec ready |

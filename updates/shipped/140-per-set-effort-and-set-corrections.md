@@ -1,6 +1,6 @@
 # 140 — Per-set effort, and correcting a logged set (core + API)
 
-Status: backlog
+Status: shipped on branch `gym-opengym-ideas` (272a4ff), 2026-11-09, verified by the orchestrator (see PLAN.md).
 Batch: first live gym session feedback (137–143)
 Blocked by: 139 (both edit `core/training/progression.py`; land 139 first)
 UI half: 141

@@ -50,7 +50,9 @@ iOS keyboard never opens over the sheet.
   that set's reps, weight and effort, titled "Edit set N". Primary is
   **Save**, disabled until something changed (no false success). Secondary
   is **Remove set**, two-step (first tap reads "Tap again to remove"). Save
-  calls `PUT /sets/{id}`; Remove calls `DELETE /sets/{id}`. Removing a set
+  calls `PUT /sets/{id}`; Remove calls `DELETE /sets/{id}`. ⚠️ As built in 140, `PUT /sets/{id}` requires
+  **all three** of `reps`, `load`, `rir` (`rir: null` = no effort) and rejects any
+  other key with 422; always send the full triple. Removing a set
   never starts the rest timer; logging one still does (130).
 
 - **D5. The finished Session, correctable.** New route
