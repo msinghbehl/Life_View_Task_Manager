@@ -1,6 +1,6 @@
 # Today: habits
 
-Today lists every Habit and Allowance due, grouped by period (`Today`, `This week`, `Anytime`), under a hero with a progress ring. A Habit row has a tick box and a **streak ring** (the count inside an arc running to the next Shield milestone). Ticking records today's completion and un-ticking voids it, which is a Correction (LVTM-0025), so it may lower `best_streak` where a tick never can. Everything secondary lives behind each row's `⋯` menu.
+Today lists every Habit and Allowance due, grouped by period (`Today`, `This week`, `This month`; only `Today` is open on load, the others sit behind an `aria-expanded` heading toggle, and `This month` holds Allowances only; dateless open items live in a separate `Anytime` section), under a hero with a progress ring. A Habit row has a tick box and a **streak ring** (the count inside an arc running to the next Shield milestone). Ticking records today's completion and un-ticking voids it, which is a Correction (LVTM-0025), so it may lower `best_streak` where a tick never can. Everything secondary lives behind each row's `⋯` menu.
 
 ## Sub-features
 
@@ -8,14 +8,14 @@ Today lists every Habit and Allowance due, grouped by period (`Today`, `This wee
 - `untick` voids today's completion, leaving the row soft-deleted.
 - `persist` keeps a tick across a hard reload.
 - `not-due` shows a non-interactive placeholder, not a button, for a Habit that isn't due today.
-- `hero` shows `N left today` (or `Day complete.` / `Nothing due today.`) and a ring `img` named `<done> of <due> done today`. It counts only the day group, and moves when a Habit is ticked.
-- `streak-ring` is `button` with `aria-label` `"<name>": 9-day streak, 0 Shields held. Details` on a Habit row (a streak chip on an Allowance row). Tapping opens a `dialog` (Streak & Shields: best, next Shield, how Shields work). An n-per-week Habit shows `done/required` in the ring instead of a streak of 0.
+- `hero` shows `N left today` (or `Day complete.` / `Nothing due today.`) and a ring `img` named `<done> of <due> done today`. It counts Habits, Allowances and Tasks of the day group, minus paused items, and moves when a Habit is ticked.
+- `streak-ring` is `button` with `aria-label` `"<name>": 9-day streak, 0 Shields held. Details` on a Habit row (a streak chip on an Allowance row). Tapping opens a `dialog` named `<name>: streak and Shields` (best, next Shield, how Shields work). A weekly Habit's ring is named `"<name>": <done> of <req> this week, streak <s>, …`, not `N-day streak`. An n-per-week Habit shows `done/required` in the ring instead of a streak of 0.
 - `shield` is announced the **day after** it is earned: a Shield exists only once its period closes, so ticking the 10th day shows none, and the next day the ring carries `data-new="yes"`, `shield-badges`, and `new Shield earned at 10` in its name (`shield_earned_at`). There is no toast.
 - `row-menu` is `button "More for <name>"`, opening a `dialog` titled `More for <name>` with Freeze or Un-freeze (with `N this month`), `Streak & Shields`, and `Link to a goal`. Past days offer no menu.
-- `freeze-row` freezes one Habit or Allowance for today (`Freeze "<name>"`, then a `confirm` button; POST `/habits/<id>/pause`). The row reads `Resting today`; Un-freeze voids the `habit_pause` row. A row with three or more frozen days this month (`FREEZE_VISIBLE_AT`) shows `❄N` beside it, for example `❄4`.
+- `freeze-row` freezes one Habit or Allowance for today (`Freeze "<name>" for <day>`, `... for this week` / `this month` on a weekly or monthly item; then a `confirm` button after an optional `Why?` field; POST `/habits/<id>/pause`). The row reads `Resting today` **in place of the streak ring**, so a `.streak-ring` locator finds nothing until it is un-frozen. `Un-freeze "<name>" for <day>` (visible text `Unfreeze today`) is offered only when the freeze can be undone from here, and voids the `habit_pause` row. A row with three or more frozen days this month (`FREEZE_VISIBLE_AT`) shows `❄N` beside it, for example `❄4`.
 - `freeze-day` is the hero pill `button "Freeze today"` (POST `/days/<date>/freeze`). It swaps to a `status` banner `Today is frozen.` with an `Unfreeze` button (DELETE, voids the `day_freeze` row), and Tasks are unaffected.
 - `link-from-row` is `Link to a goal` in the menu: a `dialog` titled `Link <name> to a goal`, listing Goals across Areas. See [area-page.md](./area-page.md).
-- `appearance` is the theme control, `getByTestId('theme-toggle')`, cycling `Auto`, `Light`, `Dark`, then `Auto` and setting `data-theme` on `html`. On a phone it sits in the Areas hub's Appearance panel; on a wide screen it is in the left sidebar (the nav is one `navigation "Primary"` restyled by width: floating pill on a phone, sidebar on the Mac). Only one is visible at a time.
+- `appearance` is the theme control, `getByTestId('theme-toggle')` (its accessible name is `Toggle color theme`; `Auto`, `Light`, `Dark` are its visible value), cycling `Auto`, `Light`, `Dark`, then `Auto` and setting `data-theme` on `html`. On a phone it sits in the Areas hub's Appearance panel; on a wide screen it is in the left sidebar (the nav is one `navigation "Primary"` restyled by width: floating pill on a phone, sidebar on the Mac). Only one is visible at a time.
 
 ## How to get to it (user POV)
 

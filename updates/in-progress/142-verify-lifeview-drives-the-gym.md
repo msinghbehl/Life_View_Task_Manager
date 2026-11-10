@@ -102,3 +102,10 @@ both bugs in minutes.
 
 `/block-review`'s generate, which needs OpenRouter (the skill already marks
 it unverifiable). Telegram.
+
+## Outcome (2026-11-09, implementer's notes)
+
+- **maintain-verification-skill: changed.** Index fixed (Train mapped, `/block-review` stays unmapped). Source wave ran one reader per feature file; doc drift corrected in `today-habits`, `area-page`, `create-entity`, `growth` and `train` (period groups, dialog and toggle accessible names, the `Train` link name, the frozen row's missing ring, the Allowance locator that matches two elements, the Growth section order and the clamped `since`). Corrections were checked against source, not re-driven live.
+- **D3 proof:** with `btn--inline` removed, `train-increment-prompt` FAILs with `input[text] "Smallest increment for Goblet Squat, in pounds" lays out 22x41px` (evidence `.verify-runs/evidence/2026-11-10T04-40-18-230Z-train-increment-prompt`).
+- **D4 proof:** `muscles` as an array in `exercise-detail.json` fails `tests/test_web_training_fixture_shapes.py` with `muscles: object vs array`.
+- **The probe found real controls under 24px** (`Back`, `History`, `Pin <Area>`, `What caused this?`, the disabled `No demo linked`), listed in `features/README.md`. Those journeys FAIL on the probe alone until the app is fixed.

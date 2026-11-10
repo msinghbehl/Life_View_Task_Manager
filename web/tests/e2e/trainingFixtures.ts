@@ -1,4 +1,7 @@
 import type { Page } from '@playwright/test';
+import exerciseBase from './fixtures/training/exercise-detail.json' with { type: 'json' };
+import sessionBase from './fixtures/training/session-detail.json' with { type: 'json' };
+import previewBase from './fixtures/training/today-preview.json' with { type: 'json' };
 
 /**
  * Route mocks for `/train` (ticket 107d), kept separate from
@@ -11,6 +14,11 @@ import type { Page } from '@playwright/test';
  * for every `GET /sessions/today` call -- a log/refetch round trip that
  * always reread the pre-log snapshot would make every "does the UI
  * reflect what the server now has" assertion pass for the wrong reason.
+ *
+ * ⚠️ Every payload is built by spreading a base from `fixtures/training/*.json`,
+ * the shapes `tests/test_web_training_fixture_shapes.py` holds equal to what
+ * the real routes return (ticket 142 D4). Add a key by editing the JSON, never
+ * inline here, or a mock can again agree with a client that misreads the server.
  */
 
 export const DEFAULT_PROGRAM = {
@@ -21,6 +29,8 @@ export const DEFAULT_PROGRAM = {
   active: true,
   deleted: false,
 };
+
+const [{ prescribed_set: PRESCRIBED_BASE, logged_sets: [LOGGED_BASE] }] = sessionBase.exercises;
 
 const EXERCISE_NAMES: Record<number, string> = {
   101: 'Bench Press',
@@ -43,20 +53,17 @@ const WARMUPS_BY_EXERCISE: Record<number, { load: number; reps: number }[]> = {
   104: [],
 };
 
-function exerciseDetail(id: number) {
+export function exerciseDetail(id: number, overrides: Partial<typeof exerciseBase> = {}) {
   return {
+    ...exerciseBase,
     id,
     slug: `exercise-${id}`,
     name: EXERCISE_NAMES[id] ?? `Exercise ${id}`,
-    force: 'push',
     mechanic: id === 104 ? 'isolation' : 'compound',
     equipment: id === 104 ? 'dumbbell' : 'barbell',
-    level: 'intermediate',
-    cues: ['Brace your core.', 'Keep a neutral spine.'],
     images: [],
     demo_url: null,
-    muscles: { primary: ['chest'], secondary: ['triceps'] },
-    deleted: false,
+    ...overrides,
   };
 }
 
@@ -71,19 +78,21 @@ export interface SlotFixture {
   rep_lo: number;
   rep_hi: number;
   load: number;
+  increment?: number | null;
   deleted: boolean;
   bodyweight?: boolean;
 }
 
+const [SLOT_BASE] = previewBase.slots;
+
 export const DEFAULT_SLOTS: SlotFixture[] = [
-  { id: 11, card_id: 1, exercise_id: 101, position: 0, target_sets: 3, rep_lo: 8, rep_hi: 10, load: 1350, deleted: false },
-  { id: 12, card_id: 1, exercise_id: 102, position: 1, target_sets: 3, rep_lo: 5, rep_hi: 8, load: 1850, deleted: false },
+  { ...SLOT_BASE },
+  { ...SLOT_BASE, id: 12, exercise_id: 102, position: 1, rep_lo: 5, rep_hi: 8, load: 1850 },
 ];
 
 export const DEFAULT_PREVIEW = {
-  status: 'preview' as const,
-  card: { id: 1, name: 'Push day', position: 0 },
-  slots: DEFAULT_SLOTS.map((s) => ({ ...s, bodyweight: false })),
+  ...previewBase,
+  slots: DEFAULT_SLOTS.map((s) => ({ ...SLOT_BASE, ...s, bodyweight: false })),
 };
 
 /** `1000 + slot.id` everywhere a test needs to name a `prescribed_set`
@@ -176,6 +185,7 @@ export async function mockTraining(
 
   function prescribedSetFromSlot(slot: SlotFixture) {
     return {
+      ...PRESCRIBED_BASE,
       id: psIdForSlot(slot.id),
       session_id: sessionId,
       exercise_id: slot.exercise_id,
@@ -194,14 +204,10 @@ export async function mockTraining(
 
   function sessionRow() {
     return {
+      ...sessionBase.session,
       id: sessionId,
       program_id: DEFAULT_PROGRAM.id,
-      card_id: 1,
-      occurred_on: '2026-11-09',
-      opened_at: '2026-11-09T18:00:00.000Z',
       finished_at: finished ? '2026-11-09T19:00:00.000Z' : null,
-      source: 'web',
-      deleted_at: null,
     };
   }
 
@@ -211,14 +217,13 @@ export async function mockTraining(
       const logged = (stored[prescribed.id] ?? [])
         .filter((s) => !s.voided)
         .map((s) => ({
+          ...LOGGED_BASE,
           id: s.id,
           session_id: sessionId,
           prescribed_set_id: prescribed.id,
           set_no: s.set_no,
           reps: s.reps,
           load: s.load,
-          source: 'web',
-          voided_at: null,
           rir: s.rir,
           replaces_id: s.replaces_id,
         }));
@@ -253,7 +258,7 @@ export async function mockTraining(
           : {
             status: 'preview' as const,
             card: DEFAULT_PREVIEW.card,
-            slots: slots.map((s) => ({ ...s, bodyweight: s.load === 0 && (s.bodyweight ?? false) })),
+            slots: slots.map((s) => ({ ...SLOT_BASE, ...s, bodyweight: s.load === 0 && (s.bodyweight ?? false) })),
           },
     }),
   );

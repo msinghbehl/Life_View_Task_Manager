@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
-import { DEFAULT_PROGRAM, DEFAULT_SLOTS, type SlotFixture } from './trainingFixtures';
+import progressionBase from './fixtures/training/progression.json' with { type: 'json' };
+import { DEFAULT_PROGRAM, DEFAULT_SLOTS, exerciseDetail, type SlotFixture } from './trainingFixtures';
+
+const [PROGRESSION_BASE] = progressionBase.exercises;
 
 /**
  * Extra `/train` route mocks for ticket 112b -- the equipment inventory
@@ -156,6 +159,7 @@ export async function mockProgression(
       const psId = 1000 + slot.id;
       const override = overridesByPrescribedSetId[psId];
       return {
+        ...PROGRESSION_BASE,
         exercise_id: slot.exercise_id,
         exercise_name: `Exercise ${slot.exercise_id}`,
         prescribed_set_id: psId,
@@ -193,20 +197,12 @@ export async function mockExerciseEquipment(
     const override = byExerciseId[id];
     if (!override) return route.fallback();
     return route.fulfill({
-      json: {
-        id,
-        slug: `exercise-${id}`,
+      json: exerciseDetail(id, {
         name: override.name,
-        force: 'push',
-        mechanic: 'compound',
         equipment: override.equipment,
-        level: 'intermediate',
         cues: [],
-        images: [],
-        demo_url: null,
         muscles: { primary: [], secondary: [] },
-        deleted: false,
-      },
+      }),
     });
   });
 }

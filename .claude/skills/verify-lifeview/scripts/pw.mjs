@@ -6,6 +6,9 @@
 //   import { journey } from '../scripts/pw.mjs';
 //   await journey('create-habit', async ({ page, step, db, seed }) => { ... });
 //
+// Every `step()` also probes the page: a visible input, textarea, select or
+// button laid out under 24x24 CSS px is recorded as a problem (see probe.mjs).
+//
 // `@playwright/test` is resolved from web/node_modules, so journeys need
 // no install of their own.
 import { createRequire } from 'node:module';
@@ -13,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { controlSizeProblems } from './probe.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../../..');
@@ -31,10 +35,11 @@ if (new URL(baseURL).port === '8000' || dbPath.endsWith('/lifeview.db')) {
 
 // SQL against the verify DB, for side-effect proof. SELECT only: a write
 // here would prove nothing about the app. (Not `-readonly`: a reader of a
-// live WAL database must be able to touch its -shm file.)
+// live WAL database must be able to touch its -shm file.) The timeout rides out
+// the server's write that this very read follows.
 function db(sql) {
   if (!/^\s*select\b/i.test(sql)) throw new Error(`db() is SELECT-only: ${sql}`);
-  const out = execFileSync('sqlite3', ['-json', dbPath, sql], { encoding: 'utf8' });
+  const out = execFileSync('sqlite3', ['-json', '-cmd', '.timeout 5000', dbPath, sql], { encoding: 'utf8' });
   return out.trim() ? JSON.parse(out) : [];
 }
 
@@ -75,6 +80,7 @@ export async function journey(name, fn, { device = 'iPhone 13', colorScheme = 'l
     const file = `${String(n).padStart(2, '0')}-${label}.png`;
     await page.screenshot({ path: path.join(dir, file), fullPage: true });
     log.push(`${file}  ${page.url()}`);
+    for (const p of await controlSizeProblems(page, label)) if (!problems.includes(p)) problems.push(p);
   }
 
   let result = 'PASS';

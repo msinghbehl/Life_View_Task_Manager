@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import exerciseBase from './fixtures/training/exercise-detail.json' with { type: 'json' };
+import sessionBase from './fixtures/training/session-detail.json' with { type: 'json' };
 
 /**
  * The `ⓘ form` Sheet (ticket 111) -- cues, the two-frame diagram, the
@@ -10,20 +12,13 @@ import { test, expect, type Page } from '@playwright/test';
  * every other `/train` spec, and this ticket only needs one open Session
  * with exactly one exercise whose detail varies per test. Routes are
  * registered directly here so this file never touches a fixture another
- * ticket's tests also rely on.
+ * ticket's tests also rely on. The payloads still spread the server-shaped
+ * bases in `fixtures/training/*.json` (ticket 142 D4): a hand-typed copy is how
+ * `muscles` shipped as an array while the route returned an object.
  */
 
 const PROGRAM = { id: 1, area_id: 1, habit_id: 1, name: 'Push day', active: true, deleted: false };
-const PRESCRIBED_SET = {
-  id: 9001,
-  session_id: 501,
-  exercise_id: 101,
-  position: 0,
-  target_sets: 3,
-  rep_lo: 8,
-  rep_hi: 10,
-  load: 1350,
-};
+const PRESCRIBED_SET = { ...sessionBase.exercises[0].prescribed_set, id: 9001 };
 
 interface ExerciseOverrides {
   force?: string | null;
@@ -38,9 +33,7 @@ interface ExerciseOverrides {
 
 function exerciseDetail(overrides: ExerciseOverrides = {}) {
   return {
-    id: 101,
-    slug: 'bench-press',
-    name: 'Bench Press',
+    ...exerciseBase,
     force: overrides.force !== undefined ? overrides.force : 'push',
     mechanic: overrides.mechanic !== undefined ? overrides.mechanic : 'compound',
     equipment: overrides.equipment !== undefined ? overrides.equipment : 'barbell',
@@ -48,8 +41,7 @@ function exerciseDetail(overrides: ExerciseOverrides = {}) {
     cues: overrides.cues ?? ['Brace your core.', 'Keep a neutral spine.'],
     images: overrides.images ?? ['Bench_Press/0.jpg', 'Bench_Press/1.jpg'],
     demo_url: overrides.demo_url !== undefined ? overrides.demo_url : null,
-    muscles: overrides.muscles ?? { primary: ['chest'], secondary: ['triceps'] },
-    deleted: false,
+    muscles: overrides.muscles ?? exerciseBase.muscles,
   };
 }
 
@@ -60,16 +52,7 @@ async function mockOneExerciseSession(page: Page, overrides: ExerciseOverrides =
       json: {
         status: 'open',
         session: {
-          session: {
-            id: 501,
-            program_id: 1,
-            card_id: 1,
-            occurred_on: '2026-09-30',
-            opened_at: '2026-09-30T18:00:00.000Z',
-            finished_at: null,
-            source: 'web',
-            deleted_at: null,
-          },
+          session: sessionBase.session,
           exercises: [{ prescribed_set: PRESCRIBED_SET, logged_sets: [], warmups: [] }],
           prescribed_sets: PRESCRIBED_SET.target_sets,
           logged_sets: 0,

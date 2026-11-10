@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setTheme } from './fixtures';
+import exerciseBase from './fixtures/training/exercise-detail.json' with { type: 'json' };
+import sessionBase from './fixtures/training/session-detail.json' with { type: 'json' };
 
 /**
  * Visual regression for the `ⓘ form` Sheet (ticket 111) -- mirrors
@@ -14,16 +16,7 @@ const SIZES = [
 ];
 
 const PROGRAM = { id: 1, area_id: 1, habit_id: 1, name: 'Push day', active: true, deleted: false };
-const PRESCRIBED_SET = {
-  id: 9001,
-  session_id: 501,
-  exercise_id: 101,
-  position: 0,
-  target_sets: 3,
-  rep_lo: 8,
-  rep_hi: 10,
-  load: 1350,
-};
+const PRESCRIBED_SET = { ...sessionBase.exercises[0].prescribed_set, id: 9001 };
 
 const ONE_PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -37,16 +30,7 @@ async function mockOpenInfoSheet(page: Page) {
       json: {
         status: 'open',
         session: {
-          session: {
-            id: 501,
-            program_id: 1,
-            card_id: 1,
-            occurred_on: '2026-09-30',
-            opened_at: '2026-09-30T18:00:00.000Z',
-            finished_at: null,
-            source: 'web',
-            deleted_at: null,
-          },
+          session: sessionBase.session,
           exercises: [{ prescribed_set: PRESCRIBED_SET, logged_sets: [], warmups: [] }],
           prescribed_sets: PRESCRIBED_SET.target_sets,
           logged_sets: 0,
@@ -57,18 +41,9 @@ async function mockOpenInfoSheet(page: Page) {
   await page.route('**/exercises/101', (route) =>
     route.fulfill({
       json: {
-        id: 101,
-        slug: 'bench-press',
-        name: 'Bench Press',
-        force: 'push',
-        mechanic: 'compound',
-        equipment: 'barbell',
-        level: 'intermediate',
+        ...exerciseBase,
         cues: ['Brace your core before unracking.', 'Keep a neutral spine throughout.', 'Drive the bar in a straight line.'],
-        images: ['Bench_Press/0.jpg', 'Bench_Press/1.jpg'],
-        demo_url: 'https://example.com/bench-demo',
         muscles: { primary: ['chest', 'shoulders'], secondary: ['triceps'] },
-        deleted: false,
       },
     }),
   );

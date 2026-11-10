@@ -49,6 +49,19 @@ node .claude/skills/verify-lifeview/journeys/area-page-redesign.mjs
 node .claude/skills/verify-lifeview/journeys/link-task-to-goal.mjs
 node .claude/skills/verify-lifeview/journeys/dusk-shell-growth.mjs
 LV_DEVICE='Desktop Chrome' LV_SCHEME=dark node .claude/skills/verify-lifeview/journeys/dusk-shell-growth.mjs   # width and theme
+node .claude/skills/verify-lifeview/journeys/train-log-and-edit.mjs        # the train-* journeys each need a fresh `up`
+node .claude/skills/verify-lifeview/journeys/train-info-sheet.mjs          # also LV_SCHEME=dark, LV_DEVICE='Desktop Chrome'
+node .claude/skills/verify-lifeview/journeys/train-increment-prompt.mjs
+node .claude/skills/verify-lifeview/journeys/train-calibration.mjs
+node .claude/skills/verify-lifeview/journeys/train-correct-finished.mjs
+node .claude/skills/verify-lifeview/journeys/train-bodyweight.mjs
+node .claude/skills/verify-lifeview/journeys/train-sheet-geometry.mjs      # four phone sizes, both themes
+```
+
+To run journeys each on its own fresh instance (up, drive, down, failures included) and get one PASS/FAIL line per report:
+
+```bash
+.claude/skills/verify-lifeview/scripts/run-journeys tick-habit train-log-and-edit "LV_SCHEME=dark train-info-sheet"
 ```
 
 To prove a new change, write a journey next to these on top of `scripts/pw.mjs`:
@@ -68,10 +81,11 @@ await journey('my-feature', async ({ page, step, db, seed }) => {
 }, { device: 'iPhone 13', colorScheme: 'dark' });   // options optional; 'Desktop Chrome' also works
 ```
 
+- **Every `step()` probes control sizes.** A visible `input`, `textarea`, `select` or `button` that lays out under 24 x 24 CSS px is recorded as a problem naming the control and its size, which fails the journey (`scripts/probe.mjs`; ticket 138's 22px input, encoded). There is no allow-list: only what a person cannot see (hidden, transparent, clipped to nothing, off the page) is skipped. A finding here is a product finding; do not widen the probe to pass.
 - **Handles:** ARIA roles and accessible names (`getByRole`, `getByLabel`). The app names its controls well, for example `Mark "<name>" done`, `nav[aria-label="Primary"]` with links Today/Growth/Areas, sections `aria-labelledby` an `h2` eyebrow, and each page has an `h1`. Never use coordinates or tab order.
 - **Writes that flip optimistically** (ticks): wrap the click in `Promise.all([page.waitForResponse(...), click])` before checking `db()`, or the check races the write.
 - **"Today" is the wall clock** (`America/Los_Angeles`). There is no date override in the running app. Date-dependent journeys seed relative to `new Date()`, and runs near midnight PT can flake.
-- `seed(script, ...args)` runs `scripts/<script>` with `--db` set to the verify DB. Run `python scripts/<script> --help` to see the subcommands (habits, tasks, goals, allowances, entries, foods, exercises, quotes, seed_program).
+- `seed(script, ...args)` runs `scripts/<script>` with `--db` set to the verify DB. Run `python scripts/<script> --help` to see the subcommands (habits, tasks, goals, allowances, entries, foods, exercises, quotes, seed_program, training). `training.py open|log|finish` builds past gym Sessions on a chosen `--date`, because the running app only reads the wall clock.
 
 The feature map in [`features/README.md`](features/README.md) is the maintained list of what to drive and how. A proof that drives one convenient entry point is incomplete when the map lists others.
 
@@ -103,6 +117,9 @@ Kills only the pid `up` recorded, never anything by name, then deletes `.verify-
 | --- | --- |
 | `scripts/lv-verify up\|doctor\|down\|env` | instance lifecycle (bash, executable) |
 | `scripts/pw.mjs` | `journey(name, fn, opts)`, which hands `fn` `{ page, step, db, seed }` |
+| `scripts/probe.mjs` | the control-size probe `step()` runs (imported by `pw.mjs`) |
+| `scripts/train.mjs` | `seedGym`, `seedFinishedRound`, `requireNoSessions` and the keypad/sheet handles the train-* journeys share |
+| `scripts/run-journeys` | each named journey on a fresh `up`, `down` after it, one PASS/FAIL line per report (bash, executable) |
 | `scripts/expect.mjs` | Playwright's `expect`, for use outside the test runner |
 | `journeys/*.mjs` | runnable proofs, one per mapped feature where one exists |
 

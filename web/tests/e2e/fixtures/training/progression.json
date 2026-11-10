@@ -1,0 +1,23 @@
+{
+  "session_id": 501,
+  "exercises": [
+    {
+      "exercise_id": 101,
+      "exercise_name": "Bench Press",
+      "prescribed_set_id": 1011,
+      "status": "calibrating",
+      "reason": "in_range",
+      "increments": 0,
+      "next_load": 1350,
+      "next_rep_lo": 8,
+      "next_rep_hi": 10,
+      "next_target_reps": 10,
+      "basis": { "reps": [8], "rir": null },
+      "summary": "calibrating — next at 135 lb",
+      "calibrating_until": "2026-11-23",
+      "bodyweight": false,
+      "e1rm": 1710,
+      "pr_e1rm": 1710
+    }
+  ]
+}
