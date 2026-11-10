@@ -5,6 +5,8 @@
   color: var(--ink3);
   font-size: 15px;
   padding: 2px 4px;
+  min-width: 32px;
+  min-height: 32px;
 }
 
 .area-row__pin[aria-pressed='true'] {

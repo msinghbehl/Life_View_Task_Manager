@@ -85,6 +85,8 @@
   background: none;
   border: 0;
   padding: 4px;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .header h1 {

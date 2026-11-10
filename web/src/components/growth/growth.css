@@ -241,6 +241,7 @@
 .lost-forgone__why {
   align-self: flex-start;
   margin-top: 4px;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
