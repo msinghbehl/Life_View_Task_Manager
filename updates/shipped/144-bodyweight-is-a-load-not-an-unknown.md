@@ -1,6 +1,6 @@
 # 144 — Bodyweight is a load, not an unknown
 
-Status: backlog
+Status: shipped on branch `gym-opengym-ideas` (b743b81), 2026-11-09, verified by the orchestrator (see PLAN.md).
 Batch: first live gym session feedback (137–144)
 Blocked by: 141 (same sheet and exercise card)
 

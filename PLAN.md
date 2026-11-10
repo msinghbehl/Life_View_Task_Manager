@@ -22,7 +22,7 @@ sessions (finished = labelled Correction); **one keypad, tap a field**.
 | 141 | set sheet: typed weight, remembered reps, effort, edit, finished-session view | ✅ on the branch (`a1d69bb`); orchestrator re-ran its real-server journey on a fresh instance: PASS, rows match. SE effort-row overlap moved to 144 D5 |
 | 142 | verify-lifeview drives the gym (map, journeys, control-size probe, server-shaped fixtures) | spec ready |
 | 143 | formal-verify-progression (Hypothesis properties P1–P4) | spec ready |
-| 144 | bodyweight is a load, not an unknown (leg raise, calf raise) | spec ready, after 141 |
+| 144 | bodyweight is a load, not an unknown (leg raise, calf raise) | ✅ on the branch (`b743b81`); orchestrator re-ran its 5 real-server journeys fresh (PASS) and the all→any mutant (caught). Known gap: the finished-session edit sheet scrolls ~64px at 320×568 |
 
 Flow per ticket: spec in the ticket → `pstack:poteto-agent` implements (model
 per `~/.claude/rules/pstack-models.md`: sonnet high; 143 opus high) → a fresh

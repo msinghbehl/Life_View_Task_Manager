@@ -86,6 +86,12 @@ both bugs in minutes.
   "Weight" (use `exact: true`, scoped to the `dialog`), chips are `Edit set N:
   …` where N is the **on-screen position**, not `set_no` (gaps remain after
   a removal), and empty chips in a finished session are `role="img"`.
+- **D5c. Adopt 144's drive** (`.verify-runs/scratch/144-bodyweight.mjs`, which
+  seeds itself): bodyweight labels, `BW + 10 lb`, and the effort-row geometry
+  check. ⚠️ Playwright's `iPhone SE` device is **320 × 568**, not 375 × 667.
+  Keep the geometry assertion for the log sheet at 320 × 568, 375 × 667 and
+  390 × 844 in both themes. The finished-session edit sheet is known to scroll
+  ~64px at 320 × 568; record that in the feature's Gotchas, not as a pass.
 - **D6. Run it all, then maintain.** Execute every journey, the old ones
   included (D3 touches all of them), and record PASS dates in the README
   like the other entries. Then run `maintain-verification-skill`'s pass over
