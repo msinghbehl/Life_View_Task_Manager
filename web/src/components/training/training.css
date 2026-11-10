@@ -255,36 +255,6 @@
   cursor: default;
 }
 
-/* ── RIR row ──────────────────────────────────────────────────────── */
-.training-rir {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.training-rir__btn {
-  flex: 1;
-  min-width: 84px;
-  min-height: 40px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
-  background: var(--bg2);
-  color: var(--ink2);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.training-rir__btn:hover:not(:disabled),
-.training-rir__btn:focus-visible:not(:disabled) {
-  border-color: var(--accent);
-}
-
-.training-rir__btn[aria-pressed='true'] {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-  color: var(--on-accent);
-}
-
 /* ── Sticky footer ────────────────────────────────────────────────── */
 .training-footer {
   position: sticky;

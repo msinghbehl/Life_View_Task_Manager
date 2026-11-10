@@ -39,7 +39,7 @@ CEILINGS = {
     "core/habit_streak.py": 308,
     "api.py": 310,
     "core/economy/explain.py": 309,
-    "web/src/lib/trainingApi.ts": 307,
+    "web/src/lib/trainingApi.ts": 304,
     "scripts/goals.py": 301,
 }
 

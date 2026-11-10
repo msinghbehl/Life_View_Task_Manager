@@ -1,4 +1,4 @@
-"""Logged sets, RIR, and the frozen-prescription read (ticket 107b;
+"""Logged sets, their per-set effort, and the frozen-prescription read (ticket 107b;
 migration `0030_training_program_session.sql`; LVTM-0032).
 
 ⚠️ **`session_detail` reads targets from `prescribed_set` ONLY.** Never
@@ -8,15 +8,15 @@ editing the mutable Program template silently rewrites a past Session's
 history, exactly the `task_due_dates` (migration `0017`) failure mode
 this feature exists to avoid on the training side.
 
-`log_set`/`set_rir` refuse to touch a **finished** Session -- see
+`log_set` refuses to touch a **finished** Session -- see
 `_require_open_session`'s docstring for why. ⚠️ **`void_set` is the one
 exception, as of ticket 109 (LVTM-0034):** voiding an existing set can
 only ever LOWER a graded day's Completeness, so it is allowed through a
 finished Session as the one lowers-only Correction, routed through
 `core.repair_hooks.on_correction` -- see `_require_live_session`'s and
 `void_set`'s own docstrings. `core/training/session_correction.py` (split out
-separately) holds the other post-close write this ticket adds,
-`correct_prescription`.
+separately) holds the other post-close writes: `correct_prescription` and,
+as of ticket 140, `correct_set`.
 
 ⚠️ No wall-clock calls anywhere in this module.
 """
@@ -52,23 +52,23 @@ def _require_live_session(conn: sqlite3.Connection, session_id: int) -> sqlite3.
 
 
 def _require_open_session(conn: sqlite3.Connection, session_id: int) -> sqlite3.Row:
-    """A live, not-yet-finished Session -- the only kind `log_set`/
-    `set_rir` may write against. ⚠️ `void_set` uses `_require_live_session`
-    above instead, as of ticket 109 -- see its docstring for why.
+    """A live, not-yet-finished Session -- the only kind `log_set`
+    may write against. ⚠️ `void_set` and ticket 140's `correct_set` use
+    `_require_live_session` above instead -- see its docstring for why.
 
     ⚠️ **Design decision (left open by the ticket):** once `finished_at`
-    is set, this module refuses every `log_set`/`set_rir` write, full
+    is set, this module refuses every `log_set` write, full
     stop. ADR `docs/adr/0032-...md` says editing a Session's own frozen
     prescription after the day closes is a Correction (LVTM-0025) -- that
     applies most obviously to `prescribed_set` itself (uneditable through
     this module, frozen or not -- `correct_prescription` below is the one
     explicit, labelled exception), but the same reasoning extends to
-    *adding to* `logged_set`/`session_rir` after the day closes: letting a
+    *adding to* `logged_set` after the day closes: letting a
     finished Session's log still be appended to, with no audit trail,
     would reopen exactly the self-reported-magnitude loophole LVTM-0034
     (ticket 109) closes by pricing `Completeness` off this log. Refusing
     outright, rather than silently allowing it, remains the honest state
-    for `log_set`/`set_rir` -- a caller that needs to add a set to a
+    for `log_set` -- a caller that needs to add a set to a
     finished Session's log has no route here, by design, not by
     oversight. (Voiding an *existing* set is different, and ticket 109
     does build that route -- see `_require_live_session`.)
@@ -98,6 +98,15 @@ def _get_prescribed_set_or_raise(
     return row
 
 
+def validate_rir(rir: int | None) -> None:
+    # ⚠️ The `isinstance(rir, bool)` clause is load-bearing, not defensive
+    # noise: `True == 1` and `False == 0` in Python, so `rir in (0, 1, 3)`
+    # ACCEPTS a bool and silently stores `True` as `1` -- "1-2 reps left"
+    # invented out of a JSON `true`; `1.0 in (0, 1, 3)` likewise passes a float.
+    if rir is not None and (isinstance(rir, bool) or not isinstance(rir, int) or rir not in (0, 1, 3)):
+        raise ValueError("rir must be None or one of 0 (failed), 1 (1-2 left), 3 (3+ left)")
+
+
 def _validate_reps_and_load(reps: int, load: int) -> None:
     if isinstance(reps, bool) or not isinstance(reps, int) or reps < 0:
         raise ValueError("reps must be a non-negative int")
@@ -113,10 +122,15 @@ def log_set(
     load: int,
     *,
     source: Source,
+    rir: int | None = None,
 ) -> int:
     """Append one actually-performed set against a frozen `prescribed_set`
     line. `set_no` is computed here (next in sequence among this
     prescribed_set's logged sets), never supplied by the caller.
+
+    `rir` is this set's own effort (0 failed, 1 = 1-2 left, 3 = 3+ left), or
+    `None` when nobody said (ticket 140). Recorded self-report, never folded
+    into a score; progression reads the hardest live set's.
 
     ⚠️ **`set_no` is `MAX(set_no) + 1` over EVERY row for this
     `prescribed_set_id`, voided rows included -- never a count of live
@@ -129,12 +143,13 @@ def log_set(
     "the Nth set ever logged here", not a position that shifts under
     voiding -- `ux_logged_set_prescribed_set_no` (migration `0031`)
     makes this a structural DB guarantee, not just this function's own
-    care, exactly the belt-and-suspenders `ux_session_rir_one_per_prescribed_set`
-    (`0030`) already establishes for `set_rir`.
+    care. Migration `0041` made it partial (live rows only) so a
+    Correction's replacement can keep its original's `set_no`.
     """
     _require_open_session(conn, session_id)
     _get_prescribed_set_or_raise(conn, session_id, prescribed_set_id)
     _validate_reps_and_load(reps, load)
+    validate_rir(rir)
 
     set_no = (
         conn.execute(
@@ -146,9 +161,9 @@ def log_set(
     )
 
     cursor = conn.execute(
-        "INSERT INTO logged_set (session_id, prescribed_set_id, set_no, reps, load, source) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        (session_id, prescribed_set_id, set_no, reps, load, source.value),
+        "INSERT INTO logged_set (session_id, prescribed_set_id, set_no, reps, load, source, rir) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (session_id, prescribed_set_id, set_no, reps, load, source.value, rir),
     )
     logged_set_id = cursor.lastrowid
     if logged_set_id is None:
@@ -193,47 +208,14 @@ def void_set(
     on_correction(conn, today, repaired_on=date.fromisoformat(session["occurred_on"]))
 
 
-def set_rir(conn: sqlite3.Connection, session_id: int, prescribed_set_id: int, rir: int) -> None:
-    """Record the per-exercise RIR button (0 = failed, 1 = 1-2 left,
-    3 = 3+ left) for `prescribed_set_id`'s last set.
-
-    Overwrites in place rather than appending a new row -- RIR is
-    recorded, self-reported context, never folded (mirroring
-    `habit_pause.reason`, LVTM-0014), so there is no history to preserve
-    by versioning it. `ux_session_rir_one_per_prescribed_set` (migration
-    `0030`) makes "at most one RIR per prescribed_set" structurally true
-    regardless."""
-    _require_open_session(conn, session_id)
-    _get_prescribed_set_or_raise(conn, session_id, prescribed_set_id)
-    # ⚠️ The `isinstance(rir, bool)` clause is load-bearing, not defensive
-    # noise: `True == 1` and `False == 0` in Python, so `rir in (0, 1, 3)`
-    # ACCEPTS a bool and silently stores `True` as `1` -- "1-2 reps left"
-    # invented out of a JSON `true`. This is the same laundering hazard
-    # `_validate_reps_and_load` guards for `reps`/`load` above; it was
-    # missed here until ticket 107c's review.
-    if isinstance(rir, bool) or rir not in (0, 1, 3):
-        raise ValueError("rir must be one of 0 (failed), 1 (1-2 left), 3 (3+ left)")
-
-    existing = conn.execute(
-        "SELECT id FROM session_rir WHERE prescribed_set_id = ?", (prescribed_set_id,)
-    ).fetchone()
-    if existing is not None:
-        conn.execute("UPDATE session_rir SET rir = ? WHERE id = ?", (rir, existing["id"]))
-    else:
-        conn.execute(
-            "INSERT INTO session_rir (session_id, prescribed_set_id, rir) VALUES (?, ?, ?)",
-            (session_id, prescribed_set_id, rir),
-        )
-    conn.commit()
-
-
 def session_detail(
     conn: sqlite3.Connection, session_id: int, *, include_voided: bool = False
 ) -> dict:
-    """The frozen prescription joined to its logged sets and RIR, plus
+    """The frozen prescription joined to its logged sets (each with its own
+    `rir`), plus
     `logged_sets`/`prescribed_sets` completeness counts.
 
-    ⚠️ Reads `prescribed_set`/`logged_set`/`session_rir` ONLY -- see this
+    ⚠️ Reads `prescribed_set`/`logged_set` ONLY -- see this
     module's docstring. `prescribed_sets` is the SUM of `target_sets`
     across this Session's prescribed_set rows (the total number of
     individual sets the day asked for); the top-level `logged_sets` is
@@ -259,7 +241,6 @@ def session_detail(
     prescribed_ids = [row["id"] for row in prescribed_rows]
 
     logged_by_prescribed: dict[int, list[sqlite3.Row]] = {pid: [] for pid in prescribed_ids}
-    rir_by_prescribed: dict[int, int] = {}
 
     if prescribed_ids:
         placeholders = ",".join("?" for _ in prescribed_ids)
@@ -269,11 +250,6 @@ def session_detail(
             prescribed_ids,
         ).fetchall():
             logged_by_prescribed[row["prescribed_set_id"]].append(row)
-        for row in conn.execute(
-            f"SELECT * FROM session_rir WHERE prescribed_set_id IN ({placeholders})",
-            prescribed_ids,
-        ).fetchall():
-            rir_by_prescribed[row["prescribed_set_id"]] = row["rir"]
 
     exercises = []
     prescribed_sets_total = 0
@@ -287,7 +263,6 @@ def session_detail(
             {
                 "prescribed_set": row,
                 "logged_sets": logged if include_voided else live_logged,
-                "rir": rir_by_prescribed.get(row["id"]),
             }
         )
 

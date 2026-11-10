@@ -70,7 +70,7 @@ async function mockOneExerciseSession(page: Page, overrides: ExerciseOverrides =
             source: 'web',
             deleted_at: null,
           },
-          exercises: [{ prescribed_set: PRESCRIBED_SET, logged_sets: [], rir: null, warmups: [] }],
+          exercises: [{ prescribed_set: PRESCRIBED_SET, logged_sets: [], warmups: [] }],
           prescribed_sets: PRESCRIBED_SET.target_sets,
           logged_sets: 0,
         },

@@ -67,8 +67,8 @@ dataset simply didn't tag.
 ## Missing RIR (left open by the ticket)
 
 The rule table has no branch for "all sets hit rep_hi, but no RIR button
-was ever pressed for this prescribed_set" -- `session_rir` is optional
-(`core/training/session_log.py::set_rir` is never required to be called).
+was ever pressed for this prescribed_set" -- a set's `rir` is optional
+(`log_set(rir=...)` never has to be given one; ticket 140).
 Refusing to progress at all whenever RIR is unset would make the whole
 feature silently inert unless the user always taps the RIR button, which
 reads like a usability trap rather than the ticket's intent. This module
@@ -131,7 +131,7 @@ def format_load(scaled: int) -> str:
 
 def _validate_logged_reps(logged_reps: list[int]) -> None:
     for value in logged_reps:
-        # `True == 1` in Python (CLAUDE.md's `set_rir` trap) -- guarded
+        # `True == 1` in Python (CLAUDE.md's bool-laundering trap) -- guarded
         # here too, since this is a comparison (`reps < rep_hi`) a bool
         # would silently pass.
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:

@@ -3,8 +3,7 @@ import { DEFAULT_SLOTS, mockTraining, psIdForSlot } from './trainingFixtures';
 
 /**
  * `/train` (ticket 107d) -- the preview-never-writes guarantee, opening
- * a Session, logging a set with its optimistic update, RIR's
- * integer-not-boolean wire shape, and Finish.
+ * a Session, logging a set with its optimistic update, and Finish.
  */
 
 test('preview state renders the next Card and never opens a Session', async ({ page }) => {
@@ -80,22 +79,6 @@ test('a failed set log rolls back the optimistic count and shows an error', asyn
   // with a visible error rather than silently doing nothing.
   await expect(page.getByText("Couldn't save that set")).toBeVisible();
   await expect(page.getByText('0 of 6 sets')).toBeVisible();
-});
-
-test('RIR sends a plain integer, never a boolean', async ({ page }) => {
-  await mockTraining(page, { openSessionId: 501 });
-
-  let capturedBody: { rir: unknown } | undefined;
-  await page.route('**/sessions/*/rir', (route) => {
-    capturedBody = route.request().postDataJSON();
-    return route.fulfill({ json: { ok: true } });
-  });
-
-  await page.goto('/train?program_id=1');
-  await page.getByRole('button', { name: 'Failed' }).first().click();
-
-  await expect.poll(() => capturedBody).toMatchObject({ rir: 0 });
-  expect(typeof capturedBody!.rir).toBe('number');
 });
 
 test('finishing a session shows the summary and returns to Today', async ({ page }) => {

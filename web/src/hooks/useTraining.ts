@@ -98,6 +98,8 @@ export function useLogSet(programId: number, sessionId: number | undefined) {
                       load,
                       source: 'web',
                       voided_at: null,
+                      rir: null,
+                      replaces_id: null,
                     },
                   ],
                 }
@@ -107,39 +109,6 @@ export function useLogSet(programId: number, sessionId: number | undefined) {
         queryClient.setQueryData<TodaySessionResponse>(queryKey, () => ({
           status: 'open',
           session: optimistic,
-        }));
-      }
-      return { previous };
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
-    },
-  });
-}
-
-/** The per-exercise RIR buttons. ⚠️ `rir` is always `0 | 1 | 3` here --
- * see `trainingApi.ts`'s module docstring for why a boolean must never
- * reach this call. */
-export function useSetRir(programId: number, sessionId: number | undefined) {
-  const queryClient = useQueryClient();
-  const queryKey = todaySessionKey(programId);
-  return useMutation({
-    mutationFn: ({ prescribedSetId, rir }: { prescribedSetId: number; rir: 0 | 1 | 3 }) => {
-      if (sessionId == null) throw new Error('no open session');
-      return trainingApi.setRir(sessionId, prescribedSetId, rir);
-    },
-    onMutate: async ({ prescribedSetId, rir }) => {
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData<TodaySessionResponse>(queryKey);
-      if (previous?.status === 'open') {
-        queryClient.setQueryData<TodaySessionResponse>(queryKey, () => ({
-          status: 'open',
-          session: {
-            ...previous.session,
-            exercises: previous.session.exercises.map((ex) =>
-              ex.prescribed_set.id === prescribedSetId ? { ...ex, rir } : ex,
-            ),
-          },
         }));
       }
       return { previous };
@@ -185,8 +154,7 @@ export function useSessionProgression(sessionId: number | undefined) {
 
 /** Writes a Slot's `increment` override (ticket 108's follow-up; wired to
  * the `needs_increment` prompt by ticket 112b). Not optimistic -- unlike
- * `useLogSet`/`useSetRir`, nothing on screen shows a provisional "done"
- * state before the server confirms; the prompt just shows its own
+ * `useLogSet`, nothing on screen shows a provisional "done" state before the server confirms; the prompt just shows its own
  * pending/error state and disappears once the post-write refetch of
  * `/sessions/{id}/progression` confirms the Slot no longer needs one. */
 export function useSetSlotIncrement() {
@@ -238,10 +206,10 @@ export function useEquipment() {
   });
 }
 
-/** The `⊘ not available here` tap. Optimistic, same shape as `useLogSet`/
- * `useSetRir`: the button's own pressed state must move the instant you
- * tap it (this is a control someone is operating standing at a machine,
- * same requirement as the chips), and roll back visibly if the write is
+/** The `⊘ not available here` tap. Optimistic, same shape as `useLogSet`:
+ * the button's own pressed state must move the instant you tap it (this is
+ * a control someone is operating standing at a machine, same requirement
+ * as the chips), and roll back visibly if the write is
  * refused -- including the ordinary case where `core.training.equipment.set_
  * available` refuses a no-op (CLAUDE.md: a write that changes nothing
  * must never read as `{"ok": true}`, so a race that fires the same

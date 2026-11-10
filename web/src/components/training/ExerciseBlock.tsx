@@ -5,7 +5,6 @@ import { formatAmount, formatAmountNoSuffix, parseAmount } from '../../lib/units
 import {
   useExerciseDetail,
   useLogSet,
-  useSetRir,
   useSetSlotIncrement,
 } from '../../hooks/useTraining';
 import type { ExerciseProgression, SessionExerciseDetail } from '../../lib/trainingApi';
@@ -40,20 +39,9 @@ function formatWarmup(w: { load: number; reps: number }): string {
   return `${text.endsWith('.0') ? text.slice(0, -2) : text} lb × ${w.reps}`;
 }
 
-/** 0 = failed, 1 = 1-2 left, 3 = 3+ left (LVTM-0032/`core.training.session_log`).
- * ⚠️ Every value here is a literal `number`, never `true`/`false` -- see
- * `trainingApi.ts`'s module docstring for why that distinction is
- * load-bearing on this exact field. */
-const RIR_OPTIONS: { value: 0 | 1 | 3; label: string }[] = [
-  { value: 0, label: 'Failed' },
-  { value: 1, label: '1-2 left' },
-  { value: 3, label: '3+ left' },
-];
-
 /**
  * One frozen `prescribed_set` block (ticket 107's `/train` mockup): the
- * target line, tappable set chips, the per-exercise RIR row, and the
- * `ⓘ form` / `⊘ not available here` pair.
+ * target line, tappable set chips, and the `ⓘ form` / `⊘ not available here` pair.
  *
  * ⚠️ Chips never truncate (LVTM-0021): the count rendered is
  * `max(target_sets, live logged sets)`, so a lifter who logs a sixth set
@@ -73,13 +61,12 @@ export function ExerciseBlock({
   slotId,
   onSetLogged,
 }: ExerciseBlockProps) {
-  const { prescribed_set: set, logged_sets: logged, rir, warmups } = exercise;
+  const { prescribed_set: set, logged_sets: logged, warmups } = exercise;
   const { data: exerciseDetail } = useExerciseDetail(set.exercise_id);
   const name = exerciseDetail?.name ?? `Exercise ${set.exercise_id}`;
   const equipmentClass = exerciseDetail?.equipment ?? null;
 
   const logSet = useLogSet(programId, sessionId);
-  const setRir = useSetRir(programId, sessionId);
   const setIncrement = useSetSlotIncrement();
   const toggleAvailability = useSetExerciseUnavailable();
   const { data: unavailableRows } = useUnavailableExercises();
@@ -203,22 +190,6 @@ export function ExerciseBlock({
           );
         })}
       </ul>
-
-      <div className="training-rir" role="group" aria-label={`How did ${name} feel`}>
-        {RIR_OPTIONS.map((opt) => (
-          <button
-            type="button"
-            key={opt.value}
-            className="training-rir__btn"
-            aria-pressed={rir === opt.value}
-            disabled={setRir.isPending}
-            onClick={() => setRir.mutate({ prescribedSetId: set.id, rir: opt.value })}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-      {setRir.isError && <p className="row-error">Couldn't save that — try again.</p>}
 
       {needsIncrement && slotId != null && (
         <div className="training-increment-prompt">

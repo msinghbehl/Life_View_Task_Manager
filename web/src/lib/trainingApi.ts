@@ -5,7 +5,7 @@
  * those route handlers. Every route here already exists on the server.
  *
  * ⚠️ `reps`/`load`/`rir` are sent as plain numbers, never booleans.
- * `core.training.session_log._validate_reps_and_load`/`set_rir` both guard against
+ * `core.training.session_log._validate_reps_and_load`/`validate_rir` both guard against
  * a JSON `true`/`false` laundering through as `1`/`0` -- see those
  * modules' own docstrings. This file's job is to never construct that
  * shape in the first place: every call site below takes a typed `number`
@@ -87,6 +87,10 @@ export interface LoggedSet {
   load: number;
   source: string;
   voided_at: string | null;
+  /** This set's own effort (ticket 140): 0 (failed) / 1 (1-2 left) / 3 (3+ left), or `null`. */
+  rir: 0 | 1 | 3 | null;
+  /** The voided set this one corrects, or `null` for an ordinarily logged set. */
+  replaces_id: number | null;
 }
 
 export interface SessionRow {
@@ -103,8 +107,6 @@ export interface SessionRow {
 export interface SessionExerciseDetail {
   prescribed_set: PrescribedSet;
   logged_sets: LoggedSet[];
-  /** 0 (failed) / 1 (1-2 left) / 3 (3+ left) -- `null` until set once. */
-  rir: 0 | 1 | 3 | null;
   warmups: { load: number; reps: number }[]; // ticket 131, display only
 }
 
@@ -277,11 +279,6 @@ export const trainingApi = {
       load,
     }),
   voidSet: (loggedSetId: number) => api.delete<void>(`/sets/${loggedSetId}`),
-  setRir: (sessionId: number, prescribedSetId: number, rir: 0 | 1 | 3) =>
-    api.put<{ ok: true }>(`/sessions/${sessionId}/rir`, {
-      prescribed_set_id: prescribedSetId,
-      rir,
-    }),
   finishSession: (sessionId: number) => api.post<{ ok: true }>(`/sessions/${sessionId}/finish`),
   exercise: (exerciseId: number) => api.get<ExerciseDetail>(`/exercises/${exerciseId}`),
   sessionProgression: (sessionId: number) =>

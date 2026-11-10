@@ -26,7 +26,7 @@ from core.training.block_review_diff import apply_program_diff, build_program_di
 from core.training.prescription import next_prescription
 from core.training.progression import progress_for_slot, stall
 from core.training.programs import create_card, create_program
-from core.training.session_log import log_set, session_detail, set_rir
+from core.training.session_log import log_set, session_detail
 from core.training.sessions import finish_session, open_session, void_session
 from core.training.slots import create_slot, edit_slot, get_slot_or_raise
 
@@ -92,9 +92,7 @@ def _run_session(
     sets RIR, optionally finishes it. Returns the session id."""
     session_id, ps = _open(conn, program_id, occurred_on)
     for reps in sets:
-        log_set(conn, session_id, ps["id"], reps, ps["load"], source=Source.SCRIPT)
-    if rir is not None:
-        set_rir(conn, session_id, ps["id"], rir)
+        log_set(conn, session_id, ps["id"], reps, ps["load"], source=Source.SCRIPT, rir=rir)
     if finish:
         finish_session(conn, session_id, today=_TODAY)
     return session_id
@@ -193,8 +191,7 @@ def test_06_an_edit_made_while_a_session_is_open_wins_over_its_result(
     session_id, ps = _open(conn, program_id, date(2026, 1, 1))  # frozen at 1350
     edit_slot(conn, slot_id, load=1000)  # hand edit while this Session is open
     for _ in range(3):
-        log_set(conn, session_id, ps["id"], 12, ps["load"], source=Source.SCRIPT)
-    set_rir(conn, session_id, ps["id"], 3)
+        log_set(conn, session_id, ps["id"], 12, ps["load"], source=Source.SCRIPT, rir=3)
     finish_session(conn, session_id, today=_TODAY)
 
     assert _load_of_next_open(conn, program_id, date(2026, 1, 8)) == 1000
@@ -447,8 +444,7 @@ def test_16_applying_during_an_open_session_keeps_its_result(conn: sqlite3.Conne
     assert get_slot_or_raise(conn, slot_id)["load"] == 1550
 
     for _ in range(3):
-        log_set(conn, s3, s3_ps["id"], 12, s3_ps["load"], source=Source.SCRIPT)
-    set_rir(conn, s3, s3_ps["id"], 3)
+        log_set(conn, s3, s3_ps["id"], 12, s3_ps["load"], source=Source.SCRIPT, rir=3)
     finish_session(conn, s3, today=_TODAY)
 
     assert _load_of_next_open(conn, program_id, date(2026, 1, 22)) == 1650  # 165 lb

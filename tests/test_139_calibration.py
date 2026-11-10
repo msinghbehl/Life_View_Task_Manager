@@ -20,7 +20,7 @@ from core.training.calibration import calibrated_verdict
 from core.training.prescription import next_prescription
 from core.training.programs import create_card, create_program
 from core.training.progression import deload_candidate, progress_for_slot, session_progression, stall
-from core.training.session_log import log_set, session_detail, set_rir
+from core.training.session_log import log_set, session_detail
 from core.training.sessions import finish_session, open_session
 from core.training.slots import create_slot, edit_slot, get_slot_or_raise
 
@@ -71,9 +71,7 @@ def _run(
     session_id = open_session(conn, program_id, on, source=Source.SCRIPT)
     ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
     for reps, load in sets:
-        log_set(conn, session_id, ps["id"], reps, load, source=Source.SCRIPT)
-    if rir is not None:
-        set_rir(conn, session_id, ps["id"], rir)
+        log_set(conn, session_id, ps["id"], reps, load, source=Source.SCRIPT, rir=rir)
     if finish:
         finish_session(conn, session_id, today=_TODAY)
     return session_id
@@ -192,8 +190,7 @@ def test_after_the_window_double_progression_jumps_from_the_settled_weight(
     session_id = open_session(conn, program_id, _day(14), source=Source.SCRIPT)
     ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
     for _ in range(2):
-        log_set(conn, session_id, ps["id"], 10, 1400, source=Source.SCRIPT)
-    set_rir(conn, session_id, ps["id"], 1)
+        log_set(conn, session_id, ps["id"], 10, 1400, source=Source.SCRIPT, rir=1)
     finish_session(conn, session_id, today=_TODAY)
 
     verdict = progress_for_slot(conn, slot_id)

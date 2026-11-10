@@ -2,7 +2,7 @@
 108; LVTM-0033).
 
 **Every number here is computed in Python from `prescribed_set`/
-`logged_set`/`session_rir`, recomputed on every call. Nothing is written
+`logged_set` (and the legacy `session_rir`), recomputed on every call. Nothing is written
 by this module**, and nothing in it ever constructs an LLM client -- see
 `docs/adr/0033-progression-is-a-fold-not-a-coach.md`.
 
@@ -96,19 +96,21 @@ def _logged_reps_and_rir(
     conn: sqlite3.Connection, prescribed_set_id: int
 ) -> tuple[list[int], int | None]:
     """Live (non-voided) logged reps, in `set_no` order, and this
-    prescribed_set's single RIR value (`None` if never recorded)."""
-    reps = [
-        row["reps"]
-        for row in conn.execute(
-            "SELECT reps FROM logged_set WHERE prescribed_set_id = ? AND voided_at IS NULL "
-            "ORDER BY set_no",
-            (prescribed_set_id,),
-        ).fetchall()
-    ]
-    rir_row = conn.execute(
+    prescribed_set's effort: the hardest (minimum) per-set `rir` among its
+    live sets, else the legacy per-exercise `session_rir` row, else `None`
+    (ticket 140). The hardest set decides, the conservative read."""
+    rows = conn.execute(
+        "SELECT reps, rir FROM logged_set WHERE prescribed_set_id = ? AND voided_at IS NULL "
+        "ORDER BY set_no",
+        (prescribed_set_id,),
+    ).fetchall()
+    efforts = [row["rir"] for row in rows if row["rir"] is not None]
+    if efforts:
+        return [row["reps"] for row in rows], min(efforts)
+    legacy = conn.execute(
         "SELECT rir FROM session_rir WHERE prescribed_set_id = ?", (prescribed_set_id,)
     ).fetchone()
-    return reps, (rir_row["rir"] if rir_row is not None else None)
+    return [row["reps"] for row in rows], (legacy["rir"] if legacy is not None else None)
 
 
 def _live_loaded_sets(conn: sqlite3.Connection, prescribed_set_id: int) -> list[tuple[int, int]]:

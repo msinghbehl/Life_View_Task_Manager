@@ -33,7 +33,6 @@ for (const theme of ['light', 'dark'] as const) {
             { reps: 9, load: 1350 },
           ],
         },
-        initialRir: { [psIdForSlot(11)]: 1 },
       });
       await page.goto('/train?program_id=1');
       await setTheme(page, theme);

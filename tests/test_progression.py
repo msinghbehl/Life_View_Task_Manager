@@ -17,7 +17,7 @@ from core.training.programs import create_card, create_program
 from core.training.progression import deload_candidate, progress_for_slot, session_progression, stall
 from core.training.progression_e1rm import epley_e1rm, exercise_pr_e1rm
 from core.training.progression_rule import progress_from_log
-from core.training.session_log import log_set, session_detail, set_rir, void_set
+from core.training.session_log import log_set, session_detail, void_set
 from core.training.sessions import finish_session, open_session
 from core.training.slots import create_slot, edit_slot
 from core.sources import Source
@@ -88,9 +88,7 @@ def _run_session(
     ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
     ps_load = load if load is not None else ps["load"]
     for reps in sets:
-        log_set(conn, session_id, ps["id"], reps, ps_load, source=Source.SCRIPT)
-    if rir is not None:
-        set_rir(conn, session_id, ps["id"], rir)
+        log_set(conn, session_id, ps["id"], reps, ps_load, source=Source.SCRIPT, rir=rir)
     if finish:
         finish_session(conn, session_id, today=date(2030, 1, 1))
     return session_id, ps["id"]
@@ -272,11 +270,10 @@ class TestIncompleteSession:
         )
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
         ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
-        log_set(conn, session_id, ps["id"], 10, ps["load"], source=Source.SCRIPT)
-        log_set(conn, session_id, ps["id"], 10, ps["load"], source=Source.SCRIPT)
+        for _ in range(2):
+            log_set(conn, session_id, ps["id"], 10, ps["load"], source=Source.SCRIPT, rir=3)
         voided_id = log_set(conn, session_id, ps["id"], 10, ps["load"], source=Source.SCRIPT)
         void_set(conn, session_id, voided_id, today=date(2030, 1, 1))
-        set_rir(conn, session_id, ps["id"], 3)
         finish_session(conn, session_id, today=date(2030, 1, 1))
 
         result = progress_for_slot(conn, slot_id)
@@ -564,8 +561,9 @@ class TestDeloadCandidate:
             for exercise in detail["exercises"]:
                 ps = exercise["prescribed_set"]
                 for reps in (8, 8, 8):
-                    log_set(conn, session_id, ps["id"], reps, ps["load"], source=Source.SCRIPT)
-                set_rir(conn, session_id, ps["id"], 1)
+                    log_set(
+                        conn, session_id, ps["id"], reps, ps["load"], source=Source.SCRIPT, rir=1
+                    )
             finish_session(conn, session_id, today=date(2030, 1, 1))
 
         assert deload_candidate(conn, program_id) is True
@@ -676,8 +674,7 @@ class TestNothingIsStored:
         mistake_id = log_set(conn, session_id, ps["id"], 5, 1000, source=Source.SCRIPT)
         void_set(conn, session_id, mistake_id, today=date(2030, 1, 1))
         for reps in (10, 10, 10):
-            log_set(conn, session_id, ps["id"], reps, 1000, source=Source.SCRIPT)
-        set_rir(conn, session_id, ps["id"], 3)
+            log_set(conn, session_id, ps["id"], reps, 1000, source=Source.SCRIPT, rir=3)
         finish_session(conn, session_id, today=date(2030, 1, 1))
 
         result = progress_for_slot(conn, slot_id)
@@ -798,7 +795,7 @@ class TestPureRuleGuards:
         reps` -- confirmed failing: `progress_from_log(..., logged_reps=
         [True, True], ...)` then silently proceeds (treating `True` as
         `reps=1 < rep_hi`, holding) instead of raising, exactly the
-        `session_rir.set_rir` trap CLAUDE.md names."""
+        bool-laundering trap CLAUDE.md names."""
         with pytest.raises(ValueError):
             progress_from_log(
                 rep_lo=8, rep_hi=10, load=1000, equipment="barbell",

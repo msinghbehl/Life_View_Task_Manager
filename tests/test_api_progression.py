@@ -66,9 +66,8 @@ def _finish_session_with_sets(
     for reps in sets:
         client.post(
             f"/sessions/{session_id}/sets",
-            json={"prescribed_set_id": ps_id, "reps": reps, "load": load},
+            json={"prescribed_set_id": ps_id, "reps": reps, "load": load, "rir": rir},
         )
-    client.put(f"/sessions/{session_id}/rir", json={"prescribed_set_id": ps_id, "rir": rir})
     client.post(f"/sessions/{session_id}/finish")
     return session_id
 

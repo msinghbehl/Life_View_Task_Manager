@@ -14,7 +14,7 @@ reach into). If none exists, this route previews the ring's next Card
 via `core.training.ring.next_card` and that Card's live Slots -- a preview is a
 pure read, so nothing is written.
 
-⚠️ **`reps`/`load` are typed `Any`, deliberately -- never `int`.**
+⚠️ **`reps`/`load`/`rir` are typed `Any`, deliberately -- never `int`.**
 Pydantic's `int` field silently coerces a JSON `true`/`false` to the
 Python int `1`/`0`, laundering a bool past `core.training.session_log
 ._validate_reps_and_load`'s own `isinstance(value, bool)` guard before it
@@ -36,17 +36,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn, get_today
+from api_routes.training_sets import router as sets_router
 from api_routes.training_slots import _slot_summary
 from core.training.programs import get_program_or_raise
 from core.training.prescription import next_prescription
 from core.training.ring import next_card
-from core.training.session_log import log_set, session_detail, set_rir, void_set
+from core.training.session_log import log_set, session_detail
 from core.training.sessions import finish_session, get_session_or_raise, open_session, void_session
 from core.training.slots import live_slots_for_card
 from core.training.warmup import session_warmups
 from core.sources import Source
 
 router = APIRouter(tags=["training-sessions"])
+router.include_router(sets_router)
 
 
 class OpenSessionRequest(BaseModel):
@@ -61,13 +63,7 @@ class LogSetRequest(BaseModel):
     prescribed_set_id: int
     reps: Any
     load: Any
-
-
-class SetRirRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    prescribed_set_id: int
-    rir: Any
+    rir: Any = None
 
 
 def _row_dict(row: sqlite3.Row) -> dict[str, object]:
@@ -84,7 +80,6 @@ def _session_detail_json(conn: sqlite3.Connection, detail: dict[str, object]) ->
             {
                 "prescribed_set": _row_dict(exercise["prescribed_set"]),
                 "logged_sets": [_row_dict(s) for s in exercise["logged_sets"]],
-                "rir": exercise["rir"],
                 "warmups": warmups.get(exercise["prescribed_set"]["id"], []),  # type: ignore[index]
             }
             for exercise in exercises
@@ -220,46 +215,17 @@ def log_set_route(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     try:
         logged_set_id = log_set(
-            conn, session_id, body.prescribed_set_id, body.reps, body.load, source=Source.WEB
+            conn,
+            session_id,
+            body.prescribed_set_id,
+            body.reps,
+            body.load,
+            source=Source.WEB,
+            rir=body.rir,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"id": logged_set_id}
-
-
-@router.delete("/sets/{logged_set_id}", status_code=204)
-def void_set_route(
-    logged_set_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    today: date = Depends(get_today),
-) -> Response:
-    row = conn.execute("SELECT * FROM logged_set WHERE id = ?", (logged_set_id,)).fetchone()
-    if row is None:
-        raise HTTPException(
-            status_code=404, detail=f"logged_set id={logged_set_id} does not exist"
-        )
-    try:
-        void_set(conn, int(row["session_id"]), logged_set_id, today=today)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return Response(status_code=204)
-
-
-@router.put("/sessions/{session_id}/rir")
-def set_rir_route(
-    session_id: int,
-    body: SetRirRequest,
-    conn: sqlite3.Connection = Depends(get_conn),
-) -> dict[str, object]:
-    try:
-        get_session_or_raise(conn, session_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    try:
-        set_rir(conn, session_id, body.prescribed_set_id, body.rir)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True}
 
 
 @router.post("/sessions/{session_id}/finish")

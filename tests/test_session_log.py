@@ -8,7 +8,7 @@ from datetime import date
 import pytest
 
 from core.training.programs import create_card, create_program
-from core.training.session_log import log_set, session_detail, set_rir, void_set
+from core.training.session_log import log_set, session_detail, void_set
 from core.training.sessions import finish_session, open_session
 from core.training.slots import create_slot
 from core.sources import Source
@@ -123,8 +123,8 @@ class TestVoidSet:
         can only ever LOWER a graded day's Completeness, never inflate
         it, so it is safe -- and necessary -- to allow post-finish, as the
         one lowers-only Correction (LVTM-0025) `void_set` itself
-        implements. `log_set`/`set_rir` are unaffected and still refuse a
-        finished Session (see their own classes below) -- only voiding an
+        implements. `log_set` is unaffected and still refuses a
+        finished Session (see its own class below) -- only voiding an
         *existing* set is carved out."""
         session_id, ps_id = _open_session_with_one_slot(conn)
         logged_id = log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
@@ -209,51 +209,6 @@ class TestSourceIsActuallyWired:
         assert row["source"] == source.value
 
 
-class TestSetRir:
-    def test_set_rir_records_the_value(self, conn: sqlite3.Connection):
-        session_id, ps_id = _open_session_with_one_slot(conn)
-        set_rir(conn, session_id, ps_id, 1)
-        detail = session_detail(conn, session_id)
-        assert detail["exercises"][0]["rir"] == 1
-
-    def test_set_rir_overwrites_rather_than_appending(self, conn: sqlite3.Connection):
-        session_id, ps_id = _open_session_with_one_slot(conn)
-        set_rir(conn, session_id, ps_id, 3)
-        set_rir(conn, session_id, ps_id, 0)
-        rows = conn.execute(
-            "SELECT rir FROM session_rir WHERE prescribed_set_id = ?", (ps_id,)
-        ).fetchall()
-        assert len(rows) == 1
-        assert rows[0]["rir"] == 0
-
-    @pytest.mark.parametrize("bad_rir", [2, 4, -1, 5])
-    def test_set_rir_rejects_off_list_values(self, conn: sqlite3.Connection, bad_rir: int):
-        session_id, ps_id = _open_session_with_one_slot(conn)
-        with pytest.raises(ValueError):
-            set_rir(conn, session_id, ps_id, bad_rir)
-
-    def test_set_rir_is_refused_once_the_session_is_finished(self, conn: sqlite3.Connection):
-        session_id, ps_id = _open_session_with_one_slot(conn)
-        finish_session(conn, session_id, today=date(2030, 1, 1))
-        with pytest.raises(ValueError):
-            set_rir(conn, session_id, ps_id, 1)
-
-    @pytest.mark.parametrize("rir", [0, 3])
-    def test_set_rirs_first_ever_insert_stores_the_given_value(
-        self, conn: sqlite3.Connection, rir: int
-    ):
-        """M7: the INSERT branch (no existing row yet) was only ever
-        exercised with `rir=1` -- hardcoding the inserted value to `1`
-        survived the suite. `test_set_rir_overwrites_rather_than_appending`
-        above only exercises the UPDATE branch's second call."""
-        session_id, ps_id = _open_session_with_one_slot(conn)
-        set_rir(conn, session_id, ps_id, rir)
-        row = conn.execute(
-            "SELECT rir FROM session_rir WHERE prescribed_set_id = ?", (ps_id,)
-        ).fetchone()
-        assert row["rir"] == rir
-
-
 class TestSourceIsKeywordOnlyWithNoDefault:
     def test_log_set_requires_source_as_a_keyword(self, conn: sqlite3.Connection):
         session_id, ps_id = _open_session_with_one_slot(conn)
@@ -327,32 +282,3 @@ class TestPerExerciseLoggedSetsMatchesTheTopLevelWord:
         # The top-level count is unaffected either way -- a voided set
         # was never live to begin with.
         assert detail["logged_sets"] == 1
-
-
-class TestRirRefusesABool:
-    """⚠️ `True == 1` and `False == 0` in Python, so a bare membership test
-    `rir in (0, 1, 3)` ACCEPTS a bool and stores `True` as `1` -- inventing
-    "1-2 reps left" out of a JSON `true`. Found in ticket 107c's route review,
-    in 107b's own `core` code, which already guards `reps` and `load` this way
-    and had missed `rir`.
-
-    Progression (ticket 108) sizes a load jump off RIR, so a laundered `true`
-    would put real weight on the bar for a reason nobody reported.
-    """
-
-    def test_set_rir_refuses_true(self, conn: sqlite3.Connection):
-        session_id, prescribed_set_id = _open_session_with_one_slot(conn)
-        with pytest.raises(ValueError, match="rir must be one of"):
-            set_rir(conn, session_id, prescribed_set_id, True)  # noqa: FBT003
-
-    def test_set_rir_refuses_false(self, conn: sqlite3.Connection):
-        session_id, prescribed_set_id = _open_session_with_one_slot(conn)
-        with pytest.raises(ValueError, match="rir must be one of"):
-            set_rir(conn, session_id, prescribed_set_id, False)  # noqa: FBT003
-
-    def test_nothing_is_stored_when_a_bool_is_refused(self, conn: sqlite3.Connection):
-        session_id, prescribed_set_id = _open_session_with_one_slot(conn)
-        with pytest.raises(ValueError):
-            set_rir(conn, session_id, prescribed_set_id, True)  # noqa: FBT003
-        rows = conn.execute("SELECT COUNT(*) FROM session_rir").fetchone()[0]
-        assert rows == 0

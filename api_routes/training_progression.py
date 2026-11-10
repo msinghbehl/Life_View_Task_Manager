@@ -7,7 +7,7 @@ domain itself, only translates `core`'s `ValueError` into 404.
 route: the ticket's surfacing section asks for "the next target, and the
 logged sets that produced it" per exercise, and a Session is exactly the
 object that already carries both its own frozen `prescribed_set` rows
-and the `logged_set`/`session_rir` rows that justify each target --
+and the `logged_set` rows that justify each target --
 `core.training.progression.session_progression` reads all three directly off the
 given `session_id`, so no Program/Card lookup is needed here, and the
 same route doubles as a plain historical view for any past, already-

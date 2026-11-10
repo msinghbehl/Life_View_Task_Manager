@@ -28,7 +28,7 @@ from core.goal_readings import add_reading
 from core.goals import GoalKind, MeasureKind, create_goal
 from core.training.programs import create_card, create_program
 from core.training.progression import deload_candidate
-from core.training.session_log import log_set, session_detail, set_rir
+from core.training.session_log import log_set, session_detail
 from core.training.sessions import finish_session, open_session
 from core.training.slots import create_slot, get_slot_or_raise
 from core.sources import Source
@@ -84,9 +84,7 @@ def _run_session(
     session_id = open_session(conn, program_id, occurred_on, source=Source.SCRIPT)
     ps = session_detail(conn, session_id)["exercises"][0]["prescribed_set"]
     for reps in sets:
-        log_set(conn, session_id, ps["id"], reps, ps["load"], source=Source.SCRIPT)
-    if rir is not None:
-        set_rir(conn, session_id, ps["id"], rir)
+        log_set(conn, session_id, ps["id"], reps, ps["load"], source=Source.SCRIPT, rir=rir)
     finish_session(conn, session_id, today=date(2030, 1, 1))
     return session_id
 

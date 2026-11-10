@@ -39,7 +39,7 @@ from core.habit_log import current_streak, log_completion
 from core.habits import ScheduleKind, create_habit
 from core.economy.heatmap import MarkState, mark_for_day
 from core.training.programs import create_card, create_program
-from core.training.session_log import log_set, set_rir
+from core.training.session_log import log_set
 from core.training.sessions import finish_session, open_session
 from core.training.slots import create_slot
 from core.sources import Source
@@ -121,10 +121,8 @@ class TestLinkedTrainingDataIsGraded:
         detail_ps_id = conn.execute(
             "SELECT id FROM prescribed_set WHERE session_id = ?", (session_id,)
         ).fetchone()["id"]
-        log_set(conn, session_id, detail_ps_id, 10, 135, source=Source.SCRIPT)
-        log_set(conn, session_id, detail_ps_id, 9, 135, source=Source.SCRIPT)
-        log_set(conn, session_id, detail_ps_id, 8, 135, source=Source.SCRIPT)
-        set_rir(conn, session_id, detail_ps_id, 1)
+        for reps in (10, 9, 8):
+            log_set(conn, session_id, detail_ps_id, reps, 135, source=Source.SCRIPT, rir=1)
         finish_session(conn, session_id, today=date(2030, 1, 1))
 
         after = _figures(conn, habit_id, week_end, as_of)

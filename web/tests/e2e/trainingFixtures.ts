@@ -93,13 +93,11 @@ export interface TrainingScenario {
   /** Seed logged sets by `prescribed_set_id` (see `psIdForSlot`), as if
    * logged before the page loaded. */
   initialLogged?: Record<number, LoggedEntry[]>;
-  initialRir?: Record<number, 0 | 1 | 3>;
   logSetStatus?: number;
   /** Artificial network delay before `POST .../sets` resolves, so a test
    * can assert the UI already moved optimistically before the write
    * actually lands. */
   logSetDelayMs?: number;
-  rirStatus?: number;
   finishStatus?: number;
 }
 
@@ -109,7 +107,6 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
   const loggedByPrescribed: Record<number, LoggedEntry[]> = structuredClone(
     scenario.initialLogged ?? {},
   );
-  const rirByPrescribed: Record<number, 0 | 1 | 3> = { ...(scenario.initialRir ?? {}) };
   let nextLoggedId = 9001;
 
   function prescribedSetFromSlot(slot: (typeof DEFAULT_SLOTS)[number]) {
@@ -141,11 +138,12 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
         load: s.load,
         source: 'web',
         voided_at: null,
+        rir: null,
+        replaces_id: null,
       }));
       return {
         prescribed_set: prescribed,
         logged_sets: logged,
-        rir: rirByPrescribed[prescribed.id] ?? null,
         warmups: warmupsFor(slot),
       };
     });
@@ -201,15 +199,6 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
     ];
     nextLoggedId += 1;
     return route.fulfill({ status: 201, json: { id: nextLoggedId } });
-  });
-
-  await page.route('**/sessions/*/rir', (route) => {
-    if (scenario.rirStatus && scenario.rirStatus >= 400) {
-      return route.fulfill({ status: scenario.rirStatus, body: 'rejected' });
-    }
-    const body = route.request().postDataJSON() as { prescribed_set_id: number; rir: 0 | 1 | 3 };
-    rirByPrescribed[body.prescribed_set_id] = body.rir;
-    return route.fulfill({ json: { ok: true } });
   });
 
   await page.route('**/sessions/*/finish', (route) => {
