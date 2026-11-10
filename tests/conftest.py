@@ -71,3 +71,14 @@ def client_factory(
 
     yield _make
     fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def no_calibration_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ticket 139: an exercise's first two weeks settle a weight instead of
+    jumping. A test about the double-progression rule itself (or what is built
+    on it) runs past that window, so its first Session is jump-eligible.
+    `tests/test_139_calibration.py` is the only file that runs inside it."""
+    from core.training import calibration
+
+    monkeypatch.setattr(calibration, "CALIBRATION_DAYS", 0)

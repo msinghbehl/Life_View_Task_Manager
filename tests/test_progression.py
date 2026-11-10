@@ -26,6 +26,8 @@ _ESTABLISHED = date(2020, 1, 1)
 
 _exercise_slug_counter = 0
 
+pytestmark = pytest.mark.usefixtures("no_calibration_window")
+
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
     return conn.execute("SELECT id FROM area WHERE label = ?", (label,)).fetchone()["id"]

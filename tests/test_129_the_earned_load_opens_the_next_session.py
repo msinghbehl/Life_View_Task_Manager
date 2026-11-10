@@ -17,6 +17,8 @@ import shutil
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from core.db import MIGRATIONS_DIR, connect, run_migrations
 from core.training.block_review import _build_prompt
 from core.sources import Source
@@ -31,6 +33,8 @@ from core.training.slots import create_slot, edit_slot, get_slot_or_raise
 _ESTABLISHED = date(2020, 1, 1)
 _TODAY = date(2030, 1, 1)
 _exercise_slug_counter = 0
+
+pytestmark = pytest.mark.usefixtures("no_calibration_window")
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:

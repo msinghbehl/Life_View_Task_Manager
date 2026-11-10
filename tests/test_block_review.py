@@ -15,6 +15,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+import pytest
+
 from core.allowance_buffer import establish_buffer
 from core.allowances import AllowancePeriod, Direction, create_allowance
 from core.training.block_review import generate_block_review
@@ -38,6 +40,8 @@ from core.training.block import (
 from core.units import Unit
 
 _exercise_slug_counter = 0
+
+pytestmark = pytest.mark.usefixtures("no_calibration_window")
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:

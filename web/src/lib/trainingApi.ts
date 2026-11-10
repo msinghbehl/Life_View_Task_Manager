@@ -147,17 +147,17 @@ export interface ExerciseDetail {
   deleted: boolean;
 }
 
-/** One exercise's slice of `GET /sessions/{id}/progression` (ticket 108;
- * surfaced to the UI in ticket 112b). `status: 'needs_increment'` is the
- * one this phase renders as a prompt -- "earned a jump, but the smallest
- * real jump for this equipment isn't known" (`core/training/progression_rule.py`'s
- * own `resolve_increment_kind`, never re-derived here). */
+/** One exercise's slice of `GET /sessions/{id}/progression` (ticket 108/112b).
+ * `needs_increment` renders as a prompt (`core/training/progression_rule.py`);
+ * `calibrating` (ticket 139) settles a weight and never asks for a jump. */
 export interface ExerciseProgression {
   exercise_id: number;
   exercise_name: string;
   prescribed_set_id: number;
-  status: 'hold' | 'progress' | 'needs_increment';
+  status: 'hold' | 'progress' | 'needs_increment' | 'calibrating';
   reason: string;
+  /** End of the two-week calibration window, or null once past it. */
+  calibrating_until: string | null;
   increments: number;
   next_load: number | null;
   next_rep_lo: number;

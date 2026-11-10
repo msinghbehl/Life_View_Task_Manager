@@ -75,6 +75,8 @@ def _diff_entry(conn: sqlite3.Connection, card: sqlite3.Row, slot: sqlite3.Row) 
     stored template."""
     exercise_name = get_exercise_or_raise(conn, slot["exercise_id"])["name"]
     result = progress_for_slot(conn, slot["id"])
+    # `calibrating` takes the path below on purpose: the weight it settled is
+    # where the next Session opens, so saving it back is an applicable change.
     if result["status"] == "needs_increment":
         next_values = {"load": None, "rep_lo": slot["rep_lo"], "rep_hi": slot["rep_hi"]}
         return _entry(

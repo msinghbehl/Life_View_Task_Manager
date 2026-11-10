@@ -104,6 +104,7 @@ export function ExerciseBlock({
   // (LVTM-0032).
   const exerciseUnavailable = unavailableRows?.some((r) => r.exercise_id === set.exercise_id) ?? false;
 
+  // `calibrating` never asks for an increment; only `needs_increment` prompts.
   const needsIncrement = progression?.status === 'needs_increment';
   let parsedIncrement: number | null = null;
   let incrementParseError = false;

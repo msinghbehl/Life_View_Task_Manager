@@ -6,6 +6,9 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_calibration_window")
 
 
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:

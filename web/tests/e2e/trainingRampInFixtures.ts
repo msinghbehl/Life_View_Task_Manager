@@ -117,7 +117,7 @@ export async function mockProgramDetail(
 }
 
 export interface ProgressionOverride {
-  status: 'hold' | 'progress' | 'needs_increment';
+  status: 'hold' | 'progress' | 'needs_increment' | 'calibrating';
   reason?: string;
 }
 
@@ -143,6 +143,7 @@ export async function mockProgression(
         prescribed_set_id: psId,
         status: override?.status ?? 'hold',
         reason: override?.reason ?? 'no_data',
+        calibrating_until: null,
         increments: 0,
         next_load: slot.load,
         next_rep_lo: slot.rep_lo,

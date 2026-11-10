@@ -12,8 +12,11 @@ next_prescription(slot):
            with id > slot.seeded_after_session_id
     if last is None:            -> the Slot's own values        (the seed)
     r = progress_for_slot(slot) -- the fold over last's frozen prescribed_set
-    if r.status == "progress":  -> last's target_sets, r.next_rep_lo,
+    if r.status in (progress, calibrating):
+                                -> last's target_sets, r.next_rep_lo,
                                    r.next_rep_hi, r.next_load
+                                   (calibrating, ticket 139: the weight it
+                                   settled, with the rep range unchanged)
     else (hold, needs_increment): -> last's frozen prescription, unchanged
 ```
 
@@ -40,7 +43,7 @@ def next_prescription(conn: sqlite3.Connection, slot: sqlite3.Row) -> dict:
 
     last = recent[0]
     result = progress_for_slot(conn, slot["id"])
-    if result["status"] == "progress":
+    if result["status"] in ("progress", "calibrating"):
         return _prescription(
             last["target_sets"], result["next_rep_lo"], result["next_rep_hi"], result["next_load"]
         )

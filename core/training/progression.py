@@ -15,7 +15,13 @@ seed (ticket 129: `slot.seeded_after_session_id`, a hand edit re-seeds):
   fewer sets than prescribed            -> HOLD (incomplete; never advances)
   no logged set at all                  -> HOLD (nothing was observed)
 
+Ticket 139 (LVTM-0033 amended): never jump from a load nobody lifted. An
+exercise's first two weeks in a Program (`core.training.calibration`), and any
+Session prescribed at 0 where a load was lifted, settle a weight with status
+`calibrating` and never an increment. The rule above runs after the window.
+
 stall(slot)            = load held on two consecutive finished Sessions
+                         (a `calibrating` verdict is not a held load)
 deload_candidate(prog) = more than one Slot stalled at once
 ```
 
@@ -53,6 +59,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from core.training.calibration import calibrated_verdict, calibration_window
 from core.training.exercises import get_exercise_or_raise
 from core.training.programs import get_live_program_or_raise, live_cards_for_program
 from core.training.progression_e1rm import epley_e1rm, exercise_pr_e1rm
@@ -104,14 +111,42 @@ def _logged_reps_and_rir(
     return reps, (rir_row["rir"] if rir_row is not None else None)
 
 
+def _live_loaded_sets(conn: sqlite3.Connection, prescribed_set_id: int) -> list[tuple[int, int]]:
+    return [
+        (row["reps"], row["load"])
+        for row in conn.execute(
+            "SELECT reps, load FROM logged_set WHERE prescribed_set_id = ? AND voided_at IS NULL "
+            "ORDER BY set_no",
+            (prescribed_set_id,),
+        ).fetchall()
+    ]
+
+
 def _progress_for_prescribed_set(
     conn: sqlite3.Connection,
     prescribed_set: sqlite3.Row,
     equipment: str | None,
     slot_increment: int | None,
 ) -> dict:
+    """Ticket 139: inside the exercise's calibration window, or when the
+    prescribed load is 0 but a load was lifted, the verdict settles a weight
+    (`calibrated_verdict`); only otherwise does double progression run."""
+    session = conn.execute(
+        "SELECT program_id, occurred_on FROM session WHERE id = ?", (prescribed_set["session_id"],)
+    ).fetchone()
+    window_end = calibration_window(conn, session, prescribed_set["exercise_id"])
+    loaded = _live_loaded_sets(conn, prescribed_set["id"])
+    never_lifted = prescribed_set["load"] == 0 and any(load > 0 for _, load in loaded)
+    if window_end is not None or never_lifted:
+        result = calibrated_verdict(
+            rep_lo=prescribed_set["rep_lo"],
+            rep_hi=prescribed_set["rep_hi"],
+            load=prescribed_set["load"],
+            logged_sets=loaded,
+        )
+        return {**result, "calibrating_until": window_end.isoformat() if window_end else None}
     reps, rir = _logged_reps_and_rir(conn, prescribed_set["id"])
-    return progress_from_log(
+    result = progress_from_log(
         rep_lo=prescribed_set["rep_lo"],
         rep_hi=prescribed_set["rep_hi"],
         load=prescribed_set["load"],
@@ -121,6 +156,7 @@ def _progress_for_prescribed_set(
         target_sets=prescribed_set["target_sets"],
         slot_increment=slot_increment,
     )
+    return {**result, "calibrating_until": None}
 
 
 def _live_slot_increment_for(
@@ -150,16 +186,19 @@ def progress_for_slot(conn: sqlite3.Connection, slot_id: int) -> dict:
     exercise = get_exercise_or_raise(conn, slot["exercise_id"])
     recent = _recent_finished_prescribed_sets_for_slot(conn, slot, limit=1)
     if not recent:
-        return progress_from_log(
-            rep_lo=slot["rep_lo"],
-            rep_hi=slot["rep_hi"],
-            load=slot["load"],
-            equipment=exercise["equipment"],
-            logged_reps=[],
-            rir=None,
-            target_sets=slot["target_sets"],
-            slot_increment=slot["increment"],
-        )
+        return {
+            **progress_from_log(
+                rep_lo=slot["rep_lo"],
+                rep_hi=slot["rep_hi"],
+                load=slot["load"],
+                equipment=exercise["equipment"],
+                logged_reps=[],
+                rir=None,
+                target_sets=slot["target_sets"],
+                slot_increment=slot["increment"],
+            ),
+            "calibrating_until": None,
+        }
     return _progress_for_prescribed_set(conn, recent[0], exercise["equipment"], slot["increment"])
 
 
