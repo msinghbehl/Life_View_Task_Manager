@@ -20,7 +20,7 @@ sessions (finished = labelled Correction); **one keypad, tap a field**.
 | 139 | calibration session jumps from 0; 14-day calibration window | ✅ on the branch (`8ea0565`); orchestrator re-ran mutant (a) and the live-copy prediction: 35/140/35/17.5/100/100/40/0/0 lb |
 | 140 | per-set effort + `correct_set` (migration 0041) | ✅ on the branch (`272a4ff`); orchestrator: 0041 applies to the live copy, next weights unchanged, Goblet cleanup dry-run opens Goblet at 0, min→max mutant caught |
 | 141 | set sheet: typed weight, remembered reps, effort, edit, finished-session view | ✅ on the branch (`a1d69bb`); orchestrator re-ran its real-server journey on a fresh instance: PASS, rows match. SE effort-row overlap moved to 144 D5 |
-| 142 | verify-lifeview drives the gym (map, journeys, control-size probe, server-shaped fixtures) | spec ready |
+| 142 | verify-lifeview drives the gym (map, journeys, control-size probe, server-shaped fixtures) | ✅ on the branch (`92941bb` + `fix(142)` tap targets). Probe failed 20/31 runs on real undersized controls; fixed in CSS; orchestrator re-ran all 24 runs on fresh instances: 24 PASS. Label-counts-as-tap-target rule kept. Findings filed as 145 |
 | 143 | formal-verify-progression (Hypothesis properties P1–P4) | spec ready |
 | 144 | bodyweight is a load, not an unknown (leg raise, calf raise) | ✅ on the branch (`b743b81`); orchestrator re-ran its 5 real-server journeys fresh (PASS) and the all→any mutant (caught). Known gap: the finished-session edit sheet scrolls ~64px at 320×568 |
 

@@ -1,6 +1,6 @@
 # 142 — verify-lifeview drives the gym module
 
-Status: backlog
+Status: shipped on branch `gym-opengym-ideas`, 2026-11-09, verified by the orchestrator (see PLAN.md).
 Batch: first live gym session feedback (137–143)
 Blocked by: 141 (journeys drive its UI). D3 and D4 can land first.
 Method: pstack `create-verification-skill` §3–4 (extend the map) and
