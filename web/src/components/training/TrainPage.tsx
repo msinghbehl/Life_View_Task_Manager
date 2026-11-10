@@ -48,9 +48,11 @@ export function TrainPage() {
   // docstring): a snapshot taken at the moment Finish succeeds, so the
   // summary it shows cannot be yanked away by the background refetch
   // that same success also triggers.
-  const [finishedSummary, setFinishedSummary] = useState<{ logged: number; total: number } | null>(
-    null,
-  );
+  const [finishedSummary, setFinishedSummary] = useState<{
+    logged: number;
+    total: number;
+    sessionId: number;
+  } | null>(null);
 
   return (
     <main className="page standalone-page" data-testid="train-page">
@@ -62,7 +64,11 @@ export function TrainPage() {
       </header>
       <div className="page__scroll">
         {finishedSummary ? (
-          <SessionFinished logged={finishedSummary.logged} total={finishedSummary.total} />
+          <SessionFinished
+            logged={finishedSummary.logged}
+            total={finishedSummary.total}
+            sessionId={finishedSummary.sessionId}
+          />
         ) : programsLoading ? (
           <p className="section-hint">Loading…</p>
         ) : programsError ? (
@@ -96,11 +102,13 @@ export function TrainPage() {
               setFinishedSummary({
                 logged: today.session.logged_sets,
                 total: today.session.prescribed_sets,
+                sessionId: today.session.session.id,
               })
             }
           />
         ) : (
           <SessionPreview
+            programId={program.id}
             cardName={today.card.name}
             slots={today.slots}
             pending={openSession.isPending}

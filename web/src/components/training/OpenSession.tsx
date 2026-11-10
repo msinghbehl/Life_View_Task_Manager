@@ -27,7 +27,7 @@ interface OpenSessionProps {
  * running `N of M sets` count and the Finish action.
  */
 export function OpenSession({ programId, detail, onFinished }: OpenSessionProps) {
-  const finish = useFinishSession();
+  const finish = useFinishSession(onFinished);
   const { data: progression } = useSessionProgression(detail.session.id);
   const { data: programDetail } = useProgramDetail(programId);
 
@@ -86,7 +86,7 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
           type="button"
           className="training-footer__finish"
           disabled={finish.isPending}
-          onClick={() => finish.mutate(detail.session.id, { onSuccess: onFinished })}
+          onClick={() => finish.mutate(detail.session.id)}
         >
           {finish.isPending ? 'Finishing…' : 'Finish'}
         </button>

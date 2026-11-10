@@ -272,13 +272,6 @@ export const trainingApi = {
     api.get<TodaySessionResponse>(`/sessions/today?program_id=${programId}`),
   openSession: (programId: number) =>
     api.post<{ id: number }>('/sessions', { program_id: programId }),
-  logSet: (sessionId: number, prescribedSetId: number, reps: number, load: number) =>
-    api.post<{ id: number }>(`/sessions/${sessionId}/sets`, {
-      prescribed_set_id: prescribedSetId,
-      reps,
-      load,
-    }),
-  voidSet: (loggedSetId: number) => api.delete<void>(`/sets/${loggedSetId}`),
   finishSession: (sessionId: number) => api.post<{ ok: true }>(`/sessions/${sessionId}/finish`),
   exercise: (exerciseId: number) => api.get<ExerciseDetail>(`/exercises/${exerciseId}`),
   sessionProgression: (sessionId: number) =>

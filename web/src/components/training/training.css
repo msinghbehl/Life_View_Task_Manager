@@ -249,10 +249,46 @@
 }
 
 .training-chip--done {
+  flex-direction: column;
+  gap: 2px;
   border-color: var(--accent);
   background: color-mix(in oklch, var(--accent) 14%, var(--bg2));
   color: var(--accent-strong);
-  cursor: default;
+}
+
+/* This set's own effort: F / 1-2 / 3+. A figure, so the mono face. */
+.training-chip__effort {
+  font-family: var(--font-num);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+/* A set a closed Session never logged. Not a control: logging into a
+ * finished Session would be a Backfill, which nothing here offers. */
+.training-chip--empty {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink3);
+}
+
+.training-chip--empty:hover {
+  border-color: var(--rule);
+  color: var(--ink3);
+}
+
+.training-review-link {
+  display: block;
+  margin: 14px 16px 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  text-underline-offset: 3px;
+}
+
+.training-finished__hint {
+  margin: 0 16px 10px;
 }
 
 /* ── Sticky footer ────────────────────────────────────────────────── */

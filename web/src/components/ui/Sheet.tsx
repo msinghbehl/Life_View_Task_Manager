@@ -79,7 +79,9 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
       ?.querySelector<HTMLElement>(
         'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
       )
-      ?.focus();
+      // Not scrolled to: a tall sheet's first control can be its Close button
+      // at the bottom, and focusing it scrolled the content past its own title.
+      ?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener('keydown', onKey);
       previouslyFocused.current?.focus();

@@ -26,14 +26,15 @@
   animation: sheet-up var(--duration-normal) var(--ease-out-expo);
 }
 
+/* ⚠️ Slide only, never fade. A fade makes the panel see-through for its
+   first 300ms, and the page's cards read straight through the text (ticket
+   141 D8). The scrim already softens the arrival. */
 @keyframes sheet-up {
   from {
     transform: translateY(24px);
-    opacity: 0;
   }
   to {
     transform: translateY(0);
-    opacity: 1;
   }
 }
 

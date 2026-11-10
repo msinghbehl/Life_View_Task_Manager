@@ -50,7 +50,7 @@ test('logging a set moves the running count optimistically and after refetch', a
   await page.locator('.training-chip', { hasText: '1' }).first().click();
   const sheet = page.getByRole('dialog');
   await expect(sheet).toBeVisible();
-  await expect(page.locator('.training-numpad__reps-value')).toHaveText('10'); // seeded with rep_hi
+  await expect(sheet.getByRole('button', { name: 'Reps', exact: true })).toHaveText('10'); // seeded with rep_hi
   await page.getByRole('button', { name: 'Log set' }).click();
 
   // Optimistic: moves before the (deliberately slow) network settles.

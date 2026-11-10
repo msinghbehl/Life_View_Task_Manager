@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { setsApi, type SetValues } from '../lib/trainingSetsApi';
 import {
   trainingApi,
   type CoverageWindow,
@@ -64,19 +65,11 @@ export function useLogSet(programId: number, sessionId: number | undefined) {
   const queryClient = useQueryClient();
   const queryKey = todaySessionKey(programId);
   return useMutation({
-    mutationFn: ({
-      prescribedSetId,
-      reps,
-      load,
-    }: {
-      prescribedSetId: number;
-      reps: number;
-      load: number;
-    }) => {
+    mutationFn: ({ prescribedSetId, ...values }: { prescribedSetId: number } & SetValues) => {
       if (sessionId == null) throw new Error('no open session');
-      return trainingApi.logSet(sessionId, prescribedSetId, reps, load);
+      return setsApi.logSet(sessionId, prescribedSetId, values);
     },
-    onMutate: async ({ prescribedSetId, reps, load }) => {
+    onMutate: async ({ prescribedSetId, reps, load, rir }) => {
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<TodaySessionResponse>(queryKey);
       if (previous?.status === 'open' && sessionId != null) {
@@ -98,7 +91,7 @@ export function useLogSet(programId: number, sessionId: number | undefined) {
                       load,
                       source: 'web',
                       voided_at: null,
-                      rir: null,
+                      rir,
                       replaces_id: null,
                     },
                   ],
@@ -119,8 +112,17 @@ export function useLogSet(programId: number, sessionId: number | undefined) {
   });
 }
 
-export function useFinishSession() {
-  return useMutation({ mutationFn: (sessionId: number) => trainingApi.finishSession(sessionId) });
+/** ⚠️ `onFinished` is a hook-level `onSuccess`, never a per-`mutate` callback.
+ * The global mutation cache awaits a refetch of everything before a
+ * per-`mutate` callback fires, and that refetch of `GET /sessions/today`
+ * flips to tomorrow's preview and unmounts the caller first -- the callback
+ * then never runs and "Session logged" is replaced by the next workout. A
+ * hook-level `onSuccess` runs before that refetch starts. */
+export function useFinishSession(onFinished: () => void) {
+  return useMutation({
+    mutationFn: (sessionId: number) => trainingApi.finishSession(sessionId),
+    onSuccess: onFinished,
+  });
 }
 
 /** The Exercise behind one `prescribed_set`/Slot -- fetched eagerly

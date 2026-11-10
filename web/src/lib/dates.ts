@@ -75,6 +75,20 @@ export function formatMonth(month: string): string {
   return `${SHORT_MONTHS[monthNo - 1]} ${year}`;
 }
 
+/** `2026-11-23` -> "Nov 23". */
+export function formatMonthDay(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** `2026-11-09` -> "Mon, Nov 9". */
+export function formatWeekdayDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return `${WEEKDAYS[d.getDay()]}, ${formatMonthDay(iso)}`;
+}
+
 export function formatSince(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   return `since ${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;

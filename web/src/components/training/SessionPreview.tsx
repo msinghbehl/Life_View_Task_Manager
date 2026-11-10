@@ -1,6 +1,9 @@
+import { Link } from 'react-router-dom';
 import { Button } from '../ui/Button';
+import { formatWeekdayDate } from '../../lib/dates';
 import { formatAmount } from '../../lib/units';
 import { useExerciseDetail } from '../../hooks/useTraining';
+import { useLastFinishedSession } from '../../hooks/useSetEdits';
 import type { SlotSummary } from '../../lib/trainingApi';
 
 function PreviewSlotRow({ slot }: { slot: SlotSummary }) {
@@ -24,6 +27,7 @@ function PreviewSlotRow({ slot }: { slot: SlotSummary }) {
 }
 
 interface SessionPreviewProps {
+  programId: number;
   cardName: string;
   slots: SlotSummary[];
   pending: boolean;
@@ -38,7 +42,15 @@ interface SessionPreviewProps {
  * page must never create one either. Only the explicit "Start session"
  * tap does.
  */
-export function SessionPreview({ cardName, slots, pending, error, onStart }: SessionPreviewProps) {
+export function SessionPreview({
+  programId,
+  cardName,
+  slots,
+  pending,
+  error,
+  onStart,
+}: SessionPreviewProps) {
+  const { data: last } = useLastFinishedSession(programId);
   return (
     <section className="section" aria-labelledby="train-preview-heading">
       <h2 className="eyebrow" id="train-preview-heading">
@@ -54,6 +66,11 @@ export function SessionPreview({ cardName, slots, pending, error, onStart }: Ses
       <Button variant="primary" disabled={pending} onClick={onStart}>
         {pending ? 'Starting…' : 'Start session'}
       </Button>
+      {last && (
+        <Link className="training-review-link" to={`/train/sessions/${last.id}`}>
+          Last session · {formatWeekdayDate(last.occurred_on)}
+        </Link>
+      )}
     </section>
   );
 }

@@ -119,6 +119,8 @@ export async function mockProgramDetail(
 export interface ProgressionOverride {
   status: 'hold' | 'progress' | 'needs_increment' | 'calibrating';
   reason?: string;
+  /** Only meaningful with `status: 'calibrating'` (ticket 139). */
+  calibrating_until?: string | null;
 }
 
 /** `GET /sessions/{id}/progression` -- one entry per Slot, `hold`/
@@ -143,7 +145,7 @@ export async function mockProgression(
         prescribed_set_id: psId,
         status: override?.status ?? 'hold',
         reason: override?.reason ?? 'no_data',
-        calibrating_until: null,
+        calibrating_until: override?.calibrating_until ?? null,
         increments: 0,
         next_load: slot.load,
         next_rep_lo: slot.rep_lo,

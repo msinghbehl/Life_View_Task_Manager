@@ -1,9 +1,11 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState } from '../ui/EmptyState';
 
 interface SessionFinishedProps {
   logged: number;
   total: number;
+  /** The Session just finished -- its review screen is one tap away (ticket 141 D5). */
+  sessionId: number;
 }
 
 /**
@@ -15,16 +17,21 @@ interface SessionFinishedProps {
  * LVTM-0032), which would otherwise yank this summary off the screen
  * mid-read and silently start showing tomorrow's workout instead.
  */
-export function SessionFinished({ logged, total }: SessionFinishedProps) {
+export function SessionFinished({ logged, total, sessionId }: SessionFinishedProps) {
   const navigate = useNavigate();
   return (
-    <EmptyState
-      kind="empty-and-complete"
-      level="h2"
-      title="Session logged"
-      body={`${logged} of ${total} sets recorded.`}
-      actionLabel="Back to Today"
-      onAction={() => navigate('/')}
-    />
+    <>
+      <EmptyState
+        kind="empty-and-complete"
+        level="h2"
+        title="Session logged"
+        body={`${logged} of ${total} sets recorded.`}
+        actionLabel="Back to Today"
+        onAction={() => navigate('/')}
+      />
+      <Link className="training-review-link" to={`/train/sessions/${sessionId}`}>
+        Review or correct this session
+      </Link>
+    </>
   );
 }

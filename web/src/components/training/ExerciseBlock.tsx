@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import './warmup.css';
 import { useSetExerciseUnavailable, useUnavailableExercises } from '../../hooks/useExerciseAvailability';
-import { formatAmount, formatAmountNoSuffix, parseAmount } from '../../lib/units';
+import { formatAmountNoSuffix, parseAmount } from '../../lib/units';
 import {
   useExerciseDetail,
   useLogSet,
   useSetSlotIncrement,
 } from '../../hooks/useTraining';
-import type { ExerciseProgression, SessionExerciseDetail } from '../../lib/trainingApi';
+import type { ExerciseProgression, LoggedSet, SessionExerciseDetail } from '../../lib/trainingApi';
 import { SetLogSheet } from './SetLogSheet';
+import { EditSetSheet } from './EditSetSheet';
+import { SetChips } from './SetChips';
+import { targetLine } from './targetLine';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { Button } from '../ui/Button';
 
@@ -72,6 +75,7 @@ export function ExerciseBlock({
   const { data: unavailableRows } = useUnavailableExercises();
 
   const [loggingSetNo, setLoggingSetNo] = useState<number | null>(null);
+  const [editing, setEditing] = useState<{ set: LoggedSet; position: number } | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [incrementText, setIncrementText] = useState('');
 
@@ -142,9 +146,7 @@ export function ExerciseBlock({
         </div>
       </div>
       <p className="training-exercise__target num" data-load={loadUnknown ? 'unknown' : undefined}>
-        {loadUnknown
-          ? `${set.target_sets} × ${set.rep_lo}-${set.rep_hi} — pick your weight`
-          : `${set.target_sets} × ${set.rep_lo}-${set.rep_hi} @ ${formatAmount(effectiveLoad, 'POUNDS')}`}
+        {targetLine({ set, load: effectiveLoad, loadUnknown, progression })}
       </p>
 
       {logged.length === 0 && warmups.length > 0 && (
@@ -165,31 +167,16 @@ export function ExerciseBlock({
         <p className="row-error">Couldn't update {name} — try again.</p>
       )}
 
-      <ul className="training-chips" aria-label={`Sets for ${name}`}>
-        {Array.from({ length: chipCount }, (_, i) => {
-          const done = logged[i];
-          return (
-            <li key={i}>
-              {done ? (
-                <span className="training-chip training-chip--done num" title={`${done.reps} reps`}>
-                  {done.reps}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="training-chip"
-                  onClick={() => {
-                    logSet.reset();
-                    setLoggingSetNo(i + 1);
-                  }}
-                >
-                  {i + 1}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <SetChips
+        exerciseName={name}
+        count={chipCount}
+        logged={logged}
+        onEdit={(loggedSet, position) => setEditing({ set: loggedSet, position })}
+        onLog={(position) => {
+          logSet.reset();
+          setLoggingSetNo(position);
+        }}
+      />
 
       {needsIncrement && slotId != null && (
         <div className="training-increment-prompt">
@@ -231,22 +218,26 @@ export function ExerciseBlock({
 
       {loggingSetNo != null && (
         <SetLogSheet
-          exerciseName={name}
-          setNumber={loggingSetNo}
-          targetSets={set.target_sets}
-          repLo={set.rep_lo}
-          repHi={set.rep_hi}
-          prescribedLoad={effectiveLoad}
-          loadUnknown={loadUnknown}
-          pending={logSet.isPending}
-          error={logSet.isError}
+          kind="log"
+          label={`Log a set — ${name}`}
+          heading={name}
+          subheading={`Set ${loggingSetNo} of ${set.target_sets} · target ${set.rep_lo}–${set.rep_hi}`}
+          seed={{
+            // The previous set's reps, else the top of the range; effort is never carried over.
+            reps: lastLogged ? lastLogged.reps : set.rep_hi,
+            load: effectiveLoad,
+            loadUnknown,
+            rir: null,
+          }}
+          pending={logSet.isPending ? 'save' : null}
+          error={logSet.isError ? "Couldn't save that set — try again." : null}
           onCancel={() => {
             logSet.reset();
             setLoggingSetNo(null);
           }}
-          onConfirm={(reps, load) =>
+          onConfirm={(values) =>
             logSet.mutate(
-              { prescribedSetId: set.id, reps, load },
+              { prescribedSetId: set.id, ...values },
               {
                 onSuccess: () => {
                   setLoggingSetNo(null);
@@ -255,6 +246,17 @@ export function ExerciseBlock({
               },
             )
           }
+        />
+      )}
+      {editing && (
+        <EditSetSheet
+          set={editing.set}
+          position={editing.position}
+          exerciseName={name}
+          repLo={set.rep_lo}
+          repHi={set.rep_hi}
+          correction={false}
+          onClose={() => setEditing(null)}
         />
       )}
       {infoOpen && <ExerciseInfoSheet exerciseId={set.exercise_id} onClose={() => setInfoOpen(false)} />}

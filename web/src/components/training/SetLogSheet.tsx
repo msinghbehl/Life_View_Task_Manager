@@ -1,170 +1,145 @@
-import { useState } from 'react';
+import { useReducer, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
-import { formatAmount } from '../../lib/units';
+import {
+  entryReducer,
+  initialEntry,
+  loadOf,
+  repsLabel,
+  repsOf,
+  sameSet,
+  weightLabel,
+  type EntrySeed,
+} from '../../lib/setEntry';
+import type { SetValues } from '../../lib/trainingSetsApi';
+import { SetKeypad } from './SetKeypad';
+import { SetFieldRow } from './SetFieldRow';
+import { EffortPicker } from './EffortPicker';
 
-interface SetLogSheetProps {
-  exerciseName: string;
-  setNumber: number;
-  targetSets: number;
-  repLo: number;
-  repHi: number;
-  /** The load to seed the stepper with, a scaled integer (LVTM-0007) --
-   * `ExerciseBlock`'s own `effectiveLoad` (the most recently logged load
-   * this session, or the frozen prescription if none yet). Confirming
-   * without touching the stepper at all logs exactly this value. */
-  prescribedLoad: number;
-  /** True only until this exercise's first set is logged THIS session
-   * (`ExerciseBlock`'s own `loadUnknown`) -- ticket 112's ramp-in. The
-   * pad must never show `formatAmount(0, 'POUNDS')` ("0.0 lb") as if it
-   * were a real target the lifter is meant to load the bar to; it shows
-   * "—" and the RIR cue instead, until the first tap of the stepper (or
-   * the confirmed log itself) gives it a real value. */
-  loadUnknown?: boolean;
-  pending: boolean;
-  error: boolean;
+interface SetSheetBase {
+  /** The dialog's accessible name. */
+  label: string;
+  heading: string;
+  subheading: string;
+  /** Where the fields start: `ExerciseBlock`'s seeds for a new set, the set's own values for an edit. */
+  seed: EntrySeed;
+  pending: 'save' | 'remove' | null;
+  error: string | null;
   onCancel: () => void;
-  onConfirm: (reps: number, load: number) => void;
 }
 
-const DIGIT_ROWS = [
-  ['7', '8', '9'],
-  ['4', '5', '6'],
-  ['1', '2', '3'],
-];
+export type SetLogSheetProps = SetSheetBase &
+  (
+    | { kind: 'log'; onConfirm: (values: SetValues) => void }
+    | {
+        kind: 'edit';
+        /** A finished Session: saving re-works the next weights (D5). */
+        correction: boolean;
+        onSave: (values: SetValues) => void;
+        onRemove: () => void;
+      }
+  );
 
-/** 2.5 lb, in the scaled-integer units `load` is always stored in. */
-const LOAD_STEP = 25;
+const CORRECTION_NOTE =
+  'This session is finished. Saving changes the record and re-works your next weights.';
 
 /**
- * The number pad a set chip opens (ticket 107's mockup), "seeded with
- * `rep_hi` so the common case is one tap": the reps buffer already reads
- * `rep_hi` the moment this opens, so confirming without touching the
- * keypad at all logs exactly what the Card prescribed. Load defaults to
- * the frozen `load` and only needs the +/- stepper for the rep where it
- * actually changed.
+ * The sheet a set chip opens, to log a new set or to edit one (ticket 141).
  *
- * ⚠️ **Ticket 112's ramp-in: when `loadUnknown`, the load readout opens
- * blank ("—"), never "0.0 lb".** The reps buffer keeps its own `rep_hi`
- * seed regardless -- the ramp-in's own correction is specifically "there
- * is no load-finding step separate from the Set log" (the ticket's own
- * language), not "reps are unknown too". Only the load half of the pad
- * is blank, with the cue telling the lifter what to pick.
+ * Reps and Weight are both `[−] value [+]`, and one keypad types into
+ * whichever is selected, so the iOS keyboard never opens over the sheet. The
+ * values stay text until they are sent (`lib/setEntry.ts`).
+ *
+ * ⚠️ Effort is never seeded. Carrying set 1's answer into set 2 is exactly the
+ * dependence the lifter complained about, so it opens with nothing picked.
+ * ⚠️ Ticket 112's ramp-in survives: an unknown weight reads "—" and the cue
+ * stays until a weight is typed or stepped.
  */
-export function SetLogSheet({
-  exerciseName,
-  setNumber,
-  targetSets,
-  repLo,
-  repHi,
-  prescribedLoad,
-  loadUnknown = false,
-  pending,
-  error,
-  onCancel,
-  onConfirm,
-}: SetLogSheetProps) {
-  const [repsText, setRepsText] = useState(String(repHi));
-  const [load, setLoad] = useState(prescribedLoad);
+export function SetLogSheet(props: SetLogSheetProps) {
+  const { seed, pending, error, onCancel } = props;
+  const [entry, dispatch] = useReducer(entryReducer, seed, initialEntry);
+  // Armed against one exact entry: any change builds a new object, so
+  // "touch anything else" disarms the confirmation with no effect to write.
+  const [armedFor, setArmedFor] = useState<typeof entry | null>(null);
+  const armed = armedFor === entry;
 
-  const pressDigit = (d: string) =>
-    setRepsText((prev) => {
-      const next = prev === '0' ? d : prev + d;
-      return next.length > 3 ? prev : next;
-    });
-  const backspace = () => setRepsText((prev) => (prev.length <= 1 ? '0' : prev.slice(0, -1)));
-  const reps = Number.parseInt(repsText, 10) || 0;
+  const values: SetValues = { reps: repsOf(entry), load: loadOf(entry), rir: entry.rir };
+  const busy = pending !== null;
+  const unchanged = sameSet(entry, seed);
 
   return (
-    <Sheet open onClose={onCancel} title={`Log a set — ${exerciseName}`}>
+    <Sheet open onClose={onCancel} title={props.label}>
       <div className="form-body training-numpad">
-        <p className="training-numpad__title">{exerciseName}</p>
-        <p className="training-numpad__target num">
-          Set {setNumber} of {targetSets} · target {repLo}–{repHi}
-        </p>
-
-        <div className="training-numpad__reps">
-          <span className="training-numpad__reps-value num">{repsText}</span>
-          <span className="training-numpad__reps-label">reps</span>
-        </div>
-
-        <div className="training-numpad__grid">
-          {DIGIT_ROWS.map((row) => (
-            <div className="training-numpad__row" key={row.join()}>
-              {row.map((d) => (
-                <button
-                  type="button"
-                  key={d}
-                  className="training-numpad__key num"
-                  onClick={() => pressDigit(d)}
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
-          ))}
-          <div className="training-numpad__row">
-            <button type="button" className="training-numpad__key" onClick={() => setRepsText('0')}>
-              C
-            </button>
-            <button
-              type="button"
-              className="training-numpad__key num"
-              onClick={() => pressDigit('0')}
-            >
-              0
-            </button>
-            <button
-              type="button"
-              className="training-numpad__key"
-              aria-label="Backspace"
-              onClick={backspace}
-            >
-              ⌫
-            </button>
-          </div>
-        </div>
-
-        <div className="training-numpad__load">
-          <span className="training-numpad__load-label">Load</span>
-          <button
-            type="button"
-            className="training-numpad__step"
-            aria-label="Decrease load by 2.5"
-            onClick={() => setLoad((l) => Math.max(0, l - LOAD_STEP))}
-          >
-            −
-          </button>
-          <span className="training-numpad__load-value num">
-            {loadUnknown && load === 0 ? '—' : formatAmount(load, 'POUNDS')}
-          </span>
-          <button
-            type="button"
-            className="training-numpad__step"
-            aria-label="Increase load by 2.5"
-            onClick={() => setLoad((l) => l + LOAD_STEP)}
-          >
-            +
-          </button>
-        </div>
-        {/* Ticket 112's own cue, verbatim -- shown only while the load
-            readout above is still blank, never once a weight has been
-            picked (then the stepper's own value speaks for itself). */}
-        {loadUnknown && load === 0 && (
-          <p className="training-numpad__load-cue">
-            Pick a weight you finish with 2–3 reps left.
+        <p className="training-numpad__title">{props.heading}</p>
+        <p className="training-numpad__target num">{props.subheading}</p>
+        {props.kind === 'edit' && props.correction && (
+          <p className="training-numpad__banner" role="note">
+            <span className="training-numpad__banner-tag">Correction</span> {CORRECTION_NOTE}
           </p>
         )}
 
-        {error && <p className="row-error">Couldn't save that set — try again.</p>}
+        <SetFieldRow
+          field="reps"
+          name="Reps"
+          text={repsLabel(entry)}
+          active={entry.active === 'reps'}
+          onSelect={() => dispatch({ type: 'select', field: 'reps' })}
+          onStep={(direction) => dispatch({ type: 'step', field: 'reps', direction })}
+        />
+        <SetFieldRow
+          field="weight"
+          name="Weight"
+          text={weightLabel(entry)}
+          active={entry.active === 'weight'}
+          onSelect={() => dispatch({ type: 'select', field: 'weight' })}
+          onStep={(direction) => dispatch({ type: 'step', field: 'weight', direction })}
+        />
+        {entry.weightUnknown && (
+          <p className="training-numpad__load-cue">Pick a weight you finish with 2–3 reps left.</p>
+        )}
 
-        <div className="form-actions">
-          <Button variant="quiet" onClick={onCancel} disabled={pending}>
-            Cancel
+        <SetKeypad
+          dotDisabled={entry.active === 'reps'}
+          onKey={(key) => dispatch({ type: 'key', key })}
+          onBackspace={() => dispatch({ type: 'backspace' })}
+        />
+        <EffortPicker value={entry.rir} onPick={(rir) => dispatch({ type: 'effort', rir })} />
+
+        {props.kind === 'edit' && (
+          <Button
+            variant={armed ? 'ghost' : 'quiet'}
+            className="training-numpad__remove"
+            disabled={busy}
+            onClick={() => (armed ? props.onRemove() : setArmedFor(entry))}
+          >
+            {pending === 'remove' ? 'Removing…' : armed ? 'Tap again to remove' : 'Remove set'}
           </Button>
-          <Button variant="primary" disabled={pending || reps <= 0} onClick={() => onConfirm(reps, load)}>
-            {pending ? 'Logging…' : 'Log set'}
-          </Button>
+        )}
+
+        <div className="training-numpad__footer">
+          {error && <p className="row-error">{error}</p>}
+          <div className="form-actions">
+            <Button variant="quiet" onClick={onCancel} disabled={busy}>
+              Cancel
+            </Button>
+            {props.kind === 'log' ? (
+              <Button
+                variant="primary"
+                disabled={busy || values.reps <= 0}
+                onClick={() => props.onConfirm(values)}
+              >
+                {pending === 'save' ? 'Logging…' : 'Log set'}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={busy || unchanged || values.reps <= 0}
+                onClick={() => props.onSave(values)}
+              >
+                {pending === 'save' ? 'Saving…' : 'Save'}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </Sheet>

@@ -36,7 +36,7 @@ test.describe('unknown load (load = 0)', () => {
     await block.locator('.training-chip', { hasText: '1' }).first().click();
     const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
-    await expect(page.locator('.training-numpad__load-value')).toHaveText('—');
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Weight', exact: true })).toHaveText('—');
     await expect(page.getByText('Pick a weight you finish with 2–3 reps left.')).toBeVisible();
   });
 
@@ -53,10 +53,10 @@ test.describe('unknown load (load = 0)', () => {
 
     await block.locator('.training-chip', { hasText: '1' }).first().click();
     // Pick a weight: three taps of +2.5 from the blank "—" readout.
-    await page.getByRole('button', { name: 'Increase load by 2.5' }).click();
-    await page.getByRole('button', { name: 'Increase load by 2.5' }).click();
-    await page.getByRole('button', { name: 'Increase load by 2.5' }).click();
-    await expect(page.locator('.training-numpad__load-value')).toHaveText('7.5 lb');
+    await page.getByRole('button', { name: 'Increase by 2.5' }).click();
+    await page.getByRole('button', { name: 'Increase by 2.5' }).click();
+    await page.getByRole('button', { name: 'Increase by 2.5' }).click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Weight', exact: true })).toHaveText('7.5 lb');
     await page.getByRole('button', { name: 'Log set' }).click();
 
     // No longer unknown -- the target line now shows the discovered load.
@@ -65,7 +65,7 @@ test.describe('unknown load (load = 0)', () => {
 
     // The second set's pad seeds from the discovered load, not blank again.
     await block.locator('.training-chip', { hasText: '2' }).first().click();
-    await expect(page.locator('.training-numpad__load-value')).toHaveText('7.5 lb');
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Weight', exact: true })).toHaveText('7.5 lb');
   });
 
   test('MUTATION CHECK: the unknown/known boundary is load === 0 AND nothing logged', async ({

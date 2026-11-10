@@ -75,9 +75,30 @@ export const DEFAULT_PREVIEW = {
  * id directly (e.g. seeding `initialLogged`). */
 export const psIdForSlot = (slotId: number) => 1000 + slotId;
 
+export type Rir = 0 | 1 | 3 | null;
+
 interface LoggedEntry {
   reps: number;
   load: number;
+  rir?: Rir;
+}
+
+/** What the mock server keeps per logged row. A voided row stays (soft
+ * delete), `set_no` is never reused, and a correction's replacement keeps
+ * its original's `set_no`, exactly like `core.training.session_log`. */
+interface StoredSet extends LoggedEntry {
+  id: number;
+  set_no: number;
+  rir: Rir;
+  voided: boolean;
+  replaces_id: number | null;
+}
+
+/** Every write the page sent, in order, for assertions on request bodies. */
+export interface TrainingCalls {
+  posts: { prescribed_set_id: number; reps: number; load: number; rir?: Rir }[];
+  puts: { id: number; body: unknown }[];
+  deletes: number[];
 }
 
 export interface TrainingScenario {
@@ -99,15 +120,36 @@ export interface TrainingScenario {
    * actually lands. */
   logSetDelayMs?: number;
   finishStatus?: number;
+  /** The open Session is already finished when the page loads (the
+   * `/train/sessions/:id` review screen). Needs `openSessionId`. */
+  startFinished?: boolean;
 }
 
-export async function mockTraining(page: Page, scenario: TrainingScenario = {}) {
+export async function mockTraining(
+  page: Page,
+  scenario: TrainingScenario = {},
+): Promise<{ calls: TrainingCalls }> {
   let sessionId: number | null = scenario.openSessionId ?? null;
+  let finished = scenario.startFinished ?? false;
   const slots = scenario.slots ?? DEFAULT_SLOTS;
-  const loggedByPrescribed: Record<number, LoggedEntry[]> = structuredClone(
-    scenario.initialLogged ?? {},
-  );
   let nextLoggedId = 9001;
+  const calls: TrainingCalls = { posts: [], puts: [], deletes: [] };
+  const stored: Record<number, StoredSet[]> = {};
+  for (const [psId, entries] of Object.entries(scenario.initialLogged ?? {})) {
+    stored[Number(psId)] = entries.map((e, i) => ({
+      reps: e.reps,
+      load: e.load,
+      rir: e.rir ?? null,
+      id: 5000 + Number(psId) * 10 + i,
+      set_no: i + 1,
+      voided: false,
+      replaces_id: null,
+    }));
+  }
+  const findSet = (id: number) =>
+    Object.values(stored)
+      .flat()
+      .find((s) => s.id === id);
 
   function prescribedSetFromSlot(slot: (typeof DEFAULT_SLOTS)[number]) {
     return {
@@ -126,21 +168,36 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
     return slot.load === 0 ? [] : (WARMUPS_BY_EXERCISE[slot.exercise_id] ?? []);
   }
 
-  function currentOpenDetail() {
+  function sessionRow() {
+    return {
+      id: sessionId,
+      program_id: DEFAULT_PROGRAM.id,
+      card_id: 1,
+      occurred_on: '2026-11-09',
+      opened_at: '2026-11-09T18:00:00.000Z',
+      finished_at: finished ? '2026-11-09T19:00:00.000Z' : null,
+      source: 'web',
+      deleted_at: null,
+    };
+  }
+
+  function sessionDetail() {
     const exercises = slots.map((slot) => {
       const prescribed = prescribedSetFromSlot(slot);
-      const logged = (loggedByPrescribed[prescribed.id] ?? []).map((s, i) => ({
-        id: 5000 + prescribed.id * 10 + i,
-        session_id: sessionId,
-        prescribed_set_id: prescribed.id,
-        set_no: i + 1,
-        reps: s.reps,
-        load: s.load,
-        source: 'web',
-        voided_at: null,
-        rir: null,
-        replaces_id: null,
-      }));
+      const logged = (stored[prescribed.id] ?? [])
+        .filter((s) => !s.voided)
+        .map((s) => ({
+          id: s.id,
+          session_id: sessionId,
+          prescribed_set_id: prescribed.id,
+          set_no: s.set_no,
+          reps: s.reps,
+          load: s.load,
+          source: 'web',
+          voided_at: null,
+          rir: s.rir,
+          replaces_id: s.replaces_id,
+        }));
       return {
         prescribed_set: prescribed,
         logged_sets: logged,
@@ -148,23 +205,15 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
       };
     });
     return {
-      status: 'open' as const,
-      session: {
-        session: {
-          id: sessionId,
-          program_id: DEFAULT_PROGRAM.id,
-          card_id: 1,
-          occurred_on: '2026-09-30',
-          opened_at: '2026-09-30T18:00:00.000Z',
-          finished_at: null,
-          source: 'web',
-          deleted_at: null,
-        },
-        exercises,
-        prescribed_sets: exercises.reduce((n, e) => n + e.prescribed_set.target_sets, 0),
-        logged_sets: exercises.reduce((n, e) => n + e.logged_sets.length, 0),
-      },
+      session: sessionRow(),
+      exercises,
+      prescribed_sets: exercises.reduce((n, e) => n + e.prescribed_set.target_sets, 0),
+      logged_sets: exercises.reduce((n, e) => n + e.logged_sets.length, 0),
     };
+  }
+
+  function currentOpenDetail() {
+    return { status: 'open' as const, session: sessionDetail() };
   }
 
   await page.route('**/programs', (route) => {
@@ -175,7 +224,7 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
   await page.route('**/sessions/today*', (route) =>
     route.fulfill({
       json:
-        sessionId != null
+        sessionId != null && !finished
           ? currentOpenDetail()
           : { status: 'preview' as const, card: DEFAULT_PREVIEW.card, slots },
     }),
@@ -192,12 +241,22 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
     if (scenario.logSetStatus && scenario.logSetStatus >= 400) {
       return route.fulfill({ status: scenario.logSetStatus, body: 'rejected' });
     }
-    const body = route.request().postDataJSON() as { prescribed_set_id: number; reps: number; load: number };
-    loggedByPrescribed[body.prescribed_set_id] = [
-      ...(loggedByPrescribed[body.prescribed_set_id] ?? []),
-      { reps: body.reps, load: body.load },
-    ];
+    const body = route.request().postDataJSON() as TrainingCalls['posts'][number];
+    calls.posts.push(body);
+    const rows = stored[body.prescribed_set_id] ?? [];
     nextLoggedId += 1;
+    stored[body.prescribed_set_id] = [
+      ...rows,
+      {
+        reps: body.reps,
+        load: body.load,
+        rir: body.rir ?? null,
+        id: nextLoggedId,
+        set_no: Math.max(0, ...rows.map((r) => r.set_no)) + 1,
+        voided: false,
+        replaces_id: null,
+      },
+    ];
     return route.fulfill({ status: 201, json: { id: nextLoggedId } });
   });
 
@@ -205,7 +264,56 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
     if (scenario.finishStatus && scenario.finishStatus >= 400) {
       return route.fulfill({ status: scenario.finishStatus, body: 'rejected' });
     }
+    finished = true;
     return route.fulfill({ json: { ok: true } });
+  });
+
+  // `/train/sessions/501` is also a page URL, so answer the fetch and let the
+  // browser's own navigation through to the SPA.
+  await page.route(/\/sessions\/\d+$/, (route) => {
+    if (route.request().method() !== 'GET' || route.request().resourceType() !== 'fetch') {
+      return route.fallback();
+    }
+    return route.fulfill({ json: sessionDetail() });
+  });
+
+  await page.route(/\/sessions\?program_id=\d+$/, (route) =>
+    route.fulfill({ json: sessionId != null ? [sessionRow()] : [] }),
+  );
+
+  // The two set Corrections (ticket 140). PUT's body is a whitelist: the full
+  // triple and nothing else, or a 422, never a silent drop.
+  await page.route('**/sets/*', (route) => {
+    const method = route.request().method();
+    const id = Number(route.request().url().split('/').pop());
+    const row = findSet(id);
+    if (row == null || row.voided) return route.fulfill({ status: 404, body: 'no such set' });
+    if (method === 'DELETE') {
+      calls.deletes.push(id);
+      row.voided = true;
+      return route.fulfill({ status: 204 });
+    }
+    if (method !== 'PUT') return route.fallback();
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    calls.puts.push({ id, body });
+    const keys = Object.keys(body).sort().join();
+    if (keys !== 'load,reps,rir') return route.fulfill({ status: 422, body: 'bad keys' });
+    row.voided = true;
+    nextLoggedId += 1;
+    for (const rows of Object.values(stored)) {
+      if (!rows.includes(row)) continue;
+      rows.push({
+        reps: body.reps as number,
+        load: body.load as number,
+        rir: body.rir as Rir,
+        id: nextLoggedId,
+        set_no: row.set_no,
+        voided: false,
+        replaces_id: id,
+      });
+      rows.sort((a, b) => a.set_no - b.set_no);
+    }
+    return route.fulfill({ json: { id: nextLoggedId } });
   });
 
   await page.route('**/exercises/*', (route) => {
@@ -216,4 +324,5 @@ export async function mockTraining(page: Page, scenario: TrainingScenario = {}) 
     if (last === 'unavailable') return route.fulfill({ json: [] });
     return route.fulfill({ json: exerciseDetail(Number(last)) });
   });
+  return { calls };
 }

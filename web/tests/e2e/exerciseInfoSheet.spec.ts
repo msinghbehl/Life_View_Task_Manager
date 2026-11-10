@@ -247,3 +247,74 @@ test('the Close button also closes the Sheet', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+/**
+ * Ticket 141 D8. A long exercise (three long cues, four secondary muscles)
+ * overflowed the sheet's panel, so the exercise cards behind showed through
+ * the cue text. The panel is opaque; its content must scroll inside it.
+ */
+test.describe('a tall info sheet', () => {
+  const LONG_CUES = Array.from(
+    { length: 6 },
+    (_, i) =>
+      `Step ${i + 1}. Stand holding a light kettlebell by the horns close to your chest and squat down between your legs until your hamstrings are on your calves.`,
+  );
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`scrolls inside an opaque panel (${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 700 });
+      // The sheet slides in; measure it where it settles.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockOneExerciseSession(page, {
+        cues: LONG_CUES,
+        muscles: { primary: ['quadriceps'], secondary: ['calves', 'glutes', 'hamstrings', 'shoulders'] },
+      });
+      await mockImageHost(page);
+      await page.goto('/train?program_id=1');
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      await page.getByRole('button', { name: 'Form cues for Bench Press' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('Step 6.')).toBeAttached();
+
+      const { sheet, body } = await dialog.evaluate((el) => {
+        const info = el.querySelector('.training-info') as HTMLElement;
+        const box = el.getBoundingClientRect();
+        const bg = getComputedStyle(el).backgroundColor;
+        return {
+          sheet: { top: box.top, bottom: box.bottom, bg },
+          body: { scrollTop: info.scrollTop, scrollHeight: info.scrollHeight, clientHeight: info.clientHeight, bottom: info.getBoundingClientRect().bottom },
+        };
+      });
+      // The panel stays inside the viewport and its content scrolls within it.
+      expect(sheet.top).toBeGreaterThanOrEqual(0);
+      expect(sheet.bottom).toBeLessThanOrEqual(700);
+      expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+      // It opens at the top (the name and the diagram), not scrolled down to the Close button it focuses.
+      expect(body.scrollTop).toBe(0);
+      expect(body.bottom).toBeLessThanOrEqual(sheet.bottom + 0.5);
+      // Opaque: no alpha channel under 1.
+      expect(sheet.bg).not.toMatch(/rgba\(.*,\s*0?\.\d+\)/);
+
+      await dialog.getByRole('button', { name: 'Close' }).scrollIntoViewIfNeeded();
+      const close = await dialog.getByRole('button', { name: 'Close' }).boundingBox();
+      expect(close!.y + close!.height).toBeLessThanOrEqual(sheet.bottom + 0.5);
+    });
+  }
+});
+
+test('the sheet is never see-through while it slides in', async ({ page }) => {
+  // Ticket 141 D8: a screenshot taken in the 300ms entry animation showed the
+  // page's cards through the panel, because the keyframes faded opacity.
+  await mockOneExerciseSession(page);
+  await mockImageHost(page);
+  await page.goto('/train?program_id=1');
+  await page.getByRole('button', { name: 'Form cues for Bench Press' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeAttached();
+  const { opacity, background } = await dialog.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { opacity: style.opacity, background: style.backgroundColor };
+  });
+  expect(opacity).toBe('1');
+  expect(background).not.toMatch(/rgba\(.*,\s*0?\.\d+\)/);
+});
