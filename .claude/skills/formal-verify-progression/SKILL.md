@@ -1,0 +1,81 @@
+---
+name: formal-verify-progression
+description: Property-checks the gym progression fold (tickets 129, 139, 140, 144), the code that decides the weight the next Session opens at, over Hypothesis-generated training logs replayed through the real core.training writes. Use when a change touches progression.py, progression_reads.py, progression_rule.py, calibration.py, bodyweight.py, prescription.py, log_set/void_set/correct_set, finish_session/open_session, or Completeness.
+---
+
+# Formal check: the progression fold's promises
+
+The fold reads a Slot's latest finished Session and sets the load, reps and sets the next Session opens at (ticket 129). A wrong number there gets lifted with a real weight. Ticket 139's bug opened a 140 lb leg curl at 40 lb, and no unit test had thought of that case.
+
+**Tool: Hypothesis on the real code.** No verifier runs on this Python and SQLite code, so this is not a proof. Hypothesis generates whole training logs. It replays each one through `open_session`, `log_set` (with `rir`), `correct_set`, `void_set` and `finish_session` against a fresh migrated in-memory DB, then shrinks any failure to the shortest log. A pass covers the logs it explored within the bounds below, not every possible history.
+
+## The properties
+
+| | Property (one sentence) | Harm if broken |
+| --- | --- | --- |
+| P1 | If the next load is a number nobody lifted or prescribed in the judged Session, it is one or two of the Slot's increments above the prescribed load, and that load was lifted: above 0, or 0 at bodyweight (every live set at 0). | The next Session opens at a jump from "pick your weight" (139: 5 lb bench after lifting 35). |
+| P1b | If the next load is such a jump, the judged Session's heaviest live set was at the prescribed load the jump was added to. **Open finding, strict xfail.** | A Session lifted lighter than prescribed still earns a jump from the heavier number. |
+| P2 | Inside an exercise's 14-day window, the next load is one the judged Session lifted (its prescribed load if nothing live was logged), and the rep range is unchanged. A bodyweight Session opens next at bodyweight. | Calibration jumps instead of settling (139 D2). |
+| P3 | Logging sets and then `correct_set`-ing them, before the next Session opens, gives the same `progress_for_slot`, `stall`, `next_prescription`, `session_progression` and Completeness as a fresh DB where each set was logged right. | A fixed typo keeps steering the weight, or the Completeness XP (140). |
+| P4 | Logging a Session's sets in any order gives the same verdict, next prescription, stall and Completeness. | Effort is read off the last set, not the hardest one (140). |
+
+"Judged Session" means the Slot's most recent finished Session, the one `next_prescription` reads. P1/P2/P1b are checked after every finished Session of the log. P3 and P4 replay the log into two DBs in lockstep and compare every fold after every Session.
+
+## Run it
+
+```bash
+.venv/bin/python -m pytest tests/formal/test_progression_properties.py -q        # ~10s
+.venv/bin/python -m pytest tests/formal/test_progression_properties.py -q --runxfail -k p1b   # see the finding
+PROGRESSION_SHRINK=1 .venv/bin/python -m pytest tests/formal/test_progression_properties.py -q --runxfail -k p1b   # shortest version
+```
+
+It also runs inside `scripts/check.sh`'s pytest step. Needs `hypothesis==6.140.2` (the `dev` extra in `pyproject.toml`).
+
+**Read the result:**
+- `4 passed, 1 xfailed` is the expected state. The xfail is P1b, the open finding below.
+- `XPASS(strict)` on P1b fails the run. It means the finding no longer reproduces. If you meant to fix it, delete the `pytest.mark.xfail(...)` above `test_p1b_...` and its `CHECK_FINDING` (use `CHECK`), so the check guards the fix. If you did not mean to fix it, find out what changed.
+- A P1/P2 failure prints the claim, `next_prescription -> {...}`, and the shrunk log as steps in the code's words, for example `[2026-01-06] open_session -> 1 x 8-10 @ 0 lb; log_set #1 10 reps @ 10 lb; finish_session`.
+- A P3/P4 failure names the first fold that differs (`progress_for_slot differs:`), prints both values, and prints both logs.
+
+**Real bug or modelling error?** Replay the printed steps by hand with the same `core.training` calls on `connect(":memory:")` + `run_migrations()`. Then read `next_prescription(conn, get_slot_or_raise(conn, slot_id))`. If the hand replay gives the same number, the bug is real. If it does not, the model has drifted. Look first at the two places where the test states a rule itself: `_inside_window` (139 D1's window, computed from the log) and `History.step()` (the increment: the Slot's override, else 50 for barbell).
+
+## What it models
+
+`tests/formal/progression_log.py` holds the generator and the replay. `tests/formal/test_progression_properties.py` holds the properties.
+
+- **One Program, one Card, one Slot** of `target_sets` ∈ 1..3 × 8–10 reps. The Program is linked to a 3-per-week Habit, so Completeness is real. Equipment is `barbell`, `machine` or `body only`. The increment override is none, 25 or 100. The seed load is 0, 400 or 1000.
+- **1–8 Sessions**, 1–9 days apart, starting 2026-01-05, so the 14-day window is crossed. Each Session has 1–4 sets. 3 in 4 Sessions are finished.
+- **Set values are symbolic** and are resolved against the Session's own frozen `prescribed_set` at replay. Reps are `rep_lo − 2`, `rep_lo`, `rep_hi` (weighted ×3) or `rep_hi + 2`. Loads are 0, the prescribed load (weighted ×2), ±10 lb from it, or 140 lb. `rir` is none, 0, 1 or 3.
+- **Fixes**: each set gets 0–2 corrections (`correct_set`, skipped when it would change nothing) and a 1 in 4 void (`void_set`). Fixes land before or after `finish_session`, always before the next Session opens.
+- **Bounds**: 150 examples for P1/P2/P1b, 100 for P3/P4, `derandomize=True` and no example database, so every run explores the same logs. P1b skips shrinking unless `PROGRESSION_SHRINK=1`.
+- **Pinned examples** (`@example`, built in `progression_log.py`): `BODYWEIGHT_BELT` (a weighted dip past the window, which may jump from bodyweight), `ZERO_PAST_WINDOW` (139 D3), `LIVE_LEG_CURL` (the user's first Session), and `LIGHTER_PAST_WINDOW` (the P1b finding). Generation rarely reaches the first two, so they are pinned to keep P1's bodyweight clause from being vacuous.
+
+## Coverage record
+
+- **Covers:** `core/training/progression.py` (`_progress_for_prescribed_set`, `progress_for_slot`, `stall`, `session_progression`, `_recent_finished_prescribed_sets_for_slot`, `_live_slot_increment_for`), `core/training/progression_reads.py` (`logged_reps_and_rir`, `live_loaded_sets`), `core/training/progression_rule.py` (`progress_from_log`, `resolve_increment_kind`, `equipment_increment_kind`), `core/training/calibration.py` (`calibration_start`, `calibration_window`, `calibrated_verdict`), `core/training/bodyweight.py` (`is_bodyweight`, `_latest_loads`, `slot_is_bodyweight`), `core/training/prescription.py` (`next_prescription`), `core/training/sessions.py` (`open_session`, `finish_session`), `core/training/session_log.py` (`log_set`, `void_set`, `session_detail`), `core/training/session_correction.py` (`correct_set`), `core/training/completeness.py` (`habit_day_completeness`).
+- **Sync commit: `b7117be`.** To see whether the check needs another look, run `git diff b7117be -- <covered files>`. Move the sync commit forward only after you confirm that this page and the test still describe the code at the new commit.
+- **Proven able to fail (2026-11-10)**, each mutant applied by exact edit, then restored:
+  - P1 caught `if window_end is not None or never_lifted:` → `if False:` (139's original bug). It shrank to a log lifting 10 reps at 10 lb on a 0 prescription that opens next at 5 lb. P2 also fails on this mutant.
+  - P1 alone caught dropping `or never_lifted` (139 D3), with a 0-prescribed Session past the window lifted at 10 lb that opens next at 5 lb.
+  - P2 alone caught `→ if never_lifted:` (the window ignored). It shrank to one bodyweight Session (10 reps at 0 lb) whose next rep range became 8–11.
+  - P3 alone caught dropping `AND voided_at IS NULL` from `logged_reps_and_rir`, where a corrected set counted twice (`basis.reps [6, 6]` against `[6]`). Dropping it from `live_loaded_sets` failed P1, P2 and P3.
+  - P4 alone caught `min(efforts)` → `efforts[-1]`, where the stated effort followed the last set logged.
+
+## Not covered
+
+- Correcting a Session after a later one opened. The freeze (LVTM-0032) keeps the later Session's prescription, so P3 states its claim "before the next Session opens".
+- `void_session`, `correct_prescription`, `edit_slot` re-seeding (`seeded_after_session_id`), several Slots or Cards (the window shared across Cards), Sessions opened out of date order, the legacy `session_rir` row, `dumbbell` and the other equipment classes, `deload_candidate`, e1RM, and the API, bot and UI above `core`.
+- `stall` and Completeness are only compared between DBs (P3, P4). No property states what they should be.
+- **The window's length and which lifted load D2 picks.** A window one day longer (`occurred_on <= end` in `calibration_window`) passed all four properties on 2026-11-10, because settling a day longer breaks none of them. P2 checks only that the settled load was lifted, not that it was the heaviest one in range. `tests/test_139_calibration.py` guards both by example.
+
+## Open finding (2026-11-10)
+
+**Past the window, a jump is added to the prescribed load whatever load the sets were lifted at.** `progress_from_log` reads reps only. 139 D3 closed this for a prescribed 0 and left every other load alone. Hand-reproduced with `core.training` calls on a scratch DB (Lying Leg Curls, `machine`, Slot increment 5 lb, 2 × 8–10):
+
+1. 2026-11-09: open_session (opens at 0 lb), log_set 12 reps at 120 lb and 12 reps at 140 lb, finish_session.
+2. 2026-11-29 (past the window): open_session opens at **140 lb**. The machine is busy, so log_set 10 reps at 120 lb twice, finish_session.
+3. next_prescription opens at **145 lb**, with the summary `10,10 at 140 lb — earned the jump to 145 lb`. Nobody lifted 140 that day.
+
+Whether a lighter Session should settle (139 D2's rule) or jump from the lifted load is a product call. Until then, P1b stays a strict xfail.
+
+Keep this page current with `/maintain-formal-verification-skill`.
