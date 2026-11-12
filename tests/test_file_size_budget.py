@@ -32,7 +32,7 @@ CEILINGS = {
     "core/habits.py": 361,
     "web/src/lib/types.ts": 352,
     "core/entries.py": 348,
-    "web/src/components/forms/CreateEntityForm.tsx": 339,
+    "web/src/components/forms/CreateEntityForm.tsx": 336,
     "core/food.py": 338,
     "scripts/allowances.py": 313,
     "core/sweep.py": 313,

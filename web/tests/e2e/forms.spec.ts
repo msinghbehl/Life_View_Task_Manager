@@ -24,7 +24,58 @@ test('permanent fields are flagged and Save is gated behind acknowledgement', as
   await expect(saveButton).toBeDisabled(); // still gated -- acknowledgement not checked yet
 
   await page.getByRole('checkbox').check();
+  await expect(saveButton).toBeDisabled(); // a weekday schedule with no day picked (ticket 145)
+  await expect(page.getByText('Pick at least one day.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Mon', exact: true }).click();
   await expect(saveButton).toBeEnabled();
+  await expect(page.getByText('Pick at least one day.')).toHaveCount(0);
+});
+
+test('a times-per-week Habit needs 1 to 7 times before it can save (ticket 145)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/create?kind=habit');
+  await page.getByLabel('Name').fill('Stretch');
+  await page.getByLabel('Area').selectOption({ label: 'Fitness' });
+  await page.getByRole('checkbox').check();
+  await page.getByLabel(/schedule kind/i).selectOption('n_per_week');
+  const saveButton = page.getByRole('button', { name: /create habit/i });
+  await expect(saveButton).toBeEnabled();
+
+  await page.getByLabel('Times per week').fill('0');
+  await expect(saveButton).toBeDisabled();
+  await expect(page.getByText('Times per week must be 1 to 7.')).toBeVisible();
+});
+
+test('an Allowance cannot save without a bound amount (ticket 145)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/create?kind=allowance');
+  await page.getByLabel('Name').fill('Allowance 145');
+  await page.getByLabel('Area').selectOption({ label: 'Financial' });
+  await page.getByRole('checkbox').check();
+  const saveButton = page.getByRole('button', { name: /create allowance/i });
+  await expect(saveButton).toBeDisabled();
+  await expect(page.getByText('Enter the bound amount.')).toBeVisible();
+
+  await page.getByLabel('Bound amount').fill('12.50');
+  await expect(saveButton).toBeEnabled();
+});
+
+test('a refused save shows the server reason, never a Telegram retry (ticket 145)', async ({ page }) => {
+  await mockApi(page);
+  await page.route('**/entities', (route) =>
+    route.fulfill({ status: 400, json: { detail: 'a Habit named Stretch already exists in Fitness' } }),
+  );
+  await page.goto('/create?kind=habit');
+  await page.getByLabel('Name').fill('Stretch');
+  await page.getByLabel('Area').selectOption({ label: 'Fitness' });
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Mon', exact: true }).click();
+  await page.getByRole('button', { name: /create habit/i }).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText("Couldn't save: a Habit named Stretch already exists in Fitness");
+  await expect(alert).not.toContainText('Telegram');
 });
 
 test('a Goal/Task has no permanent-field warning at all', async ({ page }) => {

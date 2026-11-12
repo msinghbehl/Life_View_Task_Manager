@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useAreas } from '../../hooks/useAreas';
 import { entityApi, type CreateEntityPayload, type EntityKindForCreate } from '../../lib/entitiesApi';
 import { Button } from '../ui/Button';
-import { ApiError } from '../../lib/apiClient';
+import { missingField, saveErrorText } from './createFormValidity';
 
 // Index == value sent to the server, which stores weekdays in
 // `date.weekday()` numbering (Mon=0..Sun=6, `core/habits.py`) -- this
@@ -99,10 +99,12 @@ export function CreateEntityForm() {
     onSuccess: () => setSaved(true),
   });
 
+  const missing = missingField({ kind, scheduleKind, weekdays, nPerWeek, amount });
   const canSave =
     name.trim().length > 0 &&
     areaId !== '' &&
     (!hasPermanentFields || acknowledged) &&
+    missing == null &&
     !mutation.isPending;
 
   // Clears the one-off fields (name, amount, schedule specifics) but
@@ -320,13 +322,8 @@ export function CreateEntityForm() {
           </>
         )}
 
-        {mutation.isError && (
-          <p className="form-notice" role="alert">
-            {mutation.error instanceof ApiError
-              ? "Couldn't save yet — try again from Telegram shortly."
-              : 'Something went wrong saving this.'}
-          </p>
-        )}
+        {mutation.isError && <p className="form-notice" role="alert">{saveErrorText(mutation.error)}</p>}
+        {missing && <p className="section-hint">{missing}</p>}
 
         <div className="form-actions">
           <Button type="submit" variant="primary" disabled={!canSave}>
