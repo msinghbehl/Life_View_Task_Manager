@@ -1,6 +1,6 @@
 # 143 — Formally check the progression promises
 
-Status: backlog
+Status: shipped on branch `gym-opengym-ideas` (de6b435), 2026-11-10. Verified by the orchestrator: 139's original bug fails P1 and P2 on its own. Its finding P1b was fixed by 146.
 Batch: first live gym session feedback (137–143)
 Blocked by: 139, 140
 Method: pstack `create-formal-verification-skill`, following the existing

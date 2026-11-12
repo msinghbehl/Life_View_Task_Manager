@@ -7,8 +7,7 @@ one sentence a lifter could check by hand. The generated logs (see
 (both "pick your weight" and bodyweight), and land reps around `rep_lo`/
 `rep_hi`.
 
-- P1. A jump is from a load someone lifted.
-- P1b. A jump is from the load the session was lifted at (FINDING, strict xfail).
+- P1. A jump is from the load every set was lifted at (ticket 146).
 - P2. Calibration never jumps.
 - P3. A correction equals logging it right.
 - P4. The hardest set decides effort, so set order never matters.
@@ -18,11 +17,9 @@ Skill: .claude/skills/formal-verify-progression/SKILL.md
 """
 from __future__ import annotations
 
-import os
 from datetime import timedelta
 
-import pytest
-from hypothesis import HealthCheck, Phase, example, given, settings
+from hypothesis import HealthCheck, example, given, settings
 
 from core.training.calibration import CALIBRATION_DAYS
 from progression_log import (
@@ -45,12 +42,6 @@ CHECK = settings(
 )
 # Two DBs per example and a fold read after every Session.
 CHECK_PAIR = settings(CHECK, max_examples=100)
-# The known finding only needs to keep failing; shrinking it costs ~10s a run.
-# PROGRESSION_SHRINK=1 shrinks it to the shortest counterexample.
-CHECK_FINDING = settings(
-    CHECK,
-    phases=tuple(Phase) if os.environ.get("PROGRESSION_SHRINK") else (Phase.explicit, Phase.generate),
-)
 
 
 def _judged_points(history: History):
@@ -87,51 +78,24 @@ def _is_jump(nxt_load: int, judged: Played) -> bool:
 @given(histories)
 @example(BODYWEIGHT_BELT)
 @example(ZERO_PAST_WINDOW)
+@example(LIGHTER_PAST_WINDOW)
 @CHECK
-def test_p1_a_jump_is_from_a_load_someone_lifted(history: History) -> None:
+def test_p1_a_jump_is_from_the_load_every_set_was_lifted_at(history: History) -> None:
     """If the next load is a number nobody lifted or was prescribed, it is one
-    or two of the Slot's increments above the judged prescribed load, and that
-    load was lifted: above 0, or 0 at bodyweight (every live set at 0)."""
+    or two of the Slot's increments above the load every live set reached: the
+    lightest set above 0, or 0 when every set was at bodyweight (ticket 146,
+    the user's rule: 140 planned, 120 lifted at the top of the range -> 125)."""
     for lifter, judged in _judged_points(history):
         nxt = lifter.next_rx()
         if not _is_jump(nxt["load"], judged):
             continue
-        base = judged.rx[2]
         lifted = [load for _, load, _ in judged.live]
-        base_lifted = base > 0 or (bool(lifted) and all(load == 0 for load in lifted))
+        positive = [load for load in lifted if load > 0]
+        base = min(positive) if positive else 0
         step = history.step()
-        assert base_lifted and step is not None and nxt["load"] - base in (step, 2 * step), (
+        assert lifted and step is not None and nxt["load"] - base in (step, 2 * step), (
             _fail(lifter, f"jumped from {base} with lifted loads {lifted}", nxt)
         )
-
-
-def _p1b(history: History) -> None:
-    for lifter, judged in _judged_points(history):
-        nxt = lifter.next_rx()
-        if not _is_jump(nxt["load"], judged):
-            continue
-        lifted = [load for _, load, _ in judged.live]
-        assert lifted and max(lifted) == judged.rx[2], _fail(
-            lifter, f"jumped from prescribed {judged.rx[2]} but the sets were {lifted}", nxt
-        )
-
-
-# FINDING (2026-11-10), kept visible rather than weakened away. After the
-# window, the rule reads reps only and adds the jump to the frozen prescribed
-# load, whatever load the sets were actually lifted at. 139 D3 closed that for
-# a prescribed 0 only. `strict=True`: once fixed this XPASSes and fails the
-# run, so delete the mark.
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: past the window a jump is added to the prescribed load, not the lifted one",
-)
-@given(histories)
-@example(LIGHTER_PAST_WINDOW)
-@CHECK_FINDING
-def test_p1b_a_jump_is_from_the_load_the_session_was_lifted_at(history: History) -> None:
-    """If the next load is a jump, the judged Session's heaviest live set was
-    at the prescribed load the jump was added to."""
-    _p1b(history)
 
 
 @given(histories)

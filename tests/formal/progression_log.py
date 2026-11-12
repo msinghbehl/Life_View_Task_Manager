@@ -265,7 +265,8 @@ ZERO_PAST_WINDOW = History(
 LIVE_LEG_CURL = History(
     "machine", None, 0, 2, (session(1, ("over", "heavier", None), ("over", "far", None)),)
 )
-# The P1b finding: 100 lb settled, then past the window both sets at rep_hi on 90 lb.
+# 143's finding, fixed by 146: 100 lb settled, then past the window both sets at
+# rep_hi on 90 lb. The jump must build on 90, never on the planned 100.
 LIGHTER_PAST_WINDOW = History(
     "barbell", None, 1000, 2,
     (session(1, ("hi", "prescribed", 1), ("hi", "prescribed", 1)),

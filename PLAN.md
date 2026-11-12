@@ -1,6 +1,6 @@
 # PLAN
 
-## ⏩ RESUME HERE (2026-11-09): first live gym session feedback, tickets 137–144
+## ⏩ RESUME HERE (2026-11-09): first live gym session feedback, tickets 137–146
 
 The user ran their first real session on 2026-11-09 (live DB session 1, run on
 `main`, so **without** 128–131) and gave six pieces of feedback. Every one was
@@ -21,7 +21,8 @@ sessions (finished = labelled Correction); **one keypad, tap a field**.
 | 140 | per-set effort + `correct_set` (migration 0041) | ✅ on the branch (`272a4ff`); orchestrator: 0041 applies to the live copy, next weights unchanged, Goblet cleanup dry-run opens Goblet at 0, min→max mutant caught |
 | 141 | set sheet: typed weight, remembered reps, effort, edit, finished-session view | ✅ on the branch (`a1d69bb`); orchestrator re-ran its real-server journey on a fresh instance: PASS, rows match. SE effort-row overlap moved to 144 D5 |
 | 142 | verify-lifeview drives the gym (map, journeys, control-size probe, server-shaped fixtures) | ✅ on the branch (`92941bb` + `fix(142)` tap targets). Probe failed 20/31 runs on real undersized controls; fixed in CSS; orchestrator re-ran all 24 runs on fresh instances: 24 PASS. Label-counts-as-tap-target rule kept. Findings filed as 145 |
-| 143 | formal-verify-progression (Hypothesis properties P1–P4) | spec ready |
+| 143 | formal-verify-progression (Hypothesis properties P1–P4) | ✅ on the branch (`de6b435`); orchestrator: 139's original bug fails P1+P2 alone. Found P1b |
+| 146 | a jump builds on the load lifted, not the plan (143's P1b; user chose "jump from what you lifted") | ✅ on the branch; 3 mutants caught; check.sh 4211 passed |
 | 144 | bodyweight is a load, not an unknown (leg raise, calf raise) | ✅ on the branch (`b743b81`); orchestrator re-ran its 5 real-server journeys fresh (PASS) and the all→any mutant (caught). Known gap: the finished-session edit sheet scrolls ~64px at 320×568 |
 
 Flow per ticket: spec in the ticket → `pstack:poteto-agent` implements (model

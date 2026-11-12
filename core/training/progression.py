@@ -94,6 +94,16 @@ def _recent_finished_prescribed_sets_for_slot(
     ).fetchall()
 
 
+def _lifted_base(prescribed: int, loaded: list[tuple[int, int]]) -> int:
+    """The lightest load any live set was lifted at: the one every set reached.
+    A 0 among loaded sets is a stray (0 means bodyweight), so it only becomes
+    the base when every set was 0. Nothing logged keeps the prescription."""
+    lifted = [load for _, load in loaded if load > 0]
+    if lifted:
+        return min(lifted)
+    return 0 if loaded else prescribed
+
+
 def _progress_for_prescribed_set(
     conn: sqlite3.Connection,
     prescribed_set: sqlite3.Row,
@@ -103,17 +113,20 @@ def _progress_for_prescribed_set(
     """Ticket 139: inside the exercise's calibration window, or when the
     prescribed load is 0 but a load was lifted, the verdict settles a weight
     (`calibrated_verdict`); only otherwise does double progression run, and a
-    bodyweight set (ticket 144) then resolves as `body only`, never as its class."""
+    bodyweight set (ticket 144) then resolves as `body only`, never as its class.
+    Ticket 146: that rule builds on the load every set was lifted at, never on
+    a prescription nobody lifted that day."""
     session = conn.execute(
         "SELECT program_id, occurred_on FROM session WHERE id = ?", (prescribed_set["session_id"],)
     ).fetchone()
     window_end = calibration_window(conn, session, prescribed_set["exercise_id"])
     loaded = live_loaded_sets(conn, prescribed_set["id"])
+    base = _lifted_base(prescribed_set["load"], loaded)
     bodyweight = is_bodyweight(
         conn,
         program_id=session["program_id"],
         exercise_id=prescribed_set["exercise_id"],
-        load=prescribed_set["load"],
+        load=base,
         session_id=prescribed_set["session_id"],
     )
     never_lifted = prescribed_set["load"] == 0 and any(load > 0 for _, load in loaded)
@@ -133,7 +146,7 @@ def _progress_for_prescribed_set(
     result = progress_from_log(
         rep_lo=prescribed_set["rep_lo"],
         rep_hi=prescribed_set["rep_hi"],
-        load=prescribed_set["load"],
+        load=base,
         equipment=BODYWEIGHT_EQUIPMENT if bodyweight else equipment,
         logged_reps=reps,
         rir=rir,
