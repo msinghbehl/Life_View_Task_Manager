@@ -1,6 +1,20 @@
 # PLAN
 
-## ✅ READY TO MERGE (2026-11-10): first live gym session feedback, tickets 137–146
+## ⏩ RESUME HERE (2026-11-11)
+
+- **145** (create form: Save with no weekdays; "try Telegram" copy) is fixed on
+  branch `create-habit-weekdays` (`0bd40c3`), check.sh green, **waiting on the
+  user to say merge**.
+- **147** (make the gym commitment loud: a morning "days left" number, a
+  louder streak in the app, carrying over to eating right) is **parked** in
+  `updates/backlog/147-…`. It conflicts in part with LVTM-0015 (no fact
+  pushes; three push kinds), LVTM-0021 (the alert zone admits by rule) and
+  LVTM-0036 (red is for real failures). **Grill it with the user before any
+  spec.**
+- The user still has to run `scripts/deploy.sh ship` for 137–146, then remove
+  the two Goblet Squat sets from Train → "Last session".
+
+## ✅ MERGED TO MAIN (2026-11-11, fast-forward to 8cf21c2): first live gym session feedback, tickets 137–146
 
 All of 137–146 are on `gym-opengym-ideas` and verified by the orchestrator
 (`scripts/check.sh` 4211 passed; 24/24 real-server journeys; formal P1–P4
