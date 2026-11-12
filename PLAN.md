@@ -1,6 +1,15 @@
 # PLAN
 
-## ⏩ RESUME HERE (2026-11-09): first live gym session feedback, tickets 137–146
+## ✅ READY TO MERGE (2026-11-10): first live gym session feedback, tickets 137–146
+
+All of 137–146 are on `gym-opengym-ideas` and verified by the orchestrator
+(`scripts/check.sh` 4211 passed; 24/24 real-server journeys; formal P1–P4
+green). **Waiting on the user:** say go to merge into `main`, then the user
+runs `scripts/deploy.sh ship` (migrations 0040, 0041), then removes the two
+Goblet Squat sets from Train → "Last session" before the next workout.
+145 (create-habit weekdays; Train link on non-due days) is untriaged.
+
+### Trail
 
 The user ran their first real session on 2026-11-09 (live DB session 1, run on
 `main`, so **without** 128–131) and gave six pieces of feedback. Every one was
