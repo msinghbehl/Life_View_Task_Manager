@@ -17,6 +17,18 @@ kept the rest on paper. User decisions, 2026-11-12:
   to the end of the list with a two-tap guard when sets are unlogged → 148.
 
 Order: **148** (urgent: before the next workout) → **149** → **150** → **151**.
+
+- **148 ✅ `ba50b83`**, accepted by the orchestrator: guard mutant fails 3 of
+  `training-finish.spec.ts`; full Playwright 1017 passed / 4 skipped;
+  real-server `train-finish-guard`, `train-log-and-edit`, `train-info-sheet`
+  PASS (`.verify-runs/evidence/2026-11-13T07-25-*`). Found on the way: the old
+  footer's `sticky` never stuck (`.page__scroll` is an inert overflow
+  ancestor); `/train` opts out with `page__scroll--flow`. Other standalone
+  pages likely have the same inert sticky (not fixed).
+- ⚠️ `scripts/check.sh` exits 1 at the privacy scan on this branch: it scans
+  the unpushed log against `origin/main` (233 commits behind), and **31 old
+  commit messages carry private names**. `privacy_scan.py --upstream main`
+  is clean. Pre-existing; it matters the day anything is pushed (121).
 Migrations: 149 = `0042`, 151 = `0043` (rebuilds `logged_set`, carries 0042).
 
 ### Session 2's sets, to re-enter after 149 + 150 ship (the user does this in the UI)
