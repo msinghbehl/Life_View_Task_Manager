@@ -1,6 +1,40 @@
 # PLAN
 
-## ⏩ RESUME HERE (2026-11-11)
+## ⏩ RESUME HERE (2026-11-12): second live gym session feedback, tickets 148–151
+
+Branch `gym-session-2-feedback`, stacked on `create-habit-weekdays` (145, not
+yet merged). The live app is at `8cf21c2` (137–146 shipped by the user).
+
+The user's second session (live session 2, Card B, 2026-11-12) logged **1 of
+18** sets: Finish sits beside the rest timer and was tapped for it. The user
+kept the rest on paper. User decisions, 2026-11-12:
+
+- Late sets: **added from the finished Session's page** (a Backfill) → 149.
+- The four exercises done differently are **Card B for good** → 150.
+- Dumbbell weights are **per hand**; alternating curl reps are **per arm**.
+- "0-1 left" becomes **its own effort choice** → 151.
+- Orchestrator's call (no question): rest timer to a sticky top bar, Finish
+  to the end of the list with a two-tap guard when sets are unlogged → 148.
+
+Order: **148** (urgent: before the next workout) → **149** → **150** → **151**.
+Migrations: 149 = `0042`, 151 = `0043` (rebuilds `logged_set`, carries 0042).
+
+### Session 2's sets, to re-enter after 149 + 150 ship (the user does this in the UI)
+
+Do the four swaps first (150), then add each set (149). Bodyweight = 0.
+
+| Card B slot | Set 1 | Set 2 |
+|---|---|---|
+| Leg Press | already logged: 160 lb × 20, 3+ | 220 lb × 13, 1-2 |
+| Incline Dumbbell Press (was Machine Bench Press) | 35 × 13, 3+ | 45 × 10, 1-2 |
+| Dumbbell Shoulder Press (was Cable Shoulder Press) | 20 × 18, 3+ | 25 × 11, 1-2 |
+| Dumbbell Bicep Curl | 25 × 10, 1-2 | 27.5 × 9, 0-1 |
+| Seated Cable Rows (was Bent Over Two-Dumbbell Row) | 100 × 16, 1-2 | 130 × 10, 1-2 |
+| Chin-Up (was Pullups) | bodyweight × 4, 0-1 | blank on paper (asked) |
+| Plank | 43 s | 40 s |
+| Butt Lift (Bridge), Calf Press | not done | |
+
+## ⏸ Earlier resume note (2026-11-11)
 
 - **145** (create form: Save with no weekdays; "try Telegram" copy) is fixed on
   branch `create-habit-weekdays` (`0bd40c3`), check.sh green, **waiting on the
