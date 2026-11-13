@@ -86,7 +86,7 @@ Enter the two "0-1" efforts only once 151 ships, with its "0-1 left" button.
 | Dumbbell Shoulder Press (was Cable Shoulder Press) | 20 × 18, 3+ | 25 × 11, 1-2 |
 | Dumbbell Bicep Curl | 25 × 10, 1-2 | 27.5 × 9, 0-1 |
 | Seated Cable Rows (was Bent Over Two-Dumbbell Row) | 100 × 16, 1-2 | 130 × 10, 1-2 |
-| Chin-Up (was Pullups) | bodyweight × 4, 0-1 | blank on paper (asked) |
+| Chin-Up (was Pullups) | bodyweight × 4, 0-1 | bodyweight × 3, 0-1 ("probably 1 more") |
 | Plank | 43 s | 40 s |
 | Butt Lift (Bridge), Calf Press | not done | |
 
