@@ -88,7 +88,8 @@ await journey('train-log-and-edit', async ({ page, step, db, seed }) => {
   same(sets().length, 3, 'no row was deleted');
   await step('after-remove');
 
-  await Promise.all([posted(page, '/finish', 'POST'), page.getByRole('button', { name: 'Finish' }).click()]);
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await Promise.all([posted(page, '/finish', 'POST'), page.getByRole('button', { name: /^Finish with \d+ sets? not logged\? Tap again$/ }).click()]);
   await expect(page.getByText('Session logged')).toBeVisible();
   await step('session-logged');
   await page.getByRole('link', { name: 'Review or correct this session' }).click();

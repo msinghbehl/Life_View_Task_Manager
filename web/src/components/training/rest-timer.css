@@ -1,11 +1,5 @@
-/* Rest timer in the open-Session footer (ticket 130). Figures use
+/* Rest timer in the open-Session top bar (tickets 130, 148). Figures use
  * `.num` (JetBrains Mono, tabular); colours come only from tokens.css. */
-
-/* The footer now carries a fourth item on narrow phones; let it wrap
- * rather than squeeze the Finish button. */
-.training-footer {
-  flex-wrap: wrap;
-}
 
 .rest-timer__announce {
   position: absolute;
@@ -37,12 +31,26 @@
 }
 
 .rest-timer__time {
-  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.rest-timer__label {
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.rest-timer__digits {
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
 .rest-timer--done .rest-timer__figure {
   border-color: var(--accent);
   color: var(--accent);
+  font-size: 18px;
 }
 
 .rest-timer__extend {

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ExerciseBlock } from './ExerciseBlock';
+import { FinishSession } from './FinishSession';
 import { RestTimer } from './RestTimer';
 import { useRestTimer } from '../../hooks/useRestTimer';
 import { useWakeLock } from '../../hooks/useWakeLock';
@@ -23,8 +24,9 @@ interface OpenSessionProps {
 /**
  * The open Session itself: one `ExerciseBlock` per frozen
  * `prescribed_set`, never truncated (LVTM-0021 — an unlogged prescribed
- * set is an outstanding obligation), and a sticky footer carrying the
- * running `N of M sets` count and the Finish action.
+ * set is an outstanding obligation). A sticky bar under the header holds
+ * the running `N of M sets` count and the rest timer, and nothing that
+ * ends anything; Finish closes the list (ticket 148).
  */
 export function OpenSession({ programId, detail, onFinished }: OpenSessionProps) {
   const finish = useFinishSession(onFinished);
@@ -57,6 +59,17 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
 
   return (
     <>
+      <div className="training-bar">
+        <span className="training-bar__count num">
+          {detail.logged_sets} of {detail.prescribed_sets} sets
+        </span>
+        <RestTimer
+          status={rest.status}
+          remainingSeconds={rest.remainingSeconds}
+          onExtend={rest.extend}
+          onSkip={rest.skip}
+        />
+      </div>
       <ul className="training-exercises">
         {detail.exercises.map((exercise) => (
           <ExerciseBlock
@@ -72,27 +85,14 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
           />
         ))}
       </ul>
-      <footer className="training-footer">
-        <span className="training-footer__count num">
-          {detail.logged_sets} of {detail.prescribed_sets} sets
-        </span>
-        <RestTimer
-          status={rest.status}
-          remainingSeconds={rest.remainingSeconds}
-          onExtend={rest.extend}
-          onSkip={rest.skip}
-        />
-        <button
-          type="button"
-          className="training-footer__finish"
-          disabled={finish.isPending}
-          onClick={() => finish.mutate(detail.session.id)}
-        >
-          {finish.isPending ? 'Finishing…' : 'Finish'}
-        </button>
-      </footer>
+      <FinishSession
+        logged={detail.logged_sets}
+        prescribed={detail.prescribed_sets}
+        pending={finish.isPending}
+        onFinish={() => finish.mutate(detail.session.id)}
+      />
       {finish.isError && (
-        <p className="row-error training-footer__error">Couldn't finish the session — try again.</p>
+        <p className="row-error training-finish__error">Couldn't finish the session — try again.</p>
       )}
     </>
   );

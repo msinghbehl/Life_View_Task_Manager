@@ -89,6 +89,7 @@ test('finishing a session shows the summary and returns to Today', async ({ page
   await page.goto('/train?program_id=1');
 
   await page.getByRole('button', { name: 'Finish' }).click();
+  await page.getByRole('button', { name: 'Finish with 5 sets not logged? Tap again' }).click();
   await expect(page.getByText('Session logged')).toBeVisible();
   await expect(page.getByText('1 of 6 sets recorded.')).toBeVisible();
 

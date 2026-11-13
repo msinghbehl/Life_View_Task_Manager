@@ -1,6 +1,6 @@
 # 148 — Finish sits beside the rest timer, so it gets tapped for the timer
 
-Status: backlog
+Status: shipped
 Batch: second live gym session feedback (148–151)
 Found by: the user's second real session, 2026-11-12 (live session 2, Card B)
 
@@ -55,3 +55,31 @@ the top, and the only big target near the timer is Finish.
   and show the session is still open in the DB (`finished_at IS NULL`); tap
   again and show it finished. The 24×24 control probe stays green.
 - Files stay under their pins (`tests/test_file_size_budget.py`).
+
+## Proof
+
+- **Root cause beyond the ticket.** `.page__scroll` is `overflow-y: auto` but
+  never overflows (the document scrolls), and a sticky child sticks to its
+  nearest overflow ancestor. The old footer's `position: sticky` was inert, so
+  the timer sat at the end of the list, which is what "all the way down" was.
+  `/train` now opts out with `page__scroll--flow` (`overflow: visible`) so the
+  new bar really sticks. Other `.standalone-page` screens still have the same
+  inert-sticky shape; not touched here.
+- Shipped: `FinishSession.tsx` (two-tap guard, armed for the logged count it was
+  tapped at, disarmed in render when the count moves), a sticky `.training-bar`
+  holding `N of M sets` and `RestTimer` (34 px `.num` digits while running),
+  Finish after the last exercise. Playwright: `training-finish.spec.ts` (8),
+  `training-finish.visual.spec.ts` (6 new baselines). The two existing specs
+  that tapped Finish at 1 of 6 now tap twice. Moved baselines:
+  `train-open-{light,dark}-{390,1024}` and `train-flagged-{light,dark}-390` (availability).
+- Mutations (each failed the named spec, then restored; final diff identical to
+  the intended one): guard dropped fails "Finish with sets unlogged needs two
+  taps"; Finish moved into the bar fails "nothing in the top bar finishes the
+  session"; overflow fix removed fails "the bar sticks to the top while the page
+  scrolls, and Finish does not".
+- Real server (`verify-lifeview`, iPhone 13): journey `train-finish-guard`,
+  evidence `.verify-runs/evidence/2026-11-13T07-13-00-925Z-train-finish-guard/`
+  (and a clean rerun `2026-11-13T07-13-13-716Z-train-finish-guard`). The first
+  tap leaves `session.finished_at` NULL, the second sets it, the 24x24 probe is
+  green. `train-log-and-edit` updated to two taps and passes
+  (`2026-11-13T07-13-19-128Z-train-log-and-edit`).

@@ -62,7 +62,7 @@ export function TrainPage() {
         </button>
         <h1>Train</h1>
       </header>
-      <div className="page__scroll">
+      <div className="page__scroll page__scroll--flow">
         {finishedSummary ? (
           <SessionFinished
             logged={finishedSummary.logged}

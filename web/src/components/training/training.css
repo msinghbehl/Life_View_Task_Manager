@@ -66,11 +66,10 @@
 }
 
 /* ── One exercise block ──────────────────────────────────────────── */
-/* The list is one panel (LVTM-0036); the footer's 100px clearance moves
-   to the margin so the glass surface does not extend under it. */
+/* The list is one panel (LVTM-0036). */
 .training-exercises {
   list-style: none;
-  margin: 0 16px 100px;
+  margin: 12px 16px 16px;
   padding: 0 16px;
   background: var(--surface);
   border: 1px solid var(--surface-rule);
@@ -291,42 +290,53 @@
   margin: 0 16px 10px;
 }
 
-/* ── Sticky footer ────────────────────────────────────────────────── */
-.training-footer {
+/* ── Sticky bar under the header, and Finish at the end of the list ──
+ * The bar holds the count and the rest timer and nothing that ends
+ * anything (ticket 148). Finish scrolls with the list. */
+/* `.page__scroll` is `overflow-y: auto` yet never overflows: the document
+ * scrolls. A sticky child sticks to its nearest overflow ancestor, so the
+ * old footer never stuck and the bar would not either. */
+.standalone-page > .page__scroll--flow {
+  overflow: visible;
+}
+
+.training-bar {
   position: sticky;
-  bottom: 0;
+  top: 0;
+  z-index: 5;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  gap: 4px 12px;
+  padding: 8px 16px;
   background: var(--bar-glass);
-  border-top: 1px solid var(--surface-rule);
+  border-bottom: 1px solid var(--surface-rule);
   backdrop-filter: blur(20px) saturate(1.6);
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
 }
 
-.training-footer__count {
+/* The scroller pads 40px here, and the list and Finish indent 16 inside
+ * that; the bar lines up with them rather than with the padding. */
+@media (min-width: 900px) {
+  .training-bar {
+    margin-inline: 16px;
+  }
+}
+
+.training-bar__count {
   flex: 1;
+  white-space: nowrap;
   font-size: 13px;
   color: var(--ink2);
 }
 
-.training-footer__finish {
-  flex: none;
+/* .btn is width:100%, so the gutter is taken off the width. */
+.training-finish {
+  width: calc(100% - 32px);
   min-height: 44px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--good-strong);
-  color: var(--on-good);
-  font-size: 15px;
-  font-weight: 700;
+  margin: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
 }
 
-.training-footer__finish:disabled {
-  opacity: 0.5;
-}
-
-.training-footer__error {
+.training-finish__error {
   padding: 0 16px 10px;
 }

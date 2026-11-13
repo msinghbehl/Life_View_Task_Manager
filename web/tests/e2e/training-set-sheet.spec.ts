@@ -337,6 +337,7 @@ test.describe('the finished session', () => {
       initialLogged: { [BENCH]: [{ reps: 10, load: 1350 }] },
     });
     await page.getByRole('button', { name: 'Finish' }).click();
+    await page.getByRole('button', { name: 'Finish with 5 sets not logged? Tap again' }).click();
     await page.getByRole('link', { name: 'Review or correct this session' }).click();
     await expect(page).toHaveURL(/\/train\/sessions\/501/);
     await expect(bench(page).getByRole('button', { name: /^Edit set 1/ })).toBeVisible();

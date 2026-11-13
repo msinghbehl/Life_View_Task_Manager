@@ -50,6 +50,7 @@ node .claude/skills/verify-lifeview/journeys/link-task-to-goal.mjs
 node .claude/skills/verify-lifeview/journeys/dusk-shell-growth.mjs
 LV_DEVICE='Desktop Chrome' LV_SCHEME=dark node .claude/skills/verify-lifeview/journeys/dusk-shell-growth.mjs   # width and theme
 node .claude/skills/verify-lifeview/journeys/train-log-and-edit.mjs        # the train-* journeys each need a fresh `up`
+node .claude/skills/verify-lifeview/journeys/train-finish-guard.mjs
 node .claude/skills/verify-lifeview/journeys/train-info-sheet.mjs          # also LV_SCHEME=dark, LV_DEVICE='Desktop Chrome'
 node .claude/skills/verify-lifeview/journeys/train-increment-prompt.mjs
 node .claude/skills/verify-lifeview/journeys/train-calibration.mjs

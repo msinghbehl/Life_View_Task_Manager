@@ -16,7 +16,8 @@ function formatRest(seconds: number): string {
 }
 
 /**
- * The rest countdown inside the sticky footer. Presentational only: the
+ * The rest countdown in the open Session's sticky top bar, the largest
+ * figure on the page while it runs (ticket 148). Presentational only: the
  * clock lives in `useRestTimer`. The status region is always mounted so
  * `Rest done` is announced once, when its text changes; the visible
  * figure is `aria-live="off"` so the countdown is never read aloud.
@@ -35,8 +36,15 @@ export function RestTimer({ status, remainingSeconds, onExtend, onSkip }: RestTi
             aria-label={status === 'done' ? 'Dismiss rest timer' : 'Skip rest'}
             onClick={onSkip}
           >
-            <span role="timer" aria-live="off" className="rest-timer__time num">
-              {status === 'done' ? 'Rest done' : `Rest ${formatRest(remainingSeconds)}`}
+            <span role="timer" aria-live="off" className="rest-timer__time">
+              {status === 'done' ? (
+                'Rest done'
+              ) : (
+                <>
+                  <span className="rest-timer__label">Rest </span>
+                  <span className="rest-timer__digits num">{formatRest(remainingSeconds)}</span>
+                </>
+              )}
             </span>
           </button>
           {status === 'running' && (
