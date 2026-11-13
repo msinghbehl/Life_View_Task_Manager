@@ -30,7 +30,12 @@ interface SetSheetBase {
 
 export type SetLogSheetProps = SetSheetBase &
   (
-    | { kind: 'log'; onConfirm: (values: SetValues) => void }
+    | {
+        kind: 'log';
+        /** A finished Session: this is a Backfill (ticket 149), and the sheet says so. */
+        backfill?: boolean;
+        onConfirm: (values: SetValues) => void;
+      }
     | {
         kind: 'edit';
         /** A finished Session: saving re-works the next weights (D5). */
@@ -39,6 +44,8 @@ export type SetLogSheetProps = SetSheetBase &
         onRemove: () => void;
       }
   );
+
+const BACKFILL_NOTE = "Adding a set you did but didn't log. This can only raise the day.";
 
 const CORRECTION_NOTE =
   'This session is finished. Saving changes the record and re-works your next weights.';
@@ -75,6 +82,12 @@ export function SetLogSheet(props: SetLogSheetProps) {
         {props.kind === 'edit' && props.correction && (
           <p className="training-numpad__banner" role="note">
             <span className="training-numpad__banner-tag">Correction</span> {CORRECTION_NOTE}
+          </p>
+        )}
+
+        {props.kind === 'log' && props.backfill && (
+          <p className="training-numpad__banner" role="note">
+            <span className="training-numpad__banner-tag">Backfill</span> {BACKFILL_NOTE}
           </p>
         )}
 
@@ -130,7 +143,9 @@ export function SetLogSheet(props: SetLogSheetProps) {
                 disabled={busy || values.reps <= 0}
                 onClick={() => props.onConfirm(values)}
               >
-                {pending === 'save' ? 'Logging…' : 'Log set'}
+                {pending === 'save'
+                  ? props.backfill ? 'Adding…' : 'Logging…'
+                  : props.backfill ? 'Add set' : 'Log set'}
               </Button>
             ) : (
               <Button

@@ -9,8 +9,10 @@ history, exactly the `task_due_dates` (migration `0017`) failure mode
 this feature exists to avoid on the training side.
 
 `log_set` refuses to touch a **finished** Session -- see
-`_require_open_session`'s docstring for why. ⚠️ **`void_set` is the one
-exception, as of ticket 109 (LVTM-0034):** voiding an existing set can
+`_require_open_session`'s docstring for why. The one route that adds a set
+to a finished Session is `core.training.session_backfill.backfill_set`
+(ticket 149): a labelled LVTM-0025 Backfill that stamps `logged_at`.
+⚠️ **`void_set` is an exception too, as of ticket 109 (LVTM-0034):** voiding an existing set can
 only ever LOWER a graded day's Completeness, so it is allowed through a
 finished Session as the one lowers-only Correction, routed through
 `core.repair_hooks.on_correction` -- see `_require_live_session`'s and
@@ -68,10 +70,10 @@ def _require_open_session(conn: sqlite3.Connection, session_id: int) -> sqlite3.
     would reopen exactly the self-reported-magnitude loophole LVTM-0034
     (ticket 109) closes by pricing `Completeness` off this log. Refusing
     outright, rather than silently allowing it, remains the honest state
-    for `log_set` -- a caller that needs to add a set to a
-    finished Session's log has no route here, by design, not by
-    oversight. (Voiding an *existing* set is different, and ticket 109
-    does build that route -- see `_require_live_session`.)
+    for `log_set`. Ticket 149 gave the audit trail (`logged_at`, migration
+    `0042`) and the one explicit route, `backfill_set`; `log_set` itself
+    still never writes to a finished Session. (Voiding an *existing* set is
+    different, and ticket 109 builds that route -- see `_require_live_session`.)
     """
     session = get_session_or_raise(conn, session_id)
     if session["deleted_at"] is not None:
@@ -150,7 +152,21 @@ def log_set(
     _get_prescribed_set_or_raise(conn, session_id, prescribed_set_id)
     _validate_reps_and_load(reps, load)
     validate_rir(rir)
+    return append_set(conn, session_id, prescribed_set_id, reps, load, rir, source)
 
+
+def append_set(
+    conn: sqlite3.Connection,
+    session_id: int,
+    prescribed_set_id: int,
+    reps: int,
+    load: int,
+    rir: int | None,
+    source: Source,
+) -> int:
+    """The one INSERT into `logged_set` for a new set, shared by `log_set` and
+    `backfill_set`. Validates nothing: both callers have. Stamps `logged_at`
+    (migration `0042`), the event record "added after finishing" folds over."""
     set_no = (
         conn.execute(
             "SELECT COALESCE(MAX(set_no), 0) AS n FROM logged_set "
@@ -161,8 +177,8 @@ def log_set(
     )
 
     cursor = conn.execute(
-        "INSERT INTO logged_set (session_id, prescribed_set_id, set_no, reps, load, source, rir) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO logged_set (session_id, prescribed_set_id, set_no, reps, load, source, rir, "
+        "logged_at) VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
         (session_id, prescribed_set_id, set_no, reps, load, source.value, rir),
     )
     logged_set_id = cursor.lastrowid

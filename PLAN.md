@@ -29,6 +29,12 @@ Order: **148** (urgent: before the next workout) → **149** → **150** → **1
   the unpushed log against `origin/main` (233 commits behind), and **31 old
   commit messages carry private names**. `privacy_scan.py --upstream main`
   is clean. Pre-existing; it matters the day anything is pushed (121).
+- **149 built** (this commit): migration `0042` adds `logged_set.logged_at`;
+  `core/training/session_backfill.py` `backfill_set` routes `on_backfill`;
+  `POST /sessions/{id}/sets/backfill`; empty chips on `/train/sessions/:id`
+  are "Add set N" with a Backfill banner, added-later sets wear a "+".
+  Formal P5 added. `correct_set` carries the original's `logged_at`.
+  151 must carry `logged_at` when it rebuilds `logged_set`.
 Migrations: 149 = `0042`, 151 = `0043` (rebuilds `logged_set`, carries 0042).
 
 ### Session 2's sets, to re-enter after 149 + 150 ship (the user does this in the UI)

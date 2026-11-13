@@ -36,3 +36,12 @@ export function useCorrectSet() {
 export function useRemoveSet() {
   return useMutation({ mutationFn: (loggedSetId: number) => setsApi.removeSet(loggedSetId) });
 }
+
+/** Add a set to a finished Session (a Backfill). Not optimistic, like a
+ * Correction: it re-works the day's Completeness and the next weights. */
+export function useBackfillSet(sessionId: number) {
+  return useMutation({
+    mutationFn: ({ prescribedSetId, values }: { prescribedSetId: number; values: SetValues }) =>
+      setsApi.backfillSet(sessionId, prescribedSetId, values),
+  });
+}

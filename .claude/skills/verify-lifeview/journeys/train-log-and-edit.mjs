@@ -100,7 +100,7 @@ await journey('train-log-and-edit', async ({ page, step, db, seed }) => {
   await expect(d).toContainText('This session is finished.');
   await d.getByRole('button', { name: 'Remove set' }).click();
   await Promise.all([posted(page, '/sets/', 'DELETE'), d.getByRole('button', { name: 'Tap again to remove' }).click()]);
-  await expect(page.getByRole('img', { name: 'Set 1 not logged' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add set 1' }).first()).toBeVisible();
   same(sets().filter((s) => s.id === 3).map((s) => s.voided), [1], 'the corrected set is voided in the finished Session');
   same(sets().length, 3, 'still no row deleted');
   await step('after-remove-in-finished');

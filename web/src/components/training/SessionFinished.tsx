@@ -32,6 +32,9 @@ export function SessionFinished({ logged, total, sessionId }: SessionFinishedPro
       <Link className="training-review-link" to={`/train/sessions/${sessionId}`}>
         Review or correct this session
       </Link>
+      <Link className="training-review-link" to={`/train/sessions/${sessionId}`}>
+        Missed a set? Add it
+      </Link>
     </>
   );
 }

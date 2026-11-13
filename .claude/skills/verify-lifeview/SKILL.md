@@ -55,6 +55,7 @@ node .claude/skills/verify-lifeview/journeys/train-info-sheet.mjs          # als
 node .claude/skills/verify-lifeview/journeys/train-increment-prompt.mjs
 node .claude/skills/verify-lifeview/journeys/train-calibration.mjs
 node .claude/skills/verify-lifeview/journeys/train-correct-finished.mjs
+node .claude/skills/verify-lifeview/journeys/train-backfill.mjs
 node .claude/skills/verify-lifeview/journeys/train-bodyweight.mjs
 node .claude/skills/verify-lifeview/journeys/train-sheet-geometry.mjs      # four phone sizes, both themes
 ```

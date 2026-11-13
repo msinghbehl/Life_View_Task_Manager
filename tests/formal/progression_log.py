@@ -7,8 +7,8 @@ replayed, so every generated log lands around `rep_lo`/`rep_hi` and around the
 load the fold actually opened at, whatever the fold decided earlier.
 
 A `Lifter` is one fresh migrated DB that replays a History. The only writes are
-`open_session`, `log_set` (with `rir`), `correct_set`, `void_set` and
-`finish_session`.
+`open_session`, `log_set` (with `rir`), `backfill_set` (ticket 149),
+`correct_set`, `void_set` and `finish_session`.
 """
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from core.training.prescription import next_prescription
 from core.training.programs import create_card, create_program
 from core.training.progression import progress_for_slot, session_progression, stall
 from core.training.progression_rule import format_load
+from core.training.session_backfill import backfill_set
 from core.training.session_correction import correct_set
 from core.training.session_log import log_set, session_detail, void_set
 from core.training.sessions import finish_session, open_session
@@ -151,10 +152,14 @@ def _fmt(values: Values) -> str:
 class Lifter:
     """One fresh DB replaying a History. `right_first` logs every set at its
     final corrected values with no `correct_set`; `reorder` logs each
-    Session's sets in the drawn permutation."""
+    Session's sets in the drawn permutation. `backfill` finishes a Session
+    first and adds its later half of the log-order sets with `backfill_set`
+    (a Session with one set backfills it), so each Session's set numbers match
+    a straight log."""
     history: History
     right_first: bool = False
     reorder: bool = False
+    backfill: bool = False
     played: list[Played] = field(default_factory=list)
     steps: list[str] = field(default_factory=list)
 
@@ -198,14 +203,15 @@ class Lifter:
                 f"@ {format_load(rx[2])}"]
         chains = [s.chain(rx) for s in spec.sets]
         ids: dict[int, int] = {}
-        for i in spec.order if self.reorder else range(len(spec.sets)):
-            values = chains[i][-1] if self.right_first else chains[i][0]
-            reps, load, rir = values
-            ids[i] = log_set(self.conn, session_id, ps["id"], reps, load,
-                             source=Source.SCRIPT, rir=rir)
-            line.append(f"log_set #{i + 1} {_fmt(values)}")
-        if spec.finished and spec.fix_after_finish:
+        sequence = list(spec.order if self.reorder else range(len(spec.sets)))
+        late = set(sequence[len(sequence) // 2:]) if self.backfill and spec.finished else set()
+        for i in (i for i in sequence if i not in late):
+            ids[i] = self._write(session_id, ps["id"], chains[i], i, line, backfill=False)
+        finished = spec.finished and (spec.fix_after_finish or bool(late))
+        if finished:
             self._finish(session_id, line)
+        for i in (i for i in sequence if i in late):
+            ids[i] = self._write(session_id, ps["id"], chains[i], i, line, backfill=True)
         for i, logged in enumerate(spec.sets):
             for values in [] if self.right_first else chains[i][1:]:
                 reps, load, rir = values
@@ -215,13 +221,24 @@ class Lifter:
             if logged.voided:
                 void_set(self.conn, session_id, ids[i], today=self.day)
                 line.append(f"void_set #{i + 1}")
-        if spec.finished and not spec.fix_after_finish:
+        if spec.finished and not finished:
             self._finish(session_id, line)
         self.steps.append("; ".join(line))
         live = [chains[i][-1] for i, s in enumerate(spec.sets) if not s.voided]
         played = Played(session_id, self.day, rx, live, spec.finished)
         self.played.append(played)
         return played
+
+    def _write(self, session_id: int, ps_id: int, chain: list[Values], i: int,
+               line: list[str], *, backfill: bool) -> int:
+        values = chain[-1] if self.right_first else chain[0]
+        reps, load, rir = values
+        if backfill:
+            line.append(f"backfill_set #{i + 1} {_fmt(values)}")
+            return backfill_set(self.conn, session_id, ps_id, reps, load, rir=rir,
+                                source=Source.SCRIPT, today=self.day)
+        line.append(f"log_set #{i + 1} {_fmt(values)}")
+        return log_set(self.conn, session_id, ps_id, reps, load, source=Source.SCRIPT, rir=rir)
 
     def _finish(self, session_id: int, line: list[str]) -> None:
         finish_session(self.conn, session_id, today=self.day)

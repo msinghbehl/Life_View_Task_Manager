@@ -7,8 +7,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EmptyState } from '../ui/EmptyState';
 import { formatWeekdayDate } from '../../lib/dates';
 import { useExerciseDetail } from '../../hooks/useTraining';
+import { addedLater } from '../../lib/addedLater';
 import { useSessionDetail } from '../../hooks/useSetEdits';
 import type { LoggedSet, SessionExerciseDetail } from '../../lib/trainingApi';
+import { AddSetSheet } from './AddSetSheet';
 import { EditSetSheet } from './EditSetSheet';
 import { SetChips } from './SetChips';
 
@@ -17,11 +19,20 @@ interface EditingSet {
   position: number;
 }
 
-function FinishedExercise({ exercise }: { exercise: SessionExerciseDetail }) {
+function FinishedExercise({
+  exercise,
+  sessionId,
+  finishedAt,
+}: {
+  exercise: SessionExerciseDetail;
+  sessionId: number;
+  finishedAt: string;
+}) {
   const { prescribed_set: set, logged_sets: logged } = exercise;
   const { data: detail } = useExerciseDetail(set.exercise_id);
   const name = detail?.name ?? `Exercise ${set.exercise_id}`;
   const [editing, setEditing] = useState<EditingSet | null>(null);
+  const [adding, setAdding] = useState<number | null>(null);
 
   return (
     <li className="training-exercise">
@@ -35,8 +46,25 @@ function FinishedExercise({ exercise }: { exercise: SessionExerciseDetail }) {
         exerciseName={name}
         count={Math.max(set.target_sets, logged.length)}
         logged={logged}
+        finishedAt={finishedAt}
         onEdit={(loggedSet, position) => setEditing({ set: loggedSet, position })}
+        onAdd={setAdding}
       />
+      {adding != null && (
+        <AddSetSheet
+          sessionId={sessionId}
+          prescribedSetId={set.id}
+          position={adding}
+          exerciseName={name}
+          targetSets={set.target_sets}
+          repLo={set.rep_lo}
+          repHi={set.rep_hi}
+          load={set.load}
+          bodyweight={set.bodyweight}
+          logged={logged}
+          onClose={() => setAdding(null)}
+        />
+      )}
       {editing && (
         <EditSetSheet
           set={editing.set}
@@ -57,16 +85,22 @@ function FinishedExercise({ exercise }: { exercise: SessionExerciseDetail }) {
  * `/train/sessions/:sessionId` -- a finished Session, read back and
  * correctable (ticket 141 D5). Outside `ShellLayout`, like `/train`.
  *
- * ⚠️ Only a done chip is a button. An empty chip here would log a NEW set
- * into a closed Session, which is a Backfill, and nothing offers that
- * (LVTM-0025). Editing or removing a logged set is a Correction, and the
- * sheet says so.
+ * ⚠️ Two different acts live here, and each sheet names its own (LVTM-0025).
+ * A done chip edits or removes a logged set: a Correction, which can lower the
+ * day. An empty chip adds a set you did but didn't log: a Backfill, which can
+ * only raise it (ticket 149). A set added after finishing wears a "+".
  */
 export function FinishedSessionPage() {
   const navigate = useNavigate();
   const { sessionId } = useParams();
   const id = sessionId ? Number(sessionId) : undefined;
   const { data, isLoading, isError } = useSessionDetail(Number.isInteger(id) ? id : undefined);
+  const addedLaterCount = data
+    ? data.exercises.reduce(
+        (n, e) => n + e.logged_sets.filter((s) => addedLater(s, data.session.finished_at)).length,
+        0,
+      )
+    : 0;
 
   return (
     <main className="page standalone-page" data-testid="finished-session-page">
@@ -94,11 +128,17 @@ export function FinishedSessionPage() {
           <>
             <p className="section-hint training-finished__hint">
               <span className="num">{formatWeekdayDate(data.session.occurred_on)}</span> · tap a set to
-              correct it.
+              correct it, or tap an empty set to add one you missed.
+              {addedLaterCount > 0 && ' A + marks a set added after finishing.'}
             </p>
             <ul className="training-exercises">
               {data.exercises.map((exercise) => (
-                <FinishedExercise key={exercise.prescribed_set.id} exercise={exercise} />
+                <FinishedExercise
+                  key={exercise.prescribed_set.id}
+                  exercise={exercise}
+                  sessionId={data.session.id}
+                  finishedAt={data.session.finished_at as string}
+                />
               ))}
             </ul>
           </>

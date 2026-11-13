@@ -93,6 +93,7 @@ export function useLogSet(programId: number, sessionId: number | undefined) {
                       voided_at: null,
                       rir,
                       replaces_id: null,
+                      logged_at: null,
                     },
                   ],
                 }

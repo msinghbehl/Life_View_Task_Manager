@@ -105,7 +105,12 @@ interface LoggedEntry {
   reps: number;
   load: number;
   rir?: Rir;
+  /** The row's `logged_at`; default is before the mock's `finished_at`. */
+  loggedAt?: string | null;
 }
+
+const LOGGED_BEFORE_FINISHING = '2026-11-09T18:30:00.000Z';
+const LOGGED_AFTER_FINISHING = '2026-11-09T19:30:00.000Z';
 
 /** What the mock server keeps per logged row. A voided row stays (soft
  * delete), `set_no` is never reused, and a correction's replacement keeps
@@ -116,6 +121,7 @@ interface StoredSet extends LoggedEntry {
   rir: Rir;
   voided: boolean;
   replaces_id: number | null;
+  logged_at: string | null;
 }
 
 /** Every write the page sent, in order, for assertions on request bodies. */
@@ -123,6 +129,8 @@ export interface TrainingCalls {
   posts: { prescribed_set_id: number; reps: number; load: number; rir?: Rir }[];
   puts: { id: number; body: unknown }[];
   deletes: number[];
+  /** `POST /sessions/:id/sets/backfill` bodies (ticket 149). */
+  backfills: TrainingCalls['posts'];
 }
 
 export interface TrainingScenario {
@@ -157,7 +165,7 @@ export async function mockTraining(
   let finished = scenario.startFinished ?? false;
   const slots = scenario.slots ?? DEFAULT_SLOTS;
   let nextLoggedId = 9001;
-  const calls: TrainingCalls = { posts: [], puts: [], deletes: [] };
+  const calls: TrainingCalls = { posts: [], puts: [], deletes: [], backfills: [] };
   const stored: Record<number, StoredSet[]> = {};
   for (const [psId, entries] of Object.entries(scenario.initialLogged ?? {})) {
     stored[Number(psId)] = entries.map((e, i) => ({
@@ -168,6 +176,7 @@ export async function mockTraining(
       set_no: i + 1,
       voided: false,
       replaces_id: null,
+      logged_at: e.loggedAt === undefined ? LOGGED_BEFORE_FINISHING : e.loggedAt,
     }));
   }
   const findSet = (id: number) =>
@@ -226,6 +235,7 @@ export async function mockTraining(
           load: s.load,
           rir: s.rir,
           replaces_id: s.replaces_id,
+          logged_at: s.logged_at,
         }));
       return {
         prescribed_set: prescribed,
@@ -288,6 +298,33 @@ export async function mockTraining(
         set_no: Math.max(0, ...rows.map((r) => r.set_no)) + 1,
         voided: false,
         replaces_id: null,
+        logged_at: LOGGED_BEFORE_FINISHING,
+      },
+    ];
+    return route.fulfill({ status: 201, json: { id: nextLoggedId } });
+  });
+
+  // A Backfill (ticket 149): only a FINISHED Session takes one, as the server
+  // answers 400 for an open one. The body is a whitelist, like the real route.
+  await page.route('**/sessions/*/sets/backfill', (route) => {
+    if (!finished) return route.fulfill({ status: 400, body: 'session is not finished' });
+    const body = route.request().postDataJSON() as TrainingCalls['posts'][number];
+    calls.backfills.push(body);
+    const keys = Object.keys(body).sort().join();
+    if (keys !== 'load,prescribed_set_id,reps,rir') return route.fulfill({ status: 422, body: 'bad keys' });
+    const rows = stored[body.prescribed_set_id] ?? [];
+    nextLoggedId += 1;
+    stored[body.prescribed_set_id] = [
+      ...rows,
+      {
+        reps: body.reps,
+        load: body.load,
+        rir: body.rir ?? null,
+        id: nextLoggedId,
+        set_no: Math.max(0, ...rows.map((r) => r.set_no)) + 1,
+        voided: false,
+        replaces_id: null,
+        logged_at: LOGGED_AFTER_FINISHING,
       },
     ];
     return route.fulfill({ status: 201, json: { id: nextLoggedId } });
@@ -317,6 +354,8 @@ export async function mockTraining(
   // The two set Corrections (ticket 140). PUT's body is a whitelist: the full
   // triple and nothing else, or a 422, never a silent drop.
   await page.route('**/sets/*', (route) => {
+    // `/sessions/:id/sets/backfill` also matches this glob; it has its own handler.
+    if (route.request().url().includes('/sessions/')) return route.fallback();
     const method = route.request().method();
     const id = Number(route.request().url().split('/').pop());
     const row = findSet(id);
@@ -343,6 +382,7 @@ export async function mockTraining(
         set_no: row.set_no,
         voided: false,
         replaces_id: id,
+        logged_at: row.logged_at,
       });
       rows.sort((a, b) => a.set_no - b.set_no);
     }

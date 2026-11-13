@@ -2,7 +2,7 @@
 // opens that Card at 40.0 lb -> "Last session" -> correct set 1 to 45 lb -> Back ->
 // the preview now opens at 45.0 lb.
 // Proves ticket 141 D5: a finished Session is reachable from the preview, its empty
-// chips are not buttons (that would be a Backfill), the sheet says the edit is a
+// chips are Backfill buttons (ticket 149), not Correction ones, the sheet says the edit is a
 // Correction, Save voids the old row and writes a replacement at the same set_no, and
 // the next weights re-fold from the corrected set.
 //
@@ -27,7 +27,7 @@ await journey('train-correct-finished', async ({ page, step, db, seed }) => {
   await expect(page).toHaveURL(new RegExp(`/train/sessions/${aId}$`));
   const squat = blockOf(page, 'Goblet Squat');
   await expect(squat.getByRole('button', { name: 'Edit set 2: 9 reps at 30.0 lb' })).toBeVisible();
-  await expect(squat.getByRole('img', { name: 'Set 3 not logged' })).toBeVisible();
+  await expect(squat.getByRole('button', { name: 'Add set 3' })).toBeVisible();
   await expect(squat.getByRole('button', { name: '3', exact: true })).toHaveCount(0);
   await step('finished-session');
 

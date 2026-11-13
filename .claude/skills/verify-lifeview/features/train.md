@@ -1,6 +1,6 @@
 # Train
 
-`/train` is the gym: the Program's next Card previewed, then a live Session where each exercise carries a target line and tappable set chips, and a bottom sheet logs, edits and removes sets. A finished Session reopens at `/train/sessions/:id`, where a tap corrects a set. It sits outside the three-slot bottom bar (LVTM-0020), like `/inbox`. The server folds the next weights from the log (LVTM-0033), so what a journey proves is the UI reading the real response shapes, which the MSW suite cannot.
+`/train` is the gym: the Program's next Card previewed, then a live Session where each exercise carries a target line and tappable set chips, and a bottom sheet logs, edits and removes sets. A finished Session reopens at `/train/sessions/:id`, where a tap corrects a set and an empty chip adds one you missed. It sits outside the three-slot bottom bar (LVTM-0020), like `/inbox`. The server folds the next weights from the log (LVTM-0033), so what a journey proves is the UI reading the real response shapes, which the MSW suite cannot.
 
 ## Sub-features
 
@@ -10,7 +10,7 @@
 - `target-line` reads `3 × 8-10 · calibrating until Nov 23` while an exercise is inside its two-week window (139), `· settling your weight` with no date in the 0-lb case, `· bodyweight` or `@ BW + 10.0 lb` (144), and `— pick your weight` for an unknown 0.
 - `set-sheet` is `dialog` "Log a set — <name>": a Reps row and a Weight row, each `[−] value [+]` with the value a button (`aria-pressed` says the keypad types into it), one keypad `7 8 9 / 4 5 6 / 1 2 3 / . 0 ⌫`, `radiogroup` "How many reps were left" (`Failed`, `1-2 left`, `3+ left`), `Cancel` and `Log set`. Reps seeds from the previous set, weight from `effectiveLoad`, effort is never seeded (141).
 - `edit-set` is a done chip `Edit set N: R reps at W lb` (N is the position on screen, not `set_no`). The same sheet's accessible name is `Edit set N — <exercise>` (its heading reads `Edit set N`), with `Save` (disabled until something changed) and a two-step `Remove set` / `Tap again to remove`. Save is `PUT /sets/<id>` with the full triple; Remove is `DELETE /sets/<id>`.
-- `finished` is `/train/sessions/<id>`: chips for logged sets are buttons, empty chips are `role="img"` "Set N not logged". Reached from `link "Review or correct this session"` after Finish, or from `Last session ·` on the preview. The sheet opens with the Correction banner `This session is finished. Saving changes the record and re-works your next weights.`
+- `finished` is `/train/sessions/<id>`: chips for logged sets are buttons, empty chips are `button "Add set N"` (a Backfill, ticket 149; a set added after finishing shows `, added later` in its name and a `+` on the chip). Reached from `link "Review or correct this session"` after Finish, or from `Last session ·` on the preview. The sheet opens with the Correction banner `This session is finished. Saving changes the record and re-works your next weights.`
 - `info-sheet` is `button "Form cues for <name>"` opening a `dialog` with the name, cues, frames, `Primary muscles` and `Secondary muscles`, and a demo link or a disabled `No demo linked`.
 - `increment-prompt` appears under an exercise whose verdict is `needs_increment` (past its window, equipment with no known jump): `textbox "Smallest increment for <name>, in pounds"` and `Save`, a `PATCH /slots/<id>` writing `slot.increment`.
 - `unavailable` is `⊘`, named `Mark <name> not available at my gym` (then `<name> is marked unavailable at my gym -- tap to bring it back`, `aria-pressed`), with a `status` note. The Area page lists flagged exercises under `Not at my gym` with `Bring <name> back`. **No journey drives it.**
@@ -31,6 +31,7 @@ Preconditions: `seedGym(seed, db)` from `scripts/train.mjs` does the baseline, `
 - **Info sheet.** `train-info-sheet.mjs` opens the `ⓘ` on all nine exercises. Run it as `LV_SCHEME=dark` and `LV_DEVICE='Desktop Chrome'` too.
 - **Increment.** `train-increment-prompt.mjs` seeds Goblet Squat lifted 20 days ago, so today is past the window, then logs three sets at `rep_hi`. DB: `slot.increment = 50`.
 - **Calibration.** `train-calibration.mjs` seeds a finished round 3 days ago with in-range, above-range and below-range lifts and reads the target lines and `prescribed_set.load`.
+- **Add a set you missed to a finished Session.** `train-backfill.mjs` goes preview, `Last session ·`, `Add set 2` and `Add set 3` (the Backfill banner), reads the `logged_at` stamps and the new preview weight.
 - **Correct a finished Session.** `train-correct-finished.mjs` goes preview, `Last session ·`, edit set 1, `Back`, and reads the new preview weight.
 - **Bodyweight.** `train-bodyweight.mjs`. **Sheet geometry.** `train-sheet-geometry.mjs` measures the set sheet at 320 × 568, 375 × 667, 390 × 844 and 390 × 664 in both themes.
 - **Run them on fresh instances** with `scripts/run-journeys`, which brings one up and takes it down per journey.

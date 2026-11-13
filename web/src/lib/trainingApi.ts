@@ -1,8 +1,6 @@
 /**
  * Typed wrappers over ticket 107c's training HTTP API
- * (`api_routes/training_programs.py`, `training_slots.py`,
- * `training_sessions.py`, `training_exercises.py`) -- read directly from
- * those route handlers. Every route here already exists on the server.
+ * (`api_routes/training_{programs,slots,sessions,exercises}.py`).
  *
  * ⚠️ `reps`/`load`/`rir` are sent as plain numbers, never booleans.
  * `core.training.session_log._validate_reps_and_load`/`validate_rir` both guard against
@@ -30,8 +28,7 @@ export interface SlotSummary {
   target_sets: number;
   rep_lo: number;
   rep_hi: number;
-  /** A scaled integer (LVTM-0007), shown via `formatAmount(load, 'POUNDS')`.
-   * `0` is unknown until the server says `bodyweight` (ticket 144), never "0 lb". */
+  /** A scaled integer (LVTM-0007). `0` is unknown until the server says `bodyweight` (ticket 144), never "0 lb". */
   load: number;
   /** A scaled integer load-jump override, or `null` for "no override --
    * fall back to the equipment-class default, or `needs_increment` if
@@ -89,10 +86,12 @@ export interface LoggedSet {
   load: number;
   source: string;
   voided_at: string | null;
-  /** This set's own effort (ticket 140): 0 (failed) / 1 (1-2 left) / 3 (3+ left), or `null`. */
+  /** This set's own effort (ticket 140): 0 failed, 1 (1-2 left), 3 (3+ left), or `null`. */
   rir: 0 | 1 | 3 | null;
-  /** The voided set this one corrects, or `null` for an ordinarily logged set. */
+  /** The voided set this one corrects, or `null`. */
   replaces_id: number | null;
+  /** UTC write instant (ticket 149), `null` before migration 0042. */
+  logged_at: string | null;
 }
 
 export interface SessionRow {

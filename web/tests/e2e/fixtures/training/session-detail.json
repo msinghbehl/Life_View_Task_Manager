@@ -33,7 +33,8 @@
           "source": "web",
           "voided_at": null,
           "rir": 1,
-          "replaces_id": null
+          "replaces_id": null,
+          "logged_at": "2026-11-09T18:30:00.000Z"
         }
       ],
       "warmups": [

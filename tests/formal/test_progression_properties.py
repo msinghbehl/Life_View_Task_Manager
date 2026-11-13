@@ -11,6 +11,7 @@ one sentence a lifter could check by hand. The generated logs (see
 - P2. Calibration never jumps.
 - P3. A correction equals logging it right.
 - P4. The hardest set decides effort, so set order never matters.
+- P5. A set backfilled after Finish equals one logged before it (ticket 149).
 
 Run:   .venv/bin/python -m pytest tests/formal/test_progression_properties.py -q
 Skill: .claude/skills/formal-verify-progression/SKILL.md
@@ -168,3 +169,13 @@ def test_p4_the_hardest_set_decides_so_order_never_matters(history: History) -> 
     """Logging a Session's sets in any order gives the same verdict, next
     prescription, stall and Completeness: effort is the hardest live set's."""
     _lockstep(history, Lifter(history, reorder=True), _unordered)
+
+
+@given(histories)
+@CHECK_PAIR
+def test_p5_a_backfilled_set_equals_one_logged_before_finish(history: History) -> None:
+    """Finishing a Session and then adding its later sets with `backfill_set`
+    gives the same progression, stall, next prescription and Completeness as
+    logging every set before Finish (ticket 149: a Backfill completes the past,
+    it never changes what the fold reads)."""
+    _lockstep(history, Lifter(history, backfill=True), lambda folds: folds)

@@ -91,7 +91,9 @@ def correct_set(
     (ticket 140). The wrong row is voided and a replacement is inserted at
     the SAME `prescribed_set_id` and `set_no`, with `replaces_id` pointing
     back, so the mistake stays visible (LVTM-0002) and a later set's number
-    never shifts.
+    never shifts. The replacement inherits the original's `logged_at`: it is
+    the same set, fixed, so a correction made after finishing must not read as
+    "added later" (ticket 149).
 
     ⚠️ This is a Correction (LVTM-0025), never a Backfill: it can lower or
     raise a closed verdict (a wrong load is a wrong calibration, ticket 139),
@@ -121,7 +123,7 @@ def correct_set(
         )
         cursor = conn.execute(
             "INSERT INTO logged_set (session_id, prescribed_set_id, set_no, reps, load, source, "
-            "rir, replaces_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "rir, replaces_id, logged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 session_id,
                 row["prescribed_set_id"],
@@ -131,6 +133,7 @@ def correct_set(
                 source.value,
                 rir,
                 logged_set_id,
+                row["logged_at"],
             ),
         )
         conn.commit()

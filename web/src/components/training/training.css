@@ -263,8 +263,23 @@
   font-weight: 600;
 }
 
-/* A set a closed Session never logged. Not a control: logging into a
- * finished Session would be a Backfill, which nothing here offers. */
+/* A set added after the Session finished (ticket 149): a "+" in the corner. A
+ * mark, not a control, and a shape rather than a hue. */
+.training-chip--done {
+  position: relative;
+}
+
+.training-chip__later {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+/* A set a closed Session never logged. With no handler it is not a control. */
 .training-chip--empty {
   border-style: dashed;
   background: transparent;
@@ -274,6 +289,15 @@
 .training-chip--empty:hover {
   border-color: var(--rule);
   color: var(--ink3);
+}
+
+/* An empty chip on a finished Session: a Backfill (ticket 149), dashed like
+ * the not-logged chip it replaces but tappable. */
+.training-chip--add {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink2);
+  cursor: pointer;
 }
 
 .training-review-link {

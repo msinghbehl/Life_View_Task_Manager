@@ -25,6 +25,13 @@ export const setsApi = {
       prescribed_set_id: prescribedSetId,
       ...values,
     }),
+  /** A Backfill (LVTM-0025, ticket 149): adds a set to a FINISHED Session. A
+   * different URL from `logSet` on purpose: the two acts are never inferred. */
+  backfillSet: (sessionId: number, prescribedSetId: number, values: SetValues) =>
+    api.post<{ id: number }>(`/sessions/${sessionId}/sets/backfill`, {
+      prescribed_set_id: prescribedSetId,
+      ...values,
+    }),
   /** A Correction (LVTM-0025): voids the wrong row, answers the replacement's id. */
   correctSet: (loggedSetId: number, values: SetValues) =>
     api.put<{ id: number }>(`/sets/${loggedSetId}`, values),

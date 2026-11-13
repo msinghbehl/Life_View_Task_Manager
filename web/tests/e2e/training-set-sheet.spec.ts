@@ -283,6 +283,13 @@ test.describe('editing a logged set', () => {
     await expect(dialog.getByText("Couldn't save that change")).toBeVisible();
   });
 
+  test('an open session logs ordinarily: no Backfill banner', async ({ page }) => {
+    await openTrain(page);
+    const dialog = await openLogSheet(page, 1);
+    await expect(dialog.getByText('Backfill')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Log set' })).toBeVisible();
+  });
+
   test('logging a set still starts the rest timer', async ({ page }) => {
     await openTrain(page);
     const dialog = await openLogSheet(page, 1);
@@ -298,12 +305,14 @@ test.describe('the finished session', () => {
     initialLogged: { [BENCH]: [{ reps: 10, load: 1350, rir: 3 }] },
   };
 
-  test('shows its sets, with the Correction banner on a done chip and no empty-chip buttons', async ({ page }) => {
+  test('shows its sets, with the Correction banner on a done chip and an Add set button on each empty one', async ({ page }) => {
     const calls = await openTrain(page, finished);
     await page.goto('/train/sessions/501');
 
     await expect(bench(page)).toBeVisible();
-    await expect(bench(page).getByRole('button')).toHaveCount(1);
+    await expect(bench(page).getByRole('button')).toHaveCount(3);
+    await expect(bench(page).getByRole('button', { name: 'Add set 2' })).toBeVisible();
+    await expect(bench(page).getByRole('button', { name: 'Add set 3' })).toBeVisible();
     await expect(bench(page).getByRole('button', { name: 'Edit set 1: 10 reps at 135.0 lb' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log set' })).toHaveCount(0);
 
@@ -318,6 +327,45 @@ test.describe('the finished session', () => {
     await expect(dialog).toHaveCount(0);
     expect(calls.puts[0].body).toEqual({ reps: 9, load: 1350, rir: 3 });
     await expect(bench(page).getByRole('button', { name: 'Edit set 1: 9 reps at 135.0 lb' })).toBeVisible();
+  });
+
+  test('an empty chip adds a set as a Backfill, marked as added later, with no rest timer', async ({ page }) => {
+    const calls = await openTrain(page, finished);
+    await page.goto('/train/sessions/501');
+    await expect(bench(page).getByText('added later')).toHaveCount(0);
+
+    await bench(page).getByRole('button', { name: 'Add set 2' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Add set 2', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Backfill', { exact: true })).toBeVisible();
+    await expect(dialog).toContainText("Adding a set you did but didn't log. This can only raise the day.");
+    await expect(dialog.getByText('Correction', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Remove set' })).toHaveCount(0);
+
+    await type(dialog, '9');
+    await dialog.getByRole('button', { name: 'Add set', exact: true }).click();
+
+    await expect(dialog).toHaveCount(0);
+    expect(calls.backfills).toEqual([{ prescribed_set_id: BENCH, reps: 9, load: 1350, rir: null }]);
+    expect(calls.posts).toEqual([]);
+    await expect(
+      bench(page).getByRole('button', { name: 'Edit set 2: 9 reps at 135.0 lb, added later' }),
+    ).toBeVisible();
+    await expect(bench(page).getByRole('button', { name: 'Edit set 1: 10 reps at 135.0 lb' })).toBeVisible();
+    await expect(page.getByText('A + marks a set added after finishing.')).toBeVisible();
+    await expect(page.getByRole('timer')).toHaveCount(0);
+  });
+
+  test('"Missed a set? Add it" leads from the Finish screen to the Add set chips', async ({ page }) => {
+    await openTrain(page, {
+      openSessionId: 501,
+      initialLogged: { [BENCH]: [{ reps: 10, load: 1350 }] },
+    });
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await page.getByRole('button', { name: 'Finish with 5 sets not logged? Tap again' }).click();
+    await page.getByRole('link', { name: 'Missed a set? Add it' }).click();
+    await expect(page).toHaveURL(/\/train\/sessions\/501/);
+    await expect(bench(page).getByRole('button', { name: 'Add set 2' })).toBeVisible();
   });
 
   test('a set can be removed from a finished session', async ({ page }) => {
@@ -407,6 +455,33 @@ test.describe('accessibility, each theme on its own ground (LVTM-0036)', () => {
       await page.getByRole('button', { name: /^Edit set 1/ }).click();
       const dialog = page.getByRole('dialog');
       await field(dialog, 'Weight').click();
+      await clean();
+    });
+
+    test(`axe: no violations on Add set chips, an added-later mark and the Backfill sheet (${theme})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockTraining(page, {
+        openSessionId: 501,
+        startFinished: true,
+        initialLogged: {
+          [BENCH]: [
+            { reps: 10, load: 1350, rir: 1 },
+            { reps: 9, load: 1350, rir: 3, loggedAt: '2026-11-09T19:30:00.000Z' },
+          ],
+        },
+      });
+      await page.goto('/train/sessions/501');
+      await setTheme(page, theme);
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Edit set 2: 9 reps at 135.0 lb, added later' })).toBeVisible();
+
+      const clean = async () => {
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+      };
+      await clean();
+      await bench(page).getByRole('button', { name: 'Add set 3' }).click();
+      await expect(page.getByRole('dialog').getByText('Backfill', { exact: true })).toBeVisible();
       await clean();
     });
 
