@@ -30,11 +30,11 @@ from datetime import date
 
 from core.repair_hooks import on_correction
 from core.sources import Source
+from core.training.progression_rule import validate_rir
 from core.training.session_log import (
     _get_prescribed_set_or_raise,
     _require_live_session,
     _validate_reps_and_load,
-    validate_rir,
 )
 from core.training.slots import _validate_prescription
 

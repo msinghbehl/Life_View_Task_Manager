@@ -255,7 +255,7 @@
   color: var(--accent-strong);
 }
 
-/* This set's own effort: F / 1-2 / 3+. A figure, so the mono face. */
+/* This set's own effort: F / 0-1 / 1-2 / 3+. A figure, so the mono face. */
 .training-chip__effort {
   font-family: var(--font-num);
   font-size: 10px;

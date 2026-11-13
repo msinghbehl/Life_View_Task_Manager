@@ -47,10 +47,12 @@ class TestLogWithEffort:
         session_id, ps_id = _open_session(conn, client)
         _log(client, session_id, ps_id, rir=3)
         _log(client, session_id, ps_id, rir=0)
+        _log(client, session_id, ps_id, rir=2)
+        _log(client, session_id, ps_id, rir=1)
         _log(client, session_id, ps_id)
-        assert [s["rir"] for s in _detail_sets(client, session_id)] == [3, 0, None]
+        assert [s["rir"] for s in _detail_sets(client, session_id)] == [3, 0, 2, 1, None]
 
-    @pytest.mark.parametrize("bad", [True, 2, -1, "3"])
+    @pytest.mark.parametrize("bad", [True, 4, -1, "3"])
     def test_an_invalid_rir_is_a_400_and_writes_nothing(
         self, conn: sqlite3.Connection, client_factory, bad
     ):
@@ -125,7 +127,7 @@ class TestPutSet:
         [
             {"reps": 10, "load": -1, "rir": None},
             {"reps": True, "load": 135, "rir": None},
-            {"reps": 10, "load": 135, "rir": 2},
+            {"reps": 10, "load": 135, "rir": 4},
             {"reps": 10, "load": 135, "rir": True},
         ],
     )

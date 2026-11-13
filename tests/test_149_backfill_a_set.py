@@ -156,7 +156,7 @@ class TestBackfillRefuses:
         ("reps", "load", "rir"),
         [
             (-1, 135, None), (10, -1, None), (True, 135, None), (10, True, None),
-            (10.0, 135, None), (10, 135.5, None), (10, 135, 2), (10, 135, True), (10, 135, 1.0),
+            (10.0, 135, None), (10, 135.5, None), (10, 135, 4), (10, 135, True), (10, 135, 1.0),
         ],
     )
     def test_a_bad_amount_or_effort_writes_nothing(self, conn, reps, load, rir):
@@ -232,5 +232,8 @@ class TestMigration0042:
             (session_id, ps_id),
         )
         db.commit()
-        assert run_migrations(db) == ["0042_logged_set_logged_at.sql"]
+        (scratch / "0042_logged_set_logged_at.sql").write_text(
+            (MIGRATIONS_DIR / "0042_logged_set_logged_at.sql").read_text()
+        )
+        assert run_migrations(db, scratch) == ["0042_logged_set_logged_at.sql"]
         assert db.execute("SELECT logged_at FROM logged_set").fetchone()[0] is None

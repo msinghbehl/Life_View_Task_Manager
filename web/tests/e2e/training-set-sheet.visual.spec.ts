@@ -13,7 +13,7 @@ const SIZES = [
 const BENCH = psIdForSlot(11);
 const LOGGED: TrainingScenario = {
   openSessionId: 501,
-  initialLogged: { [BENCH]: [{ reps: 10, load: 1350, rir: 1 }, { reps: 9, load: 1350, rir: 0 }] },
+  initialLogged: { [BENCH]: [{ reps: 10, load: 1350, rir: 2 }, { reps: 9, load: 1350, rir: 0 }] },
 };
 
 for (const theme of ['light', 'dark'] as const) {

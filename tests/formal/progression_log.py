@@ -101,7 +101,7 @@ set_specs = st.builds(
     SetSpec,
     reps=st.sampled_from(("below", "lo", "hi", "hi", "hi", "over")),
     load=st.sampled_from(("zero", "prescribed", "prescribed", "lighter", "heavier", "far")),
-    rir=st.sampled_from((None, 0, 1, 3)),
+    rir=st.sampled_from((None, 0, 1, 2, 3)),
 )
 logged_sets = st.builds(
     LoggedSet,

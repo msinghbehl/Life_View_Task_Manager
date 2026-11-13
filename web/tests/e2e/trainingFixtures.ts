@@ -99,7 +99,7 @@ export const DEFAULT_PREVIEW = {
  * id directly (e.g. seeding `initialLogged`). */
 export const psIdForSlot = (slotId: number) => 1000 + slotId;
 
-export type Rir = 0 | 1 | 3 | null;
+export type Rir = 0 | 1 | 2 | 3 | null;
 
 interface LoggedEntry {
   reps: number;

@@ -59,7 +59,7 @@ await journey('train-log-and-edit', async ({ page, step, db, seed }) => {
   await d.getByRole('radio', { name: '1-2 left' }).click();
   await Promise.all([posted(page, '/sets', 'POST'), d.getByRole('button', { name: 'Log set' }).click()]);
   await expect(squat.getByRole('button', { name: 'Edit set 2: 9 reps at 47.5 lb' })).toContainText('1-2');
-  same(sets().map((s) => [s.set_no, s.rir]), [[1, 3], [2, 1]], 'each set keeps its own effort');
+  same(sets().map((s) => [s.set_no, s.rir]), [[1, 3], [2, 2]], 'each set keeps its own effort');
 
   await squat.getByRole('button', { name: 'Edit set 1: 9 reps at 47.5 lb' }).click();
   await expect(d).toContainText('Edit set 1');
@@ -72,7 +72,7 @@ await journey('train-log-and-edit', async ({ page, step, db, seed }) => {
   await expect(squat.getByRole('button', { name: 'Edit set 1: 9 reps at 50.0 lb' })).toContainText('3+');
   same(
     sets().map((s) => [s.id, s.set_no, s.load, s.rir, s.voided, s.replaces_id]),
-    [[1, 1, 475, 3, 1, null], [2, 2, 475, 1, 0, null], [3, 1, 500, 3, 0, 1]],
+    [[1, 1, 475, 3, 1, null], [2, 2, 475, 2, 0, null], [3, 1, 500, 3, 0, 1]],
     'the edit voids the old row and replaces it at the same set_no, keeping its effort',
   );
   await step('after-edit');

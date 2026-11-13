@@ -121,7 +121,8 @@ test.describe('the set sheet', () => {
 });
 
 /** Ticket 144 D5: nothing in the sheet sits under the Cancel / Log set bar on a
- * short phone, sheet unscrolled. Boxes are compared in the page's own pixels.
+ * short phone, sheet unscrolled, all four effort buttons (151) included. Boxes
+ * are compared in the page's own pixels.
  * `iPhone SE` is Playwright's own device of that name (320 × 568), the shortest
  * screen the app is used on; the 2nd-generation SE is 375 × 667. */
 const PHONES = [
@@ -158,7 +159,7 @@ for (const theme of ['light', 'dark'] as const) {
       });
 
       expect(geometry.scrollTop).toBe(0);
-      expect(geometry.efforts).toHaveLength(3);
+      expect(geometry.efforts).toHaveLength(4);
       for (const effort of geometry.efforts) expect(effort.bottom).toBeLessThanOrEqual(geometry.barTop);
       for (const bottom of geometry.controls) expect(bottom).toBeLessThanOrEqual(geometry.barTop);
       expect(geometry.footerBottom).toBeLessThanOrEqual(phone.height);

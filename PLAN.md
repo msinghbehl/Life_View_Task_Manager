@@ -57,11 +57,21 @@ Order: **148** (urgent: before the next workout) → **149** → **150** → **1
   No migration. ⚠️ Open: a finished Session swapped with no sets added
   opens next at the OLD exercise's frozen load (D2 changes only
   `prescribed_set.exercise_id`); not hit live, where every Card B load is 0.
+- **151 built (commit in its ticket), not yet accepted**: effort codes are now
+  0 Failed, 1 = 0-1 left, 2 = 1-2 left, 3 = 3+ left. Migration `0043` rebuilds
+  `logged_set` (0019's stash-and-rebuild; `sqlite_sequence` restored) with the
+  CHECK widened and every old `rir = 1` rewritten to 2. Legacy `session_rir` is
+  not rebuilt; `progression_reads._LEGACY_RIR` reads its 1 as 2. One
+  `validate_rir` (`progression_rule`) now serves log, backfill, correct and
+  the rule. Four buttons in the sheet; `train-four-efforts` journey added.
+  ⚠️ Sets entered as 1 before `0043` ships read as "1-2 left" after it, so a
+  paper "0-1" entered early must be corrected to 0-1 left once it ships.
 Migrations: 149 = `0042`, 151 = `0043` (rebuilds `logged_set`, carries 0042).
 
 ### Session 2's sets, to re-enter after 149 + 150 ship (the user does this in the UI)
 
 Do the four swaps first (150), then add each set (149). Bodyweight = 0.
+Enter the two "0-1" efforts only once 151 ships, with its "0-1 left" button.
 
 | Card B slot | Set 1 | Set 2 |
 |---|---|---|

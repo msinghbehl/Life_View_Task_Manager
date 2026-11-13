@@ -1,13 +1,15 @@
 import { formatAmountForInput, parseAmount } from './units';
 
-/** The three efforts one set can carry (ticket 140): reps left in the tank. */
-export type Rir = 0 | 1 | 3;
+/** The four efforts one set can carry (tickets 140, 151): reps left in the
+ * tank, coded hardest first so the hardest set is the minimum. */
+export type Rir = 0 | 1 | 2 | 3;
 
 /** One table drives the picker's labels, the chip marks and the screen
- * reader text, so the three can never disagree. */
+ * reader text, so they can never disagree. */
 export const EFFORTS: ReadonlyArray<{ rir: Rir; label: string; mark: string }> = [
   { rir: 0, label: 'Failed', mark: 'F' },
-  { rir: 1, label: '1-2 left', mark: '1-2' },
+  { rir: 1, label: '0-1 left', mark: '0-1' },
+  { rir: 2, label: '1-2 left', mark: '1-2' },
   { rir: 3, label: '3+ left', mark: '3+' },
 ];
 

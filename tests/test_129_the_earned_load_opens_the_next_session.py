@@ -6,9 +6,9 @@ in a docstring were hand-applied to the source, run against this file, and
 reverted with `cmp` -- see the ticket's final report.
 
 Barbell increments are 50 (5 lb, LVTM-0007). A Session earns +1 increment on
-RIR 1 (1-2 left) and +2 on RIR 3 (3+ left); RIR 2 is not a recordable value
-(`core.training.progression_rule._validate_rir`), so every "earned" Session
-here uses RIR 3, which is the only one that moves 135 lb to 145 lb.
+codes 0-2 (Failed, 0-1 or 1-2 left; ticket 151) and +2 on code 3 (3+ left),
+so every "earned" Session here uses RIR 3, which is the only one that moves
+135 lb to 145 lb.
 """
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
  * (`api_routes/training_{programs,slots,sessions,exercises}.py`).
  *
  * ⚠️ `reps`/`load`/`rir` are sent as plain numbers, never booleans.
- * `core.training.session_log._validate_reps_and_load`/`validate_rir` both guard against
+ * `core.training.session_log._validate_reps_and_load`/`progression_rule.validate_rir` guard against
  * a JSON `true`/`false` laundering through as `1`/`0` -- see those
  * modules' own docstrings. This file's job is to never construct that
  * shape in the first place: every call site below takes a typed `number`
@@ -86,8 +86,8 @@ export interface LoggedSet {
   load: number;
   source: string;
   voided_at: string | null;
-  /** This set's own effort (ticket 140): 0 failed, 1 (1-2 left), 3 (3+ left), or `null`. */
-  rir: 0 | 1 | 3 | null;
+  /** This set's own effort (tickets 140, 151): 0 failed, 1 (0-1), 2 (1-2), 3 (3+ left), or `null`. */
+  rir: 0 | 1 | 2 | 3 | null;
   /** The voided set this one corrects, or `null`. */
   replaces_id: number | null;
   /** UTC write instant (ticket 149), `null` before migration 0042. */
@@ -167,7 +167,7 @@ export interface ExerciseProgression {
   next_rep_lo: number;
   next_rep_hi: number;
   next_target_reps: number;
-  basis: { reps: number[]; rir: 0 | 1 | 3 | null };
+  basis: { reps: number[]; rir: 0 | 1 | 2 | 3 | null };
   summary: string;
   e1rm: number | null;
   pr_e1rm: number | null;

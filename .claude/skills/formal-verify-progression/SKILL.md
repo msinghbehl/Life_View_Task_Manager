@@ -42,7 +42,7 @@ It also runs inside `scripts/check.sh`'s pytest step. Needs `hypothesis==6.140.2
 
 - **One Program, one Card, one Slot** of `target_sets` ∈ 1..3 × 8–10 reps. The Program is linked to a 3-per-week Habit, so Completeness is real. Equipment is `barbell`, `machine` or `body only`. The increment override is none, 25 or 100. The seed load is 0, 400 or 1000.
 - **1–8 Sessions**, 1–9 days apart, starting 2026-01-05, so the 14-day window is crossed. Each Session has 1–4 sets. 3 in 4 Sessions are finished.
-- **Set values are symbolic** and are resolved against the Session's own frozen `prescribed_set` at replay. Reps are `rep_lo − 2`, `rep_lo`, `rep_hi` (weighted ×3) or `rep_hi + 2`. Loads are 0, the prescribed load (weighted ×2), ±10 lb from it, or 140 lb. `rir` is none, 0, 1 or 3.
+- **Set values are symbolic** and are resolved against the Session's own frozen `prescribed_set` at replay. Reps are `rep_lo − 2`, `rep_lo`, `rep_hi` (weighted ×3) or `rep_hi + 2`. Loads are 0, the prescribed load (weighted ×2), ±10 lb from it, or 140 lb. `rir` is none, 0, 1, 2 or 3 (ticket 151: Failed, 0-1, 1-2, 3+ left, hardest first).
 - **Backfill (P5)**: the P5 replay finishes the Session first, then adds the later half of its log-order sets with `backfill_set` (a one-set Session backfills its only set). Voids and corrections of those sets land after, as in a straight log.
 - **Fixes**: each set gets 0–2 corrections (`correct_set`, skipped when it would change nothing) and a 1 in 4 void (`void_set`). Fixes land before or after `finish_session`, always before the next Session opens.
 - **Bounds**: 150 examples for P1/P2, 100 for P3/P4, `derandomize=True` and no example database, so every run explores the same logs.
@@ -63,7 +63,7 @@ It also runs inside `scripts/check.sh`'s pytest step. Needs `hypothesis==6.140.2
 ## Not covered
 
 - Correcting a Session after a later one opened. The freeze (LVTM-0032) keeps the later Session's prescription, so P3 states its claim "before the next Session opens".
-- `void_session`, `correct_prescription`, `edit_slot` re-seeding (`seeded_after_session_id`), `swap_exercise` (ticket 150; its seed floor is guarded by example in `tests/test_150_swap_exercise.py`), several Slots or Cards (the window shared across Cards), Sessions opened out of date order, the legacy `session_rir` row, `dumbbell` and the other equipment classes, `deload_candidate`, e1RM, and the API, bot and UI above `core`.
+- `void_session`, `correct_prescription`, `edit_slot` re-seeding (`seeded_after_session_id`), `swap_exercise` (ticket 150; its seed floor is guarded by example in `tests/test_150_swap_exercise.py`), several Slots or Cards (the window shared across Cards), Sessions opened out of date order, the legacy `session_rir` row (its 1 is read as 2 since ticket 151; guarded by example in `tests/test_151_four_efforts.py`), `dumbbell` and the other equipment classes, `deload_candidate`, e1RM, and the API, bot and UI above `core`.
 - `stall` and Completeness are only compared between DBs (P3, P4). No property states what they should be.
 - **The window's length and which lifted load D2 picks.** A window one day longer (`occurred_on <= end` in `calibration_window`) passed all four properties on 2026-11-10, because settling a day longer breaks none of them. P2 checks only that the settled load was lifted, not that it was the heaviest one in range. `tests/test_139_calibration.py` guards both by example.
 

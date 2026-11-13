@@ -24,12 +24,12 @@ from datetime import date
 
 from core.repair_hooks import on_backfill
 from core.sources import Source
+from core.training.progression_rule import validate_rir
 from core.training.session_log import (
     _get_prescribed_set_or_raise,
     _require_live_session,
     _validate_reps_and_load,
     append_set,
-    validate_rir,
 )
 
 
@@ -46,7 +46,7 @@ def backfill_set(
 ) -> int:
     """Append one set to a finished Session at the next `set_no` and return
     its id. Same validation as `log_set` (no negative or float amounts, `rir`
-    on the 0/1/3 list)."""
+    on the 0-3 list)."""
     session = _require_live_session(conn, session_id)
     if session["finished_at"] is None:
         raise ValueError(

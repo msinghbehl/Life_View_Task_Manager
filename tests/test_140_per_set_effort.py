@@ -83,7 +83,7 @@ class TestLogSetRir:
         _log(conn, session_id, ps_id, 8)
         assert [row["rir"] for row in _live(conn, ps_id)] == [3, 0, None]
 
-    @pytest.mark.parametrize("bad", [True, False, 2, -1, 4, "3", 1.0])
+    @pytest.mark.parametrize("bad", [True, False, 5, -1, 4, "3", 1.0])
     def test_rejects_an_off_list_effort_and_writes_nothing(self, conn, bad):
         _, program_id, _ = _program(conn)
         session_id, ps_id = _session(conn, program_id)
@@ -97,7 +97,7 @@ class TestLogSetRir:
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(
                 "INSERT INTO logged_set (session_id, prescribed_set_id, set_no, reps, load, "
-                "source, rir) VALUES (?, ?, 1, 10, 135, 'script', 2)",
+                "source, rir) VALUES (?, ?, 1, 10, 135, 'script', 4)",
                 (session_id, ps_id),
             )
 
@@ -241,7 +241,7 @@ class TestCorrectSetRefusals:
 
     @pytest.mark.parametrize(
         ("reps", "load", "rir"),
-        [(8, -1, None), (-1, 135, None), (True, 135, None), (8, True, None), (8, 135, 2), (8, 135, True)],
+        [(8, -1, None), (-1, 135, None), (True, 135, None), (8, True, None), (8, 135, 4), (8, 135, True)],
     )
     def test_an_invalid_value_leaves_the_row_untouched(self, conn, reps, load, rir):
         _, program_id, _ = _program(conn)

@@ -75,6 +75,8 @@ reads like a usability trap rather than the ticket's intent. This module
 treats a missing RIR the same as RIR 0-2 (the smaller, more conservative
 bump) when every set hit rep_hi -- documented here as an explicit,
 left-open design decision, not a guess smuggled past the rule table.
+
+"RIR 0-2" is Failed, 0-1 or 1-2 left (codes 0, 1, 2; ticket 151): all one increment.
 """
 from __future__ import annotations
 
@@ -138,9 +140,14 @@ def _validate_logged_reps(logged_reps: list[int]) -> None:
             raise ValueError("logged_reps must contain only non-negative ints")
 
 
-def _validate_rir(rir: int | None) -> None:
-    if rir is not None and (isinstance(rir, bool) or rir not in (0, 1, 3)):
-        raise ValueError("rir must be None or one of 0 (failed), 1 (1-2 left), 3 (3+ left)")
+# A set's effort, hardest first so the hardest set is the `min` (ticket 151).
+RIR_CODES = (0, 1, 2, 3)
+
+
+def validate_rir(rir: int | None) -> None:
+    # `True == 1`, so without the bool clause a JSON `true` is stored as 0-1 left.
+    if rir is not None and (isinstance(rir, bool) or not isinstance(rir, int) or rir not in RIR_CODES):
+        raise ValueError("rir must be None or one of 0 (failed), 1 (0-1 left), 2 (1-2 left), 3 (3+ left)")
 
 
 def _validate_target_sets(target_sets: int) -> None:
@@ -191,7 +198,7 @@ def progress_from_log(
     (`core.training.slots`, migration `0033`), `None` by default -- see the module
     docstring's `resolve_increment_kind` for the full resolution order."""
     _validate_logged_reps(logged_reps)
-    _validate_rir(rir)
+    validate_rir(rir)
     _validate_target_sets(target_sets)
     _validate_slot_increment(slot_increment)
 

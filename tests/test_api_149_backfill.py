@@ -83,7 +83,7 @@ class TestBackfillRoute:
 
     @pytest.mark.parametrize(
         "fields",
-        [{"reps": -1}, {"load": -5}, {"reps": True}, {"load": 1.5}, {"reps": 10.0}, {"rir": 2}, {"rir": True}],
+        [{"reps": -1}, {"load": -5}, {"reps": True}, {"load": 1.5}, {"reps": 10.0}, {"rir": 4}, {"rir": True}],
     )
     def test_a_bad_amount_is_a_400_and_writes_nothing(
         self, conn: sqlite3.Connection, client_factory, fields

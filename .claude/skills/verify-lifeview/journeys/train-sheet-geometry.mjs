@@ -1,6 +1,6 @@
 // An open Session -> the set sheet for Goblet Squat, never lifted, so its ramp-in cue
 // makes it the tallest sheet -> measure it, at the three phone sizes in both themes.
-// Proves ticket 144 D5: every control, the three effort buttons included, sits above the
+// Proves ticket 144 D5: every control, the four effort buttons (151) included, sits above the
 // action bar with the sheet unscrolled, the bar stays on screen, and no key is under 40px.
 // The viewport is set and read back, because Playwright's "iPhone SE" is 320 x 568, not
 // 375 x 667, and its "iPhone 13" viewport is 390 x 664 (the 844 includes browser chrome).
@@ -38,7 +38,7 @@ for (const { device, width, height } of SIZES) {
       const keys = await d.locator('.training-numpad__key').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
       console.log(JSON.stringify({ size: `${width}x${height}`, scheme, barTop: bar.y, barBottom: bar.y + bar.height, efforts, scroll, minKey: Math.min(...keys) }));
       await step('set-sheet');
-      if (efforts.length !== 3) throw new Error(`want 3 effort buttons, found ${efforts.length}`);
+      if (efforts.length !== 4) throw new Error(`want 4 effort buttons, found ${efforts.length}`);
       for (const e of efforts) {
         if (e.bottom > bar.y) throw new Error(`effort "${e.text}" ends at ${e.bottom}, under the action bar that starts at ${bar.y}`);
       }

@@ -140,7 +140,7 @@
 }
 
 
-/* ── Effort: three buttons, nothing picked until you pick one ─────── */
+/* ── Effort: four buttons, nothing picked until you pick one ──────── */
 .training-numpad__effort {
   display: flex;
   gap: 8px;

@@ -28,6 +28,7 @@ import sqlite3
 from datetime import date
 
 from core.repair_hooks import on_correction
+from core.training.progression_rule import validate_rir
 from core.training.sessions import get_session_or_raise
 from core.sources import Source
 
@@ -100,15 +101,6 @@ def _get_prescribed_set_or_raise(
     return row
 
 
-def validate_rir(rir: int | None) -> None:
-    # ⚠️ The `isinstance(rir, bool)` clause is load-bearing, not defensive
-    # noise: `True == 1` and `False == 0` in Python, so `rir in (0, 1, 3)`
-    # ACCEPTS a bool and silently stores `True` as `1` -- "1-2 reps left"
-    # invented out of a JSON `true`; `1.0 in (0, 1, 3)` likewise passes a float.
-    if rir is not None and (isinstance(rir, bool) or not isinstance(rir, int) or rir not in (0, 1, 3)):
-        raise ValueError("rir must be None or one of 0 (failed), 1 (1-2 left), 3 (3+ left)")
-
-
 def _validate_reps_and_load(reps: int, load: int) -> None:
     if isinstance(reps, bool) or not isinstance(reps, int) or reps < 0:
         raise ValueError("reps must be a non-negative int")
@@ -130,7 +122,7 @@ def log_set(
     line. `set_no` is computed here (next in sequence among this
     prescribed_set's logged sets), never supplied by the caller.
 
-    `rir` is this set's own effort (0 failed, 1 = 1-2 left, 3 = 3+ left), or
+    `rir` is this set's own effort (0 failed, 1 = 0-1, 2 = 1-2, 3 = 3+ left), or
     `None` when nobody said (ticket 140). Recorded self-report, never folded
     into a score; progression reads the hardest live set's.
 

@@ -140,6 +140,17 @@ test.describe('seeds', () => {
 test.describe('effort, per set', () => {
   const radiogroup = (dialog: Locator) => dialog.getByRole('radiogroup', { name: 'How many reps were left' });
 
+  test('four efforts, hardest first, each one a radio', async ({ page }) => {
+    await openTrain(page);
+    const dialog = await openLogSheet(page, 1);
+    const radios = radiogroup(dialog).getByRole('radio');
+    await expect(radios).toHaveText(['Failed', '0-1 left', '1-2 left', '3+ left']);
+    for (const radio of await radios.all()) {
+      const box = await radio.boundingBox();
+      expect(box && box.width >= 24 && box.height >= 24, JSON.stringify(box)).toBe(true);
+    }
+  });
+
   test('set 2 opens with no effort picked after set 1 was logged with one', async ({ page }) => {
     const calls = await openTrain(page);
     let dialog = await openLogSheet(page, 1);
@@ -153,7 +164,7 @@ test.describe('effort, per set', () => {
     await dialog.getByRole('button', { name: 'Log set' }).click();
     await expect(page.getByText('2 of 6 sets')).toBeVisible();
 
-    expect(calls.posts.map((p) => p.rir)).toEqual([1, null]);
+    expect(calls.posts.map((p) => p.rir)).toEqual([2, null]);
   });
 
   test('tapping the picked effort clears it, and Log set works with none', async ({ page }) => {
@@ -176,14 +187,16 @@ test.describe('effort, per set', () => {
         [BENCH]: [
           { reps: 10, load: 1350, rir: 0 },
           { reps: 9, load: 1350, rir: 1 },
+          { reps: 9, load: 1350, rir: 2 },
           { reps: 8, load: 1350, rir: 3 },
         ],
       },
     });
     const chips = bench(page).getByRole('list', { name: 'Sets for Bench Press' });
     await expect(chips.getByRole('button', { name: 'Edit set 1: 10 reps at 135.0 lb' })).toContainText('F');
-    await expect(chips.getByRole('button', { name: 'Edit set 2: 9 reps at 135.0 lb' })).toContainText('1-2');
-    await expect(chips.getByRole('button', { name: 'Edit set 3: 8 reps at 135.0 lb' })).toContainText('3+');
+    await expect(chips.getByRole('button', { name: 'Edit set 2: 9 reps at 135.0 lb' })).toContainText('0-1');
+    await expect(chips.getByRole('button', { name: 'Edit set 3: 9 reps at 135.0 lb' })).toContainText('1-2');
+    await expect(chips.getByRole('button', { name: 'Edit set 4: 8 reps at 135.0 lb' })).toContainText('3+');
     expect(calls.posts).toEqual([]);
   });
 });
@@ -193,7 +206,7 @@ test.describe('editing a logged set', () => {
     openSessionId: 501,
     initialLogged: {
       [BENCH]: [
-        { reps: 10, load: 1350, rir: 1 },
+        { reps: 10, load: 1350, rir: 2 },
         { reps: 9, load: 1350, rir: null },
       ],
     },

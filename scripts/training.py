@@ -7,7 +7,7 @@ the sets already lifted, because the running app only ever reads the wall clock.
     python scripts/training.py open
     python scripts/training.py open --date 2026-11-06
     python scripts/training.py log 1 "Goblet Squat" 12 120
-    python scripts/training.py log 1 "Goblet Squat" 8 47.5 --rir 1
+    python scripts/training.py log 1 "Goblet Squat" 8 47.5 --rir 2
     python scripts/training.py finish 1 --date 2026-11-06
 
 ⚠️ **Preconditions only.** A journey seeds with this and then drives the action
@@ -19,7 +19,7 @@ Session opened but never finished does not advance it. `--date` also dates
 `finish`, whose repair hooks run as of that day.
 
 ⚠️ `load` is pounds as typed (`47.5`), scaled by `Unit.POUNDS` like the web
-sheet's. `--rir` is the set's own effort: 0 failed, 1 = 1-2 left, 3 = 3+ left.
+sheet's. `--rir` is the set's own effort: 0 failed, 1 = 0-1, 2 = 1-2, 3 = 3+ left.
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ from _common import base_parser, run, today_from  # noqa: E402
 from core.sources import Source  # noqa: E402
 from core.training.exercises import get_exercise_or_raise  # noqa: E402
 from core.training.programs import get_card_or_raise  # noqa: E402
+from core.training.progression_rule import RIR_CODES  # noqa: E402
 from core.training.session_log import log_set, session_detail  # noqa: E402
 from core.training.sessions import finish_session, get_session_or_raise, open_session  # noqa: E402
 from core.units import Unit  # noqa: E402
@@ -88,7 +89,7 @@ def main() -> None:
     log.add_argument("exercise", help="the exercise's name, as the Session shows it")
     log.add_argument("reps", type=int)
     log.add_argument("load", help="pounds, e.g. 47.5 (0 for bodyweight)")
-    log.add_argument("--rir", type=int, default=None, choices=(0, 1, 3))
+    log.add_argument("--rir", type=int, default=None, choices=RIR_CODES)
     log.set_defaults(func=cmd_log)
 
     fin = sub.add_parser("finish", help="finish a Session, advancing the ring")

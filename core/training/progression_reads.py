@@ -5,6 +5,10 @@ from __future__ import annotations
 
 import sqlite3
 
+# `session_rir` (0030) was not rebuilt by ticket 151, so its 1 still means
+# "1-2 left", which is 2 in `logged_set`'s codes. Read it through this map only.
+_LEGACY_RIR = {0: 0, 1: 2, 3: 3}
+
 
 def logged_reps_and_rir(
     conn: sqlite3.Connection, prescribed_set_id: int
@@ -24,7 +28,7 @@ def logged_reps_and_rir(
     legacy = conn.execute(
         "SELECT rir FROM session_rir WHERE prescribed_set_id = ?", (prescribed_set_id,)
     ).fetchone()
-    return [row["reps"] for row in rows], (legacy["rir"] if legacy is not None else None)
+    return [row["reps"] for row in rows], (_LEGACY_RIR[legacy["rir"]] if legacy is not None else None)
 
 
 def live_loaded_sets(conn: sqlite3.Connection, prescribed_set_id: int) -> list[tuple[int, int]]:
