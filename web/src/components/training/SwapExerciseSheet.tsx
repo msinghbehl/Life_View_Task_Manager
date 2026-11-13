@@ -105,7 +105,7 @@ export function SwapExerciseSheet(props: SwapExerciseSheetProps) {
           <>
             <p className="swap-sheet__effect" data-testid="swap-effect">
               From now on {cardName} does {picked.name} instead of {exerciseName}. This session's slot
-              becomes {picked.name} too. It starts a fresh 2-week calibration.
+              becomes {picked.name} too. Its weight starts over at what you lift.
               {otherCards.length > 0 &&
                 ` ${picked.name} on ${otherCards.map((c) => c.name).join(' and ')} keeps its own weights.`}
             </p>

@@ -36,7 +36,7 @@ async function swap(page, step, from, to, { correction }) {
   await d.getByLabel('Search exercises').fill(to);
   await d.getByRole('button', { name: new RegExp(`^${to}`) }).first().click();
   await expect(d.getByTestId('swap-effect')).toContainText(
-    `From now on Full Body A does ${to} instead of ${from}. This session's slot becomes ${to} too. It starts a fresh 2-week calibration.`,
+    `From now on Full Body A does ${to} instead of ${from}. This session's slot becomes ${to} too. Its weight starts over at what you lift.`,
   );
   await step(`confirm-${to.toLowerCase().replaceAll(' ', '-')}`);
   await Promise.all([posted(page, '/swap', 'POST'), d.getByRole('button', { name: `Swap to ${to}` }).click()]);
@@ -49,11 +49,11 @@ function expectOnly(db, before, sessionId, slotPosition, to) {
   const [slot] = db(`SELECT s.* FROM slot s JOIN exercise e ON e.id = s.exercise_id WHERE s.card_id = 1 AND s.position = ${slotPosition}`);
   const [ex] = db(`SELECT id FROM exercise WHERE name = '${to}'`);
   const [ps] = db(`SELECT * FROM prescribed_set WHERE session_id = ${sessionId} AND exercise_id = ${ex.id}`);
-  const got = [slot.exercise_id, slot.load, slot.increment, slot.seeded_after_session_id, ps?.exercise_id];
-  const want = [ex.id, 0, null, sessionId - 1, ex.id];
+  const got = [slot.exercise_id, slot.load, slot.increment, slot.seeded_after_session_id, ps?.exercise_id, ps?.load];
+  const want = [ex.id, 0, null, sessionId - 1, ex.id, 0];
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`slot/prescribed_set: ${JSON.stringify({ got, want })}`);
   const changed = changes(before, after);
-  const allowed = [`prescribed#${ps.id}.exercise_id`, ...['exercise_id', 'load', 'increment', 'seeded_after_session_id'].map((c) => `slot#${slot.id}.${c}`)];
+  const allowed = [`prescribed#${ps.id}.exercise_id`, `prescribed#${ps.id}.load`, ...['exercise_id', 'load', 'increment', 'seeded_after_session_id'].map((c) => `slot#${slot.id}.${c}`)];
   const stray = changed.filter((c) => !allowed.includes(c));
   if (stray.length || !changed.includes(`prescribed#${ps.id}.exercise_id`)) {
     throw new Error(`unexpected changes: ${JSON.stringify({ changed, allowed })}`);

@@ -14,7 +14,7 @@ const BENCH = psIdForSlot(11);
 const SQUAT = psIdForSlot(12);
 const SENTENCE =
   "From now on Push day does Incline Press instead of Back Squat. This session's slot becomes " +
-  'Incline Press too. It starts a fresh 2-week calibration.';
+  'Incline Press too. Its weight starts over at what you lift.';
 
 const block = (page: Page, name: string) =>
   page.locator('.training-exercise', { has: page.locator('.training-exercise__name', { hasText: name }) });

@@ -106,7 +106,7 @@ class TestTheSwapWritesTheSlotAndThisSession:
         assert (slot["target_sets"], slot["rep_lo"], slot["rep_hi"], slot["position"]) == (2, 8, 10, 0)
         assert slot["seeded_after_session_id"] == session_id - 1
         ps = conn.execute("SELECT * FROM prescribed_set WHERE id = ?", (ps_id,)).fetchone()
-        assert ps["exercise_id"] == gym["incline-press"]
+        assert (ps["exercise_id"], ps["load"]) == (gym["incline-press"], 0)
 
         slots_after, sets_after = _snapshot(conn)
         changed_slots = [a for a, b in zip(slots_after, slots_before, strict=True) if a != b]
@@ -114,7 +114,7 @@ class TestTheSwapWritesTheSlotAndThisSession:
         assert [r[0] for r in changed_slots] == [gym["press_slot"]]
         assert [r[0] for r in changed_sets] == [ps_id]
         old = dict(zip(ps.keys(), next(b for b in sets_before if b[0] == ps_id), strict=True))
-        assert {k for k in ps.keys() if ps[k] != old[k]} == {"exercise_id"}
+        assert {k for k in ps.keys() if ps[k] != old[k]} == {"exercise_id", "load"}
 
     def test_a_voided_set_does_not_block_the_swap(self, gym):
         conn = gym["conn"]
@@ -266,10 +266,12 @@ class TestTheSwappedSessionStaysInTheSlotsHistory:
         backfill_set(conn, session_id, ps_id, 9, 600, source=Source.WEB, today=_TODAY)
         assert next_prescription(conn, get_slot_or_raise(conn, gym["press_slot"]))["load"] == 600
 
-    def test_the_swap_alone_opens_at_pick_your_weight(self, gym):
-        """With nothing lifted yet the next Session opens at the Slot's own 0,
-        never the old exercise's 1350."""
+    @pytest.mark.parametrize("finished", [False, True])
+    def test_the_swap_alone_opens_at_pick_your_weight(self, gym, finished):
+        """With nothing lifted yet the next Session opens at 0, never the old
+        exercise's 1350: a finished Session with no sets settles on its own
+        prescribed load, so the swap zeroes that too."""
         conn = gym["conn"]
-        session_id, ps_id = _open_b(gym)
+        session_id, ps_id = (_finished_b if finished else _open_b)(gym)
         _swap(gym, session_id, ps_id, gym["incline-press"])
         assert next_prescription(conn, get_slot_or_raise(conn, gym["press_slot"]))["load"] == 0

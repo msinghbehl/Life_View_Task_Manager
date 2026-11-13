@@ -38,7 +38,15 @@ Order: **148** (urgent: before the next workout) → **149** → **150** → **1
   are "Add set N" with a Backfill banner, added-later sets wear a "+".
   Formal P5 added. `correct_set` carries the original's `logged_at`.
   151 must carry `logged_at` when it rebuilds `logged_set`.
-- **150 built, awaiting acceptance** (commit `feat(150)` on this branch):
+- **150 ✅ `3998aa0` + orchestrator fix-up**, accepted: a swap also zeroes
+  that Session's frozen `prescribed_set.load` (else a finished Session with no
+  sets reopened at the old exercise's weight; proven red first), and the sheet
+  says "Its weight starts over at what you lift." (the "fresh 2-week
+  calibration" line was false for an exercise another Card already does).
+  Re-run by the orchestrator: live-copy replay (table below holds), pytest
+  4292 passed / 1 xfailed, Playwright 1056 passed / 4 skipped, `train-swap` +
+  `train-backfill` PASS (`.verify-runs/evidence/2026-11-13T08-36-*`).
+  Original build note:
   `core/training/slot_swap.py` `swap_exercise` + `POST /sessions/{id}/swap`
   (one transaction; Slot to the new exercise at load 0, increment NULL,
   re-seeded at `session_id - 1` so the swapped Session stays in its

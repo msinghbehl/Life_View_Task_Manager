@@ -8,12 +8,15 @@ swap_exercise(session, prescribed_set, new_exercise):
     slot  = the live Slot of (session.card_id, prescribed_set.exercise_id)
     slot.exercise_id = new, slot.load = 0, slot.increment = NULL
     slot.seeded_after_session_id = session.id - 1      (D3, below)
-    prescribed_set.exercise_id = new                   (this Session did it)
+    prescribed_set.exercise_id = new, .load = 0        (this Session did it)
     finished Session -> on_correction                  (LVTM-0025)
 ```
 
 The old exercise's weight and jump size do not transfer, so the Slot starts
-over at "pick your weight" (load 0) and calibrates (ticket 139).
+over at "pick your weight" (load 0) and calibrates (ticket 139). This
+Session's frozen load is zeroed too: with no set lifted, calibration settles
+on a Session's own prescribed load, so the old exercise's weight would
+otherwise open the next Session.
 
 ⚠️ **D3: the re-seed floor keeps this Session.** A prescription write
 re-seeds a Slot past every Session that exists (`edit_slot`'s default,
@@ -112,7 +115,7 @@ def swap_exercise(
 
     with conn:
         conn.execute(
-            "UPDATE prescribed_set SET exercise_id = ? WHERE id = ?",
+            "UPDATE prescribed_set SET exercise_id = ?, load = 0 WHERE id = ?",
             (exercise_id, prescribed_set_id),
         )
         # Last, because it commits: its commit lands the write above with it,
