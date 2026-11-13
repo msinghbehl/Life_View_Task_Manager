@@ -57,7 +57,13 @@ Order: **148** (urgent: before the next workout) → **149** → **150** → **1
   No migration. ⚠️ Open: a finished Session swapped with no sets added
   opens next at the OLD exercise's frozen load (D2 changes only
   `prescribed_set.exercise_id`); not hit live, where every Card B load is 0.
-- **151 built (commit in its ticket), not yet accepted**: effort codes are now
+- **151 ✅ `0d9c454` + `ce0a2d5`**, accepted: orchestrator re-ran 0043 on a
+  fresh live copy (19 rows, ids/values/`sqlite_sequence` identical, FK and
+  integrity clean, schema differs only by the widened CHECK + `logged_at`);
+  dropping the 1→2 rewrite fails `TestMigration0043`; `train-four-efforts`,
+  `train-swap`, `train-backfill` and 8 sheet-geometry sizes PASS
+  (`.verify-runs/evidence/2026-11-13T09-3*`). **148–151 ready to merge.**
+  Effort codes are now
   0 Failed, 1 = 0-1 left, 2 = 1-2 left, 3 = 3+ left. Migration `0043` rebuilds
   `logged_set` (0019's stash-and-rebuild; `sqlite_sequence` restored) with the
   CHECK widened and every old `rir = 1` rewritten to 2. Legacy `session_rir` is
