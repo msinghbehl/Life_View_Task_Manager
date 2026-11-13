@@ -29,7 +29,10 @@ Order: **148** (urgent: before the next workout) → **149** → **150** → **1
   the unpushed log against `origin/main` (233 commits behind), and **31 old
   commit messages carry private names**. `privacy_scan.py --upstream main`
   is clean. Pre-existing; it matters the day anything is pushed (121).
-- **149 built** (this commit): migration `0042` adds `logged_set.logged_at`;
+- **149 ✅ `c87a10f`**, accepted by the orchestrator (hook-swap + finished-check
+  mutant fails 6; `train-backfill`, `train-correct-finished`,
+  `train-finish-guard` PASS at `.verify-runs/evidence/2026-11-13T07-59-*`):
+  migration `0042` adds `logged_set.logged_at`;
   `core/training/session_backfill.py` `backfill_set` routes `on_backfill`;
   `POST /sessions/{id}/sets/backfill`; empty chips on `/train/sessions/:id`
   are "Add set N" with a Backfill banner, added-later sets wear a "+".
