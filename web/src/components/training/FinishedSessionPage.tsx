@@ -9,10 +9,11 @@ import { formatWeekdayDate } from '../../lib/dates';
 import { useExerciseDetail } from '../../hooks/useTraining';
 import { addedLater } from '../../lib/addedLater';
 import { useSessionDetail } from '../../hooks/useSetEdits';
-import type { LoggedSet, SessionExerciseDetail } from '../../lib/trainingApi';
+import type { LoggedSet, SessionExerciseDetail, SessionRow } from '../../lib/trainingApi';
 import { AddSetSheet } from './AddSetSheet';
 import { EditSetSheet } from './EditSetSheet';
 import { SetChips } from './SetChips';
+import { SwapExerciseTool } from './SwapExerciseTool';
 
 interface EditingSet {
   set: LoggedSet;
@@ -21,13 +22,14 @@ interface EditingSet {
 
 function FinishedExercise({
   exercise,
-  sessionId,
+  session,
   finishedAt,
 }: {
   exercise: SessionExerciseDetail;
-  sessionId: number;
+  session: SessionRow;
   finishedAt: string;
 }) {
+  const sessionId = session.id;
   const { prescribed_set: set, logged_sets: logged } = exercise;
   const { data: detail } = useExerciseDetail(set.exercise_id);
   const name = detail?.name ?? `Exercise ${set.exercise_id}`;
@@ -38,6 +40,19 @@ function FinishedExercise({
     <li className="training-exercise">
       <div className="training-exercise__head">
         <span className="training-exercise__name">{name}</span>
+        {logged.length === 0 && (
+          <div className="training-exercise__tools">
+            <SwapExerciseTool
+              sessionId={sessionId}
+              programId={session.program_id}
+              cardId={session.card_id}
+              prescribedSetId={set.id}
+              exerciseId={set.exercise_id}
+              exerciseName={name}
+              finished
+            />
+          </div>
+        )}
       </div>
       <p className="training-exercise__target num">
         {set.target_sets} × {set.rep_lo}-{set.rep_hi}
@@ -128,7 +143,8 @@ export function FinishedSessionPage() {
           <>
             <p className="section-hint training-finished__hint">
               <span className="num">{formatWeekdayDate(data.session.occurred_on)}</span> · tap a set to
-              correct it, or tap an empty set to add one you missed.
+              correct it, or tap an empty set to add one you missed. An exercise with no sets
+              can be swapped for the one you did.
               {addedLaterCount > 0 && ' A + marks a set added after finishing.'}
             </p>
             <ul className="training-exercises">
@@ -136,7 +152,7 @@ export function FinishedSessionPage() {
                 <FinishedExercise
                   key={exercise.prescribed_set.id}
                   exercise={exercise}
-                  sessionId={data.session.id}
+                  session={data.session}
                   finishedAt={data.session.finished_at as string}
                 />
               ))}

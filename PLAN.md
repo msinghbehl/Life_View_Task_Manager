@@ -38,6 +38,17 @@ Order: **148** (urgent: before the next workout) → **149** → **150** → **1
   are "Add set N" with a Backfill banner, added-later sets wear a "+".
   Formal P5 added. `correct_set` carries the original's `logged_at`.
   151 must carry `logged_at` when it rebuilds `logged_set`.
+- **150 built, awaiting acceptance** (commit `feat(150)` on this branch):
+  `core/training/slot_swap.py` `swap_exercise` + `POST /sessions/{id}/swap`
+  (one transaction; Slot to the new exercise at load 0, increment NULL,
+  re-seeded at `session_id - 1` so the swapped Session stays in its
+  history; `on_correction` only when finished; four D2 refusals). `Swap`
+  tool on unlogged blocks, open and finished. Live-copy proof: Card B opens
+  Incline DB Press 45, DB Shoulder Press 25, Seated Cable Rows 130, Chin-Up
+  bodyweight, Leg Press 220; Card A/C unchanged. `train-swap` journey added.
+  No migration. ⚠️ Open: a finished Session swapped with no sets added
+  opens next at the OLD exercise's frozen load (D2 changes only
+  `prescribed_set.exercise_id`); not hit live, where every Card B load is 0.
 Migrations: 149 = `0042`, 151 = `0043` (rebuilds `logged_set`, carries 0042).
 
 ### Session 2's sets, to re-enter after 149 + 150 ship (the user does this in the UI)

@@ -1,5 +1,6 @@
-"""`PUT /sessions/{id}/correct` -- the one Correction route (ticket 109;
-LVTM-0025/LVTM-0034). Split out of `api_routes/training_sessions.py`
+"""`PUT /sessions/{id}/correct` -- the prescription Correction route (ticket 109;
+LVTM-0025/LVTM-0034) -- and `POST /sessions/{id}/swap`, which swaps an
+exercise for good (ticket 150; a Correction on a finished Session). Split out of `api_routes/training_sessions.py`
 purely to keep that file under this project's ~300-line convention,
 mirroring `core/training/session_correction.py`'s own split off
 `core/training/session_log.py` -- not an ownership boundary of any kind.
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn, get_today
 from core.training.session_correction import correct_prescription
+from core.training.slot_swap import SwapConflict, swap_exercise
 from core.training.sessions import get_session_or_raise
 
 router = APIRouter(tags=["training-sessions"])
@@ -67,3 +69,41 @@ def correct_prescription_route(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": True}
+
+
+class SwapExerciseRequest(BaseModel):
+    """Both ids are `Any` so a JSON `true` reaches `swap_exercise`'s own
+    refusal instead of being coerced to id 1 and swapping to exercise 1."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    prescribed_set_id: Any
+    exercise_id: Any
+
+
+@router.post("/sessions/{session_id}/swap")
+def swap_exercise_route(
+    session_id: int,
+    body: SwapExerciseRequest,
+    conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
+) -> dict[str, object]:
+    """409 when the log or the Card is in the way (a lifted set, the new
+    exercise already on the Card), 400 for a bad request."""
+    try:
+        get_session_or_raise(conn, session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        slot_id = swap_exercise(
+            conn, session_id, body.prescribed_set_id, body.exercise_id, today=today
+        )
+    except SwapConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "slot_id": slot_id,
+        "prescribed_set_id": body.prescribed_set_id,
+        "exercise_id": body.exercise_id,
+    }

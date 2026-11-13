@@ -77,6 +77,7 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
             exercise={exercise}
             programId={programId}
             sessionId={detail.session.id}
+            cardId={detail.session.card_id}
             onSetLogged={rest.start}
             progression={progressionByPrescribedSet.get(exercise.prescribed_set.id)}
             slotId={slotIdByCardExercise.get(

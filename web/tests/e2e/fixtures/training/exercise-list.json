@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "id": 101,
+      "slug": "bench-press",
+      "name": "Bench Press",
+      "force": "push",
+      "mechanic": "compound",
+      "equipment": "barbell",
+      "level": "intermediate"
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}

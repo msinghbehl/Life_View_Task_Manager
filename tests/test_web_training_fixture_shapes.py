@@ -156,3 +156,25 @@ class TestFixturesHaveTheServersShape:
         fixture = fixture_json("session-detail.json")
         fixture["session"]["finished_at"] = "2026-11-09T19:00:00.000Z"
         assert shape_diffs(shape_of(real), shape_of(fixture)) == []
+
+    def test_exercise_search(self, seeded):
+        real = seeded["client"].get("/exercises?q=bench&limit=50").json()
+        assert shape_diffs(shape_of(real), shape_of(fixture_json("exercise-list.json"))) == []
+
+    def test_swap(self, seeded):
+        """Ticket 150: `POST /sessions/{id}/swap` on an open Session's unlogged set."""
+        conn = seeded["conn"]
+        other = conn.execute(
+            "INSERT INTO exercise (slug, name, equipment, level, cues_json, images_json) "
+            "VALUES ('incline-press', 'Incline Press', 'dumbbell', 'beginner', '[]', '[]')"
+        ).lastrowid
+        conn.commit()
+        session_id = open_session(conn, seeded["program_id"], TODAY, source=Source.WEB)
+        prescribed = conn.execute(
+            "SELECT id FROM prescribed_set WHERE session_id = ?", (session_id,)
+        ).fetchone()["id"]
+        response = seeded["client"].post(
+            f"/sessions/{session_id}/swap", json={"prescribed_set_id": prescribed, "exercise_id": other}
+        )
+        assert response.status_code == 200
+        assert shape_diffs(shape_of(response.json()), shape_of(fixture_json("swap.json"))) == []

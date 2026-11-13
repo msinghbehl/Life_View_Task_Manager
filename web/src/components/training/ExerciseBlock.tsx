@@ -13,12 +13,15 @@ import { EditSetSheet } from './EditSetSheet';
 import { SetChips } from './SetChips';
 import { targetLine } from './targetLine';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
+import { SwapExerciseTool } from './SwapExerciseTool';
 import { Button } from '../ui/Button';
 
 interface ExerciseBlockProps {
   exercise: SessionExerciseDetail;
   programId: number;
   sessionId: number;
+  /** The Session's Card, whose Slot a swap changes for good (ticket 150). */
+  cardId: number;
   /** This exercise's slice of `GET /sessions/{id}/progression` (ticket
    * 108), `undefined` while still loading -- `undefined` is deliberately
    * indistinguishable from "no progression data" here, since the only
@@ -60,6 +63,7 @@ export function ExerciseBlock({
   exercise,
   programId,
   sessionId,
+  cardId,
   progression,
   slotId,
   onSetLogged,
@@ -114,6 +118,17 @@ export function ExerciseBlock({
       <div className="training-exercise__head">
         <span className="training-exercise__name">{name}</span>
         <div className="training-exercise__tools">
+          {logged.length === 0 && (
+            <SwapExerciseTool
+              sessionId={sessionId}
+              programId={programId}
+              cardId={cardId}
+              prescribedSetId={set.id}
+              exerciseId={set.exercise_id}
+              exerciseName={name}
+              finished={false}
+            />
+          )}
           <button
             type="button"
             className="training-exercise__tool"
