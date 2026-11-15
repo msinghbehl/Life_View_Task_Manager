@@ -39,6 +39,10 @@ export interface CheckpointLift {
   last_gain_on: string | null;
   gain_due_on: string | null;
   missed: boolean;
+  /** This window's due date: 147a's, never before the window's start + 14
+   * days, so a lift overdue before the month opens gets a fair 2 weeks. */
+  window_due_on: string | null;
+  window_missed: boolean;
   /** `[load, reps]` pairs: the fewest reps that count at each load. */
   next_gain: [number, number][];
   missed_on: string[];

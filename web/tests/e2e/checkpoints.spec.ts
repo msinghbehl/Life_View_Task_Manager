@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { setTheme } from './fixtures';
-import { PLAN_TODAY, mockCheckpoints } from './checkpointFixtures';
+import { PLANNED_CHECKPOINTS, PLAN_TODAY, mockCheckpoints } from './checkpointFixtures';
 
 // Ticket 147b D7: "Plan it" on an Open-ended Goal with no Readings, and a
 // planned Goal's Checkpoints rendered inside its block (LVTM-0019).
@@ -116,3 +116,21 @@ for (const theme of ['light', 'dark'] as const) {
     expect(redText).toEqual(['Missed']);
   });
 }
+
+test('a lift overdue before the month opens reads its window due date, not missed', async ({ page }) => {
+  const jan = PLANNED_CHECKPOINTS.checkpoints[3] as { exercises: object[] };
+  const carried = {
+    ...(jan.exercises[0] as object), gain_due_on: '2026-12-28', missed: true, window_due_on: '2027-01-15', window_missed: false,
+  };
+  await page.route('**/goals/5/checkpoints*', (route) => route.fulfill({
+    json: {
+      ...PLANNED_CHECKPOINTS,
+      today: '2027-01-10',
+      checkpoints: PLANNED_CHECKPOINTS.checkpoints.map((c, i) => (i === 3 ? { ...c, exercises: [carried] } : c)),
+    },
+  }));
+  await page.goto('/areas/1');
+  const strength = block(page, 'Lean by spring').getByTestId('cp-strength');
+  await expect(strength).toContainText('1/1');
+  await expect(strength.getByRole('listitem')).toHaveText(['Front squat5 d120 × 13 or 140 × 7']);
+});

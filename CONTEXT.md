@@ -112,7 +112,8 @@ A dated target that serves one bigger Goal, one level deep: the month's
 inside the Goal it serves (**LVTM-0019**, **LVTM-0038**). It carries no
 Readings of its own: a weight Checkpoint is a target on its Goal's own
 Reading log ("≤ 197.0 by Dec 31"), and a strength Checkpoint is met when no
-exercise went a 2-week window without a **Gain** during its month. Its
+exercise went a 2-week window without a **Gain** during its month, every lift
+getting its first 2 weeks from the month's start. Its
 verdict, **met** or **missed**, is a fold at its date: it never goes
 **Overdue**, never asks, and cannot be extended; only the Goal it serves
 does. A Checkpoint never has Checkpoints of its own.

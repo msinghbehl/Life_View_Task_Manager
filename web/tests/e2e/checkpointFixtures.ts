@@ -35,8 +35,11 @@ const weight = (id: number, due_on: string, start: string, target: number, from:
 });
 const lift = (exercise_id: number, name: string, extra: object) => ({
   exercise_id, name, kind: 'weighted', bar: { load: 1200, reps: 12, on: '2027-01-09' }, last_gain_on: '2027-01-09',
-  gain_due_on: '2027-01-23', missed: false, next_gain: [[1200, 13], [1400, 7], [1600, 3], [1800, 3]], missed_on: [], ...extra,
+  gain_due_on: '2027-01-23', missed: false, next_gain: [[1200, 13], [1400, 7], [1600, 3], [1800, 3]], missed_on: [],
+  window_missed: false, ...extra,
 });
+// A lift's window due date is its own, as long as that is at least Jan 15.
+const lifted = (l: ReturnType<typeof lift>) => ({ ...l, window_due_on: l.gain_due_on < '2027-01-15' ? '2027-01-15' : l.gain_due_on });
 const strength = (id: number, due_on: string, start: string, verdict: string, exercises: object[]) => ({
   ...base(id, 'strength', due_on, start, verdict), exercises,
 });
@@ -56,7 +59,7 @@ export const PLANNED_CHECKPOINTS = {
     weight(1, '2026-12-31', '2026-12-01', 2090, 2150, { verdict: 'missed', closing_value: 2095, current: false, editable: false }),
     strength(2, '2026-12-31', '2026-12-01', 'met', []),
     weight(3, '2027-01-31', '2026-12-31', 2030, 2090, { expected_today: 2061, behind_by: 9 }),
-    strength(4, '2027-01-31', '2027-01-01', 'in_progress', JANUARY_LIFTS),
+    strength(4, '2027-01-31', '2027-01-01', 'in_progress', JANUARY_LIFTS.map(lifted)),
     weight(5, '2027-02-28', '2027-01-31', 1970, 2030, {}),
     strength(6, '2027-02-28', '2027-02-01', 'in_progress', []),
     weight(7, '2027-03-31', '2027-02-28', 1910, 1970, {}),

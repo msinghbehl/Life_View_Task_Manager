@@ -3,7 +3,9 @@ LVTM-0038 as amended; LVTM-0039).
 
 ```
 in scope   every exercise on a live, active Program's live Slots (147a D6)
-missed(d)  d > gain_due_on(E, d): E went 2 weeks without a Gain as of day d
+due(d)     max(gain_due_on(E, d), window start + 14 days): 147a's 2-week rule,
+           with every lift given a fair 2 weeks from the window's start
+missed(d)  d > due(d)
 verdict    missed  as soon as any in-scope exercise is missed on a day of the
                    window (a miss cannot be undone by a later Gain)
            met     once due_on has passed with no such day
@@ -13,15 +15,26 @@ verdict    missed  as soon as any in-scope exercise is missed on a day of the
 Nothing is stored. `gain_due_on` is 147a's own rule, read per day: it only
 moves on a day the exercise was logged, so it is read once at the window's
 start and once per logged day inside it, and is constant in between.
+
+⚠️ The floor is what keeps a month judging only its own days: a lift already
+overdue when the window opens is not a miss on day one, only if it still has
+no Gain 2 weeks in (decided 2026-11-15). A lift first logged inside the
+window is already due 2 weeks after that log, so it needs nothing extra.
 """
 from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
 
-from core.training.gain import gain_due_on, program_gains
+from core.training.gain import GAIN_DUE_DAYS, gain_due_on, program_gains
 
 _DAY = timedelta(days=1)
+
+
+def window_due_on(conn: sqlite3.Connection, exercise_id: int, start: date, day: date) -> date | None:
+    """147a's `gain_due_on` as of `day`, never before `start` + 14 days."""
+    due = gain_due_on(conn, exercise_id, day)
+    return None if due is None else max(due, start + timedelta(days=GAIN_DUE_DAYS))
 
 
 def _logged_days(conn: sqlite3.Connection, exercise_id: int, start: date, end: date) -> list[date]:
@@ -45,7 +58,7 @@ def missed_on(conn: sqlite3.Connection, exercise_id: int, start: date, end: date
     missed_through: date | None = None
     for i, day in enumerate(events):
         last = events[i + 1] - _DAY if i + 1 < len(events) else end
-        due = gain_due_on(conn, exercise_id, day)
+        due = window_due_on(conn, exercise_id, start, day)
         if due is None or due >= last:
             continue
         first = max(day, due + _DAY)
@@ -66,15 +79,21 @@ def _in_scope(conn: sqlite3.Connection, as_of: date) -> list[dict]:
 
 def strength_window(conn: sqlite3.Connection, start: date, due_on: date, today: date) -> dict:
     """The verdict over `[start, due_on]` as of `today`, and per exercise its
-    last Gain, `gain_due_on`, next-Gain numbers and missed-on dates. A month
-    that has not begun has nothing to read yet."""
+    last Gain, 147a's `gain_due_on`, this window's due date and whether it has
+    passed, next-Gain numbers and missed-on dates. A month that has not begun
+    has nothing to read yet."""
     if today < start:
         return {"verdict": "in_progress", "exercises": []}
     as_of = min(today, due_on)
-    exercises = [
-        {**item, "missed_on": [d.isoformat() for d in missed_on(conn, item["exercise_id"], start, as_of)]}
-        for item in _in_scope(conn, as_of)
-    ]
+    exercises = []
+    for item in _in_scope(conn, as_of):
+        due = window_due_on(conn, item["exercise_id"], start, as_of)
+        exercises.append({
+            **item,
+            "window_due_on": due.isoformat() if due else None,
+            "window_missed": due is not None and as_of > due,
+            "missed_on": [d.isoformat() for d in missed_on(conn, item["exercise_id"], start, as_of)],
+        })
     if any(e["missed_on"] for e in exercises):
         verdict = "missed"
     else:

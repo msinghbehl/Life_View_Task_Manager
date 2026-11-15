@@ -51,11 +51,11 @@ function Verdict({ verdict }: { verdict: Checkpoint['verdict'] }) {
 }
 
 function Lift({ lift, today }: { lift: CheckpointLift; today: string }) {
-  const left = lift.gain_due_on ? daysBetween(today, lift.gain_due_on) : null;
+  const left = lift.window_due_on ? daysBetween(today, lift.window_due_on) : null;
   return (
     <li className="cp-lift">
       <span className="cp-lift__name">{lift.name}</span>
-      {lift.missed ? (
+      {lift.window_missed ? (
         <span className="cp-lift__due num" data-missed="true">missed</span>
       ) : (
         left !== null && <span className="cp-lift__due num">{left === 0 ? 'due today' : `${left} d`}</span>
@@ -71,9 +71,9 @@ function CurrentMonth({ due_on, weight, strength, today }: {
   due_on: string; weight?: WeightCheckpoint; strength?: StrengthCheckpoint; today: string;
 }) {
   const left = daysBetween(today, due_on);
-  const judged = strength?.exercises.filter((e) => e.gain_due_on !== null) ?? [];
-  const onTime = judged.filter((e) => !e.missed).length;
-  const soonest = [...judged].sort((a, b) => (a.gain_due_on ?? '').localeCompare(b.gain_due_on ?? '')).slice(0, SOONEST);
+  const judged = strength?.exercises.filter((e) => e.window_due_on !== null) ?? [];
+  const onTime = judged.filter((e) => !e.window_missed).length;
+  const soonest = [...judged].sort((a, b) => (a.window_due_on ?? '').localeCompare(b.window_due_on ?? '')).slice(0, SOONEST);
   return (
     <article className="cp-now" aria-labelledby={`cp-now-${due_on}`}>
       <header className="cp-now__head">

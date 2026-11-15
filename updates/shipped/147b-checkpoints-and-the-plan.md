@@ -210,6 +210,14 @@ it.
   that has not begun reads no exercises. `missed_on` is the first day of each
   run of missed days in the window; 147a's `gain_due_on` is read at the
   window's start and on each logged day, and is constant between them.
+- **Every lift gets a fair 2 weeks from the window's start** (orchestrator,
+  2026-11-15, fixing a spec bug the live copy exposed). A lift is missed on
+  day d of the window iff d > max(147a's `gain_due_on` as of d, window start
+  + 14). A lift overdue before the month opens is not a miss on day one; a
+  Gain inside the window restarts the 2 weeks; a lift first logged mid-window
+  is due 2 weeks after that log, which the same max already gives. Each lift
+  also carries `window_due_on`/`window_missed`, and the block's on-time count
+  and days left read those, so they agree with the verdict.
 - **The client sends scaled integers** for the plan, and the last month is
   the end weight itself (shown, not editable). A new start, end or date
   re-proposes the split and drops hand edits.
@@ -218,12 +226,19 @@ it.
 ## Tests
 
 - pytest: `tests/test_147b_convert.py` (16), `test_147b_checkpoints.py` (41),
-  `test_147b_strength.py` (10), `test_147b_routes.py` (12): 79 new.
+  `test_147b_strength.py` (12), `test_147b_routes.py` (12): 81 new. The fair
+  2 weeks fix added `test_a_lift_overdue_before_the_window_gets_two_fair_weeks_from_its_start`
+  and `test_a_gain_inside_the_window_restarts_the_two_weeks` (both red on the
+  first rule), and `test_a_lift_first_logged_mid_window_is_due_two_weeks_after_its_first_log`
+  (green on both rules: a first log inside the window already falls due after
+  W + 14; kept as a guard). It replaced the carried-in test and moved two
+  expectations from Dec 5 to Dec 16.
   `test_151_four_efforts.py`'s 0043 fixture asserted 0043 was the newest
   migration; it now asserts 0043 is the first one that old DB lacked.
 - Web: `checkpoint-plan.spec.ts` (21: split, month ends, `buildPlan`),
-  `checkpoints.spec.ts` (5: Plan it scoping, the Sheet's payload, Save gating,
-  the block in light and dark, `--bad` only on the missed pill),
+  `checkpoints.spec.ts` (6: Plan it scoping, the Sheet's payload, Save gating,
+  the block in light and dark, `--bad` only on the missed pill, a carried-in
+  lift reading its window due date),
   `checkpoints.visual.spec.ts` (8 baselines: block and Sheet at 320 and 390,
   both themes). `fixtures.ts` mocks `/goals/*/checkpoints` by default.
 - Core was drafted before its tests; the split, `buildPlan` and the web specs
@@ -239,7 +254,9 @@ it.
 - `goal-plan` journey: PASS on `iPhone 13` light and `iPhone SE` dark.
 - `scripts/verify-all`: **PASS, 42 steps** (40 before, plus `goal-plan` on
   `iPhone 13` light and `iPhone SE` dark),
-  `.verify-runs/verify-all-2026-11-15T19-33-40Z.txt`.
+  `.verify-runs/verify-all-2026-11-15T19-33-40Z.txt`; after the fair-2-weeks
+  fix, **PASS, 42 steps**, `.verify-runs/verify-all-2026-11-15T19-59-20Z.txt`
+  (pytest 4566 passed, 1 xfailed).
 
 ## Live-copy proof (scratch `.backup`, as of 2026-12-01)
 
@@ -254,7 +271,8 @@ goal row: kind dated, target_date 2027-04-30, POUNDS, level, start 2089, target 
 readings: [(2089, '2026-12-01', 'web')]
 Checkpoints as of 2026-12-01, current 2026-12-31
   weight   2026-12-31  target 204.1  current 208.9  expected 208.9  behind_by +0.0  in_progress  CURRENT
-  strength 2026-12-31  missed  CURRENT  24 in scope, 22 judged, on time 0 (every judged lift missed_on 2026-12-01)
+  strength 2026-12-31  in_progress  CURRENT  24 in scope, 22 judged, on time 22
+      (every judged lift: 147a due 2026-11-23 to 11-29, window due 2026-12-15, missed_on [])
   weight   2027-01-31  target 199.3   strength in_progress
   weight   2027-02-28  target 194.6   strength in_progress
   weight   2027-03-31  target 189.8   strength in_progress
@@ -264,11 +282,10 @@ links after:  [('allowance', 1), ('allowance', 13), ('habit', 6), ('habit', 7), 
 ```
 
 Allowance 1 is the calorie Cap (CALORIES) and 13 the protein Floor (GRAMS);
-Habit 7 is the Program's Habit. All survive the plan. ⚠️ December's strength
-month reads **missed on Dec 1**: the copy's gym log ends Nov 15, so as of Dec 1
-every judged lift is past its 147a due date (Nov 23 to Nov 29), and D4 counts
-a miss carried in from before the plan on the window's first day. See Open
-questions.
+Habit 7 is the Program's Habit. All survive the plan. The first run, before
+the fair-2-weeks fix, read December's strength month **missed on Dec 1**: the
+copy's gym log ends Nov 15, so every judged lift was already past its 147a
+due date. It now reads `in_progress`, each lift due by Dec 15.
 
 ## Mutation proofs
 
@@ -305,6 +322,12 @@ written back and the checksum compared. Python targets: the four 147b files,
 | W4 Plan it ignores Readings | spec | `Plan it is offered only on an active Open-ended Goal with no Readings` |
 | W5 a met pill painted `--bad` | over | `the planned Goal renders its months inside its block, light` and `, dark` |
 | W6 `monthEnds`' last is the month end | over | 3 `monthEnds mirrors core.goal_checkpoints.month_ends › …` cases |
+| N1 drop the window's 14-day floor | fix | 4: `test_a_lift_overdue_before_the_window_gets_two_fair_weeks_from_its_start`, `test_a_gain_inside_the_window_restarts_the_two_weeks`, `test_every_exercise_is_judged_and_one_miss_is_enough`, `test_one_run_of_missed_days_across_a_session_without_a_gain_is_one_date` |
+| N2 floor at W + 13 | fix | 3: `test_a_lift_overdue_before_…`, `test_every_exercise_…`, `test_one_run_of_missed_days_…` |
+| N3 floor at W + 15 | fix | the same 3 |
+| N4 `window_missed` reads 147a's `missed` | fix | `test_a_lift_overdue_before_the_window_gets_two_fair_weeks_from_its_start` |
+| W8 the block's lift row reads 147a's `missed` | fix | `a lift overdue before the month opens reads its window due date, not missed` |
+| W9 the on-time count reads 147a's `missed` | fix | the same |
 | W7 a month may move away from the end weight | spec | `buildPlan … › refuses a month moving away`, `Save stays disabled, and says why, …` |
 
 W7's first form (`>= -1000`) still refused the test's step and stayed green; it
@@ -314,10 +337,6 @@ unread variable), so it was not used.
 
 ## Open questions
 
-- **A miss carried in from before the plan sinks the first month on day 1**
-  (live copy above). That is D4 read literally. If the user means "from the
-  plan on", the first strength window should judge only Gains due after the
-  plan date; a product call.
 - **The Gym Habit's completion receipt will ask for a weight.** The Goal it
   serves is now Measured, and `measured_goals_awaiting_reading` prompts for
   every Measured Goal a completed Habit serves. Until the weight-loss Goal

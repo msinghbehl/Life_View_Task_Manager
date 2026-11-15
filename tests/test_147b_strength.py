@@ -118,11 +118,40 @@ def test_the_window_ends_on_its_date_and_later_days_do_not_count(conn, squat) ->
     assert strength_window(conn, DEC1, DEC31, date(2027, 1, 10))["verdict"] == "met"
 
 
-def test_a_miss_carried_in_from_before_the_month_counts_from_its_first_day(conn, squat) -> None:
+def _missed(conn, exercise_id: int, today: date) -> list[str]:
+    return [d.isoformat() for d in missed_on(conn, exercise_id, DEC1, min(today, DEC31))]
+
+
+def test_a_lift_overdue_before_the_window_gets_two_fair_weeks_from_its_start(conn, squat) -> None:
     program_id, exercise_id = squat
-    # First logged Nov 14, so due Nov 28; a Gain Dec 5, so due Dec 19.
-    _log(conn, program_id, exercise_id, [(date(2026, 11, 14), 1000, 10), (date(2026, 12, 5), 1000, 11)])
-    assert [d.isoformat() for d in missed_on(conn, exercise_id, DEC1, DEC31)] == ["2026-12-01", "2026-12-20"]
+    # First logged Nov 12 and never gained: 147a has it due Nov 26, before the window.
+    _log(conn, program_id, exercise_id, [(date(2026, 11, 12), 1000, 10)])
+    assert strength_window(conn, DEC1, DEC31, DEC1)["verdict"] == "in_progress"
+    assert strength_window(conn, DEC1, DEC31, date(2026, 12, 15))["verdict"] == "in_progress"
+    assert strength_window(conn, DEC1, DEC31, date(2026, 12, 16))["verdict"] == "missed"
+    assert _missed(conn, exercise_id, date(2027, 1, 1)) == ["2026-12-16"]
+    (lift,) = strength_window(conn, DEC1, DEC31, DEC1)["exercises"]
+    assert (lift["gain_due_on"], lift["missed"]) == ("2026-11-26", True)
+    assert (lift["window_due_on"], lift["window_missed"]) == ("2026-12-15", False)
+    (lift,) = strength_window(conn, DEC1, DEC31, date(2026, 12, 16))["exercises"]
+    assert (lift["window_due_on"], lift["window_missed"]) == ("2026-12-15", True)
+
+
+def test_a_gain_inside_the_window_restarts_the_two_weeks(conn, squat) -> None:
+    program_id, exercise_id = squat
+    # Overdue since Nov 26 (first log Nov 12, no Gain); a Gain on Dec 11, W + 10.
+    _log(conn, program_id, exercise_id, [
+        (date(2026, 11, 12), 1000, 10), (date(2026, 11, 25), 1000, 10), (date(2026, 12, 11), 1000, 11),
+    ])
+    assert strength_window(conn, DEC1, DEC31, date(2026, 12, 25))["verdict"] == "in_progress"
+    assert _missed(conn, exercise_id, date(2027, 1, 1)) == ["2026-12-26"]
+
+
+def test_a_lift_first_logged_mid_window_is_due_two_weeks_after_its_first_log(conn, squat) -> None:
+    program_id, exercise_id = squat
+    _log(conn, program_id, exercise_id, [(date(2026, 12, 10), 1000, 10)])
+    assert strength_window(conn, DEC1, DEC31, date(2026, 12, 24))["verdict"] == "in_progress"
+    assert _missed(conn, exercise_id, date(2027, 1, 1)) == ["2026-12-25"]
 
 
 def test_one_run_of_missed_days_across_a_session_without_a_gain_is_one_date(conn, squat) -> None:
@@ -132,7 +161,8 @@ def test_one_run_of_missed_days_across_a_session_without_a_gain_is_one_date(conn
         (date(2026, 12, 10), 1000, 10),
         (date(2026, 12, 15), 1000, 10),
     ])
-    assert [d.isoformat() for d in missed_on(conn, exercise_id, DEC1, DEC31)] == ["2026-12-05"]
+    # 147a has it due Dec 4; the window gives it until Dec 15.
+    assert [d.isoformat() for d in missed_on(conn, exercise_id, DEC1, DEC31)] == ["2026-12-16"]
 
 
 def test_an_exercise_never_logged_is_never_missed(conn, squat) -> None:
@@ -155,7 +185,7 @@ def test_every_exercise_is_judged_and_one_miss_is_enough(conn) -> None:
         _session(conn, program_id, on, {squat: (1000, reps), bench: (800, 10)})
     month = strength_window(conn, DEC1, DEC31, date(2027, 1, 1))
     assert month["verdict"] == "missed"
-    assert {e["name"]: e["missed_on"] for e in month["exercises"]} == {"Squat": [], "Bench": ["2026-12-05"]}
+    assert {e["name"]: e["missed_on"] for e in month["exercises"]} == {"Squat": [], "Bench": ["2026-12-16"]}
 
 
 def test_the_plans_strength_months_chain_and_a_future_month_reads_nothing(conn, squat) -> None:
