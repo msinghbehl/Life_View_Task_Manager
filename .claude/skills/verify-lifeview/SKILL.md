@@ -60,6 +60,7 @@ node .claude/skills/verify-lifeview/journeys/train-swap.mjs              # also 
 node .claude/skills/verify-lifeview/journeys/train-bodyweight.mjs
 node .claude/skills/verify-lifeview/journeys/train-four-efforts.mjs        # also LV_SCHEME=dark, LV_DEVICE='iPhone SE'
 node .claude/skills/verify-lifeview/journeys/train-sheet-geometry.mjs      # four phone sizes, both themes
+node .claude/skills/verify-lifeview/journeys/train-timed-hold.mjs          # also LV_SCHEME=dark, LV_DEVICE='iPhone SE'
 ```
 
 To run journeys each on its own fresh instance (up, drive, down, failures included) and get one PASS/FAIL line per report:

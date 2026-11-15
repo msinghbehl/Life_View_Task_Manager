@@ -42,6 +42,12 @@ MECHANICS = frozenset({"compound", "isolation"})
 LEVELS = frozenset({"beginner", "intermediate", "expert"})
 
 
+def is_timed(row: sqlite3.Row) -> bool:
+    """A hold counts seconds, not reps (ticket 155): the catalogue calls its
+    `force` `static`. Derived from the row on every read, never stored."""
+    return row["force"] == "static"
+
+
 def get_exercise(conn: sqlite3.Connection, exercise_id: int) -> sqlite3.Row | None:
     """Fetch an exercise row by id (read path — includes soft-deleted rows)."""
     return conn.execute("SELECT * FROM exercise WHERE id = ?", (exercise_id,)).fetchone()

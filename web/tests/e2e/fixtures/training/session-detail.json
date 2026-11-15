@@ -20,7 +20,8 @@
         "rep_lo": 8,
         "rep_hi": 10,
         "load": 1350,
-        "bodyweight": false
+        "bodyweight": false,
+        "timed": false
       },
       "logged_sets": [
         {

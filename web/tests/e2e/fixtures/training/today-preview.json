@@ -13,7 +13,8 @@
       "load": 1350,
       "increment": null,
       "deleted": false,
-      "bodyweight": false
+      "bodyweight": false,
+      "timed": false
     }
   ]
 }

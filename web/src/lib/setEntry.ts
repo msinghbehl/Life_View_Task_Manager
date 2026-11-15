@@ -1,4 +1,5 @@
 import { formatAmountForInput, parseAmount } from './units';
+import { formatHold } from './timedHold';
 
 /** The four efforts one set can carry (tickets 140, 151): reps left in the
  * tank, coded hardest first so the hardest set is the minimum. */
@@ -43,6 +44,8 @@ export interface Entry {
   weightUnknown: boolean;
   /** Ticket 144: load 0 on this exercise is bodyweight, so a typed weight is added to it. */
   bodyweight: boolean;
+  /** Ticket 155: the "reps" field counts seconds held, and no effort is asked. */
+  timed: boolean;
   active: Field;
   fresh: boolean;
   rir: Rir | null;
@@ -62,6 +65,8 @@ export interface EntrySeed {
   loadUnknown: boolean;
   /** The server's verdict that load 0 is bodyweight on this exercise (ticket 144). */
   bodyweight: boolean;
+  /** A hold (ticket 155): `reps` is seconds. */
+  timed: boolean;
   rir: Rir | null;
 }
 
@@ -71,9 +76,11 @@ export function initialEntry(seed: EntrySeed): Entry {
     weight: formatAmountForInput(seed.load, 'POUNDS'),
     weightUnknown: seed.loadUnknown && seed.load === 0,
     bodyweight: seed.bodyweight,
+    timed: seed.timed,
     active: 'reps',
     fresh: true,
-    rir: seed.rir,
+    // A hold has no reps left to count, so a stale effort never rides along.
+    rir: seed.timed ? null : seed.rir,
   };
 }
 
@@ -95,7 +102,9 @@ export function weightLabel(entry: Entry): string {
   return `${entry.bodyweight ? 'BW + ' : ''}${entry.weight} lb`;
 }
 
+/** The count field's text: the typed reps, or a hold's seconds (`43 s`, `1:05`). */
 export function repsLabel(entry: Entry): string {
+  if (entry.timed) return formatHold(repsOf(entry));
   return entry.reps === '' ? '0' : entry.reps;
 }
 
@@ -161,6 +170,7 @@ export function entryReducer(entry: Entry, action: EntryAction): Entry {
     case 'step':
       return stepped(entry, action.field, action.direction);
     case 'effort':
+      if (entry.timed) return entry;
       return { ...entry, rir: entry.rir === action.rir ? null : action.rir };
   }
 }

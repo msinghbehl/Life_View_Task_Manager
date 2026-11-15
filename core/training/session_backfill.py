@@ -30,6 +30,7 @@ from core.training.session_log import (
     _require_live_session,
     _validate_reps_and_load,
     append_set,
+    require_no_effort_on_timed,
 )
 
 
@@ -56,6 +57,7 @@ def backfill_set(
     _get_prescribed_set_or_raise(conn, session_id, prescribed_set_id)
     _validate_reps_and_load(reps, load)
     validate_rir(rir)
+    require_no_effort_on_timed(conn, prescribed_set_id, rir)
     logged_set_id = append_set(conn, session_id, prescribed_set_id, reps, load, rir, source)
     on_backfill(conn, today, repaired_on=date.fromisoformat(session["occurred_on"]))
     return logged_set_id

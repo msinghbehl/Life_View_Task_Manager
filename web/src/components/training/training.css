@@ -255,6 +255,15 @@
   color: var(--accent-strong);
 }
 
+/* A hold's seconds (ticket 155) read `43 s` or `1:05`: wider than a rep count,
+ * so the chip grows past the 44px square instead of wrapping the unit. */
+.training-chip--hold {
+  width: auto;
+  min-width: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
 /* This set's own effort: F / 0-1 / 1-2 / 3+. A figure, so the mono face. */
 .training-chip__effort {
   font-family: var(--font-num);

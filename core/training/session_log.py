@@ -28,6 +28,7 @@ import sqlite3
 from datetime import date
 
 from core.repair_hooks import on_correction
+from core.training.exercises import get_exercise_or_raise, is_timed
 from core.training.progression_rule import validate_rir
 from core.training.sessions import get_session_or_raise
 from core.sources import Source
@@ -108,6 +109,21 @@ def _validate_reps_and_load(reps: int, load: int) -> None:
         raise ValueError("load must be a non-negative scaled int (LVTM-0007)")
 
 
+def require_no_effort_on_timed(
+    conn: sqlite3.Connection, prescribed_set_id: int, rir: int | None
+) -> None:
+    """A hold has no reps left to count (ticket 155): refuse an `rir` on a
+    timed exercise so the log cannot drift from what the UI offers."""
+    if rir is None:
+        return
+    exercise_id = conn.execute(
+        "SELECT exercise_id FROM prescribed_set WHERE id = ?", (prescribed_set_id,)
+    ).fetchone()["exercise_id"]
+    exercise = get_exercise_or_raise(conn, exercise_id)
+    if is_timed(exercise):
+        raise ValueError(f"{exercise['name']} is a timed hold -- it takes seconds and no effort")
+
+
 def log_set(
     conn: sqlite3.Connection,
     session_id: int,
@@ -144,6 +160,7 @@ def log_set(
     _get_prescribed_set_or_raise(conn, session_id, prescribed_set_id)
     _validate_reps_and_load(reps, load)
     validate_rir(rir)
+    require_no_effort_on_timed(conn, prescribed_set_id, rir)
     return append_set(conn, session_id, prescribed_set_id, reps, load, rir, source)
 
 

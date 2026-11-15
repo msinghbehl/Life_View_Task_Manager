@@ -60,6 +60,7 @@ export async function mockBlockReview(page: Page, scenario: BlockReviewScenario 
                   card_name: 'Push day',
                   exercise_id: 101,
                   exercise_name: 'Bench Press',
+                  timed: false,
                   status: 'progress',
                   applicable: true,
                   current: { load: 1350, rep_lo: 8, rep_hi: 10 },

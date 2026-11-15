@@ -1,5 +1,6 @@
 import type { LoggedSet } from '../../lib/trainingApi';
 import type { SetValues } from '../../lib/trainingSetsApi';
+import { rangeText } from '../../lib/timedHold';
 import { useBackfillSet } from '../../hooks/useSetEdits';
 import { SetLogSheet } from './SetLogSheet';
 
@@ -15,6 +16,8 @@ interface AddSetSheetProps {
   load: number;
   /** Load 0 is bodyweight on this exercise (ticket 144). */
   bodyweight: boolean;
+  /** A hold (ticket 155): seconds, no effort. */
+  timed: boolean;
   /** The exercise's live sets, whose last one seeds the pad as in an open Session. */
   logged: LoggedSet[];
   onClose: () => void;
@@ -32,6 +35,7 @@ export function AddSetSheet({
   repHi,
   load,
   bodyweight,
+  timed,
   logged,
   onClose,
 }: AddSetSheetProps) {
@@ -44,12 +48,13 @@ export function AddSetSheet({
       backfill
       label={`Add set ${position} — ${exerciseName}`}
       heading={`Add set ${position}`}
-      subheading={`${exerciseName} · set ${position} of ${targetSets} · target ${repLo}–${repHi}`}
+      subheading={`${exerciseName} · set ${position} of ${targetSets} · target ${rangeText(repLo, repHi, timed, '–')}`}
       seed={{
         reps: last ? last.reps : repHi,
         load: last ? last.load : load,
         loadUnknown: load === 0 && last == null && !bodyweight,
         bodyweight,
+        timed,
         rir: null,
       }}
       pending={backfill.isPending ? 'save' : null}

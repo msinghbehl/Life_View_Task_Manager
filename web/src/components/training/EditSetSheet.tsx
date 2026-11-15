@@ -1,5 +1,6 @@
 import type { LoggedSet } from '../../lib/trainingApi';
 import type { SetValues } from '../../lib/trainingSetsApi';
+import { rangeText } from '../../lib/timedHold';
 import { useCorrectSet, useRemoveSet } from '../../hooks/useSetEdits';
 import { SetLogSheet } from './SetLogSheet';
 
@@ -12,6 +13,8 @@ interface EditSetSheetProps {
   repHi: number;
   /** Load 0 is bodyweight on this exercise (ticket 144). */
   bodyweight: boolean;
+  /** A hold (ticket 155): seconds, no effort. */
+  timed: boolean;
   /** True on a finished Session: the sheet says so (D5). */
   correction: boolean;
   onClose: () => void;
@@ -26,6 +29,7 @@ export function EditSetSheet({
   repLo,
   repHi,
   bodyweight,
+  timed,
   correction,
   onClose,
 }: EditSetSheetProps) {
@@ -45,8 +49,8 @@ export function EditSetSheet({
       correction={correction}
       label={`Edit set ${position} — ${exerciseName}`}
       heading={`Edit set ${position}`}
-      subheading={`${exerciseName} · target ${repLo}–${repHi}`}
-      seed={{ reps: set.reps, load: set.load, loadUnknown: false, bodyweight, rir: set.rir }}
+      subheading={`${exerciseName} · target ${rangeText(repLo, repHi, timed, '–')}`}
+      seed={{ reps: set.reps, load: set.load, loadUnknown: false, bodyweight, timed, rir: set.rir }}
       pending={pending}
       error={error}
       onCancel={onClose}

@@ -8,6 +8,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { formatWeekdayDate } from '../../lib/dates';
 import { useExerciseDetail } from '../../hooks/useTraining';
 import { addedLater } from '../../lib/addedLater';
+import { rangeText } from '../../lib/timedHold';
 import { useSessionDetail } from '../../hooks/useSetEdits';
 import type { LoggedSet, SessionExerciseDetail, SessionRow } from '../../lib/trainingApi';
 import { AddSetSheet } from './AddSetSheet';
@@ -50,17 +51,19 @@ function FinishedExercise({
             exerciseName={name}
             logged={logged}
             bodyweight={set.bodyweight}
+            timed={set.timed}
             finished
           />
         </div>
       </div>
       <p className="training-exercise__target num">
-        {set.target_sets} × {set.rep_lo}-{set.rep_hi}
+        {set.target_sets} × {rangeText(set.rep_lo, set.rep_hi, set.timed)}
       </p>
       <SetChips
         exerciseName={name}
         count={Math.max(set.target_sets, logged.length)}
         logged={logged}
+        timed={set.timed}
         finishedAt={finishedAt}
         onEdit={(loggedSet, position) => setEditing({ set: loggedSet, position })}
         onAdd={setAdding}
@@ -76,6 +79,7 @@ function FinishedExercise({
           repHi={set.rep_hi}
           load={set.load}
           bodyweight={set.bodyweight}
+          timed={set.timed}
           logged={logged}
           onClose={() => setAdding(null)}
         />
@@ -88,6 +92,7 @@ function FinishedExercise({
           repLo={set.rep_lo}
           repHi={set.rep_hi}
           bodyweight={set.bodyweight}
+          timed={set.timed}
           correction
           onClose={() => setEditing(null)}
         />

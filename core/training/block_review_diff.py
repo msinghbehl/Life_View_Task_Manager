@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.training.exercises import get_exercise_or_raise
+from core.training.exercises import get_exercise_or_raise, is_timed
 from core.training.prescription import next_prescription
 from core.training.programs import get_live_program_or_raise, live_cards_for_program
 from core.training.progression import progress_for_slot
@@ -44,7 +44,7 @@ from core.training.slots import edit_slot, live_slots_for_card
 def _entry(
     card: sqlite3.Row,
     slot: sqlite3.Row,
-    exercise_name: str,
+    exercise: sqlite3.Row,
     *,
     status: str,
     next_values: dict,
@@ -55,7 +55,8 @@ def _entry(
         "card_id": card["id"],
         "card_name": card["name"],
         "exercise_id": slot["exercise_id"],
-        "exercise_name": exercise_name,
+        "exercise_name": exercise["name"],
+        "timed": is_timed(exercise),
         "status": status,
         "applicable": status == "progress",
         "current": {"load": slot["load"], "rep_lo": slot["rep_lo"], "rep_hi": slot["rep_hi"]},
@@ -73,26 +74,27 @@ def _diff_entry(conn: sqlite3.Connection, card: sqlite3.Row, slot: sqlite3.Row) 
     `needs_increment` fold is surfaced as-is (never applied). Otherwise the
     entry is where the next Session opens, when that differs from the
     stored template."""
-    exercise_name = get_exercise_or_raise(conn, slot["exercise_id"])["name"]
+    exercise = get_exercise_or_raise(conn, slot["exercise_id"])
     result = progress_for_slot(conn, slot["id"])
     # `calibrating` takes the path below on purpose: the weight it settled is
     # where the next Session opens, so saving it back is an applicable change.
     if result["status"] == "needs_increment":
         next_values = {"load": None, "rep_lo": slot["rep_lo"], "rep_hi": slot["rep_hi"]}
         return _entry(
-            card, slot, exercise_name, status="needs_increment",
+            card, slot, exercise, status="needs_increment",
             next_values=next_values, summary=result["summary"],
         )
     opens_at = next_prescription(conn, slot)
     template = (slot["load"], slot["rep_lo"], slot["rep_hi"])
     if (opens_at["load"], opens_at["rep_lo"], opens_at["rep_hi"]) == template:
         return None
+    unit = " s" if is_timed(exercise) else ""  # a hold's range is seconds (ticket 155)
     summary = (
-        f"now {format_load(opens_at['load'])} × {opens_at['rep_lo']}–{opens_at['rep_hi']} "
-        f"(Program: {format_load(slot['load'])} × {slot['rep_lo']}–{slot['rep_hi']})"
+        f"now {format_load(opens_at['load'])} × {opens_at['rep_lo']}–{opens_at['rep_hi']}{unit} "
+        f"(Program: {format_load(slot['load'])} × {slot['rep_lo']}–{slot['rep_hi']}{unit})"
     )
     return _entry(
-        card, slot, exercise_name, status="progress",
+        card, slot, exercise, status="progress",
         next_values=opens_at, summary=summary,
     )
 

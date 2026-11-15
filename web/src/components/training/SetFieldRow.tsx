@@ -3,7 +3,7 @@ import { STEP_LABEL, type Field } from '../../lib/setEntry';
 
 interface SetFieldRowProps {
   field: Field;
-  name: 'Reps' | 'Weight';
+  name: 'Reps' | 'Seconds' | 'Weight';
   /** What the field shows: "10", "47.5 lb", or "—" for an unknown weight. */
   text: string;
   active: boolean;

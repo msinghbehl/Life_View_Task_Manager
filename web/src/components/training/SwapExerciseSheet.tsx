@@ -8,6 +8,7 @@ import { useUnavailableExercises } from '../../hooks/useExerciseAvailability';
 import { useExerciseSearch, useSwapExercise } from '../../hooks/useSlotSwap';
 import { refusalReason, type ExerciseSummary } from '../../lib/slotSwapApi';
 import { formatAmount } from '../../lib/units';
+import { countText } from '../../lib/timedHold';
 import type { LoggedSet } from '../../lib/trainingApi';
 
 interface SwapExerciseSheetProps {
@@ -21,6 +22,8 @@ interface SwapExerciseSheetProps {
   logged: LoggedSet[];
   /** Load 0 is bodyweight on this exercise (ticket 144). */
   bodyweight: boolean;
+  /** A hold (ticket 155): its sets read in seconds. */
+  timed: boolean;
   /** A finished Session: the swap is a Correction, and the sheet says so. */
   finished: boolean;
   onClose: () => void;
@@ -35,19 +38,29 @@ const SCOPES: { value: Scope; label: string }[] = [
 ];
 
 /** `bodyweight × 4`, `BW + 25.0 lb × 6`, `135.0 lb × 8`. */
-function setText(set: LoggedSet, bodyweight: boolean): string {
+function setText(set: LoggedSet, bodyweight: boolean, timed: boolean): string {
   const load = formatAmount(set.load, 'POUNDS');
   const weight = set.load === 0 ? 'bodyweight' : bodyweight ? `BW + ${load}` : load;
-  return `${weight} × ${set.reps}`;
+  return `${weight} × ${countText(set.reps, timed)}`;
 }
 
 /** "Your 2 logged sets (bodyweight × 4, bodyweight × 3) move to Chin-Up." */
-function SetsLine({ logged, bodyweight, to }: { logged: LoggedSet[]; bodyweight: boolean; to: string }) {
+function SetsLine({
+  logged,
+  bodyweight,
+  timed,
+  to,
+}: {
+  logged: LoggedSet[];
+  bodyweight: boolean;
+  timed: boolean;
+  to: string;
+}) {
   const n = logged.length;
   return (
     <p className="swap-sheet__effect" data-testid="swap-sets">
       Your <span className="num">{n}</span> logged {n === 1 ? 'set' : 'sets'} (
-      <span className="num">{logged.map((s) => setText(s, bodyweight)).join(', ')}</span>) {n === 1 ? 'moves' : 'move'}{' '}
+      <span className="num">{logged.map((s) => setText(s, bodyweight, timed)).join(', ')}</span>) {n === 1 ? 'moves' : 'move'}{' '}
       to {to}.
     </p>
   );
@@ -64,7 +77,7 @@ function SetsLine({ logged, bodyweight, to }: { logged: LoggedSet[]; bodyweight:
  * second Slot of one exercise) and what is flagged unavailable at the gym.
  */
 export function SwapExerciseSheet(props: SwapExerciseSheetProps) {
-  const { sessionId, programId, cardId, prescribedSetId, exerciseId, exerciseName, logged, bodyweight, finished, onClose } =
+  const { sessionId, programId, cardId, prescribedSetId, exerciseId, exerciseName, logged, bodyweight, timed, finished, onClose } =
     props;
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<Scope>('for-good');
@@ -154,7 +167,7 @@ export function SwapExerciseSheet(props: SwapExerciseSheetProps) {
                 time.
               </p>
             )}
-            {logged.length > 0 && <SetsLine logged={logged} bodyweight={bodyweight} to={picked.name} />}
+            {logged.length > 0 && <SetsLine logged={logged} bodyweight={bodyweight} timed={timed} to={picked.name} />}
             {swap.isError && <p className="row-error">{reason ?? "Couldn't swap — try again."}</p>}
             <div className="form-actions">
               <Button

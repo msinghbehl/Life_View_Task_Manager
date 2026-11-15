@@ -6,6 +6,7 @@
   "mechanic": "compound",
   "equipment": "barbell",
   "level": "intermediate",
+  "timed": false,
   "cues": ["Brace your core.", "Keep a neutral spine."],
   "images": ["Bench_Press/0.jpg", "Bench_Press/1.jpg"],
   "demo_url": "https://example.com/bench-demo",

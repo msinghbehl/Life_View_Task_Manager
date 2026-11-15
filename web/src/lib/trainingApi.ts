@@ -10,6 +10,7 @@
  * parameter, not `boolean | number`.
  */
 import { api } from './apiClient';
+import type { CoverageResponse, CoverageWindow } from './coverageTypes';
 
 export interface ProgramSummary {
   id: number;
@@ -42,6 +43,8 @@ export interface SlotSummary {
 /** A Slot as the today preview serves it, plus whether its load 0 is bodyweight (ticket 144). */
 export interface PreviewSlot extends SlotSummary {
   bodyweight: boolean;
+  /** A hold (ticket 155): the range is seconds. */
+  timed: boolean;
 }
 
 export interface CardWithSlots {
@@ -75,6 +78,8 @@ export interface PrescribedSet {
   load: number;
   /** Load 0 is bodyweight, not unknown (ticket 144): the server's fold, never derived here. */
   bodyweight: boolean;
+  /** A hold (ticket 155): `reps` and the range are seconds, and no effort is asked. */
+  timed: boolean;
 }
 
 export interface LoggedSet {
@@ -140,6 +145,8 @@ export interface ExerciseDetail {
   mechanic: string | null;
   equipment: string | null;
   level: string | null;
+  /** A hold (ticket 155): counted in seconds. */
+  timed: boolean;
   cues: string[];
   /** Paths relative to the vendored dataset's own image root -- e.g.
    * `"3_4_Sit-Up/0.jpg"`, never a full URL. `exerciseImageUrl` below is
@@ -211,34 +218,6 @@ const EXERCISE_IMAGE_ROOT = 'https://raw.githubusercontent.com/yuhonas/free-exer
 
 export function exerciseImageUrl(relativePath: string): string {
   return `${EXERCISE_IMAGE_ROOT}${relativePath}`;
-}
-
-/** One `GET /coverage` muscle row (ticket 110). `band` is `null` for an
- * unbanded support muscle (`forearms`/`neck`/`traps`/`lower back`/
- * `abductors`/`adductors`) -- reported, never scored (ADR 0035's
- * amendment). */
-export interface CoverageItem {
-  muscle: string;
-  /** Weighted weekly-equivalent sets: primary 1.0, secondary 0.5 (a
-   * declared convention -- see `secondary_weight_note` on the response
-   * this item lives in, never hardcode "0.5" again at a render site
-   * without that note alongside it). */
-  weekly_sets: number;
-  status: 'below_mv' | 'maintaining' | 'in_band' | 'above_mav' | 'unbanded';
-  banded: boolean;
-  band: { mv: number; mev: number; mav: number } | null;
-}
-
-export type CoverageWindow = '7d' | '30d';
-
-export interface CoverageResponse {
-  program_id: number;
-  window: CoverageWindow;
-  /** Always `0.5` -- sent as data, not just prose, so a render site can
-   * assert it rather than hardcode it. */
-  secondary_weight: number;
-  secondary_weight_note: string;
-  items: CoverageItem[];
 }
 
 export interface SwapCandidate {

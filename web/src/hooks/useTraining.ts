@@ -2,11 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { setsApi, type SetValues } from '../lib/trainingSetsApi';
 import {
   trainingApi,
-  type CoverageWindow,
   type EquipmentRow,
   type SessionDetail,
   type TodaySessionResponse,
 } from '../lib/trainingApi';
+import type { CoverageWindow } from '../lib/coverageTypes';
 
 /** Every Program the server knows about (ticket 107c's plain list
  * route). Cheap and cached -- `/train`'s own program lookup and both

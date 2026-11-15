@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { formatWeekdayDate } from '../../lib/dates';
 import { formatAmount } from '../../lib/units';
+import { rangeText } from '../../lib/timedHold';
 import { useExerciseDetail } from '../../hooks/useTraining';
 import { useLastFinishedSession } from '../../hooks/useSetEdits';
 import type { PreviewSlot } from '../../lib/trainingApi';
@@ -11,7 +12,7 @@ function PreviewSlotRow({ slot }: { slot: PreviewSlot }) {
   // `load === 0` means unknown (ticket 112's ramp-in seed) unless the server
   // says it is bodyweight (ticket 144) -- showing "0.0 lb" would read as a
   // real target before the lifter has ever picked up the exercise.
-  const shape = `${slot.target_sets} × ${slot.rep_lo}-${slot.rep_hi}`;
+  const shape = `${slot.target_sets} × ${rangeText(slot.rep_lo, slot.rep_hi, slot.timed)}`;
   const line =
     slot.load !== 0
       ? `${shape} @ ${formatAmount(slot.load, 'POUNDS')}`

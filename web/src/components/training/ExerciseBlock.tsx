@@ -2,6 +2,7 @@ import { useState } from 'react';
 import './warmup.css';
 import { useSetExerciseUnavailable, useUnavailableExercises } from '../../hooks/useExerciseAvailability';
 import { formatAmountNoSuffix, parseAmount } from '../../lib/units';
+import { rangeText } from '../../lib/timedHold';
 import {
   useExerciseDetail,
   useLogSet,
@@ -127,6 +128,7 @@ export function ExerciseBlock({
             exerciseName={name}
             logged={logged}
             bodyweight={set.bodyweight}
+            timed={set.timed}
             finished={false}
           />
           <button
@@ -186,6 +188,7 @@ export function ExerciseBlock({
         exerciseName={name}
         count={chipCount}
         logged={logged}
+        timed={set.timed}
         onEdit={(loggedSet, position) => setEditing({ set: loggedSet, position })}
         onLog={(position) => {
           logSet.reset();
@@ -236,13 +239,14 @@ export function ExerciseBlock({
           kind="log"
           label={`Log a set — ${name}`}
           heading={name}
-          subheading={`Set ${loggingSetNo} of ${set.target_sets} · target ${set.rep_lo}–${set.rep_hi}`}
+          subheading={`Set ${loggingSetNo} of ${set.target_sets} · target ${rangeText(set.rep_lo, set.rep_hi, set.timed, '–')}`}
           seed={{
-            // The previous set's reps, else the top of the range; effort is never carried over.
+            // The previous set's reps (seconds, for a hold), else the top of the range; effort is never carried over.
             reps: lastLogged ? lastLogged.reps : set.rep_hi,
             load: effectiveLoad,
             loadUnknown,
             bodyweight: set.bodyweight,
+            timed: set.timed,
             rir: null,
           }}
           pending={logSet.isPending ? 'save' : null}
@@ -272,6 +276,7 @@ export function ExerciseBlock({
           repLo={set.rep_lo}
           repHi={set.rep_hi}
           bodyweight={set.bodyweight}
+          timed={set.timed}
           correction={false}
           onClose={() => setEditing(null)}
         />

@@ -39,6 +39,7 @@ from api_routes.deps import get_conn, get_today
 from api_routes.training_sets import router as sets_router
 from api_routes.training_slots import _slot_summary
 from core.training.bodyweight import is_bodyweight
+from core.training.exercises import get_exercise_or_raise, is_timed
 from core.training.programs import get_program_or_raise
 from core.training.prescription import next_prescription
 from core.training.ring import next_card
@@ -74,7 +75,8 @@ def _row_dict(row: sqlite3.Row) -> dict[str, object]:
 def _prescribed_set_json(
     conn: sqlite3.Connection, session: sqlite3.Row, prescribed_set: sqlite3.Row
 ) -> dict[str, object]:
-    """Ticket 144 (D3): the frozen line plus which load 0 means, a fold."""
+    """Ticket 144 (D3): the frozen line plus which load 0 means, a fold.
+    Ticket 155: and whether its `reps` are seconds held."""
     bodyweight = is_bodyweight(
         conn,
         program_id=session["program_id"],
@@ -82,7 +84,8 @@ def _prescribed_set_json(
         load=prescribed_set["load"],
         session_id=session["id"],
     )
-    return {**_row_dict(prescribed_set), "bodyweight": bodyweight}
+    timed = is_timed(get_exercise_or_raise(conn, prescribed_set["exercise_id"]))
+    return {**_row_dict(prescribed_set), "bodyweight": bodyweight, "timed": timed}
 
 
 def _session_detail_json(conn: sqlite3.Connection, detail: dict[str, object]) -> dict[str, object]:
@@ -126,13 +129,14 @@ def _previewed_slot_summary(
     """Ticket 129 (D5): the preview shows the prescription the next Session
     opens at (`next_prescription`), with the same keys as `_slot_summary`,
     so what you preview is what `POST /sessions` freezes. Ticket 144 adds
-    `bodyweight` for that load."""
+    `bodyweight` for that load, and ticket 155 `timed`."""
     summary = _slot_summary(slot)
     opens_at = next_prescription(conn, slot)
     summary.update({key: opens_at[key] for key in ("target_sets", "rep_lo", "rep_hi", "load")})
     summary["bodyweight"] = is_bodyweight(
         conn, program_id=program_id, exercise_id=slot["exercise_id"], load=opens_at["load"]
     )
+    summary["timed"] = is_timed(get_exercise_or_raise(conn, slot["exercise_id"]))
     return summary
 
 

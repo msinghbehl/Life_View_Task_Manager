@@ -35,6 +35,7 @@ from core.training.session_log import (
     _get_prescribed_set_or_raise,
     _require_live_session,
     _validate_reps_and_load,
+    require_no_effort_on_timed,
 )
 from core.training.slots import _validate_prescription
 
@@ -113,6 +114,7 @@ def correct_set(
         raise ValueError(f"logged_set {logged_set_id} is already voided")
     _validate_reps_and_load(reps, load)
     validate_rir(rir)
+    require_no_effort_on_timed(conn, row["prescribed_set_id"], rir)
     if (reps, load, rir) == (row["reps"], row["load"], row["rir"]):
         raise ValueError(f"correcting logged_set {logged_set_id} would change nothing")
 

@@ -20,7 +20,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_routes.deps import get_conn
 from core.training.exercise_search import rank
-from core.training.exercises import get_exercise_or_raise, list_live_exercises, muscles_for
+from core.training.exercises import (
+    get_exercise_or_raise,
+    is_timed,
+    list_live_exercises,
+    muscles_for,
+)
 
 router = APIRouter(prefix="/exercises", tags=["exercises"])
 
@@ -37,6 +42,7 @@ def _exercise_summary(row: sqlite3.Row) -> dict[str, object]:
         "mechanic": row["mechanic"],
         "equipment": row["equipment"],
         "level": row["level"],
+        "timed": is_timed(row),
     }
 
 

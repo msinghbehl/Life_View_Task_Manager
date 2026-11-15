@@ -37,7 +37,12 @@ const EXERCISE_NAMES: Record<number, string> = {
   102: 'Back Squat',
   103: 'Barbell Row',
   104: 'Lateral Raise',
+  120: 'Plank',
 };
+
+/** Holds (ticket 155): the catalogue's `force: 'static'`, which the server turns into `timed`. */
+export const PLANK_EXERCISE_ID = 120;
+const isTimed = (exerciseId: number) => exerciseId === PLANK_EXERCISE_ID;
 
 /** Server-computed warm-up ramps (ticket 131), precomputed per exercise:
  * 1350 and 1850 at the default step (barbell, 5 lb) round down to these. */
@@ -59,8 +64,10 @@ export function exerciseDetail(id: number, overrides: Partial<typeof exerciseBas
     id,
     slug: `exercise-${id}`,
     name: EXERCISE_NAMES[id] ?? `Exercise ${id}`,
-    mechanic: id === 104 ? 'isolation' : 'compound',
-    equipment: id === 104 ? 'dumbbell' : 'barbell',
+    mechanic: id === 104 || isTimed(id) ? 'isolation' : 'compound',
+    equipment: isTimed(id) ? 'body only' : id === 104 ? 'dumbbell' : 'barbell',
+    force: isTimed(id) ? 'static' : exerciseBase.force,
+    timed: isTimed(id),
     images: [],
     demo_url: null,
     ...overrides,
@@ -204,8 +211,13 @@ export async function mockTraining(
       rep_hi: slot.rep_hi,
       load: slot.load,
       bodyweight: bodyweightFor(slot),
+      timed: isTimed(slot.exercise_id),
     };
   }
+
+  /** Mirrors `core.training.session_log.require_no_effort_on_timed` (ticket 155). */
+  const refusesEffort = (prescribedSetId: number, rir: unknown) =>
+    rir != null && slots.some((s) => psIdForSlot(s.id) === prescribedSetId && isTimed(s.exercise_id));
 
   function warmupsFor(slot: SlotFixture) {
     return slot.load === 0 ? [] : (WARMUPS_BY_EXERCISE[slot.exercise_id] ?? []);
@@ -268,7 +280,12 @@ export async function mockTraining(
           : {
             status: 'preview' as const,
             card: DEFAULT_PREVIEW.card,
-            slots: slots.map((s) => ({ ...SLOT_BASE, ...s, bodyweight: s.load === 0 && (s.bodyweight ?? false) })),
+            slots: slots.map((s) => ({
+              ...SLOT_BASE,
+              ...s,
+              bodyweight: s.load === 0 && (s.bodyweight ?? false),
+              timed: isTimed(s.exercise_id),
+            })),
           },
     }),
   );
@@ -286,6 +303,7 @@ export async function mockTraining(
     }
     const body = route.request().postDataJSON() as TrainingCalls['posts'][number];
     calls.posts.push(body);
+    if (refusesEffort(body.prescribed_set_id, body.rir)) return route.fulfill({ status: 400, body: 'timed' });
     const rows = stored[body.prescribed_set_id] ?? [];
     nextLoggedId += 1;
     stored[body.prescribed_set_id] = [
@@ -312,6 +330,7 @@ export async function mockTraining(
     calls.backfills.push(body);
     const keys = Object.keys(body).sort().join();
     if (keys !== 'load,prescribed_set_id,reps,rir') return route.fulfill({ status: 422, body: 'bad keys' });
+    if (refusesEffort(body.prescribed_set_id, body.rir)) return route.fulfill({ status: 400, body: 'timed' });
     const rows = stored[body.prescribed_set_id] ?? [];
     nextLoggedId += 1;
     stored[body.prescribed_set_id] = [
@@ -370,6 +389,8 @@ export async function mockTraining(
     calls.puts.push({ id, body });
     const keys = Object.keys(body).sort().join();
     if (keys !== 'load,reps,rir') return route.fulfill({ status: 422, body: 'bad keys' });
+    const owner = Object.entries(stored).find(([, rows]) => rows.includes(row));
+    if (owner && refusesEffort(Number(owner[0]), body.rir)) return route.fulfill({ status: 400, body: 'timed' });
     row.voided = true;
     nextLoggedId += 1;
     for (const rows of Object.values(stored)) {

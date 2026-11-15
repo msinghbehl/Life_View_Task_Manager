@@ -15,6 +15,8 @@ export interface ExerciseSummary {
   mechanic: string | null;
   equipment: string | null;
   level: string | null;
+  /** A hold (ticket 155): counted in seconds. */
+  timed: boolean;
 }
 
 export interface ExercisePage {

@@ -57,6 +57,7 @@ const CORRECTION_NOTE =
  * whichever is selected, so the iOS keyboard never opens over the sheet. The
  * values stay text until they are sent (`lib/setEntry.ts`).
  *
+ * A hold (ticket 155) counts Seconds and asks no effort: it sends `rir: null`.
  * ⚠️ Effort is never seeded. Carrying set 1's answer into set 2 is exactly the
  * dependence the lifter complained about, so it opens with nothing picked.
  * ⚠️ Ticket 112's ramp-in survives: an unknown weight reads "—" and the cue
@@ -93,7 +94,7 @@ export function SetLogSheet(props: SetLogSheetProps) {
 
         <SetFieldRow
           field="reps"
-          name="Reps"
+          name={entry.timed ? 'Seconds' : 'Reps'}
           text={repsLabel(entry)}
           active={entry.active === 'reps'}
           onSelect={() => dispatch({ type: 'select', field: 'reps' })}
@@ -118,7 +119,9 @@ export function SetLogSheet(props: SetLogSheetProps) {
           onKey={(key) => dispatch({ type: 'key', key })}
           onBackspace={() => dispatch({ type: 'backspace' })}
         />
-        <EffortPicker value={entry.rir} onPick={(rir) => dispatch({ type: 'effort', rir })} />
+        {!entry.timed && (
+          <EffortPicker value={entry.rir} onPick={(rir) => dispatch({ type: 'effort', rir })} />
+        )}
 
         {props.kind === 'edit' && (
           <Button

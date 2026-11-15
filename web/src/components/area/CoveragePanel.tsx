@@ -1,6 +1,6 @@
 import './coverage-panel.css';
 import { useState } from 'react';
-import type { CoverageWindow } from '../../lib/trainingApi';
+import type { CoverageWindow } from '../../lib/coverageTypes';
 import { useCoverage, useSwapSuggestion, useTrainingPrograms } from '../../hooks/useTraining';
 
 const WINDOWS: CoverageWindow[] = ['7d', '30d'];

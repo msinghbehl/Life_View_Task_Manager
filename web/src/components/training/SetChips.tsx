@@ -1,6 +1,7 @@
 import { formatAmount } from '../../lib/units';
 import { addedLater } from '../../lib/addedLater';
 import { effortMark } from '../../lib/setEntry';
+import { countText, countWords } from '../../lib/timedHold';
 import type { LoggedSet } from '../../lib/trainingApi';
 
 interface SetChipsProps {
@@ -8,6 +9,8 @@ interface SetChipsProps {
   /** How many chips: `max(target_sets, live logged sets)`, never truncated (LVTM-0021). */
   count: number;
   logged: LoggedSet[];
+  /** A hold (ticket 155): a done chip reads seconds, `43 s` or `1:05`. */
+  timed: boolean;
   onEdit: (set: LoggedSet, position: number) => void;
   /** An open Session: an empty chip logs a set. */
   onLog?: (position: number) => void;
@@ -20,7 +23,7 @@ interface SetChipsProps {
 
 /** Labelled by position on screen ("set 2" is the second one you see), not by
  * the server's `set_no`, which keeps its gaps after a removal. */
-export function SetChips({ exerciseName, count, logged, onEdit, onLog, onAdd, finishedAt }: SetChipsProps) {
+export function SetChips({ exerciseName, count, logged, timed, onEdit, onLog, onAdd, finishedAt }: SetChipsProps) {
   return (
     <ul className="training-chips" aria-label={`Sets for ${exerciseName}`}>
       {Array.from({ length: count }, (_, i) => {
@@ -33,11 +36,11 @@ export function SetChips({ exerciseName, count, logged, onEdit, onLog, onAdd, fi
             {done ? (
               <button
                 type="button"
-                className="training-chip training-chip--done num"
-                aria-label={`Edit set ${position}: ${done.reps} reps at ${formatAmount(done.load, 'POUNDS')}${later ? ', added later' : ''}`}
+                className={`training-chip training-chip--done num${timed ? ' training-chip--hold' : ''}`}
+                aria-label={`Edit set ${position}: ${countWords(done.reps, timed)} at ${formatAmount(done.load, 'POUNDS')}${later ? ', added later' : ''}`}
                 onClick={() => onEdit(done, position)}
               >
-                <span>{done.reps}</span>
+                <span>{countText(done.reps, timed)}</span>
                 {mark && <span className="training-chip__effort">{mark}</span>}
                 {later && (
                   <span className="training-chip__later" aria-hidden="true">

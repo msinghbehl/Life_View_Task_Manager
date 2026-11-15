@@ -47,6 +47,8 @@ export interface BlockReviewDiffEntry {
   card_name: string;
   exercise_id: number;
   exercise_name: string;
+  /** A hold (ticket 155): the summary's range is already worded in seconds. */
+  timed: boolean;
   status: 'progress' | 'needs_increment';
   applicable: boolean;
   current: { load: number; rep_lo: number; rep_hi: number };

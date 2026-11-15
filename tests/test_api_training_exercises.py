@@ -269,4 +269,6 @@ def test_list_exercises_against_the_real_vendored_library_returns_584_total(
     assert body["offset"] == 0
     assert len(body["items"]) == 50
     first = body["items"][0]
-    assert set(first) == {"id", "slug", "name", "force", "mechanic", "equipment", "level"}
+    assert set(first) == {
+        "id", "slug", "name", "force", "mechanic", "equipment", "level", "timed",
+    }
