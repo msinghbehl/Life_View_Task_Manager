@@ -55,6 +55,22 @@ live-copy replay, as for 148–151.
   exercises (all `force = 'static'`), the two Plank sets have `rir` NULL.
   Known: `train-log-and-edit` ignores `LV_DEVICE`/`LV_SCHEME`; a swap onto a
   hold keeps the moved sets' `rir` until a re-save clears it.
+- **153 ✅ `1ccce67`** (spec amended `90bbcbe`), accepted by the orchestrator.
+  The implementer stopped on D4 and was right: Block Review's floor would let
+  an open Session's frozen prescription fold over a page edit, reversing 129
+  D1 (`test_06`). Amended to Option A: page edits keep `PATCH /slots`'
+  default floor; D3 prefills and sends all four figures. Built:
+  `/train/program` ("Edit cards" from `/train`), `SlotEditSheet`, shared
+  `ExercisePicker`, `GET /programs/{id}/next`, `core/training/slot_rules.py`
+  (one live Slot per exercise per Card; never empty a Card; both 409).
+  Orchestrator re-run: full pytest 4412 passed / 1 xfailed; own mutant
+  (last-Slot guard `<= 0`) fails 3; card-editor/swap/hold specs 139 passed;
+  privacy clean. Agent: full Playwright 1174 passed / 4 skipped;
+  `train-edit-cards` + swap + hold + geometry PASS
+  (`.verify-runs/evidence/2026-11-15T02-4*`). Live copy: no duplicate Slots;
+  Card B curl edited to 10-12 keeps 25 lb (range-only would have reset to 0).
+
+**152–155 all accepted on `gym-card-editor`; awaiting the user's merge.**
 
 ## ⏩ (2026-11-12): second live gym session feedback, tickets 148–151
 
