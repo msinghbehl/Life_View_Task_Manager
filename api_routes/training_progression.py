@@ -18,14 +18,22 @@ finished Session.
 `clients.openrouter.make_model_caller` (the one place an OpenRouter client
 is actually constructed in this codebase) rather than on anything in
 this module, since nothing here imports it at all.
+
+`GET /programs/{id}/gains?today=` (ticket 147a, LVTM-0039) is the Gain fold's
+read: per exercise on the Program's live Slots, its bar, last Gain, when the
+next is due and the next Gain as numbers. `today` defaults to Pacific today.
+No UI reads it yet; 147b-d will.
 """
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
-from api_routes.deps import get_conn
+from api_routes.deps import get_conn, get_today
+from core.training.gain import program_gains
+from core.training.programs import get_live_program_or_raise
 from core.training.progression import session_progression
 from core.training.sessions import get_session_or_raise
 
@@ -41,3 +49,19 @@ def session_progression_route(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return session_progression(conn, session_id)
+
+
+@router.get("/programs/{program_id}/gains")
+def program_gains_route(
+    program_id: int,
+    today: date | None = Query(default=None),
+    conn: sqlite3.Connection = Depends(get_conn),
+    pacific_today: date = Depends(get_today),
+) -> dict[str, object]:
+    try:
+        get_live_program_or_raise(conn, program_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    as_of = today or pacific_today
+    exercises = program_gains(conn, program_id, as_of)
+    return {"program_id": program_id, "today": as_of.isoformat(), "exercises": exercises}

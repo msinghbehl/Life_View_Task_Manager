@@ -20,8 +20,9 @@ exercise's first two weeks in a Program (`core.training.calibration`), and any
 Session prescribed at 0 where a load was lifted, settle a weight with status
 `calibrating` and never an increment. The rule above runs after the window.
 
-stall(slot)            = load held on two consecutive finished Sessions
-                         (a `calibrating` verdict is not a held load)
+stall(slot)            = no Gain on either of the Slot's two most recent
+                         finished Sessions (ticket 147a, LVTM-0039;
+                         `core.training.gain`), counted in Sessions
 deload_candidate(prog) = more than one Slot stalled at once
 ```
 
@@ -51,9 +52,10 @@ since the Session opened simply yields no live match, and
 exactly as if no override had ever been set, never an error.
 
 `core/training/progression_e1rm.py` (also split out) owns the Epley e1RM/PR fold
--- display and trend only; `progress_for_slot`/`stall`/`deload_candidate`
-below never read it, matching the ticket's own instruction that the
-progression rule never consults e1RM.
+-- display and trend only; `progress_for_slot` never reads it, matching the
+ticket's own instruction that the progression rule never consults e1RM.
+`stall` reads the estimate only through a Gain (LVTM-0039), so it moves the
+deload flag and never a load.
 """
 from __future__ import annotations
 
@@ -62,6 +64,7 @@ import sqlite3
 from core.training.bodyweight import BODYWEIGHT_EQUIPMENT, is_bodyweight, slot_is_bodyweight
 from core.training.calibration import calibrated_verdict, calibration_window
 from core.training.exercises import get_exercise_or_raise
+from core.training.gain import session_gains
 from core.training.programs import get_live_program_or_raise, live_cards_for_program
 from core.training.progression_reads import live_loaded_sets, logged_reps_and_rir
 from core.training.progression_e1rm import epley_e1rm, exercise_pr_e1rm
@@ -201,20 +204,16 @@ def progress_for_slot(conn: sqlite3.Connection, slot_id: int) -> dict:
 
 
 def stall(conn: sqlite3.Connection, slot_id: int) -> bool:
-    """True iff this Slot's load was held (status == "hold") on each of
-    its own two most recent finished Sessions. Fewer than two finished
-    Sessions for this Slot is never a stall -- there is nothing to
-    compare "two consecutive" against yet."""
+    """True iff neither of this Slot's own two most recent finished Sessions
+    has a Gain on its exercise (LVTM-0039). More reps at the same load is a
+    Gain, so it is not a stall. Fewer than two finished Sessions for this
+    Slot is never a stall -- there is nothing to compare "two consecutive"
+    against yet."""
     slot = get_slot_or_raise(conn, slot_id)
-    exercise = get_exercise_or_raise(conn, slot["exercise_id"])
     recent = _recent_finished_prescribed_sets_for_slot(conn, slot, limit=2)
     if len(recent) < 2:
         return False
-    return all(
-        _progress_for_prescribed_set(conn, ps, exercise["equipment"], slot["increment"])["status"]
-        == "hold"
-        for ps in recent
-    )
+    return not any(session_gains(conn, ps["session_id"], slot["exercise_id"]) for ps in recent)
 
 
 def deload_candidate(conn: sqlite3.Connection, program_id: int) -> bool:

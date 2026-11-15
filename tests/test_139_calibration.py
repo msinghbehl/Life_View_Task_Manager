@@ -217,14 +217,21 @@ def test_outside_the_window_a_prescription_of_zero_settles_instead_of_jumping(
     assert _opens_at(conn, program_id, _day(37)) == 1000
 
 
-def test_two_calibration_sessions_in_a_row_are_not_a_stall(conn: sqlite3.Connection):
-    """Mutant (d): count `calibrating` as a held load in `stall` -> this fails."""
+def test_calibration_sessions_stall_only_without_a_gain(conn: sqlite3.Connection):
+    """Ticket 147a (LVTM-0039) replaced "load held twice", and with it this
+    ticket's exemption for a `calibrating` verdict: a Stall now reads Gains,
+    whatever the verdict. Two equal calibration Sessions stall; a second
+    one that beats the first does not. One stalled Slot is no deload."""
     program_id, _, slot_id = _program(conn)
     _run(conn, program_id, _day(0), [(8, 1400), (8, 1400)])
     _run(conn, program_id, _day(7), [(8, 1400), (8, 1400)])
-
-    assert stall(conn, slot_id) is False
+    assert stall(conn, slot_id) is True
     assert deload_candidate(conn, program_id) is False
+
+    gaining_program, _, gaining_slot = _program(conn)
+    _run(conn, gaining_program, _day(0), [(8, 1400), (8, 1400)])
+    _run(conn, gaining_program, _day(7), [(9, 1400), (8, 1400)])
+    assert stall(conn, gaining_slot) is False
 
 
 def test_the_window_is_the_exercise_across_cards_not_the_card(conn: sqlite3.Connection):

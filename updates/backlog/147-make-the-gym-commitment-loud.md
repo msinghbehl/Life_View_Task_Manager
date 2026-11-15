@@ -96,7 +96,7 @@ only a weigh-in Habit.
 
 ## Proposed split (specs to write, in this order)
 
-- **147a Gain and Stall**: the fold, "next Gain" numbers, Stall/deload
+- **147a Gain and Stall** ([shipped](../shipped/147a-gain-and-stall.md)): the fold, "next Gain" numbers, Stall/deload
   rewired, formal property checks. No UI beyond what exists.
 - **147b Checkpoints**: Goal → Goal (one level), the dated physique Goal with the
   even-split weight form, strength Checkpoints reading 147a, the

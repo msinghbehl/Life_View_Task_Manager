@@ -38,7 +38,7 @@ EQUIPMENT = ("barbell", "machine", "body only")
 BARBELL_STEP = 50
 
 REPS = {"below": lambda lo, hi: lo - 2, "lo": lambda lo, hi: lo,
-        "hi": lambda lo, hi: hi, "over": lambda lo, hi: hi + 2}
+        "hi": lambda lo, hi: hi, "over": lambda lo, hi: hi + 2, "few": lambda lo, hi: 2}
 LOADS = {"zero": lambda load: 0, "prescribed": lambda load: load,
          "lighter": lambda load: max(0, load - 100), "heavier": lambda load: load + 100,
          "far": lambda load: 1400}
@@ -99,7 +99,7 @@ class History:
 
 set_specs = st.builds(
     SetSpec,
-    reps=st.sampled_from(("below", "lo", "hi", "hi", "hi", "over")),
+    reps=st.sampled_from(("below", "lo", "hi", "hi", "hi", "over", "few")),
     load=st.sampled_from(("zero", "prescribed", "prescribed", "lighter", "heavier", "far")),
     rir=st.sampled_from((None, 0, 1, 2, 3)),
 )

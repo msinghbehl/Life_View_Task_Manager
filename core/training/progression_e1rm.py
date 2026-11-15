@@ -11,10 +11,29 @@ PR fails it outright, since voiding a set that never happened *should*
 lower it, and no XP hangs on the number (the ticket's own argument,
 verbatim). So there is no `best_e1rm` column anywhere, and
 `exercise_pr_e1rm` below re-scans the live log on every call.
+
+`epley_strength` is the same estimate, uncapped and exact, for one job only:
+judging a **Gain** (ticket 147a, LVTM-0039, `core.training.gain`). It is never
+rendered and never picks a load.
 """
 from __future__ import annotations
 
 import sqlite3
+from fractions import Fraction
+
+
+def _validate_set(load: int, reps: int) -> None:
+    if isinstance(load, bool) or not isinstance(load, int) or load < 0:
+        raise ValueError("load must be a non-negative int (LVTM-0007)")
+    if isinstance(reps, bool) or not isinstance(reps, int) or reps < 0:
+        raise ValueError("reps must be a non-negative int")
+
+
+def epley_strength(load: int, reps: int) -> Fraction:
+    """`load * (1 + reps/30)` as an exact fraction, with no rep cap: two sets
+    only ever compare by this, so a rounding step must not decide a Gain."""
+    _validate_set(load, reps)
+    return Fraction(load * (30 + reps), 30)
 
 
 def epley_e1rm(load: int, reps: int) -> int | None:
@@ -23,10 +42,7 @@ def epley_e1rm(load: int, reps: int) -> int | None:
     accuracy falls off past that range, so this is the single gate that
     hides it from display rather than rendering a number nobody should
     trust."""
-    if isinstance(load, bool) or not isinstance(load, int) or load < 0:
-        raise ValueError("load must be a non-negative int (LVTM-0007)")
-    if isinstance(reps, bool) or not isinstance(reps, int) or reps < 0:
-        raise ValueError("reps must be a non-negative int")
+    _validate_set(load, reps)
     if reps > 10:
         return None
     return round(load * (1 + reps / 30))

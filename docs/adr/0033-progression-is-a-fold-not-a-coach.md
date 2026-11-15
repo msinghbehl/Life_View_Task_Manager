@@ -120,3 +120,14 @@ prescription is not a stall under the new one.
 The Block Review keeps its own role: it proposes saving the opened-at
 prescription back to the Slot's template, and applying an entry is still the
 only write a review performs (LVTM-0009's confirmation gate is unchanged).
+
+## Amended 2026-11-14 (ticket 147a, LVTM-0039)
+
+The rule block's `held twice` line is superseded. A Slot is **stalled** when
+neither of its two most recent finished Sessions has a **Gain** (a set at least
+as heavy as the exercise's best set of the last 3 weeks, with 3+ reps and a
+higher Epley estimate; bodyweight compares reps, holds compare seconds). More
+reps at the same load is a Gain, so it no longer stalls, and ticket 139's
+exemption for a `calibrating` verdict goes with the old rule. The estimate
+judges a Gain and so moves the deload flag; it still never picks a load, and
+`progress_for_slot`/`next_prescription` are unchanged.
