@@ -70,7 +70,24 @@ live-copy replay, as for 148–151.
   (`.verify-runs/evidence/2026-11-15T02-4*`). Live copy: no duplicate Slots;
   Card B curl edited to 10-12 keeps 25 lb (range-only would have reset to 0).
 
-**152–155 all accepted on `gym-card-editor`; awaiting the user's merge.**
+**152–155 merged (`e3e5bdf`) and shipped by the user, 2026-11-14.**
+
+- **156 ✅ `f9eb9c2`** (branch `verify-gate`), accepted by the orchestrator:
+  `scripts/verify-all` (check.sh --e2e + every journey on iPhone 13 light and
+  iPhone SE dark, one summary file) is the acceptance gate, written into
+  CLAUDE.md's enforcement table. `ship` snapshots (`pre-ship-<sha>`) before
+  restarting, and runs `scripts/smoke.py` (read-only GETs) after
+  `wait_healthy`. `doctor` prints the backup schedule and newest daily's age
+  (backups were always running; "(none)" was the missing WorkingDirectory).
+  `check.sh` scans commit messages against local `main`; the 31 historical
+  ones are 121's (noted there). Orchestrator re-run: `check.sh` exit 0 (4438
+  passed / 1 xfailed); 156's own tests 34 passed; own mutant (capture the
+  previous sha after the pull) fails the smoke-failure test; `doctor` live
+  read OK. Agent's `verify-all`: PASS, 40 steps
+  (`.verify-runs/verify-all-2026-11-15T04-21-32Z.txt`). Noted:
+  `dusk-shell-growth` on iPhone SE needed a centred click for the Growth
+  chart-view radio (Playwright parks it under the tab bar); no product change.
+  `ship`'s real run is proven only in the sandbox until the user's next ship.
 
 ## ⏩ (2026-11-12): second live gym session feedback, tickets 148–151
 
