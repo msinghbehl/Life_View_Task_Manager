@@ -87,7 +87,9 @@ live-copy replay, as for 148–151.
   (`.verify-runs/verify-all-2026-11-15T04-21-32Z.txt`). Noted:
   `dusk-shell-growth` on iPhone SE needed a centred click for the Growth
   chart-view radio (Playwright parks it under the tab bar); no product change.
-  `ship`'s real run is proven only in the sandbox until the user's next ship.
+  First real `ship` (user, 2026-11-14 20:49): snapshot
+  `lifeview-pre-ship-c963ef9-20261114-204902.db` (integrity ok, schema 43),
+  all 10 smoke GETs 200, app at `c963ef9`.
 
 ## ⏩ (2026-11-12): second live gym session feedback, tickets 148–151
 
