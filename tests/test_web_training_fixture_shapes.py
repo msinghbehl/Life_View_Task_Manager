@@ -157,6 +157,11 @@ class TestFixturesHaveTheServersShape:
         fixture["session"]["finished_at"] = "2026-11-09T19:00:00.000Z"
         assert shape_diffs(shape_of(real), shape_of(fixture)) == []
 
+    def test_program_next(self, seeded):
+        """Ticket 153: the Card editor's read, every live Slot as it next opens."""
+        real = seeded["client"].get(f"/programs/{seeded['program_id']}/next").json()
+        assert shape_diffs(shape_of(real), shape_of(fixture_json("program-next.json"))) == []
+
     def test_exercise_search(self, seeded):
         real = seeded["client"].get("/exercises?q=bench&limit=50").json()
         assert shape_diffs(shape_of(real), shape_of(fixture_json("exercise-list.json"))) == []

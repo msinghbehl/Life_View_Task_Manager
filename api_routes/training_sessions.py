@@ -37,11 +37,10 @@ from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn, get_today
 from api_routes.training_sets import router as sets_router
-from api_routes.training_slots import _slot_summary
+from api_routes.training_slots import _previewed_slot_summary
 from core.training.bodyweight import is_bodyweight
 from core.training.exercises import get_exercise_or_raise, is_timed
 from core.training.programs import get_program_or_raise
-from core.training.prescription import next_prescription
 from core.training.ring import next_card
 from core.training.session_log import log_set, session_detail
 from core.training.sessions import finish_session, get_session_or_raise, open_session, void_session
@@ -121,23 +120,6 @@ def _open_session_id_for_today(
         (program_id, today.isoformat()),
     ).fetchone()
     return int(row["id"]) if row is not None else None
-
-
-def _previewed_slot_summary(
-    conn: sqlite3.Connection, program_id: int, slot: sqlite3.Row
-) -> dict[str, object]:
-    """Ticket 129 (D5): the preview shows the prescription the next Session
-    opens at (`next_prescription`), with the same keys as `_slot_summary`,
-    so what you preview is what `POST /sessions` freezes. Ticket 144 adds
-    `bodyweight` for that load, and ticket 155 `timed`."""
-    summary = _slot_summary(slot)
-    opens_at = next_prescription(conn, slot)
-    summary.update({key: opens_at[key] for key in ("target_sets", "rep_lo", "rep_hi", "load")})
-    summary["bodyweight"] = is_bodyweight(
-        conn, program_id=program_id, exercise_id=slot["exercise_id"], load=opens_at["load"]
-    )
-    summary["timed"] = is_timed(get_exercise_or_raise(conn, slot["exercise_id"]))
-    return summary
 
 
 @router.get("/sessions/today")

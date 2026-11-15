@@ -46,6 +46,15 @@ def get_session_or_raise(conn: sqlite3.Connection, session_id: int) -> sqlite3.R
     return row
 
 
+def program_has_open_session(conn: sqlite3.Connection, program_id: int) -> bool:
+    """Whether any live Session of this Program is not finished, on any day."""
+    return conn.execute(
+        "SELECT 1 FROM session WHERE program_id = ? AND finished_at IS NULL "
+        "AND deleted_at IS NULL LIMIT 1",
+        (program_id,),
+    ).fetchone() is not None
+
+
 def _open_session_for_day(
     conn: sqlite3.Connection, program_id: int, occurred_on: date
 ) -> sqlite3.Row | None:

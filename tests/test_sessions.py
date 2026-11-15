@@ -76,7 +76,7 @@ class TestOpenSessionFreezesTheCard:
         program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
         card_id = create_card(conn, program_id, "Push")
         create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
-        create_slot(conn, card_id, exercise_id, 4, 6, 10, 225)
+        create_slot(conn, card_id, _make_exercise(conn, "row"), 4, 6, 10, 225)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
 
         rows = conn.execute(
@@ -139,6 +139,7 @@ class TestTheFreezeHolds:
         program_id, card_id, slot_id = _program_with_one_slot(conn)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
         finish_session(conn, session_id, today=date(2030, 1, 1))
+        create_slot(conn, card_id, _make_exercise(conn, "row"), 3, 8, 12, 135)  # 153 D6
 
         delete_slot(conn, slot_id)
 
@@ -154,6 +155,7 @@ class TestTheFreezeHolds:
 
         new_exercise_id = _make_exercise(conn, "incline_bench")
         edit_slot(conn, slot_id, load=1, exercise_id=new_exercise_id, rep_lo=1, rep_hi=1)
+        create_slot(conn, card_id, _make_exercise(conn, "row"), 3, 8, 12, 135)  # 153 D6
         delete_slot(conn, slot_id)
 
         detail = session_detail(conn, session_id)
@@ -342,8 +344,11 @@ class TestOpenSessionRefusesAnEmptyCard:
     def test_open_session_rejects_a_card_whose_only_slot_was_deleted(
         self, conn: sqlite3.Connection
     ):
+        """`delete_slot` refuses a Card's last Slot since ticket 153 (D6), so the
+        state is written directly: a Card emptied before that refusal existed."""
         program_id, card_id, slot_id = _program_with_one_slot(conn)
-        delete_slot(conn, slot_id)
+        conn.execute("UPDATE slot SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE id = ?", (slot_id,))
+        conn.commit()
         with pytest.raises(ValueError):
             open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
 

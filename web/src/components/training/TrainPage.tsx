@@ -3,7 +3,7 @@ import '../forms/forms.css';
 import './training.css';
 import './training-sheets.css';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../ui/EmptyState';
 import { SessionPreview } from './SessionPreview';
 import { OpenSession } from './OpenSession';
@@ -115,6 +115,11 @@ export function TrainPage() {
             error={openSession.isError}
             onStart={() => openSession.mutate()}
           />
+        )}
+        {program && !finishedSummary && (
+          <Link className="train-edit-cards" to={`/train/program?program_id=${program.id}`}>
+            Edit cards
+          </Link>
         )}
       </div>
     </main>

@@ -106,11 +106,12 @@ class TestCreateSlot:
         client = client_factory(today=date(2026, 1, 1))
         _, card_id = _program_and_card(conn, client)
         exercise_id = _make_exercise(conn)
+        other_id = _make_exercise(conn, "row")  # one live Slot per exercise (153 D5)
         slot_a = client.post(
             f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
         ).json()["id"]
         slot_b = client.post(
-            f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
+            f"/cards/{card_id}/slots", json={"exercise_id": other_id, **_BASE_PRESCRIPTION}
         ).json()["id"]
         rows = conn.execute(
             "SELECT id, position FROM slot WHERE card_id = ? ORDER BY position", (card_id,)
@@ -320,6 +321,9 @@ class TestDeleteAndReorderSlot:
         slot_id = client.post(
             f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
         ).json()["id"]
+        client.post(  # a Card's last Slot stays (153 D6)
+            f"/cards/{card_id}/slots", json={"exercise_id": _make_exercise(conn, "row"), **_BASE_PRESCRIPTION}
+        )
         response = client.delete(f"/slots/{slot_id}")
         assert response.status_code == 204
         assert conn.execute(
@@ -335,11 +339,12 @@ class TestDeleteAndReorderSlot:
         client = client_factory(today=date(2026, 1, 1))
         _, card_id = _program_and_card(conn, client)
         exercise_id = _make_exercise(conn)
+        other_id = _make_exercise(conn, "row")  # one live Slot per exercise (153 D5)
         slot_a = client.post(
             f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
         ).json()["id"]
         slot_b = client.post(
-            f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
+            f"/cards/{card_id}/slots", json={"exercise_id": other_id, **_BASE_PRESCRIPTION}
         ).json()["id"]
         response = client.put(
             f"/cards/{card_id}/slots/order", json={"slot_ids": [slot_b, slot_a]}
@@ -356,11 +361,12 @@ class TestDeleteAndReorderSlot:
         client = client_factory(today=date(2026, 1, 1))
         _, card_id = _program_and_card(conn, client)
         exercise_id = _make_exercise(conn)
+        other_id = _make_exercise(conn, "row")  # one live Slot per exercise (153 D5)
         slot_a = client.post(
             f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
         ).json()["id"]
         client.post(
-            f"/cards/{card_id}/slots", json={"exercise_id": exercise_id, **_BASE_PRESCRIPTION}
+            f"/cards/{card_id}/slots", json={"exercise_id": other_id, **_BASE_PRESCRIPTION}
         )
         response = client.put(
             f"/cards/{card_id}/slots/order", json={"slot_ids": [slot_a]}

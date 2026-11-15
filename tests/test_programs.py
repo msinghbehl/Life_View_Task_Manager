@@ -229,7 +229,7 @@ class TestSlotCrud:
         card_id = create_card(conn, program_id, "Push")
         exercise_id = _make_exercise(conn)
         slot_a = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
-        slot_b = create_slot(conn, card_id, exercise_id, 4, 6, 10, 225)
+        slot_b = create_slot(conn, card_id, _make_exercise(conn, "row"), 4, 6, 10, 225)
         slots = live_slots_for_card(conn, card_id)
         assert [s["id"] for s in slots] == [slot_a, slot_b]
         assert [s["position"] for s in slots] == [0, 1]
@@ -280,11 +280,11 @@ class TestSlotCrud:
         card_id = create_card(conn, program_id, "Push")
         exercise_id = _make_exercise(conn)
         slot_a = create_slot(conn, card_id, exercise_id, 3, 8, 12, 100)
-        slot_b = create_slot(conn, card_id, exercise_id, 3, 8, 12, 100)
+        slot_b = create_slot(conn, card_id, _make_exercise(conn, "row"), 3, 8, 12, 100)
         assert get_slot(conn, slot_b)["position"] == 1
         delete_slot(conn, slot_b)
 
-        slot_c = create_slot(conn, card_id, exercise_id, 3, 8, 12, 100)
+        slot_c = create_slot(conn, card_id, _make_exercise(conn, "curl"), 3, 8, 12, 100)
         assert get_slot(conn, slot_c)["position"] == 1  # reuses the gap, not 2
         assert get_slot(conn, slot_a)["position"] == 0  # untouched
 
@@ -375,16 +375,17 @@ class TestSlotCrud:
         card_id = create_card(conn, program_id, "Push")
         exercise_id = _make_exercise(conn)
         slot_id = create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
+        kept = create_slot(conn, card_id, _make_exercise(conn, "row"), 3, 8, 12, 135)  # 153 D6
         delete_slot(conn, slot_id)
         assert get_slot(conn, slot_id)["deleted_at"] is not None
-        assert live_slots_for_card(conn, card_id) == []
+        assert [s["id"] for s in live_slots_for_card(conn, card_id)] == [kept]
 
     def test_reorder_slots(self, conn: sqlite3.Connection):
         program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
         card_id = create_card(conn, program_id, "Push")
         exercise_id = _make_exercise(conn)
         slot_a = create_slot(conn, card_id, exercise_id, 3, 8, 12, 100)
-        slot_b = create_slot(conn, card_id, exercise_id, 3, 8, 12, 200)
+        slot_b = create_slot(conn, card_id, _make_exercise(conn, "row"), 3, 8, 12, 200)
         reorder_slots(conn, card_id, [slot_b, slot_a])
         slots = live_slots_for_card(conn, card_id)
         assert [s["id"] for s in slots] == [slot_b, slot_a]

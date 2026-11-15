@@ -373,3 +373,18 @@
 .training-finish__error {
   padding: 0 16px 10px;
 }
+
+/* Ticket 153: a quiet way to the Card editor. /train stays the act surface,
+   so this is neither a button nor the amber signal. */
+.train-edit-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 10px 16px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

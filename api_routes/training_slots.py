@@ -21,10 +21,22 @@ consistency, matching `api_routes/edit.py`'s existing precedent for a
 different reason: there, pre-empting a refusal message; here, pre-empting
 silent coercion).
 
-⚠️ **404 vs 400:** `get_slot_or_raise`/`get_card_or_raise` (plain
+⚠️ **404 vs 400 vs 409:** `get_slot_or_raise`/`get_card_or_raise` (plain
 existence) map a miss to 404; `core.training.slots`'s own `ValueError` (soft-
 deleted, bad prescription, "at least one field to edit") maps to 400 --
-mirroring `api_routes/training_programs.py`.
+mirroring `api_routes/training_programs.py`. A `SlotConflict` (ticket 153: a
+second live Slot of one exercise on a Card, or a Card's last Slot removed) is
+a 409, as 150's `SwapConflict`.
+
+`GET /programs/{id}/next` (ticket 153) is the Card editor's one read: every
+live Slot as the next Session opens it, so the page shows, and sends back,
+the weight the fold earned rather than the Slot's stored seed (D3). It lives
+here, not beside `GET /programs/{id}`, because it is the preview's Slot shape.
+
+⚠️ `PATCH /slots/{id}` keeps `edit_slot`'s default re-seed floor (ticket 129
+D1): an edit made while a Session is open beats that Session's result (153
+D4, amended). Block Review's floor would fold the open Session's frozen
+prescription over the edit and discard it.
 """
 from __future__ import annotations
 
@@ -35,12 +47,18 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn
-from core.training.programs import get_card_or_raise
+from core.training.bodyweight import is_bodyweight
+from core.training.exercises import get_exercise_or_raise, is_timed
+from core.training.prescription import next_prescription
+from core.training.programs import get_card_or_raise, get_program_or_raise, live_cards_for_program
+from core.training.sessions import program_has_open_session
+from core.training.slot_rules import SlotConflict
 from core.training.slots import (
     create_slot,
     delete_slot,
     edit_slot,
     get_slot_or_raise,
+    live_slots_for_card,
     reorder_slots,
 )
 
@@ -59,6 +77,53 @@ def _slot_summary(row: sqlite3.Row) -> dict[str, object]:
         "load": row["load"],
         "increment": row["increment"],
         "deleted": row["deleted_at"] is not None,
+    }
+
+
+def _previewed_slot_summary(
+    conn: sqlite3.Connection, program_id: int, slot: sqlite3.Row
+) -> dict[str, object]:
+    """Ticket 129 (D5): the preview shows the prescription the next Session
+    opens at (`next_prescription`), with the same keys as `_slot_summary`,
+    so what you preview is what `POST /sessions` freezes. Ticket 144 adds
+    `bodyweight` for that load, and ticket 155 `timed`."""
+    summary = _slot_summary(slot)
+    opens_at = next_prescription(conn, slot)
+    summary.update({key: opens_at[key] for key in ("target_sets", "rep_lo", "rep_hi", "load")})
+    summary["bodyweight"] = is_bodyweight(
+        conn, program_id=program_id, exercise_id=slot["exercise_id"], load=opens_at["load"]
+    )
+    summary["timed"] = is_timed(get_exercise_or_raise(conn, slot["exercise_id"]))
+    return summary
+
+
+@router.get("/programs/{program_id}/next")
+def program_next_route(
+    program_id: int, conn: sqlite3.Connection = Depends(get_conn)
+) -> dict[str, object]:
+    try:
+        get_program_or_raise(conn, program_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    cards = [
+        {
+            "id": card["id"],
+            "name": card["name"],
+            "position": card["position"],
+            "slots": [
+                {
+                    **_previewed_slot_summary(conn, program_id, slot),
+                    "exercise_name": get_exercise_or_raise(conn, slot["exercise_id"])["name"],
+                }
+                for slot in live_slots_for_card(conn, card["id"])
+            ],
+        }
+        for card in live_cards_for_program(conn, program_id)
+    ]
+    return {
+        "program_id": program_id,
+        "session_open": program_has_open_session(conn, program_id),
+        "cards": cards,
     }
 
 
@@ -125,6 +190,8 @@ def create_slot_route(
             position=body.position,
             increment=body.increment,
         )
+    except SlotConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"id": slot_id}
@@ -163,6 +230,8 @@ def edit_slot_route(
             load=body.load,
             **edit_kwargs,
         )
+    except SlotConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": True}
@@ -176,6 +245,8 @@ def delete_slot_route(slot_id: int, conn: sqlite3.Connection = Depends(get_conn)
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     try:
         delete_slot(conn, slot_id)
+    except SlotConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(status_code=204)

@@ -1,0 +1,28 @@
+{
+  "program_id": 1,
+  "session_open": false,
+  "cards": [
+    {
+      "id": 1,
+      "name": "Push day",
+      "position": 0,
+      "slots": [
+        {
+          "id": 11,
+          "card_id": 1,
+          "exercise_id": 101,
+          "position": 0,
+          "target_sets": 3,
+          "rep_lo": 8,
+          "rep_hi": 10,
+          "load": 1350,
+          "increment": null,
+          "deleted": false,
+          "bodyweight": false,
+          "timed": false,
+          "exercise_name": "Bench Press"
+        }
+      ]
+    }
+  ]
+}

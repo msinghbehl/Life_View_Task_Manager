@@ -32,6 +32,7 @@ import sqlite3
 
 from core.training.exercises import get_exercise_or_raise
 from core.training.programs import get_live_card_or_raise
+from core.training.slot_rules import refuse_emptying_card, refuse_second_live_slot
 
 
 class _Unset:
@@ -146,6 +147,7 @@ def create_slot(
     exercise = get_exercise_or_raise(conn, exercise_id)
     if exercise["deleted_at"] is not None:
         raise ValueError(f"exercise {exercise_id} is soft-deleted -- cannot slot it")
+    refuse_second_live_slot(conn, card_id, exercise_id)
     _validate_prescription(target_sets, rep_lo, rep_hi, load)
     if position is not None:
         _validate_position(position)
@@ -214,6 +216,7 @@ def edit_slot(
         exercise = get_exercise_or_raise(conn, exercise_id)
         if exercise["deleted_at"] is not None:
             raise ValueError(f"exercise {exercise_id} is soft-deleted -- cannot slot it")
+        refuse_second_live_slot(conn, slot["card_id"], exercise_id, slot_id=slot_id)
     if increment is not _UNSET and increment is not None:
         _validate_increment(increment)
     prescription_write = any(v is not None for v in (exercise_id, target_sets, rep_lo, rep_hi, load))
@@ -281,8 +284,10 @@ def reorder_slots(conn: sqlite3.Connection, card_id: int, ordered_slot_ids: list
 def delete_slot(conn: sqlite3.Connection, slot_id: int) -> None:
     """Soft-delete a Slot. Never reaches any `prescribed_set` a past
     Session already froze -- that is LVTM-0032's entire point, and the
-    freeze test in `tests/test_sessions.py` asserts it directly."""
-    get_live_slot_or_raise(conn, slot_id)
+    freeze test in `tests/test_sessions.py` asserts it directly. A Card's
+    last live Slot stays (ticket 153 D6, `core.training.slot_rules`)."""
+    slot = get_live_slot_or_raise(conn, slot_id)
+    refuse_emptying_card(conn, slot["card_id"])
     conn.execute(
         "UPDATE slot SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
         (slot_id,),

@@ -229,7 +229,7 @@ class TestSessionDetailCompleteness:
         program_id = create_program(conn, _area_id(conn), "PPL", today=_ESTABLISHED)
         card_id = create_card(conn, program_id, "Push")
         create_slot(conn, card_id, exercise_id, 3, 8, 12, 135)
-        create_slot(conn, card_id, exercise_id, 4, 6, 10, 225)
+        create_slot(conn, card_id, _make_exercise(conn, "row"), 4, 6, 10, 225)
         session_id = open_session(conn, program_id, date(2026, 1, 1), source=Source.SCRIPT)
 
         detail = session_detail(conn, session_id)

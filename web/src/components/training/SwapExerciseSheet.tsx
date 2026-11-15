@@ -1,11 +1,12 @@
 import './swap-sheet.css';
-import { useDeferredValue, useState } from 'react';
+import { useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { useProgramDetail } from '../../hooks/useTraining';
 import { useUnavailableExercises } from '../../hooks/useExerciseAvailability';
-import { useExerciseSearch, useSwapExercise } from '../../hooks/useSlotSwap';
+import { useSwapExercise } from '../../hooks/useSlotSwap';
+import { ExercisePicker } from './ExercisePicker';
 import { refusalReason, type ExerciseSummary } from '../../lib/slotSwapApi';
 import { formatAmount } from '../../lib/units';
 import { countText } from '../../lib/timedHold';
@@ -82,7 +83,6 @@ export function SwapExerciseSheet(props: SwapExerciseSheetProps) {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<Scope>('for-good');
   const [picked, setPicked] = useState<ExerciseSummary | null>(null);
-  const search = useExerciseSearch(useDeferredValue(query.trim()));
   const { data: program } = useProgramDetail(programId);
   const { data: unavailable } = useUnavailableExercises();
   const swap = useSwapExercise(sessionId);
@@ -94,8 +94,6 @@ export function SwapExerciseSheet(props: SwapExerciseSheetProps) {
     ...(card?.slots.map((s) => s.exercise_id) ?? []),
     ...(unavailable?.map((u) => u.exercise_id) ?? []),
   ]);
-  const results = (search.data?.items ?? []).filter((e) => !hidden.has(e.id));
-  const unshown = (search.data?.total ?? 0) - (search.data?.items.length ?? 0);
   const otherCards = picked
     ? (program?.cards ?? []).filter((c) => c.id !== cardId && c.slots.some((s) => s.exercise_id === picked.id))
     : [];
@@ -112,37 +110,7 @@ export function SwapExerciseSheet(props: SwapExerciseSheetProps) {
         )}
         {picked == null ? (
           <>
-            <div className="field">
-              <label htmlFor="swap-search">Search exercises</label>
-              <input
-                id="swap-search"
-                type="text"
-                enterKeyHint="search"
-                autoComplete="off"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            {search.isError ? (
-              <p className="row-error">Couldn't load exercises — try again.</p>
-            ) : (
-              <ul className="swap-sheet__results" aria-label="Exercises">
-                {results.map((e) => (
-                  <li key={e.id}>
-                    <button type="button" className="swap-sheet__result" onClick={() => setPicked(e)}>
-                      <span className="swap-sheet__result-name">{e.name}</span>
-                      {e.equipment && <span className="swap-sheet__result-meta">{e.equipment}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {search.isSuccess && results.length === 0 && <p className="section-hint">No exercise matches.</p>}
-            {unshown > 0 && (
-              <p className="section-hint">
-                <span className="num">{unshown}</span> more match — keep typing to narrow them.
-              </p>
-            )}
+            <ExercisePicker query={query} onQueryChange={setQuery} hidden={hidden} onPick={setPicked} />
             <div className="form-actions">
               <Button variant="quiet" onClick={onClose}>
                 Cancel

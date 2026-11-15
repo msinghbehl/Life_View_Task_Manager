@@ -9,6 +9,7 @@ import { InboxPage } from './components/inbox/InboxPage';
 import { TrainPage } from './components/training/TrainPage';
 import { FinishedSessionPage } from './components/training/FinishedSessionPage';
 import { BlockReviewPage } from './components/training/BlockReviewPage';
+import { CardEditorPage } from './components/training/CardEditorPage';
 import { CreateEntityForm } from './components/forms/CreateEntityForm';
 import { SweepPreview } from './components/curation/SweepPreview';
 import { MotivationLibrary } from './components/curation/MotivationLibrary';
@@ -65,6 +66,8 @@ function App() {
         * LVTM-0020), so the three-slot bottom bar gets no fourth slot. */}
       <Route path="/train" element={<TrainPage />} />
       <Route path="/train/sessions/:sessionId" element={<FinishedSessionPage />} />
+      {/* Ticket 153: configuration, so a page of its own; /train links here. */}
+      <Route path="/train/program" element={<CardEditorPage />} />
       <Route path="/block-review" element={<BlockReviewPage />} />
       <Route path="/create" element={<CreateEntityForm />} />
       <Route path="/curate/sweep" element={<SweepPreview />} />

@@ -1,7 +1,7 @@
 import { formatMonthDay } from '../../lib/dates';
 import { formatAmount } from '../../lib/units';
 import { rangeText } from '../../lib/timedHold';
-import type { ExerciseProgression, PrescribedSet } from '../../lib/trainingApi';
+import type { ExerciseProgression, PrescribedSet, PreviewSlot } from '../../lib/trainingApi';
 
 interface TargetLineInput {
   set: PrescribedSet;
@@ -35,3 +35,15 @@ export function targetLine({ set, load, loadUnknown, bodyweight, progression }: 
     : `${shape} @ ${formatAmount(load, 'POUNDS')}`;
   return note ? `${base} · ${note}` : base;
 }
+
+/** A Slot before its Session opens, as two phrases that each stay whole:
+ * `3 × 8-10` and `@ 135.0 lb`, `· bodyweight`, or `— weight TBD` while load 0
+ * is unknown (ticket 112's ramp-in). `at` words the weight: the preview's
+ * `@`, the Card editor's `· opens at` (153). */
+export function previewParts(slot: PreviewSlot, at = '@'): [string, string] {
+  const shape = `${slot.target_sets} × ${rangeText(slot.rep_lo, slot.rep_hi, slot.timed)}`;
+  if (slot.load !== 0) return [shape, `${at} ${formatAmount(slot.load, 'POUNDS')}`];
+  return [shape, slot.bodyweight ? '· bodyweight' : '— weight TBD'];
+}
+
+export const previewLine = (slot: PreviewSlot, at = '@'): string => previewParts(slot, at).join(' ');
