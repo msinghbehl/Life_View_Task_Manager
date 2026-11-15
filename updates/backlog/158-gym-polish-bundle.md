@@ -24,3 +24,7 @@ One pass, four small pieces:
 
 Fold 134 and 136 into this ticket when the spec is written; close them as
 merged into 158.
+
+5. **The measured Goal block's `.goal-ends` line overflows the panel at
+   iPhone SE width** (found by 147b's `goal-plan` journey, step 4; older
+   than 147b).

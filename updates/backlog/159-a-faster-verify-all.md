@@ -46,6 +46,16 @@ per ticket, so most of a ticket's wall-clock time is the gate.
   until it settles, then reads October's height once, so a still-animating
   bar misses). Wait on a settled state, never on time. Run each 20 times
   in a row to show it no longer flakes.
+- **D4b. A dead dev server fails fast and says so.** 2026-11-15, 147b's
+  acceptance run: the Vite dev server (5173) crashed inside Node's V8
+  (`abort: Lazy deopt after a fast API call with return value is
+  unsupported`) and every later WebKit test timed out at 30 s: 87 failures
+  that all passed on `--last-failed` (38 s). `verify-all` should notice the
+  web server died (its log line, or the first connection refused) and report
+  **one** failure naming it, then retry the affected tests once; a real
+  failure must still fail. Check whether the crash is a known Node 24 bug
+  and whether the e2e config can serve from `vite preview` (already used
+  for dist-e2e) instead of the dev server.
 - **D5. Nothing else changes:** which journeys run, the two device/theme
   passes, the exit code, `train-sheet-geometry` running once.
 

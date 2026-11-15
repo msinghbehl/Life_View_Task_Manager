@@ -27,6 +27,21 @@ ticket against the code and the live DB (read-only), agreed by the user:
   either Session is `calibrating`), test_139's original assertion fails
   without it; 147a's stall fixtures moved past day 14. Two pre-existing
   Growth flakes logged into **159**.
+- **147b ✅ `81bb1e9` + fix `76b4f0f`**, accepted. Orchestrator re-verify
+  at `76b4f0f`: own mutant (window floor `max(due, start)`) fails 4;
+  `verify-all` 41/42 PASS with check.sh --e2e failing only on 87 WebKit
+  timeouts after the Vite dev server crashed inside V8 (`Lazy deopt after a
+  fast API call`), all 87 PASS on `--last-failed`
+  (`.verify-runs/verify-all-2026-11-15T20-19-08Z.txt`; recorded in 159
+  D4b). Agent's own run PASS 42 (`...19-59-20Z.txt`). Decisions added with
+  the user: the weight-loss Goal ends Nov 30 (user answers it); the plan is
+  set up on Dec 1 with that morning's weight; Checkpoints are judged
+  automatically and are their own table (`goal_checkpoint`, migration
+  0044; LVTM-0038 amended). Orchestrator spec fix: a strength month judges
+  only misses inside it, every lift getting 2 weeks from the month's start.
+  Live copy: plan as of 12-01 converts the Goal in place, links survive,
+  December strength `in_progress`. Gym tick asks for a weight only on a
+  day with no weigh-in (existing rule).
 - **159** (new, from the user): `verify-all --quick` (Chrome only) for
   iterating, journeys 4 at a time on separate instances, the two Growth
   flakes. Slot: after 147, unless the user moves it up.
