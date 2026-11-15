@@ -106,6 +106,14 @@ permanent **slip count**, and records the previous date. Allowed three
 times; after the third, only Achieved or Missed remain.
 _Avoid_: reschedule, push back
 
+**Checkpoint**:
+A **Dated Goal** that serves one bigger Goal, one level deep: the month's
+weight or strength target on the way to a longer outcome. It is a Goal in
+every respect (its own Readings, countdown, Extend, slip count); serving is
+the only addition, and it renders inside the Goal it serves (**LVTM-0019**).
+A Checkpoint never has Checkpoints of its own.
+_Avoid_: milestone, sub-goal, step
+
 **Slip count**:
 How many times a Goal has been extended. Permanent and displayed on the
 Goal forever.
@@ -432,8 +440,28 @@ ended deliberately rather than on a timer. The only cadence at which an LLM is
 allowed to touch the Program.
 _Avoid_: mesocycle, cycle, phase, period (period means something else here)
 
+**Gain**:
+An exercise beating its **bar**, the best set of the last 3 weeks, with a set
+that is **at least as heavy**, has **3+ reps**, and is **estimated stronger**
+(estimated 1-rep max). So the heavier the jump, the more reps you may lose:
+against 100 × 10, 105 × 9, 110 × 7 and 120 × 4 are Gains and 105 × 8 is not.
+A lighter set never counts. Bodyweight moves compare reps and holds compare
+seconds, with no estimate. Judged per exercise across Sessions and Cards,
+from the logged sets alone. The bar is always a real set you can name; a bad
+day cannot lower it, and a peak older than 3 weeks (say, from before a
+break) expires. Deliberately not a moving average: that needs an estimate
+to average and counts one step up as several Gains. The estimate only judges
+a Gain; it never decides the next prescription (**LVTM-0033**). The user's standard of
+progressive overload is *a Gain on every exercise every 2 weeks*; a month's
+strength **Checkpoint** is met when no exercise went a 2-week window without
+one.
+_Avoid_: PR, improvement, progress (progress is the Goal bar)
+
 **Stall**:
-A Slot whose load has been held twice with no progress. Reported, and a deload
+A Slot whose last two finished Sessions each brought **no Gain**. Counted in
+Sessions, never in weeks, so a missed gym week cannot fake a Stall. More reps
+at the same weight is a Gain, so it is not a Stall (decided 2026-11-14,
+replacing "load held twice"). Reported, and a deload
 candidate once more than one Slot is stalled at once. Costs no XP — structure
 punishes, the economy rewards (LVTM-0014).
 _Avoid_: plateau, failure, regression
@@ -803,9 +831,10 @@ the same thing in both bots during cutover.
 
 **Push**:
 An unrequested interruption — the one genuinely scarce surface here, and the
-only one this project rations. There are exactly **three** kinds, and that
+only one this project rations. There are exactly **four** kinds, and that
 number does not grow with the system: **Check-in**, **Last Call**,
-**Reminder** (**LVTM-0015**). Everything else reaches you by **Receipt**, a
+**Reminder** (**LVTM-0015**), and the **Countdown** (**LVTM-0037**, the one
+deliberate exception to "a fact is never pushed"). Everything else reaches you by **Receipt**, a
 **Check-in line**, **Today** or the **Growth view**.
 
 The test for the scarce tier is one question: *does this need an answer from
@@ -905,6 +934,15 @@ Task in the web UI (**LVTM-0009**), carrying `[Done]` and `[Snooze]`. A
 dated Task with no time gets nothing — the Check-in's day-ahead line already
 covers it. ⚠️ Load-bearing since 03 D9 dropped Calendar: it no longer
 *shares* the job of surfacing a timed Task, it is the only thing doing it.
+
+**Countdown**:
+The 06:00–07:00 push, sent alone every morning for the soonest-due **Dated
+Goal** you switched on "Count down every morning", leading with its current
+**Checkpoint**: days left (big), weight to go and pace, gym sessions left this
+week, **Gains** due, and an eating line. A fact, pushed on purpose
+(**LVTM-0037**). It escalates by colour, never by volume: 🟢 on pace, 🟠 at
+risk, 🔴 only for a real miss. With no Goal switched on, it does not exist.
+_Avoid_: daily reminder, nag, alarm
 
 **Window**:
 A slot's delivery range rather than an instant. A run that misses its start

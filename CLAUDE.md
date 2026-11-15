@@ -292,9 +292,11 @@ ticket's outcome and what that pass fixed:
   bypassed. Task_IQ stays running indefinitely as a hot standby (08
   D6/D7) — ⚠️ so a misdirected text still lands in the old Sheet and is
   answered with a receipt that looks like success.
-- **A push is a question; a fact is never pushed.** There are exactly three
-  push kinds — `Check-in`, `Last Call`, `Reminder` — and adding a fourth
-  needs an argument against a stated number, not a vibe
+- **A push is a question; a fact is never pushed.** There are exactly four
+  push kinds — `Check-in`, `Last Call`, `Reminder`, and `Countdown`, the
+  one deliberate exception (a fact pushed every morning for an opted-in
+  Goal, [LVTM-0037](./docs/adr/0037-the-countdown-is-a-fourth-push.md)) —
+  and adding a fifth needs an argument against a stated number, not a vibe
   ([LVTM-0015](./docs/adr/0015-a-push-is-a-question.md)). Before proposing
   one, check whether the event is *caused by a write*: if it is, it rides
   that write's **receipt** for free and lands in the same second. Every win

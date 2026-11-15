@@ -48,3 +48,59 @@ So the wants are:
 
 Run the `grilling` / `grill-with-docs` skill with the user on the questions
 above, then spec. Do not add a push kind or a red token before that.
+
+---
+
+# Grilling outcome — 2026-11-14 (user + orchestrator)
+
+Live facts first (read-only): Gym is **3 per week, any days**, Mon–Sun
+anchored weeks (not mon/wed/fri as written above). Four weeks with no session
+(2026-10-12 to 11-08), no pause recorded. Gym served the physique Goal
+(open-ended); the weight-loss Goal (dated 2026-12-07, 215.0 → 200.0, at 209.2) served
+only a weigh-in Habit.
+
+## Decisions
+
+1. **The number is a dated Goal's countdown**, not the weekly session math
+   (that stays as a line).
+2. **The physique Goal gets a deadline: 2027-04-30**, run from 2026-12-01 as
+   five monthly **Checkpoints** ending Dec 31, Jan 31, Feb 28, Mar 31,
+   Apr 30. The weight-loss Goal stays as it is (Dec 7), answered on its own.
+3. **A Checkpoint serves the physique Goal**, one level deep (LVTM-0038), and
+   renders inside it.
+4. **Weight targets:** the user gives the Apr 30 weight; the form splits it
+   evenly from Dec 1, every month editable before saving.
+5. **Strength is read from the gym log**, never typed as Readings.
+6. **Strength Checkpoint = the rule and the numbers:** met when no exercise
+   went a 2-week window without a **Gain**; each lift also shows its next
+   Gain as concrete numbers (the weight × reps that would count).
+7. **Gain** (LVTM-0039): beats the exercise's best set of the last 3 weeks;
+   at least as heavy, 3+ reps, higher estimated 1-rep max; bodyweight = reps,
+   holds = seconds. User rejected a 3-week moving average (after the
+   drawbacks), a flat rep floor and "≤2 reps lost".
+8. **Stall** becomes two consecutive Sessions with no Gain (LVTM-0039).
+9. **The Countdown is a fourth push kind** (LVTM-0037), 06:00–07:00, alone.
+   The user chose this over a Check-in line and over the Check-in's first
+   bubble.
+10. **Red only on a real miss:** 🟢 on pace, 🟠 at risk (behind weight pace,
+    no slack in the gym week, a lift's 2-week window closing), 🔴 missed (the
+    gym week can no longer be met, a lift past 2 weeks without a Gain, a
+    Checkpoint passed un-met). Days-left is always big and bold.
+11. **Today:** a Checkpoint block at the top that absorbs Gym, Calories and
+    Protein (they leave their usual Today spots, LVTM-0019 per surface).
+12. **Eating** is its own line with its own colour (yesterday's breach red on
+    that line); it does not repaint the headline.
+13. **A "Count down every morning" switch on Dated Goals** (web form). The
+    Countdown follows the soonest-due switched-on Goal, leading with its
+    current Checkpoint: the weight-loss Goal now, the Dec Checkpoint after Dec 7.
+
+## Proposed split (specs to write, in this order)
+
+- **147a Gain and Stall**: the fold, "next Gain" numbers, Stall/deload
+  rewired, formal property checks. No UI beyond what exists.
+- **147b Checkpoints**: Goal → Goal (one level), the dated physique Goal with the
+  even-split weight form, strength Checkpoints reading 147a, the
+  absorbing render on the Goal block.
+- **147c Today's Checkpoint block** (needs a, b).
+- **147d The Countdown push and the Goal switch** (needs a, b; shares c's
+  fold).
