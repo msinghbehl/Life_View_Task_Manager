@@ -23,6 +23,14 @@ Implementers: `pstack:poteto-agent`, sonnet high for 154/155, opus high for
 152/153. Orchestrator re-verifies each with mutation proofs, journeys and a
 live-copy replay, as for 148–151.
 
+- **154 ✅ `4478ed4`**, accepted by the orchestrator: own mutation
+  (prefix rule → equality) fails 3; 33 search/route tests green; live-copy
+  ranking: "inclined dumbbell press" → Incline Dumbbell Press first,
+  "incline dumbbell bench press" → 2nd (ties with Dumbbell Bench Press at
+  3 words, name breaks it), "db shoulder press" and "chin up" first.
+  Known weak spot, not fixed: "chin ups" misses `up` (2-char words only
+  match exactly). `train-swap` PASS (`.verify-runs/evidence/2026-11-15T01-01-*`).
+
 ## ⏩ (2026-11-12): second live gym session feedback, tickets 148–151
 
 Branch `gym-session-2-feedback`, stacked on `create-habit-weekdays` (145, not
