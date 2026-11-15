@@ -37,23 +37,28 @@ apply. The backend already has everything: `core/training/slots.py`
   write re-seeds the Slot (ticket 129 D1), so the next Session opens at
   `slot.load`, which is `0` for every live Card B Slot. A rep-range edit that
   sent only `rep_lo`/`rep_hi` would turn "opens at 45 lb" into "pick your
-  weight". So the Sheet's opens-at field is **prefilled from the next
-  prescription**, not from `slot.load`, and every save that changes a
-  prescription field sends `load` as shown. Changing the exercise clears
+  weight". So the Sheet's sets, rep low, rep high and opens-at are **all
+  prefilled from the next prescription** (the fold can move the range too),
+  not from the Slot row, and every save that changes any of them sends all
+  four as shown. Changing the exercise clears
   opens-at to blank (= start over, `load 0`) and sends `increment: null`,
   matching 150's swap. Needs one read: `GET /programs/{id}/next` returning
   `next_prescription` for each live Slot of each live Card (or the same
   data folded into `GET /programs/{id}`; pick one, keep `api.py` from
   growing, it is pinned).
-- **D4. An open Session is never touched, and keeps its result.**
-  Slot edits never reach a frozen `prescribed_set` (LVTM-0032, already
-  true). But `PATCH /slots`' default seed floor is `MAX(session.id)`, which
-  would make an open Session's result not count. Use Block Review's floor
-  (`_SEED_FLOOR_SQL` in `core/training/block_review_diff.py`: the id just
-  before the oldest open Session) for edits from this page, in `core`, not
-  the route. Move that SQL to one shared place rather than copying it. While
-  a Session is open the page says "A session is open. Changes start with the
-  next one."
+- **D4. An open Session is never touched, and an edit beats its result.**
+  ⚠️ *Amended 2026-11-14 (orchestrator), after the implementer measured the
+  first draft:* Block Review's floor (`_SEED_FLOOR_SQL`) here would let the
+  open Session's frozen prescription fold over the edit, silently discarding
+  any same-exercise sets/reps/weight edit once that Session finishes (and at
+  once, for a Card whose stale Session from another day is still open). That
+  reverses ticket 129 D1, which `test_06_an_edit_made_while_a_session_is_open_wins_over_its_result`
+  pins. So: page edits use plain `PATCH /slots` with its **default** floor
+  (`MAX(session.id)`), unchanged. Slot edits never reach a frozen
+  `prescribed_set` (LVTM-0032, already true). While a Session is open the
+  page says "A session is open. Changes start with the next one." which is
+  then true. Do not move `_SEED_FLOOR_SQL`. Mutation proof: switching page
+  edits to Block Review's floor must fail a test.
 - **D5. ⚠️ One live Slot per exercise per Card, enforced in core.** Neither
   `create_slot` nor `edit_slot` refuses a second live Slot for the same
   `(card_id, exercise_id)`; progression history is keyed by that pair, so
@@ -70,12 +75,12 @@ apply. The backend already has everything: `core/training/slots.py`
 
 ## Tests
 
-- pytest: the duplicate-Slot refusal on create and edit; the shared seed
-  floor used by both Block Review and this page's edits (an open Session's
-  sets still count after an edit); last-Slot removal refused; the new read
-  route's shape. **Mutation proofs**: drop each guard; revert the floor to
-  `MAX(session.id)`; make the page send no `load` on a rep-range edit (a web
-  test must catch this one).
+- pytest: the duplicate-Slot refusal on create and edit; an edit made while
+  a Session is open still opens the next Session after that one finishes
+  (D4, amended); last-Slot removal refused; the new read route's shape.
+  **Mutation proofs**: drop each guard; switch page edits to Block Review's
+  floor; make the page send no `load` on a rep-range edit (a web test must
+  catch this one).
 - Playwright (MSW): the page renders Cards and Slots in order; the edit
   Sheet's opens-at is prefilled from the next prescription; a rep edit sends
   `load`; an exercise change sends `load: 0, increment: null`; reorder sends
