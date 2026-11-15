@@ -43,6 +43,18 @@ live-copy replay, as for 148–151.
   beyond spec, accepted: "this session already has it" refuses in both
   scopes. ⚠️ Open: after a just-this-session swap, a for-good swap of that
   same block 409s ("0 live Slots … do X"); 153's Card editor is the way out.
+- **155 ✅ `fb6a98f` + `f1db647`**, accepted by the orchestrator: own
+  over-inclusive mutant (`is_timed` also true for `push`) fails 5; agent's
+  table covers absent/never-timed and each write path's refusal; agent's
+  full pytest 4384 passed / 1 xfailed, full Playwright 1115 passed / 4
+  skipped. Orchestrator fix-up `f1db647`: the spec's en dash put
+  `2 × 30–60 s` beside `2 × 12-15`; a hold now takes its caller's dash
+  (target lines `-`, sheet subheadings `–`, as reps already did). Re-run:
+  timed-hold/set-sheet/swap specs 198 passed; `train-timed-hold` PASS both
+  devices (`.verify-runs/evidence/2026-11-15T02-14-*`). Live copy: 8 timed
+  exercises (all `force = 'static'`), the two Plank sets have `rir` NULL.
+  Known: `train-log-and-edit` ignores `LV_DEVICE`/`LV_SCHEME`; a swap onto a
+  hold keeps the moved sets' `rir` until a re-save clears it.
 
 ## ⏩ (2026-11-12): second live gym session feedback, tickets 148–151
 
