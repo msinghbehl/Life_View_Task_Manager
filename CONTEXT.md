@@ -107,11 +107,15 @@ times; after the third, only Achieved or Missed remain.
 _Avoid_: reschedule, push back
 
 **Checkpoint**:
-A **Dated Goal** that serves one bigger Goal, one level deep: the month's
-weight or strength target on the way to a longer outcome. It is a Goal in
-every respect (its own Readings, countdown, Extend, slip count); serving is
-the only addition, and it renders inside the Goal it serves (**LVTM-0019**).
-A Checkpoint never has Checkpoints of its own.
+A dated target that serves one bigger Goal, one level deep: the month's
+**weight** or **strength** target on the way to a longer outcome, rendered
+inside the Goal it serves (**LVTM-0019**, **LVTM-0038**). It carries no
+Readings of its own: a weight Checkpoint is a target on its Goal's own
+Reading log ("≤ 197.0 by Dec 31"), and a strength Checkpoint is met when no
+exercise went a 2-week window without a **Gain** during its month. Its
+verdict, **met** or **missed**, is a fold at its date: it never goes
+**Overdue**, never asks, and cannot be extended; only the Goal it serves
+does. A Checkpoint never has Checkpoints of its own.
 _Avoid_: milestone, sub-goal, step
 
 **Slip count**:
