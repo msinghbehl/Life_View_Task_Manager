@@ -1,6 +1,29 @@
 # PLAN
 
-## ⏩ RESUME HERE (2026-11-12): second live gym session feedback, tickets 148–151
+## ⏩ RESUME HERE (2026-11-14): third gym feedback, tickets 152–155
+
+Branch `gym-card-editor` off `main` at `b7de68d`. The live app is at
+`b7de68d` (148–151 shipped by the user, migrations 0042/0043 applied). The
+user re-entered session 2 by hand; read-only check of the live DB:
+
+- Did **Dumbbell Bench Press** instead of Incline: the search could not find
+  "Incline Dumbbell Press" (substring match) → **154**.
+- Pullups was not swapped to Chin-Up, and now cannot be (150 refuses a block
+  with logged sets) → **152**. The user asked why the module is not editable
+  whenever: there is no Card editor at all → **153**.
+- Plank should count seconds, not reps → **155**.
+- ⚠️ Told the user, not ours to fix: curls went in as 20/18 (both arms), the
+  agreed convention is per arm (10/9), so Card B's curl opens at 27.5 instead
+  of 25; Seated Cable Rows set 2 is 9 (paper said 10, no effect).
+
+Order: **154** (small; every picker uses it) → **152** (the user's Pullups)
+→ **155** → **153** (needs all three). One at a time: Playwright pins ports
+5173/4173 (`strictPort`), so parallel worktrees would collide.
+Implementers: `pstack:poteto-agent`, sonnet high for 154/155, opus high for
+152/153. Orchestrator re-verifies each with mutation proofs, journeys and a
+live-copy replay, as for 148–151.
+
+## ⏩ (2026-11-12): second live gym session feedback, tickets 148–151
 
 Branch `gym-session-2-feedback`, stacked on `create-habit-weekdays` (145, not
 yet merged). The live app is at `8cf21c2` (137–146 shipped by the user).
