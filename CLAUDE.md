@@ -364,13 +364,21 @@ ticket's outcome and what that pass fixed:
 
 ## Rules and what enforces them
 
-Run everything with **`scripts/check.sh`** (CI runs the same script,
-`.github/workflows/check.yml`). A rule with no enforcer is a wish: when an
+**`scripts/verify-all` is the gate.** It runs `scripts/check.sh --e2e`, then every
+verify-lifeview journey twice (iPhone 13 light, iPhone SE dark; the geometry
+sweep once) on isolated instances, and writes one table to
+`.verify-runs/verify-all-<UTC timestamp>.txt`. A change is accepted only on a
+green run, and an agent's report cites that file. `scripts/check.sh` is its
+static half (CI runs it, `.github/workflows/check.yml`); run it alone while
+iterating. A rule with no enforcer is a wish: when an
 agent is corrected for something listed here as *docs only*, move it up
 this table in the same change (pstack `/correct`).
 
 | Rule | Enforced by |
 |---|---|
+| A change is accepted only on a green `scripts/verify-all` | that script: it reports everything it ran, exits non-zero on any failure, and its summary file is what an agent's report cites; `tests/test_verify_gate.py` runs it against stand-ins |
+| Every verify-lifeview journey honours `LV_DEVICE` and `LV_SCHEME` | `tests/test_journey_flags.py` (`train-sheet-geometry` is the one named exception: it sweeps its own sizes) |
+| A ship snapshots first and smoke-tests after | `scripts/deploy.sh ship` (a labelled `pre-ship-<sha>` snapshot before the first restart, then `scripts/smoke.py`'s read-only GETs; a failure exits non-zero naming the URL, the old sha and the snapshot, and undoes nothing); `tests/test_deploy.py`, `tests/test_smoke.py` |
 | A write refreshes every screen; never hand-list query keys | `web/src/lib/queryClient.ts` invalidates everything after any mutation; `tests/test_web_query_invalidation.py` fails on a second `QueryClient` or a per-site `invalidateQueries` |
 | The UI only calls routes that exist | `tests/test_web_api_contract.py` matches every `api.*()` call in `web/src` against FastAPI's OpenAPI paths |
 | Each package imports only the layers below it; only `clients/`, `bot_transport/`, `bot.py` and `api_routes/deps.py` touch the network | `tests/test_package_layering.py` (AST, every import at any depth, HTTP libraries included) |
@@ -380,7 +388,7 @@ this table in the same change (pstack `/correct`).
 | A Backfill never lowers a shown peak | `tests/formal/` (Hypothesis, skill `formal-verify-backfill-peaks`) — currently a strict xfail: open finding |
 | A change works in the real app, not just in mocks | skill `verify-lifeview` journeys (isolated instance; never `web/dist` or `lifeview.db`) |
 | e2e never builds into `web/dist` | `web/playwright.config.ts` previews from `dist-e2e/` |
-| No private names in tracked files | `scripts/privacy_scan.py` (local only — needs `lifeview.db`), plus the untracked `.git/hooks/pre-commit` for data files |
+| No private names in tracked files | `scripts/privacy_scan.py` (local only — needs `lifeview.db`), plus the untracked `.git/hooks/pre-commit` for data files. `check.sh` scans commit messages only for what is not yet on local `main`; the push (ticket 121) must run `--upstream origin/main` itself |
 | The live app runs committed `main` only, never the dev tree | `scripts/deploy.sh` (after `cutover`: `ship` is fast-forward-only from `main`); `tests/test_deploy.py` runs cutover and rollback against real SQLite files |
 | Runtime files < 300 lines; the ones over may only shrink | `tests/test_file_size_budget.py` (a ratchet: each oversized file pinned at its 2026-11-01 size) |
 | Never store a derived number; whitelist PATCH fields; ADR-level domain rules above | docs only — review |

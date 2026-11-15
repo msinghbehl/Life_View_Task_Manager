@@ -12,11 +12,14 @@ import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 import { blockOf, dialogOf, field, posted, requireNoSessions, seedGym, stepOnChip, type } from '../scripts/train.mjs';
 
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
 const same = (got, want, what) => {
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
 };
 
-await journey('train-log-and-edit', async ({ page, step, db, seed }) => {
+await journey(`train-log-and-edit-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seedGym(seed, db);
   requireNoSessions(db);
   const sets = () =>
@@ -104,4 +107,4 @@ await journey('train-log-and-edit', async ({ page, step, db, seed }) => {
   same(sets().filter((s) => s.id === 3).map((s) => s.voided), [1], 'the corrected set is voided in the finished Session');
   same(sets().length, 3, 'still no row deleted');
   await step('after-remove-in-finished');
-});
+}, { device, colorScheme: scheme });

@@ -5,6 +5,9 @@
 #   scripts/check.sh            lint + types + all pytest + web build check (~3 min)
 #   scripts/check.sh --e2e      also the Playwright suite (MSW-mocked; slow, darwin snapshots)
 #
+# This is the static half. `scripts/verify-all` is the whole gate: it runs this
+# with --e2e, then every journey against a real instance (ticket 156).
+#
 # ⚠️ Ticket 78: the e2e suite sat at 29 failures long enough for three real
 # bugs to ship behind it, and until 2026-11-01 ruff had never been run at
 # all -- 8 violations, and a timezone rule the config assumed was on. A check
@@ -30,9 +33,12 @@ step "web: tsc"
 step "web: oxlint"
 (cd web && npx oxlint)
 
+# Commit messages are scanned only for what is not yet on the local `main`: the
+# work being checked. The older ones are ticket 121's, and its push grilling
+# runs `privacy_scan.py --upstream origin/main` itself (ticket 156 D4).
 if db="$("$PYTHON" scripts/privacy_scan.py --print-db)"; then
-  step "privacy scan (reads private names from $db)"
-  "$PYTHON" scripts/privacy_scan.py --db "$db"
+  step "privacy scan (reads private names from $db; commit messages not yet on main)"
+  "$PYTHON" scripts/privacy_scan.py --db "$db" --upstream main
 else
   step "privacy scan skipped: no database at $db (CI has none -- run it locally before pushing)"
 fi

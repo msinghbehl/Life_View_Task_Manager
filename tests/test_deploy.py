@@ -59,15 +59,21 @@ def sandbox(tmp_path: Path) -> dict[str, Path]:
             plistlib.dump({"Label": f"com.lifeview.{svc}", "WorkingDirectory": str(dev)}, f)
 
     fake = tmp_path / "launchctl"
-    fake.write_text(f'#!/bin/bash\necho "$*" >> {tmp_path}/launchctl.log\n')
+    fake.write_text(
+        "#!/bin/bash\n"
+        f'echo "$* pre-ship=$(ls {tmp_path}/backups/lifeview-pre-ship-*.db 2>/dev/null | wc -l | tr -d " ")"'
+        f" >> {tmp_path}/launchctl.log\n"
+    )
     fake.chmod(0o755)
     (tmp_path / "health").write_text("ok")
     return {"tmp": tmp_path, "dev": dev, "lv": lv_home, "app": app, "agents": agents,
             "data": lv_home / "data", "backups": tmp_path / "backups"}
 
 
-def _run(sb: dict[str, Path], command: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    env = {**os.environ, "LV_DEV": str(sb["dev"]), "LV_HOME": str(sb["lv"]), "LV_AGENTS": str(sb["agents"]),
+def _run(
+    sb: dict[str, Path], command: str, check: bool = True, extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ, **(extra_env or {}), "LV_DEV": str(sb["dev"]), "LV_HOME": str(sb["lv"]), "LV_AGENTS": str(sb["agents"]),
            "LV_BACKUPS": str(sb["backups"]), "LV_LAUNCHCTL": str(sb["tmp"] / "launchctl"),
            "LV_HEALTH_URL": f"file://{sb['tmp'] / 'health'}", "LV_HOLD_WAIT": "2"}
     result = subprocess.run(["bash", str(SCRIPT), command], env=env, capture_output=True, text=True)
@@ -203,3 +209,157 @@ def test_the_templates_keep_every_key_the_installed_plists_have() -> None:
             template = template.replace(token, "/x")
         with open(current, "rb") as f:
             assert set(plistlib.loads(template.encode())) >= set(plistlib.load(f)), svc
+
+
+# --- ship (ticket 156): snapshot before the restart, smoke after it -------------------
+
+
+def _git(repo: Path, *args: str) -> str:
+    out = subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                         check=True, capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+@pytest.fixture
+def shippable(sandbox: dict[str, Path]) -> dict[str, Path]:
+    """A cut-over sandbox whose app is a git clone one commit behind `origin`,
+    with the build and the smoke replaced by recording stand-ins (`LV_BUILD`,
+    `LV_SMOKE`) the way `launchctl` is."""
+    sb = sandbox
+    _run(sb, "cutover")
+    origin = sb["tmp"] / "origin"
+    origin.mkdir()
+    _git(origin, "init", "-q", "-b", "main")
+    (origin / "NOTE").write_text("1")
+    _git(origin, "add", "NOTE")
+    _git(origin, "commit", "-qm", "one")
+    _git(sb["app"], "init", "-q", "-b", "main")
+    _git(sb["app"], "remote", "add", "origin", str(origin))
+    _git(sb["app"], "pull", "-q", "origin", "main")
+    (origin / "NOTE").write_text("2")
+    _git(origin, "commit", "-qam", "two")
+    build = sb["tmp"] / "build"
+    build.write_text(f'#!/bin/bash\necho built >> {sb["tmp"]}/build.log\n')
+    smoke = sb["tmp"] / "smoke"
+    smoke.write_text(
+        "#!/bin/bash\n"
+        f'echo "$1" > {sb["tmp"]}/smoke.arg\n'
+        f'if [ -f {sb["tmp"]}/smoke.fail ]; then echo "FAIL 500 $1/programs/1/next"; exit 1; fi\n'
+        'echo "ok   200 /programs"\n'
+    )
+    for script in (build, smoke):
+        script.chmod(0o755)
+    (sb["tmp"] / "launchctl.log").unlink()
+    return {**sb, "origin": origin, "build": build, "smoke": smoke}
+
+
+def _ship(sb: dict[str, Path], check: bool = True) -> subprocess.CompletedProcess[str]:
+    return _run(sb, "ship", check=check, extra_env={"LV_BUILD": str(sb["build"]), "LV_SMOKE": str(sb["smoke"])})
+
+
+def _kickstarts(sb: dict[str, Path]) -> list[str]:
+    log = sb["tmp"] / "launchctl.log"
+    return [c for c in log.read_text().splitlines() if c.startswith("kickstart")] if log.exists() else []
+
+
+def test_ship_takes_a_labelled_snapshot_before_the_first_restart(shippable: dict[str, Path]) -> None:
+    sb = shippable
+    result = _ship(sb)
+    new = _git(sb["app"], "rev-parse", "--short", "HEAD")
+    snaps = sorted(sb["backups"].glob(f"lifeview-pre-ship-{new}-*.db"))
+    assert len(snaps) == 1, list(sb["backups"].iterdir())
+    assert _row(snaps[0]) == [(42,)]
+    kicks = _kickstarts(sb)
+    assert len(kicks) == 2 and all(k.endswith("pre-ship=1") for k in kicks), (
+        f"the snapshot must exist before the first kickstart: {kicks}"
+    )
+    assert str(snaps[0]) in result.stdout
+    assert "shipped" in result.stdout
+
+
+def test_ship_dies_before_restarting_anything_when_the_snapshot_fails(shippable: dict[str, Path]) -> None:
+    sb = shippable
+    shutil.rmtree(sb["backups"])
+    sb["backups"].write_text("a file where the backup directory should be")
+    result = _ship(sb, check=False)
+    assert result.returncode != 0 and "snapshot" in result.stderr, result.stderr
+    assert _kickstarts(sb) == [], "a failed snapshot must not restart anything"
+    assert not (sb["tmp"] / "smoke.arg").exists()
+    assert _row(sb["data"] / "lifeview.db") == [(42,)]
+
+
+def test_ship_smokes_the_live_app_with_the_health_urls_base(shippable: dict[str, Path]) -> None:
+    sb = shippable
+    _ship(sb)
+    assert (sb["tmp"] / "smoke.arg").read_text().strip() == f"file://{sb['tmp']}"
+    assert (sb["tmp"] / "build.log").read_text().strip() == "built"
+
+
+def test_a_failing_smoke_fails_the_ship_and_names_the_url_the_old_sha_and_the_snapshot(
+    shippable: dict[str, Path],
+) -> None:
+    sb = shippable
+    before = _git(sb["app"], "rev-parse", "--short", "HEAD")
+    (sb["tmp"] / "smoke.fail").write_text("")
+    result = _ship(sb, check=False)
+    assert result.returncode != 0
+    snap = next(sb["backups"].glob("lifeview-pre-ship-*.db"))
+    assert "/programs/1/next" in result.stderr, result.stderr
+    assert before in result.stderr, result.stderr
+    assert str(snap) in result.stderr, result.stderr
+    assert "shipped" not in result.stdout
+
+
+# --- doctor: the truth about backups ----------------------------------------------------
+
+
+def _backup_plist(sb: dict[str, Path], hour: int = 3, minute: int = 0) -> None:
+    with open(sb["agents"] / "com.lifeview.backup.plist", "wb") as f:
+        plistlib.dump({"Label": "com.lifeview.backup",
+                       "StartCalendarInterval": {"Hour": hour, "Minute": minute}}, f)
+
+
+def _daily(sb: dict[str, Path], hours_old: float) -> Path:
+    import time
+
+    sb["backups"].mkdir(exist_ok=True)
+    nightly = sb["backups"] / "lifeview-daily-20261113.db"
+    nightly.write_bytes(b"x")
+    stamp = time.time() - hours_old * 3600
+    os.utime(nightly, (stamp, stamp))
+    return nightly
+
+
+def test_doctor_prints_the_backup_schedule_and_the_newest_daily(sandbox: dict[str, Path]) -> None:
+    _backup_plist(sandbox)
+    _daily(sandbox, hours_old=5)
+    out = _run(sandbox, "doctor").stdout
+    assert "daily 03:00" in out and "lifeview-daily-20261113.db" in out and "5h old" in out, out
+    assert "WARN" not in out
+    assert "launchd backup runs from" not in out, "backups have no WorkingDirectory; that line read as off"
+
+
+def test_doctor_warns_when_the_newest_daily_is_over_26_hours_old(sandbox: dict[str, Path]) -> None:
+    _backup_plist(sandbox)
+    _daily(sandbox, hours_old=30)
+    out = _run(sandbox, "doctor").stdout
+    assert "WARN" in out and "30h old" in out, out
+
+
+def test_doctor_does_not_warn_at_25_hours(sandbox: dict[str, Path]) -> None:
+    _backup_plist(sandbox)
+    _daily(sandbox, hours_old=25)
+    assert "WARN" not in _run(sandbox, "doctor").stdout
+
+
+def test_doctor_warns_when_the_backup_plist_is_missing(sandbox: dict[str, Path]) -> None:
+    (sandbox["agents"] / "com.lifeview.backup.plist").unlink()
+    _daily(sandbox, hours_old=1)
+    out = _run(sandbox, "doctor").stdout
+    assert "WARN" in out and "plist" in out, out
+
+
+def test_doctor_warns_when_there_is_no_daily_at_all(sandbox: dict[str, Path]) -> None:
+    _backup_plist(sandbox)
+    out = _run(sandbox, "doctor").stdout
+    assert "WARN" in out and "no lifeview-daily" in out, out

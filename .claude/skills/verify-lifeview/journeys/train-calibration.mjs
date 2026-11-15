@@ -11,13 +11,16 @@ import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 import { blockOf, openSession, pacific, seedFinishedRound, seedGym } from '../scripts/train.mjs';
 
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
 const monthDay = (iso, plusDays) => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + plusDays);
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 };
 
-await journey('train-calibration', async ({ page, step, db, seed }) => {
+await journey(`train-calibration-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seedGym(seed, db);
   seedFinishedRound(seed, db, {
     aDaysAgo: 3,
@@ -55,4 +58,4 @@ await journey('train-calibration', async ({ page, step, db, seed }) => {
   for (const [name, , load] of settled) {
     if (byName[name] !== load) throw new Error(`${name} froze at ${byName[name]}, want ${load}: ${JSON.stringify(rows)}`);
   }
-});
+}, { device, colorScheme: scheme });

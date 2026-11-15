@@ -10,7 +10,10 @@ import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 import { blockOf, dialogOf, field, openSession, posted, requireNoSessions, seedGym, stepOnChip, type } from '../scripts/train.mjs';
 
-await journey('train-bodyweight', async ({ page, step, db, seed }) => {
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
+await journey(`train-bodyweight-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seedGym(seed, db);
   requireNoSessions(db);
   const d = dialogOf(page);
@@ -60,4 +63,4 @@ await journey('train-bodyweight', async ({ page, step, db, seed }) => {
   if (loads['Hanging Leg Raise'] !== 100 || loads['Standing Calf Raises'] !== 0 || rows.length !== 2) {
     throw new Error(`logged_set: ${JSON.stringify(rows)}`);
   }
-});
+}, { device, colorScheme: scheme });

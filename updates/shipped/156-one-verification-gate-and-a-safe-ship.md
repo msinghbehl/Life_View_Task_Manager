@@ -1,6 +1,6 @@
 # 156 — One verification gate, and a ship that snapshots and smoke-tests
 
-Status: backlog
+Status: shipped 2026-11-15
 Found by: the user, 2026-11-14 ("do we have a verification method for our app
 to have you verify the work done, or when the app gets updated by subagents
 how are we allowing our agents and you to verify all these changes?")
@@ -107,3 +107,36 @@ verify-lifeview journeys, mutation proofs, the orchestrator's re-check), but:
 - Pushing, CI changes, rewriting history (121).
 - An automatic un-ship or database restore.
 - Mutation-testing tooling (mutmut); proofs stay a convention for now.
+
+# Shipped
+
+**What changed**
+
+- `scripts/deploy.sh ship` pulls and builds, then takes `scripts/backup.py snapshot --label pre-ship-<new sha>` of `$DATA/lifeview.db` into `$BACKUPS` and prints its path. A failing snapshot (or no database to snapshot) dies before the first `kickstart`. After `wait_healthy` it runs `scripts/smoke.py` against `${LV_HEALTH_URL%/health}`; a failure exits non-zero naming the failing line, the app's new and previous sha, and the snapshot path. Nothing is undone. New overrides, in the `LV_LAUNCHCTL` style: `LV_BUILD` (replaces pip and npm) and `LV_SMOKE` (replaces smoke.py).
+- `scripts/smoke.py`: 10 read-only GETs (3 Today widgets, Growth's `/economy/growth` and heatmap, `/programs`, the first Program's `/next` and `/sessions/today`, then `/` and `/train` as the SPA shell). Status 200 and a top-level shape each; stops at the first failure. No Program yet prints a `skip` line, not a failure. ⚠️ Its default fetcher shells out to `curl`: `scripts/` may not import an HTTP library (`tests/test_package_layering.py`), so `urllib.request` was not an option and the layering rule was left alone.
+- `deploy.sh doctor` prints the backup schedule from the plist (`daily 03:00`) and the newest `lifeview-daily-*.db` with its age; `WARN` over 26 h, with no daily, or with no schedule. The misleading `launchd backup runs from` line is gone.
+- `check.sh` scans commit messages only for what is not yet on local `main` (`--upstream main`). Ticket 121 now says so, and that the push must run `--upstream origin/main` itself.
+- `scripts/verify-all`: `check.sh --e2e`, then every journey twice (iPhone 13 light, iPhone SE dark; `train-sheet-geometry` once), one table, `.verify-runs/verify-all-<UTC>.txt`, non-zero on any FAIL, nothing stops the rest.
+- Nine journeys now read `LV_DEVICE`/`LV_SCHEME` (their report names now carry device and scheme, like the others). `tests/test_journey_flags.py` enforces it, with `train-sheet-geometry` the named exception.
+- `CLAUDE.md` (the "Run everything" sentence and three new enforcement rows), the verify-lifeview `SKILL.md`, and `docs/provisioning-guide-mac.md` point at the gate.
+
+**Found by the gate on its first run.** `dusk-shell-growth` on iPhone SE dark failed deterministically (it had never been run there): at 320x568 Playwright's own scroll parks the "Growth" chart-view radio under the tab bar or the top eyebrow and never tries the middle, so the click times out. A probe showed the radio is hit correctly when centred. The journey now centres it and clicks at its coordinates (`force: true`; a cover would swallow the click and the `aria-checked` assertion would fail). No product code changed. Whether a 34px control that Playwright cannot reach by default deserves more room above the tab bar is a design call this ticket does not make.
+
+**Tests.** Full suite `4438 passed, 1 xfailed` (before: `4412 passed, 1 xfailed`; 26 new). `ruff check .` clean. `scripts/check.sh` exit 0. `privacy_scan.py --upstream main` clean. `scripts/verify-all` green, 40 steps: `.verify-runs/verify-all-2026-11-15T04-21-32Z.txt`. (The first run, `.verify-runs/verify-all-2026-11-15T04-00-52Z.txt`, was 39/40 on the failure above.)
+
+**Mutation proofs** (each reintroduced by an edit, the named tests run, restored by editing back)
+
+| Mutant | Went red |
+|---|---|
+| snapshot after the `kickstart`s instead of before | `test_deploy.py::test_ship_takes_a_labelled_snapshot_before_the_first_restart`, `::test_ship_dies_before_restarting_anything_when_the_snapshot_fails` |
+| ignore a snapshot failure (`\|\| true` only) | **stays green**: the `[ -n "$snapshot" ] \|\| die` guard still stops the ship before the restart, so this is an equivalent mutant, not a gap |
+| ignore a snapshot failure (`\|\| true` and that guard removed) | `test_deploy.py::test_ship_dies_before_restarting_anything_when_the_snapshot_fails` |
+| ignore a smoke failure (`die` becomes `say`) | `test_deploy.py::test_a_failing_smoke_fails_the_ship_and_names_the_url_the_old_sha_and_the_snapshot` |
+| drop `tick-habit`'s `LV_DEVICE` read | `test_journey_flags.py::test_every_journey_reads_both_flags_and_hands_them_to_the_harness` |
+| the smoke calls POST instead of GET | `test_smoke.py::test_issues_only_gets`, `::test_passes_against_a_seeded_app_and_prints_one_line_per_url`, `::test_a_route_that_500s_fails_naming_its_url_and_stops`, `::test_writes_nothing_and_opens_no_session`, `::test_the_command_line_smoke_passes_against_a_real_server_and_writes_nothing` |
+| `GET /sessions/today` opens a Session | `test_smoke.py::test_writes_nothing_and_opens_no_session`, `::test_the_command_line_smoke_passes_against_a_real_server_and_writes_nothing` |
+| doctor's stale threshold 26 h to 100 h | `test_deploy.py::test_doctor_warns_when_the_newest_daily_is_over_26_hours_old` |
+| verify-all exits at the first failed step | `test_verify_gate.py::test_one_failure_stops_nothing_and_fails_the_gate` |
+| check.sh drops `--upstream main` | `test_verify_gate.py::test_check_sh_scans_only_commit_messages_not_yet_on_main` |
+
+Every mutant parsed (`bash -n`, `py_compile`, `node --check` run first). The first mutation harness restored a deleted line by `str.replace("", ...)`, which corrupted `deploy.sh`; it was rebuilt from the intended edits, reviewed against the diff and re-tested, and the harness now restores from a saved copy.

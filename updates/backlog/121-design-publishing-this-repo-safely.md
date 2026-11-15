@@ -44,6 +44,12 @@ Working tree: `scripts/privacy_scan.py` reports clean over 716 files.
 ⚠️ **History: 31 private names remain in unpushed commit messages.**
 Editing files does not touch them. Only rewriting history does.
 
+⚠️ **`scripts/check.sh` no longer reports them** (ticket 156 D4). Its privacy
+step scans commit messages only for what is not yet on the local `main`, so
+that a clean piece of work can pass. The push grilling must therefore run
+`python scripts/privacy_scan.py --upstream origin/main` itself, and treat a
+non-empty result as blocking.
+
 ## What this exercise actually taught
 
 ### 1. The data was never the leak

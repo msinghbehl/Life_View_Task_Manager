@@ -1,0 +1,90 @@
+#!/bin/bash
+# The one gate (ticket 156 D5). A change is accepted only on a green run of this.
+#
+#   scripts/verify-all           check.sh --e2e, then every journey, each twice
+#
+# Steps, in order, none of which stops the rest:
+#   1. scripts/check.sh --e2e    ruff, pytest, tsc, oxlint, privacy scan, Playwright
+#   2. every .claude/skills/verify-lifeview/journeys/*.mjs through run-journeys, on a
+#      fresh isolated instance each, twice: `iPhone 13` light and `iPhone SE` dark.
+#      train-sheet-geometry sweeps its own sizes and themes, so it runs once.
+#
+# Prints one table (step, PASS/FAIL, evidence), writes it to
+# .verify-runs/verify-all-<UTC timestamp>.txt, and exits non-zero if anything
+# failed. An agent's report cites that file. Takes a long while: ~40 instance
+# starts plus the full Playwright suite.
+#
+# Never touches web/dist, lifeview.db, the live database or port 8000: check.sh builds
+# nothing into web/dist, and every journey runs on lv-verify's scratch instance
+# (:8765, its own database). Never starts bot.py.
+set -uo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$REPO"
+SKILL=".claude/skills/verify-lifeview"
+RUNS="$REPO/.verify-runs"
+STAMP="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+SUMMARY="$RUNS/verify-all-$STAMP.txt"
+mkdir -p "$RUNS/logs"
+
+ROWS=()
+DETAILS=()
+failed=0
+
+say() { printf '%s\n' "$*" >&2; }
+
+record() {  # record RESULT STEP EVIDENCE
+  ROWS+=("$(printf '%-5s  %-52s  %s' "$1" "$2" "$3")")
+  [ "$1" = PASS ] || failed=$((failed + 1))
+  say "$1  $2"
+}
+
+run_check() {
+  local log="$RUNS/logs/$STAMP-check.log"
+  say "== scripts/check.sh --e2e (log: $log)"
+  if scripts/check.sh --e2e >"$log" 2>&1; then
+    record PASS "check.sh --e2e" "$log"
+  else
+    record FAIL "check.sh --e2e" "$log"
+    DETAILS+=("--- check.sh --e2e, last lines of $log" "$(tail -25 "$log")")
+  fi
+}
+
+run_journey() {  # run_journey NAME DEVICE SCHEME
+  local name="$1" device="$2" scheme="$3" spec out status evidence
+  spec="LV_DEVICE='$device' LV_SCHEME=$scheme $name"
+  [ "$name" = train-sheet-geometry ] && spec="$name"
+  say "== journey $name ($device $scheme)"
+  out="$("$SKILL/scripts/run-journeys" "$spec" 2>&1)"
+  status=$?
+  evidence="$(printf '%s\n' "$out" | awk '$1=="PASS"||$1=="FAIL"{print $NF}' | paste -sd, -)"
+  if [ "$status" = 0 ] && [ -n "$evidence" ]; then
+    record PASS "journey $name [$device $scheme]" "$evidence"
+  else
+    record FAIL "journey $name [$device $scheme]" "${evidence:-(no report)}"
+    DETAILS+=("--- journey $name [$device $scheme]" "$out")
+  fi
+}
+
+run_check
+for file in "$SKILL"/journeys/*.mjs; do
+  name="$(basename "$file" .mjs)"
+  if [ "$name" = train-sheet-geometry ]; then
+    run_journey "$name" "its own sizes" "both"
+  else
+    run_journey "$name" "iPhone 13" light
+    run_journey "$name" "iPhone SE" dark
+  fi
+done
+
+{
+  echo "verify-all  $STAMP  $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet HEAD 2>/dev/null || echo ' (uncommitted changes)')"
+  echo
+  printf '%-5s  %-52s  %s\n' RESULT STEP EVIDENCE
+  printf '%s\n' "${ROWS[@]}"
+  echo
+  if [ "$failed" = 0 ]; then echo "verify-all: PASS (${#ROWS[@]} steps)"; else echo "verify-all: FAIL ($failed of ${#ROWS[@]} steps)"; fi
+  if [ "${#DETAILS[@]}" -gt 0 ]; then echo; printf '%s\n' "${DETAILS[@]}"; fi
+} | tee "$SUMMARY"
+echo "summary: $SUMMARY"
+[ "$failed" = 0 ]

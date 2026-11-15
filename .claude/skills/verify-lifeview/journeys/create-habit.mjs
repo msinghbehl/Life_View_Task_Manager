@@ -6,9 +6,12 @@
 import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
 const name = process.argv[2] ?? `Verify habit ${Date.now() % 100000}`;
 
-await journey('create-habit', async ({ page, step, db }) => {
+await journey(`create-habit-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db }) => {
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /Areas/ }).click();
   await page.getByRole('link', { name: /^Fitness/ }).first().click();
@@ -45,4 +48,4 @@ await journey('create-habit', async ({ page, step, db }) => {
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /Today/ }).click();
   await expect(page.getByRole('button', { name: `Mark "${name}" done` })).toBeVisible();
   await step('today-lists-habit');
-});
+}, { device, colorScheme: scheme });

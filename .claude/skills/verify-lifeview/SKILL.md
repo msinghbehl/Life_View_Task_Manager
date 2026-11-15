@@ -5,6 +5,8 @@ description: Drive the real Life View web app (FastAPI + built React SPA, mobile
 
 # Verify Life View
 
+⚠️ **To accept a change, run `scripts/verify-all` and cite its summary file** (`.verify-runs/verify-all-<UTC timestamp>.txt`). It runs `scripts/check.sh --e2e` and every journey below, each on `iPhone 13` light and `iPhone SE` dark (`train-sheet-geometry` sweeps its own sizes, once), and exits non-zero on any failure. This skill is how you drive one journey while you build it; `verify-all` is how it is accepted. Every journey must read `LV_DEVICE` and `LV_SCHEME` (`tests/test_journey_flags.py`).
+
 Proves a change by driving the **real** app: the built SPA served by the real `api.py`, writing to a real (scratch) SQLite DB. The Playwright suite in `web/tests/e2e/` mocks the API with MSW, and pytest never renders a page, so neither one catches a mismatch between UI and server. This skill does.
 
 ## ⚠️ The live app may run out of this checkout. Read this before anything else.
@@ -125,6 +127,7 @@ Kills only the pid `up` recorded, never anything by name, then deletes `.verify-
 | `scripts/pw.mjs` | `journey(name, fn, opts)`, which hands `fn` `{ page, step, db, seed }` |
 | `scripts/probe.mjs` | the control-size probe `step()` runs (imported by `pw.mjs`) |
 | `scripts/train.mjs` | `seedGym`, `seedFinishedRound`, `requireNoSessions` and the keypad/sheet handles the train-* journeys share |
+| `scripts/verify-all` (repo root `scripts/`) | the one gate: check.sh --e2e, then every journey twice through `run-journeys`; one table, written under `.verify-runs/` |
 | `scripts/run-journeys` | each named journey on a fresh `up`, `down` after it, one PASS/FAIL line per report (bash, executable) |
 | `scripts/expect.mjs` | Playwright's `expect`, for use outside the test runner |
 | `journeys/*.mjs` | runnable proofs, one per mapped feature where one exists |

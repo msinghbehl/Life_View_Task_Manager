@@ -10,7 +10,10 @@ import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 import { blockOf, dialogOf, openSession, posted, requireNoSessions, seedGym, stepOnChip } from '../scripts/train.mjs';
 
-await journey('train-finish-guard', async ({ page, step, db, seed }) => {
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
+await journey(`train-finish-guard-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seedGym(seed, db);
   requireNoSessions(db);
   const finishedAt = () => db('SELECT finished_at FROM session ORDER BY id DESC LIMIT 1')[0].finished_at;
@@ -43,4 +46,4 @@ await journey('train-finish-guard', async ({ page, step, db, seed }) => {
   await expect(page.getByText('Session logged')).toBeVisible();
   if (finishedAt() === null) throw new Error('the second tap did not finish the Session');
   await step('second-tap-finished');
-});
+}, { device, colorScheme: scheme });

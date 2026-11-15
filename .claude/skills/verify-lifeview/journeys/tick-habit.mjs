@@ -6,9 +6,12 @@
 import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
 const name = `Tick habit ${Date.now() % 100000}`;
 
-await journey('tick-habit', async ({ page, step, db, seed }) => {
+await journey(`tick-habit-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seed('habits.py', 'add', name, '--area', 'Fitness', '--weekdays', 'mon,tue,wed,thu,fri,sat,sun');
   const [{ id }] = db(`SELECT id FROM habit WHERE name = '${name}'`);
   const completions = () =>
@@ -47,4 +50,4 @@ await journey('tick-habit', async ({ page, step, db, seed }) => {
   if (rows.length !== 1 || rows[0].voided_at === null) {
     throw new Error(`after un-tick, expected the one row voided (soft-delete): ${JSON.stringify(rows)}`);
   }
-});
+}, { device, colorScheme: scheme });

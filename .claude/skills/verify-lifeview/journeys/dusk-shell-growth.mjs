@@ -45,11 +45,19 @@ await journey(`dusk-shell-${device.replace(/\s/g, '')}-${scheme}`, async ({ page
   const mbm = page.getByRole('heading', { name: 'Month by month' });
   await expect(mbm).toBeVisible();
   const views = page.getByRole('radiogroup', { name: 'Chart view' });
+  // At 320x568 Playwright's own scroll parks the radio under the tab bar or the sticky eyebrow and
+  // never tries the middle. Centre it, then click at its coordinates: a cover would swallow the
+  // click and the aria-checked assertion below would fail.
+  const pick = async (v) => {
+    const radio = views.getByRole('radio', { name: v, exact: true });
+    await radio.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await radio.click({ force: true });
+    return radio;
+  };
   for (const v of ['Growth', 'Earned & lost', 'Lost']) {
-    await views.getByRole('radio', { name: v, exact: true }).click();
-    await expect(views.getByRole('radio', { name: v, exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(await pick(v)).toHaveAttribute('aria-checked', 'true');
   }
-  await views.getByRole('radio', { name: 'Growth', exact: true }).click();
+  await pick('Growth');
   const slots = page.getByTestId('month-plot').locator('.mbm-slot');
   await expect(slots.last()).toHaveAttribute('aria-pressed', 'true');
   if ((await slots.count()) > 1) {

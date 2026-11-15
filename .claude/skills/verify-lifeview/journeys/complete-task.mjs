@@ -6,10 +6,13 @@
 import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
 const body = `Verify task ${Date.now() % 100000}`;
 const todayPacific = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
 
-await journey('complete-task', async ({ page, step, db, seed }) => {
+await journey(`complete-task-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seed('tasks.py', 'add', body, '--area', 'Work', '--due', todayPacific);
 
   await page.goto('/');
@@ -25,4 +28,4 @@ await journey('complete-task', async ({ page, step, db, seed }) => {
 
   const rows = db(`SELECT status FROM item WHERE body = '${body}'`);
   if (rows.length !== 1 || !/done/i.test(rows[0].status)) throw new Error(`item row: ${JSON.stringify(rows)}`);
-});
+}, { device, colorScheme: scheme });

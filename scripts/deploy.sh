@@ -15,10 +15,11 @@
 #   scripts/deploy.sh render DIR write the launchd plists into DIR, for review
 #   scripts/deploy.sh cutover    one time: back up, stop, move the DB, switch, start
 #   scripts/deploy.sh rollback   undo cutover
-#   scripts/deploy.sh ship       pull main into the app, rebuild, restart
+#   scripts/deploy.sh ship       pull main into the app, rebuild, snapshot, restart, smoke-test
 #
-# Every path and the launchctl/curl commands can be overridden (LV_*), which
-# is how tests/test_deploy.py runs cutover and rollback in a sandbox.
+# Every path and the launchctl/curl/build/smoke commands can be overridden
+# (LV_*), which is how tests/test_deploy.py runs cutover, rollback and ship in
+# a sandbox.
 set -euo pipefail
 
 DEV="${LV_DEV:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -103,12 +104,32 @@ write_live_env() {  # the app's .env: the dev one, with the DB pointed at DATA
   chmod 600 "$APP/.env"
 }
 
+backup_report() {  # the backup service's schedule and its newest nightly, WARN when stale
+  local plist="$AGENTS/com.lifeview.backup.plist" hour minute newest age
+  if [ -f "$plist" ] && hour="$(/usr/libexec/PlistBuddy -c "Print :StartCalendarInterval:Hour" "$plist" 2>/dev/null)"; then
+    minute="$(/usr/libexec/PlistBuddy -c "Print :StartCalendarInterval:Minute" "$plist" 2>/dev/null || echo 0)"
+    printf 'launchd backup:      daily %02d:%02d\n' "$hour" "$minute"
+  else
+    echo "WARN launchd backup: no schedule; $plist is missing or has no StartCalendarInterval"
+  fi
+  newest="$(ls -t "$BACKUPS"/lifeview-daily-*.db 2>/dev/null | head -1 || true)"
+  if [ -z "$newest" ]; then
+    echo "WARN newest daily:   no lifeview-daily-*.db in $BACKUPS"
+    return 0
+  fi
+  age=$(( ($(date +%s) - $(stat -f %m "$newest")) / 3600 ))
+  echo "newest daily:        $(basename "$newest") (${age}h old)"
+  [ "$age" -le 26 ] || echo "WARN newest daily is ${age}h old; the nightly backup is expected every 24h"
+  return 0
+}
+
 cmd_doctor() {
   local s
   echo "dev tree:  $DEV"
   echo "app:       $APP $( [ -d "$APP/.git" ] && git -C "$APP" log -1 --format='(at %h %s)' || echo '(not set up)')"
   echo "dev main:  $(git -C "$DEV" log -1 --format='%h %s' main)"
-  for s in "${SERVICES[@]}"; do echo "launchd $s runs from: $(installed_workdir "$s")"; done
+  for s in api bot; do echo "launchd $s runs from: $(installed_workdir "$s")"; done
+  backup_report
   if is_cut_over; then
     echo "state:     CUT OVER. The dev tree is not live; deploy with: scripts/deploy.sh ship"
   else
@@ -166,14 +187,43 @@ cmd_rollback() {
   say "rolled back: launchd runs $DEV again, with $DEV/lifeview.db"
 }
 
-cmd_ship() {
-  is_cut_over || die "not cut over yet; run setup, then cutover"
-  git -C "$APP" pull --quiet --ff-only origin main
+build_app() {
+  if [ -n "${LV_BUILD:-}" ]; then "$LV_BUILD"; return; fi
   "$APP/.venv/bin/pip" install --quiet -e "$APP"
   (cd "$APP/web" && npm ci --silent && npm run build --silent)
+}
+
+snapshot_before_ship() {  # snapshot_before_ship SHA: echoes the path written; dies before anything restarts
+  local out
+  [ -f "$DATA/lifeview.db" ] || die "no $DATA/lifeview.db to snapshot; nothing was restarted"
+  out="$("$APP/.venv/bin/python" "$APP/scripts/backup.py" snapshot "$DATA/lifeview.db" "$BACKUPS" \
+        --label "pre-ship-$1" 2>&1)" || die "pre-ship snapshot failed, nothing was restarted: $out"
+  printf '%s\n' "$out" | sed -n 's/^wrote //p'
+}
+
+run_smoke() {  # run_smoke BASE_URL: read-only GETs against the live app
+  if [ -n "${LV_SMOKE:-}" ]; then "$LV_SMOKE" "$1"; else "$APP/.venv/bin/python" "$APP/scripts/smoke.py" "$1"; fi
+}
+
+cmd_ship() {
+  is_cut_over || die "not cut over yet; run setup, then cutover"
+  local previous snapshot report
+  previous="$(git -C "$APP" rev-parse --short HEAD)"
+  git -C "$APP" pull --quiet --ff-only origin main
+  build_app
+  say "snapshotting before the restart"
+  snapshot="$(snapshot_before_ship "$(git -C "$APP" rev-parse --short HEAD)")"
+  [ -n "$snapshot" ] || die "the snapshot reported no path; nothing was restarted"
+  say "snapshot $snapshot"
   "$LAUNCHCTL" kickstart -k "$DOMAIN/com.lifeview.api"
   "$LAUNCHCTL" kickstart -k "$DOMAIN/com.lifeview.bot"
   wait_healthy
+  if report="$(run_smoke "${HEALTH_URL%/health}" 2>&1)"; then
+    printf '%s\n' "$report" | sed 's/^/  /'
+  else
+    printf '%s\n' "$report" | sed 's/^/  /' >&2
+    die "smoke test failed: $(printf '%s\n' "$report" | grep '^FAIL' | head -1). The app is running $(git -C "$APP" rev-parse --short HEAD), previously $previous. Pre-ship snapshot: $snapshot. Nothing was undone."
+  fi
   say "shipped $(git -C "$APP" log -1 --format='%h %s')"
 }
 
@@ -184,5 +234,5 @@ case "${1:-}" in
   cutover) cmd_cutover ;;
   rollback) cmd_rollback ;;
   ship) cmd_ship ;;
-  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -334,7 +334,7 @@ After cutover, deploying is one command, and the section below no longer
 applies:
 
 ```bash
-scripts/deploy.sh ship    # pull main (fast-forward only), pip, npm ci, build, restart, /health
+scripts/deploy.sh ship    # pull main (fast-forward only), pip, npm ci, build, pre-ship snapshot, restart, /health, read-only smoke GETs
 ```
 
 To run a `scripts/*.py` tool against the live data, pass

@@ -11,7 +11,10 @@ import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 import { blockOf, dialogOf, openSession, posted, seedFinishedRound, seedGym, stepOnChip } from '../scripts/train.mjs';
 
-await journey('train-increment-prompt', async ({ page, step, db, seed }) => {
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
+await journey(`train-increment-prompt-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seedGym(seed, db);
   seedFinishedRound(seed, db, { aDaysAgo: 20, sets: [['Goblet Squat', 10, 20], ['Goblet Squat', 10, 20], ['Goblet Squat', 10, 20]] });
   await openSession(page);
@@ -38,4 +41,4 @@ await journey('train-increment-prompt', async ({ page, step, db, seed }) => {
   );
   if (rows.length !== 1 || rows[0].increment !== 50) throw new Error(`slot.increment: ${JSON.stringify(rows)}`);
   console.log(`increment input measured ${width}px`);
-});
+}, { device, colorScheme: scheme });
