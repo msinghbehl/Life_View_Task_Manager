@@ -30,6 +30,19 @@ live-copy replay, as for 148–151.
   3 words, name breaks it), "db shoulder press" and "chin up" first.
   Known weak spot, not fixed: "chin ups" misses `up` (2-char words only
   match exactly). `train-swap` PASS (`.verify-runs/evidence/2026-11-15T01-01-*`).
+- **152 ✅ `e2c6925`**, accepted by the orchestrator: full pytest 4365
+  passed / 1 xfailed (re-run); own mutation (swap keeps the old
+  `prescribed_set.load`) fails 7; agent's 18-row mutation table incl. the
+  over-aggressive "just this session writes the Slot"; full Playwright 1071
+  passed / 4 skipped (agent); `train-swap`/`train-backfill`/
+  `train-correct-finished` + 8 sheet-geometry sizes PASS
+  (`.verify-runs/evidence/2026-11-15T01-2*`). Fresh live-copy replay:
+  session 2 Pullups → Chin-Up for good moves sets 21–23 with every column
+  intact, only Card B Slot 15 changes, every next prescription unchanged
+  (Curl now 25: the user corrected the curls to 10/9 per arm). Additions
+  beyond spec, accepted: "this session already has it" refuses in both
+  scopes. ⚠️ Open: after a just-this-session swap, a for-good swap of that
+  same block 409s ("0 live Slots … do X"); 153's Card editor is the way out.
 
 ## ⏩ (2026-11-12): second live gym session feedback, tickets 148–151
 
