@@ -60,12 +60,12 @@ test.describe('the words', () => {
   test('the preview and the open block read seconds, a rep exercise keeps its reps', async ({ page }) => {
     await openTrain(page, { openSessionId: undefined });
     const rows = page.locator('.rows li');
-    await expect(rows.filter({ hasText: 'Plank' })).toContainText('2 × 30–60 s · bodyweight');
+    await expect(rows.filter({ hasText: 'Plank' })).toContainText('2 × 30-60 s · bodyweight');
     await expect(rows.filter({ hasText: 'Bench Press' })).toContainText('× 8-10');
     await expect(rows.filter({ hasText: 'Plank' })).not.toContainText('reps');
 
     await page.getByRole('button', { name: 'Start session' }).click();
-    await expect(plank(page).locator('.training-exercise__target')).toHaveText('2 × 30–60 s · bodyweight');
+    await expect(plank(page).locator('.training-exercise__target')).toHaveText('2 × 30-60 s · bodyweight');
     await expect(bench(page).locator('.training-exercise__target')).toContainText('× 8-10');
   });
 
@@ -171,7 +171,7 @@ test.describe('the finished session', () => {
 
   test('reads seconds, and an added set is a Backfill with no effort', async ({ page }) => {
     const calls = await openTrain(page, finished, '/train/sessions/501');
-    await expect(plank(page).locator('.training-exercise__target')).toHaveText('2 × 30–60 s');
+    await expect(plank(page).locator('.training-exercise__target')).toHaveText('2 × 30-60 s');
     await expect(plank(page).getByRole('button', { name: 'Edit set 1: 43 s at 0.0 lb' })).toBeVisible();
 
     await plank(page).getByRole('button', { name: 'Add set 2' }).click();

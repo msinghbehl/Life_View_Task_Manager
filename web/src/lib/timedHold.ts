@@ -11,10 +11,10 @@ export function formatHold(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${rest < 10 ? '0' : ''}${rest}`;
 }
 
-/** A prescription's range: `8-10` for reps (the caller picks its own dash),
- * `30–60 s` for a hold. */
-export function rangeText(lo: number, hi: number, timed: boolean, repsDash = '-'): string {
-  return timed ? `${lo}–${hi} s` : `${lo}${repsDash}${hi}`;
+/** A prescription's range: `8-10` for reps, `30-60 s` for a hold. The caller
+ * picks the dash, so a hold reads like the rep ranges beside it. */
+export function rangeText(lo: number, hi: number, timed: boolean, dash = '-'): string {
+  return `${lo}${dash}${hi}${timed ? ' s' : ''}`;
 }
 
 /** One logged set's count, as a chip shows it: `10` reps, `43 s` held. */

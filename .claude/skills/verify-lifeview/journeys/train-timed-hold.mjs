@@ -2,7 +2,7 @@
 // seconds) -> Start session -> log a 45 s and a 65 s hold -> edit the second to 70 s ->
 // Finish -> the finished Session -> add a 50 s hold you missed.
 // Proves ticket 155: a timed hold reads seconds everywhere (the preview and target line
-// `3 × 30–60 s`, the sheet's Seconds field, chips `45 s` and `1:05`), the sheet offers no
+// `3 × 30-60 s`, the sheet's Seconds field, chips `45 s` and `1:05`), the sheet offers no
 // effort, a rep exercise on the same Card is untouched, and the real server stores the seconds
 // in logged_set.reps with rir NULL on the log, the correction and the Backfill.
 // Run it at iPhone SE width and in dark too.
@@ -30,11 +30,11 @@ await journey(`train-timed-hold-${device.replace(/\s/g, '')}-${scheme}`, async (
 
   await page.goto('/train?program_id=1');
   await expect(page.getByText('Full Body B')).toBeVisible();
-  await expect(page.locator('li', { hasText: 'Plank' })).toContainText('3 × 30–60 s · bodyweight');
+  await expect(page.locator('li', { hasText: 'Plank' })).toContainText('3 × 30-60 s · bodyweight');
   await expect(page.locator('li', { hasText: 'Plank' })).not.toContainText('reps');
   await step('preview-plank-in-seconds');
   await Promise.all([posted(page, '/sessions', 'POST'), page.getByRole('button', { name: 'Start session' }).click()]);
-  await expect(plank().locator('.training-exercise__target')).toHaveText('3 × 30–60 s · bodyweight');
+  await expect(plank().locator('.training-exercise__target')).toHaveText('3 × 30-60 s · bodyweight');
   await expect(blockOf(page, 'Leg Press').locator('.training-exercise__target')).toContainText('3 × 8-10');
 
   await stepOnChip(plank(), 1).click();
@@ -73,7 +73,7 @@ await journey(`train-timed-hold-${device.replace(/\s/g, '')}-${scheme}`, async (
   await finish.click();
   await Promise.all([posted(page, '/finish', 'POST'), finish.click()]);
   await page.getByRole('link', { name: 'Review or correct this session' }).click();
-  await expect(plank().locator('.training-exercise__target')).toHaveText('3 × 30–60 s');
+  await expect(plank().locator('.training-exercise__target')).toHaveText('3 × 30-60 s');
   await plank().getByRole('button', { name: 'Add set 3' }).click();
   await expect(d).toContainText('Backfill');
   await expect(efforts).toHaveCount(0);

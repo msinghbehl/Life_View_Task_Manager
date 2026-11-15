@@ -14,7 +14,7 @@ interface TargetLineInput {
 }
 
 /** The one line under an exercise's name: `3 × 8-10 @ 135.0 lb`, or
- * `3 × 10-15 · bodyweight`, `2 × 30–60 s` for a hold (ticket 155), plus whatever 139's calibration says. Keyed on `status`, never on the date being present:
+ * `3 × 10-15 · bodyweight`, `2 × 30-60 s` for a hold (ticket 155), plus whatever 139's calibration says. Keyed on `status`, never on the date being present:
  * a Session prescribed at 0 outside the window is `calibrating` with no date,
  * and reads "settling your weight". The date is the server's, never computed here. */
 export function targetLine({ set, load, loadUnknown, bodyweight, progression }: TargetLineInput): string {
