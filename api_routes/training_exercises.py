@@ -19,6 +19,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_routes.deps import get_conn
+from core.training.exercise_search import rank
 from core.training.exercises import get_exercise_or_raise, list_live_exercises, muscles_for
 
 router = APIRouter(prefix="/exercises", tags=["exercises"])
@@ -48,18 +49,18 @@ def list_exercises_route(
     offset: int = Query(default=0, ge=0),
     conn: sqlite3.Connection = Depends(get_conn),
 ) -> dict[str, object]:
-    """`q` is a plain case-insensitive name substring match, applied after
-    `core`'s own muscle/equipment filtering -- there is no domain rule
-    here to own, just a browse convenience, so it stays in the route
-    rather than growing `core.training.exercises` a new parameter for it."""
+    """`q` is a words-not-letters name search (`core.training.exercise_search`,
+    ticket 154), applied after `core`'s own muscle/equipment filtering. It
+    also orders the list best match first, so `total`, `limit` and `offset`
+    all count over the ranked list. A `q` with no usable word filters
+    nothing."""
     try:
         rows = list_live_exercises(conn, muscle=muscle, equipment=equipment)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if q:
-        needle = q.strip().lower()
-        rows = [row for row in rows if needle in row["name"].lower()]
+        rows = rank(rows, q)
 
     total = len(rows)
     page = rows[offset : offset + limit]

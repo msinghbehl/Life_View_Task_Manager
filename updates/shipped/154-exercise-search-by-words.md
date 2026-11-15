@@ -1,6 +1,6 @@
 # 154 — Exercise search matches words, not one exact run of letters
 
-Status: backlog
+Status: shipped
 Batch: third gym feedback (152–155), 2026-11-14
 Found by: the user, 2026-11-14 ("couldn't find inclined dumbbell bench press
 so went with dumbbell bench press instead")
@@ -55,3 +55,37 @@ plurals, hyphens and "DB".
 ## Out of scope
 
 - Fuzzy spelling (edit distance), muscle-name search.
+
+## Shipped
+
+2026-11-14. `core/training/exercise_search.py` holds `rank(rows, q)`, a pure
+function (D1). `GET /exercises?q=` calls it after the muscle/equipment filters,
+so `total`, `limit` and `offset` count over the ranked list (D4, D5); the
+route docstring is updated. No web change: the swap sheet already sends `q`.
+One choice the spec left open: repeated query words (including `db dumbbell`
+after expansion) count once.
+
+Real-catalogue results (584 strength rows): "inclined dumbbell press" ->
+Incline Dumbbell Press first; "db shoulder press" -> Dumbbell Shoulder Press;
+"chin up" -> Chin-Up; "seated cable row" -> Seated Cable Rows; "incline
+dumbbell bench press" -> Incline Dumbbell Press second, behind Dumbbell Bench
+Press (all three query words vs. two, tie broken by name; inside the top 3).
+"chinup" also finds Chin-Up first, because it is a prefix match on `chin`.
+
+Tests: `tests/test_exercise_search.py` (19, real catalogue plus small lists) and
+four new route tests in `tests/test_api_training_exercises.py`. `pytest -q`:
+4340 passed, 1 xfailed (the known backfill-peaks finding). `ruff check .`
+clean. `tsc -b` clean, `oxlint` one pre-existing warning (`Sheet.tsx`), the
+swap and info-sheet Playwright specs 62 passed / 1 skipped. Journey
+`train-swap.mjs` now types "inclined dumbbell press" and takes the first
+result: PASS on iPhone 13 light and iPhone SE dark.
+
+| Mutation | Red tests |
+| --- | --- |
+| Route back to whole-query substring | `test_list_exercises_q_matches_words_and_ranks_the_closest_name_first`, `..._ranking_order_survives_pagination`, `..._q_with_only_dropped_words_is_not_a_filter` |
+| `_matches` is substring | `test_inclined_matches_incline_by_prefix`, `test_prefix_in_either_direction`, `test_a_prefix_shorter_than_three_characters_does_not_match`, `test_a_substring_that_is_not_a_prefix_does_not_match` |
+| Drop the prefix rule | `test_inclined_matches_incline_by_prefix`, `test_a_plural_name_matches_a_singular_query`, `test_prefix_in_either_direction` |
+| Sort by name only | 8 incl. `test_more_matched_query_words_rank_first`, `test_every_word_in_any_order_finds_the_exercise`, `test_ranking_order_survives_pagination` |
+| Drop the unmatched-words tiebreak | `test_fewer_unmatched_name_words_break_the_tie`, `test_every_word_in_any_order_finds_the_exercise`, `test_db_expands_to_dumbbell` |
+| 3-character prefix floor to 1 | `test_a_prefix_shorter_than_three_characters_does_not_match` |
+| Drop the `db`/`bb`/`kb` map | `test_db_expands_to_dumbbell`, `test_expansion_map_covers_db_bb_kb`, `test_list_exercises_q_matches_words_and_ranks_the_closest_name_first` |

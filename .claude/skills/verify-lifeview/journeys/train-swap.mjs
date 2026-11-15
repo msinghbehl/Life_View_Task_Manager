@@ -2,7 +2,8 @@
 // Card A finished 3 days ago with one Goblet Squat set -> "Last session" -> Goblet Squat
 // (lifted) offers no Swap -> Swap Lying Leg Curls for Leg Extensions (a Correction) ->
 // Back -> Start session (Card A again) -> Swap Dumbbell Bench Press for Incline Dumbbell
-// Press. After each swap the DB shows the Slot (new exercise, load 0, increment NULL,
+// Press, found by typing "inclined dumbbell press" (ticket 154) and taking the first
+// result. After each swap the DB shows the Slot (new exercise, load 0, increment NULL,
 // re-seeded just before that Session), that Session's prescribed set, and nothing else.
 //
 //   node .claude/skills/verify-lifeview/journeys/train-swap.mjs
@@ -29,12 +30,16 @@ function changes(before, after) {
   return out.sort();
 }
 
-async function swap(page, step, from, to, { correction }) {
+// `query` is what gets typed; the pick is always the first result, so a wrong
+// ranking picks the wrong exercise and the effect line below fails.
+async function swap(page, step, from, to, { correction, query = to }) {
   await blockOf(page, from).getByRole('button', { name: `Swap ${from} for another exercise` }).click();
   const d = dialogOf(page);
   await expect(d.getByText('Correction', { exact: true })).toHaveCount(correction ? 1 : 0);
-  await d.getByLabel('Search exercises').fill(to);
-  await d.getByRole('button', { name: new RegExp(`^${to}`) }).first().click();
+  await d.getByLabel('Search exercises').fill(query);
+  const first = d.getByRole('list', { name: 'Exercises' }).getByRole('button').first();
+  await expect(first).toHaveAccessibleName(new RegExp(`^${to}`));
+  await first.click();
   await expect(d.getByTestId('swap-effect')).toContainText(
     `From now on Full Body A does ${to} instead of ${from}. This session's slot becomes ${to} too. Its weight starts over at what you lift.`,
   );
@@ -88,7 +93,7 @@ await journey(`train-swap-${device.replace(/\s/g, '')}-${scheme}`, async ({ page
   await step('open-session');
 
   before = snapshot(db);
-  await swap(page, step, 'Dumbbell Bench Press', 'Incline Dumbbell Press', { correction: false });
+  await swap(page, step, 'Dumbbell Bench Press', 'Incline Dumbbell Press', { correction: false, query: 'inclined dumbbell press' });
   expectOnly(db, before, openId, 2, 'Incline Dumbbell Press');
   await step('open-session-after-swap');
 }, { device, colorScheme: scheme });

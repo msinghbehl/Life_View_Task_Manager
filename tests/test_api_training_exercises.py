@@ -160,6 +160,53 @@ def test_list_exercises_q_filters_by_name_substring(conn: sqlite3.Connection, cl
     assert body["items"][0]["name"] == "Dumbbell Curl"
 
 
+def test_list_exercises_q_matches_words_and_ranks_the_closest_name_first(
+    conn: sqlite3.Connection, client_factory
+):
+    _seed_basic_exercises(conn)
+    client = client_factory()
+    body = client.get("/exercises", params={"q": "db bench press", "limit": 200}).json()
+    assert [row["name"] for row in body["items"]] == ["Dumbbell Bench Press", "Dumbbell Curl"]
+    assert body["total"] == 2
+
+
+def test_list_exercises_ranking_order_survives_pagination(
+    conn: sqlite3.Connection, client_factory
+):
+    ids = _seed_basic_exercises(conn)
+    late = _seed_exercise(
+        conn, slug="Dumbbell_Press", name="Dumbbell Press",
+        muscles=[("chest", "primary")], equipment="dumbbell",
+    )
+    client = client_factory()
+    params = {"q": "dumbbell bench press", "limit": 200}
+    full = [row["id"] for row in client.get("/exercises", params=params).json()["items"]]
+    assert full == [ids["Dumbbell_Bench_Press"], late, ids["Dumbbell_Curl"]]
+
+    first = client.get("/exercises", params={**params, "limit": 1}).json()
+    second = client.get("/exercises", params={**params, "limit": 1, "offset": 1}).json()
+    assert [row["id"] for row in first["items"]] == full[:1]
+    assert [row["id"] for row in second["items"]] == full[1:2]
+    assert first["total"] == second["total"] == 3
+
+
+def test_list_exercises_q_with_no_matching_word_is_empty_with_total_zero(
+    conn: sqlite3.Connection, client_factory
+):
+    _seed_basic_exercises(conn)
+    body = client_factory().get("/exercises", params={"q": "zzqx"}).json()
+    assert body["items"] == []
+    assert body["total"] == 0
+
+
+def test_list_exercises_q_with_only_dropped_words_is_not_a_filter(
+    conn: sqlite3.Connection, client_factory
+):
+    _seed_basic_exercises(conn)
+    body = client_factory().get("/exercises", params={"q": "x", "limit": 200}).json()
+    assert body["total"] == 6
+
+
 def test_get_exercise_detail_returns_cues_images_and_muscles(
     conn: sqlite3.Connection, client_factory
 ):
