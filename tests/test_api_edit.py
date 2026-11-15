@@ -452,11 +452,11 @@ class TestPatchEntitiesGoal:
 
     def test_refuses_target_date_edit_with_extend_message(self, conn: sqlite3.Connection, client_factory):
         """Bucket 3: target_date is refused, pointing at extend_goal."""
-        from core.goal_extensions import convert_to_dated
+        from core.goals_convert import convert_to_dated
 
         fitness_id = _area_id(conn, "Fitness")
         goal_id = create_goal(conn, fitness_id, "Test Goal", GoalKind.OPEN_ENDED)
-        convert_to_dated(conn, goal_id, date(2026, 12, 31), date(2026, 9, 1))
+        convert_to_dated(conn, goal_id, target_date=date(2026, 12, 31), today=date(2026, 9, 1))
         client = client_factory(date(2026, 9, 5))
 
         response = client.patch(
@@ -470,13 +470,14 @@ class TestPatchEntitiesGoal:
 
     def test_proves_goal_target_date_edit_bypasses_slip_count(self, conn: sqlite3.Connection, client_factory):
         """Prove that target_date PATCH cannot bypass slip_count cap (the key test)."""
-        from core.goal_extensions import convert_to_dated, extend_goal, slip_count
+        from core.goal_extensions import extend_goal, slip_count
+        from core.goals_convert import convert_to_dated
 
         today = date(2026, 9, 5)
         fitness_id = _area_id(conn, "Fitness")
         goal_id = create_goal(conn, fitness_id, "Test Goal", GoalKind.OPEN_ENDED)
         # Start with a target_date of 2026-09-10, then extend it 3 times
-        convert_to_dated(conn, goal_id, date(2026, 9, 10), date(2026, 9, 1))
+        convert_to_dated(conn, goal_id, target_date=date(2026, 9, 10), today=date(2026, 9, 1))
         client = client_factory(today)
 
         # Use extend_goal to increment slip_count to 3

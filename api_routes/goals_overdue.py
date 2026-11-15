@@ -14,6 +14,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 
 from api_routes.deps import get_conn, get_today
+from api_routes.goal_checkpoints import router as goal_checkpoints_router
 from api_routes.goal_links import router as goal_links_router
 from core.goal_overdue import list_overdue_goals
 
@@ -21,6 +22,7 @@ router = APIRouter(prefix="/goals", tags=["goals"])
 # ⚠️ Mounted here, not in api.py: that file is pinned at its 2026-11-01 size
 # and `/goals` is already this router's prefix.
 router.include_router(goal_links_router)
+router.include_router(goal_checkpoints_router)
 
 
 @router.get("/overdue")

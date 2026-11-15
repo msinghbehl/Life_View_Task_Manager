@@ -45,6 +45,24 @@ def add_reading(
     """Record a Reading against a Measured Goal -- never against an
     unmeasured one, and never written to `entry`/`entry_allowance`
     (LVTM-0011). Inherits the Goal's unit; carries none of its own."""
+    reading_id = add_reading_without_commit(
+        conn, goal_id, amount, occurred_on, today, note, source=source
+    )
+    conn.commit()
+    return reading_id
+
+
+def add_reading_without_commit(
+    conn: sqlite3.Connection,
+    goal_id: int,
+    amount: int,
+    occurred_on: date,
+    today: date,
+    note: str | None = None,
+    *,
+    source: Source,
+) -> int:
+    """`add_reading` inside the caller's transaction (`core.goal_plan`)."""
     goal = get_live_goal_or_raise(conn, goal_id)
     if goal["measure_kind"] is None:
         raise ValueError(f"goal {goal_id} is not measured -- it cannot log a Reading")
@@ -61,7 +79,6 @@ def add_reading(
     reading_id = cursor.lastrowid
     if reading_id is None:
         raise RuntimeError("INSERT into goal_reading did not produce a row id")
-    conn.commit()
     return reading_id
 
 
@@ -145,13 +162,14 @@ def progress(conn: sqlite3.Connection, goal_id: int) -> Fraction:
     start_value = int(goal["start_value"])
     target_value = int(goal["target_value"])
     current = current_value(conn, goal_id)
-    # ⚠️ Both write paths refuse start_value == target_value -- `create_goal`
-    # via `_validate_measure_fields`, and `edit_goal` via
-    # `_validate_measure_edit` -- so this denominator is never zero. That
-    # second guard was missing once, and a single PATCH collapsing the two
-    # values made this line raise `ZeroDivisionError` on every later read,
-    # 500ing every surface that draws a Goal. If a third write path to
-    # `start_value`/`target_value` is ever added, it owes the same check.
+    # ⚠️ All three write paths refuse start_value == target_value --
+    # `create_goal` and `core.goals_convert.convert_to_dated` (and so
+    # `core.goal_plan.plan_goal`) via `_validate_measure_fields`, and
+    # `edit_goal` via `_validate_measure_edit` -- so this denominator is
+    # never zero. The edit guard was missing once, and a single PATCH
+    # collapsing the two values made this line raise `ZeroDivisionError` on
+    # every later read, 500ing every surface that draws a Goal. A fourth
+    # write path to `start_value`/`target_value` owes the same check.
     return Fraction(current - start_value, target_value - start_value)
 
 

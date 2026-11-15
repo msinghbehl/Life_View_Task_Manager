@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { LinkSheet } from '../links/LinkSheet';
+import { GoalCheckpoints } from './GoalCheckpoints';
 import { GoalMeasure } from './GoalMeasure';
+import { PlanGoalSheet } from './PlanGoalSheet';
 import { ServesList } from './ServesList';
 import { fractionPercent, measureFigures } from '../../lib/measureSeries';
 import { formatAmount } from '../../lib/units';
@@ -36,6 +38,9 @@ export function GoalBlock({
   lookup: RowLookup;
 }) {
   const [linking, setLinking] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  // Convert is once, and only before the first Reading (147b D1).
+  const plannable = goal.kind === 'open_ended' && goal.status === 'active' && !measure?.readings.length;
   const f = measure ? measureFigures(measure) : null;
   const plain = measure ? null : plainHeader(goal);
   const pill = f ? (f.percent === null ? null : `${f.reached ? '✓ ' : ''}${f.percent}%`) : plain?.pill;
@@ -62,11 +67,20 @@ export function GoalBlock({
           </div>
         )
       )}
+      {goal.kind === 'dated' && measure && (
+        <GoalCheckpoints goalId={goal.goal_id} startValue={measure.start_value} targetValue={measure.target_value} />
+      )}
       <ServesList linked={goal.linked} lookup={lookup} />
       <button type="button" className="goal__link" onClick={() => setLinking(true)}>
         + Link a habit or allowance
       </button>
+      {plannable && (
+        <button type="button" className="goal__link goal__plan" onClick={() => setPlanning(true)}>
+          Plan it
+        </button>
+      )}
       {linking && <LinkSheet mode="goal" goal={goal} onClose={() => setLinking(false)} />}
+      {planning && <PlanGoalSheet goalId={goal.goal_id} goalName={goal.name} onClose={() => setPlanning(false)} />}
     </section>
   );
 }

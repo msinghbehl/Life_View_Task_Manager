@@ -91,24 +91,6 @@ def extend_goal(
     return extension_id
 
 
-def convert_to_dated(conn: sqlite3.Connection, goal_id: int, target_date: date, today: date) -> None:
-    """The one legal `open_ended -> dated` transition (CONTEXT.md
-    "Open-ended Goal"). Clears `review_cadence_days` going forward --
-    the Goal stops demanding Reviews and starts driving a countdown
-    instead."""
-    goal = get_live_goal_or_raise(conn, goal_id)
-    if GoalKind(goal["kind"]) is not GoalKind.OPEN_ENDED:
-        raise ValueError(f"goal {goal_id} is already Dated")
-    if goal["achieved_at"] is not None or goal["missed_at"] is not None:
-        raise ValueError(f"goal {goal_id} is already settled -- it cannot be converted")
-
-    conn.execute(
-        "UPDATE goal SET kind = ?, target_date = ?, review_cadence_days = NULL WHERE id = ?",
-        (GoalKind.DATED.value, target_date.isoformat(), goal_id),
-    )
-    conn.commit()
-
-
 # ---------------------------------------------------------------------------
 # Overdue: a derived read, never a stored flag
 # ---------------------------------------------------------------------------

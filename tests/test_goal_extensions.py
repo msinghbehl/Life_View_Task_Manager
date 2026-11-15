@@ -9,13 +9,13 @@ import pytest
 
 from core.goal_extensions import (
     MAX_EXTENSIONS,
-    convert_to_dated,
     days_until_due,
     extend_goal,
     extensions_for,
     is_overdue,
     slip_count,
 )
+from core.goals_convert import convert_to_dated
 from core.goals import (
     GoalKind,
     GoalStatus,
@@ -120,7 +120,7 @@ class TestExtendGoal:
 class TestConvertToDated:
     def test_converts_and_clears_cadence(self, conn: sqlite3.Connection):
         goal_id = _open_ended_goal(conn)
-        convert_to_dated(conn, goal_id, date(2027, 6, 1), date(2026, 9, 1))
+        convert_to_dated(conn, goal_id, target_date=date(2027, 6, 1), today=date(2026, 9, 1))
         row = get_goal(conn, goal_id)
         assert row["kind"] == "dated"
         assert row["target_date"] == "2027-06-01"
@@ -129,7 +129,7 @@ class TestConvertToDated:
     def test_cannot_convert_an_already_dated_goal(self, conn: sqlite3.Connection):
         goal_id = _dated_goal(conn)
         with pytest.raises(ValueError, match="already Dated"):
-            convert_to_dated(conn, goal_id, date(2027, 6, 1), date(2026, 9, 1))
+            convert_to_dated(conn, goal_id, target_date=date(2027, 6, 1), today=date(2026, 9, 1))
 
 
 # ---------------------------------------------------------------------------

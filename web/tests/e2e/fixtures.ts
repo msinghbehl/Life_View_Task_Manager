@@ -76,6 +76,8 @@ export interface MockScenario {
   coachingNotes?: unknown[];
   areas?: unknown[];
   areasSummary?: unknown;
+  /** `GET /goals/{id}/checkpoints`, keyed by Goal id (ticket 147b). */
+  checkpoints?: Record<number, unknown>;
 }
 
 const DEFAULT_GAUGE_ITEM = {
@@ -243,6 +245,11 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
 
   await page.route('**/unclassified*', (route) => route.fulfill({ json: scenario.unclassified ?? [] }));
   await page.route('**/goals/overdue*', (route) => route.fulfill({ json: scenario.overdueGoals ?? [] }));
+  await page.route('**/goals/*/checkpoints*', (route) => {
+    const goalId = Number(new URL(route.request().url()).pathname.split('/')[2]);
+    const none = { goal_id: goalId, today: '2026-08-31', current_due_on: null, checkpoints: [] };
+    return route.fulfill({ json: scenario.checkpoints?.[goalId] ?? none });
+  });
 
   await page.route('**/widgets/goal-progress*', (route) =>
     route.fulfill({ json: scenario.goalProgress ?? empty('No Goals in this Area yet.') }),

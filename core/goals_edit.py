@@ -5,11 +5,12 @@ convention, matching the sibling `core/habits_edit.py` and
 `core/items_edit.py`.
 
 ⚠️ `_validate_measure_edit` travels WITH `edit_goal` deliberately. It is
-not a general-purpose validator -- it exists because `edit_goal` is the
-second write path to `start_value`/`target_value`, and
-`core.goal_readings.progress` divides by their difference. Keeping the
-guard beside the only function that needs it is what makes it hard to add
-a third write path without noticing.
+not a general-purpose validator -- it exists because `edit_goal` is one of
+three write paths to `start_value`/`target_value` (with `create_goal` and
+`core.goals_convert.convert_to_dated`, which `core.goal_plan.plan_goal`
+calls), and `core.goal_readings.progress` divides by their difference. The
+other two run `core.goals._validate_measure_fields`. A fourth write path
+owes the same guard.
 """
 from __future__ import annotations
 

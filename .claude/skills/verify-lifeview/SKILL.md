@@ -49,6 +49,7 @@ node .claude/skills/verify-lifeview/journeys/complete-task.mjs
 node .claude/skills/verify-lifeview/journeys/streaks-shields-linking.mjs   # needs a fresh `up`
 node .claude/skills/verify-lifeview/journeys/area-page-redesign.mjs
 node .claude/skills/verify-lifeview/journeys/link-task-to-goal.mjs
+node .claude/skills/verify-lifeview/journeys/goal-plan.mjs                 # needs a fresh `up`; also LV_SCHEME=dark, LV_DEVICE='iPhone SE'
 node .claude/skills/verify-lifeview/journeys/dusk-shell-growth.mjs
 LV_DEVICE='Desktop Chrome' LV_SCHEME=dark node .claude/skills/verify-lifeview/journeys/dusk-shell-growth.mjs   # width and theme
 node .claude/skills/verify-lifeview/journeys/train-log-and-edit.mjs        # the train-* journeys each need a fresh `up`

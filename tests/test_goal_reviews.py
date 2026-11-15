@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from core.goal_extensions import convert_to_dated
+from core.goals_convert import convert_to_dated
 from core.goal_reviews import ReviewOutcome, is_stalled, log_review, reviews_for
 from core.goals import GoalKind, create_goal
 
@@ -103,7 +103,7 @@ class TestIsStalled:
         as_of = created + timedelta(days=61)
         assert is_stalled(conn, goal_id, as_of) is True
 
-        convert_to_dated(conn, goal_id, as_of + timedelta(days=100), as_of)
+        convert_to_dated(conn, goal_id, target_date=as_of + timedelta(days=100), today=as_of)
         assert is_stalled(conn, goal_id, as_of) is False
 
 

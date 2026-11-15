@@ -156,7 +156,8 @@ class TestMigration0043:
         db.commit()
         before = [tuple(r) for r in db.execute("SELECT * FROM logged_set ORDER BY id")]
         columns = [r["name"] for r in db.execute("PRAGMA table_info(logged_set)")]
-        assert run_migrations(db) == ["0043_logged_set_four_efforts.sql"]
+        # Later migrations run too; 0043 must be the first one this DB lacked.
+        assert run_migrations(db)[0] == "0043_logged_set_four_efforts.sql"
         return db, before, columns, session_id, ps_id
 
     def test_old_1_becomes_2_and_nothing_else_moves(self, migrated):

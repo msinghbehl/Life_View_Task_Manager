@@ -30,7 +30,7 @@ from core.units import Unit
 class GoalKind(Enum):
     """A Dated Goal drives a countdown off a required `target_date`; an
     Open-ended Goal carries a review cadence instead. `convert_to_dated`
-    (`core.goal_extensions`) is the one legal `open_ended -> dated`
+    (`core.goals_convert`) is the one legal `open_ended -> dated`
     transition."""
 
     DATED = "dated"
