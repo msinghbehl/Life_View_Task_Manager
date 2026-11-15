@@ -1,6 +1,6 @@
 # 138 — bug: the "smallest jump" input is 22px wide
 
-Status: fixed on branch `gym-opengym-ideas` (2026-11-09)
+Status: shipped — fixed in 7961d66, live since the 137–146 ship (moved 2026-11-14 backlog triage)
 Batch: first live gym session feedback (137–143)
 Found by: the user, 2026-11-09 ("Earned a jump interface asks for smallest jump but input not visible")
 

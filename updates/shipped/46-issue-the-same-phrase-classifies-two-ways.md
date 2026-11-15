@@ -1,6 +1,6 @@
 # 46 — Issue: the same phrase classifies two different ways
 
-Status: needs-triage
+Status: wontfix — closed 2026-11-14 (backlog triage): the real-use watch it asked for came back near zero
 Severity: low now that it is recoverable — was a silent data loss
 Found by: the second and third three-week simulation runs
 
@@ -109,3 +109,13 @@ Real usage, not another simulation. Specifically:
 ⚠️ Do not reach for a keyword list of negations. It is the shape of fix
 that looks reasonable in a diff and fails on the first sentence nobody
 thought of.
+
+---
+
+# Closed — 2026-11-14 (backlog triage)
+
+Step 1 above ("watch it in real use") has its answer. Live `unclassified`
+rows by month: 52 in 2026-09, 6 in 2026-10, 1 in 2026-11 (to the 14th). All
+59 are resolved (58 sorted by hand, 1 retried). The held-and-recoverable
+mitigation is doing its job and the rate is falling, so there is nothing to
+build. Reopen only if a month shows the rate climbing again.

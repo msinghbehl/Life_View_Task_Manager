@@ -1,6 +1,26 @@
 # PLAN
 
-## ⏩ RESUME HERE (2026-11-14): third gym feedback, tickets 152–155
+## ⏩ RESUME HERE (2026-11-14): backlog triage, agreed order
+
+Branch `backlog-triage` off `main` (`5b81969`, live). Triage of every open
+ticket against the code and the live DB (read-only), agreed by the user:
+
+- **Tidied:** 137, 138 moved to `shipped/` (fixed in `7961d66`, live).
+  **Closed (wontfix):** 46 (real-use unclassified rate 52 → 6 → 1 per month,
+  all resolved), 135 (superseded by 152's "Just this session").
+- **Order:**
+  1. **147** make the gym commitment loud: starts with a grilling session.
+  2. **157** (new) offsite copy of code + nightly backups: code, DB and
+     every backup are on one MacBook; GitHub is 242 commits behind.
+  3. **125** a late Entry lowers a shown peak: one decision (is open-period
+     provisional XP a shown peak?), then the scratch-proven fix.
+  4. **158** (new) gym polish: 134 + 136 + "chin ups" search + sticky
+     chrome / tab-bar overlap on iPhone SE.
+- **Later, each on a trigger:** 133 (after calibration ends ~2026-11-28 and
+  a stall happens), 132 (a barbell Slot enters a Card), 121 (only to update
+  the public repo), 84 and 94 (documented decisions, nothing broken).
+
+## ⏩ (2026-11-14): third gym feedback, tickets 152–156 (done, shipped)
 
 Branch `gym-card-editor` off `main` at `b7de68d`. The live app is at
 `b7de68d` (148–151 shipped by the user, migrations 0042/0043 applied). The
