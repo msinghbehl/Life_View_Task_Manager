@@ -16,6 +16,20 @@ ticket against the code and the live DB (read-only), agreed by the user:
      provisional XP a shown peak?), then the scratch-proven fix.
   4. **158** (new) gym polish: 134 + 136 + "chin ups" search + sticky
      chrome / tab-bar overlap on iPhone SE.
+- **147 grilled** (`4f6f9e9`): Checkpoint (LVTM-0038), Gain/Stall
+  (LVTM-0039), Countdown push (LVTM-0037); split into 147a–d.
+- **147a ✅ `ab1457b` + fix `73ca1cd`**, accepted on `verify-all` PASS 40
+  steps at `73ca1cd` (`.verify-runs/verify-all-2026-11-15T08-52-11Z.txt`).
+  Agent: 18 mutants red, formal P6–P8 (P8 weak), live-copy table (Leg Press
+  bar 220 × 13, due 11-26; Gains only DB Bench and Seated Cable Rows on
+  11-12; nothing stalled). Orchestrator fix: the spec's D7 dropped ticket
+  139's calibration exemption by omission; restored (`stall` is False when
+  either Session is `calibrating`), test_139's original assertion fails
+  without it; 147a's stall fixtures moved past day 14. Two pre-existing
+  Growth flakes logged into **159**.
+- **159** (new, from the user): `verify-all --quick` (Chrome only) for
+  iterating, journeys 4 at a time on separate instances, the two Growth
+  flakes. Slot: after 147, unless the user moves it up.
 - **Later, each on a trigger:** 133 (after calibration ends ~2026-11-28 and
   a stall happens), 132 (a barbell Slot enters a Card), 121 (only to update
   the public repo), 84 and 94 (documented decisions, nothing broken).
