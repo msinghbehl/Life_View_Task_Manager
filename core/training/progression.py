@@ -208,10 +208,17 @@ def stall(conn: sqlite3.Connection, slot_id: int) -> bool:
     has a Gain on its exercise (LVTM-0039). More reps at the same load is a
     Gain, so it is not a stall. Fewer than two finished Sessions for this
     Slot is never a stall -- there is nothing to compare "two consecutive"
-    against yet."""
+    against yet -- and neither is a `calibrating` one (ticket 139): a lifter
+    still finding a weight is not stuck."""
     slot = get_slot_or_raise(conn, slot_id)
     recent = _recent_finished_prescribed_sets_for_slot(conn, slot, limit=2)
     if len(recent) < 2:
+        return False
+    equipment = get_exercise_or_raise(conn, slot["exercise_id"])["equipment"]
+    if any(
+        _progress_for_prescribed_set(conn, ps, equipment, slot["increment"])["status"] == "calibrating"
+        for ps in recent
+    ):
         return False
     return not any(session_gains(conn, ps["session_id"], slot["exercise_id"]) for ps in recent)
 

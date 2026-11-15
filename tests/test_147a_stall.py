@@ -63,8 +63,8 @@ def test_more_reps_at_the_same_load_twice_is_not_a_stall(conn: sqlite3.Connectio
 def test_two_sessions_without_a_gain_is_a_stall(conn: sqlite3.Connection) -> None:
     program_id, (slot_id,) = _program(conn)
     _session(conn, program_id, _day(0), 10)
-    _session(conn, program_id, _day(3), 10)
-    _session(conn, program_id, _day(6), 9)
+    _session(conn, program_id, _day(17), 10)  # past calibration (ticket 139)
+    _session(conn, program_id, _day(20), 9)
 
     assert stall(conn, slot_id) is True
 
@@ -90,13 +90,13 @@ def test_a_missed_gym_week_between_them_does_not_change_the_answer(
 ) -> None:
     stalled_program, (stalled,) = _program(conn)
     _session(conn, stalled_program, _day(0), 10)
-    _session(conn, stalled_program, _day(10), 10)
-    _session(conn, stalled_program, _day(20), 9)
+    _session(conn, stalled_program, _day(15), 10)  # past calibration (ticket 139)
+    _session(conn, stalled_program, _day(25), 9)  # a missed week between them
 
     gaining_program, (gaining,) = _program(conn)
     _session(conn, gaining_program, _day(0), 8, load=900)
-    _session(conn, gaining_program, _day(10), 9, load=900)
-    _session(conn, gaining_program, _day(20), 10, load=900)
+    _session(conn, gaining_program, _day(15), 9, load=900)
+    _session(conn, gaining_program, _day(25), 10, load=900)
 
     assert stall(conn, stalled) is True
     assert stall(conn, gaining) is False
@@ -105,8 +105,8 @@ def test_a_missed_gym_week_between_them_does_not_change_the_answer(
 def test_two_stalled_slots_are_a_deload_candidate(conn: sqlite3.Connection) -> None:
     program_id, slot_ids = _program(conn, slots=2)
     _session(conn, program_id, _day(0), 10)
-    _session(conn, program_id, _day(3), 10)
-    _session(conn, program_id, _day(6), 10)
+    _session(conn, program_id, _day(17), 10)  # past calibration (ticket 139)
+    _session(conn, program_id, _day(20), 10)
 
     assert all(stall(conn, slot_id) for slot_id in slot_ids)
     assert deload_candidate(conn, program_id) is True
