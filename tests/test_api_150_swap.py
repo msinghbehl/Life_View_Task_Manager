@@ -9,7 +9,7 @@ import pytest
 
 from core.sources import Source
 from core.training.programs import create_card, create_program
-from core.training.session_log import log_set, session_detail
+from core.training.session_log import session_detail
 from core.training.sessions import finish_session, open_session
 from core.training.slots import create_slot
 
@@ -42,7 +42,10 @@ def env(conn, client_factory):
 
 
 def _post(env, body, session_id=None):
-    return env["client"].post(f"/sessions/{session_id or env['session_id']}/swap", json=body)
+    """For good: ticket 150's scope (152 made `for_good` required)."""
+    return env["client"].post(
+        f"/sessions/{session_id or env['session_id']}/swap", json={"for_good": True, **body}
+    )
 
 
 def _slot_exercise(env) -> int:
@@ -75,14 +78,6 @@ def test_refusals_carry_a_reason_and_write_nothing(env, body, status, detail):
     response = _post(env, resolved)
     assert response.status_code == status
     assert detail in response.json()["detail"]
-    assert _slot_exercise(env) == env["press"]
-
-
-def test_a_lifted_set_is_a_409(env):
-    log_set(env["conn"], env["session_id"], env["ps_id"], 9, 1350, source=Source.SCRIPT)
-    response = _post(env, {"prescribed_set_id": env["ps_id"], "exercise_id": env["incline"]})
-    assert response.status_code == 409
-    assert "logged set" in response.json()["detail"]
     assert _slot_exercise(env) == env["press"]
 
 

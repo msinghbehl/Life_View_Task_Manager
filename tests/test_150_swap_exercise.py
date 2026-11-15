@@ -82,7 +82,8 @@ def _finished_b(gym: dict) -> tuple[int, int]:
 
 
 def _swap(gym: dict, session_id: int, ps_id: int, exercise_id: int) -> int:
-    return swap_exercise(gym["conn"], session_id, ps_id, exercise_id, today=_TODAY)
+    """For good: ticket 150's scope (152 added the other one)."""
+    return swap_exercise(gym["conn"], session_id, ps_id, exercise_id, for_good=True, today=_TODAY)
 
 
 def _snapshot(conn: sqlite3.Connection) -> tuple[list[tuple], list[tuple]]:
@@ -145,19 +146,6 @@ class TestRefusals:
         with pytest.raises(error, match=match):
             _swap(gym, session_id, ps_id, exercise_id)
         assert _snapshot(gym["conn"]) == before
-
-    @pytest.mark.parametrize("finished", [False, True])
-    def test_a_prescribed_set_with_a_live_logged_set(self, gym, finished):
-        session_id, ps_id = _open_b(gym)
-        log_set(gym["conn"], session_id, ps_id, 9, 1350, source=Source.SCRIPT)
-        if finished:
-            finish_session(gym["conn"], session_id, today=_DAY_B)
-        self._refused(gym, session_id, ps_id, gym["incline-press"], SwapConflict, "1 logged set")
-
-    def test_a_backfilled_set_counts_as_lifted(self, gym):
-        session_id, ps_id = _finished_b(gym)
-        backfill_set(gym["conn"], session_id, ps_id, 9, 1350, source=Source.WEB, today=_TODAY)
-        self._refused(gym, session_id, ps_id, gym["incline-press"], SwapConflict, "logged set")
 
     def test_a_soft_deleted_exercise(self, gym):
         session_id, ps_id = _open_b(gym)

@@ -18,7 +18,14 @@ export function useExerciseSearch(q: string) {
  * global mutation cache then refetches every read (`lib/queryClient.ts`). */
 export function useSwapExercise(sessionId: number) {
   return useMutation({
-    mutationFn: ({ prescribedSetId, exerciseId }: { prescribedSetId: number; exerciseId: number }) =>
-      slotSwapApi.swapExercise(sessionId, prescribedSetId, exerciseId),
+    mutationFn: ({
+      prescribedSetId,
+      exerciseId,
+      forGood,
+    }: {
+      prescribedSetId: number;
+      exerciseId: number;
+      forGood: boolean;
+    }) => slotSwapApi.swapExercise(sessionId, prescribedSetId, exerciseId, forGood),
   });
 }

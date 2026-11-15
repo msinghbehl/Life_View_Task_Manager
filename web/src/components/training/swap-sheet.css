@@ -42,6 +42,10 @@
   color: var(--ink3);
 }
 
+.swap-sheet__scope {
+  margin: 0 0 14px;
+}
+
 .swap-sheet__effect {
   margin: 0 0 16px;
   font-size: 14px;

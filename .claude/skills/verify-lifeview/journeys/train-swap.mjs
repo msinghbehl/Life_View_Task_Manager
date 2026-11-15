@@ -1,10 +1,14 @@
-// Ticket 150: swap an exercise for good, on a finished Session and on an open one.
-// Card A finished 3 days ago with one Goblet Squat set -> "Last session" -> Goblet Squat
-// (lifted) offers no Swap -> Swap Lying Leg Curls for Leg Extensions (a Correction) ->
-// Back -> Start session (Card A again) -> Swap Dumbbell Bench Press for Incline Dumbbell
-// Press, found by typing "inclined dumbbell press" (ticket 154) and taking the first
-// result. After each swap the DB shows the Slot (new exercise, load 0, increment NULL,
-// re-seeded just before that Session), that Session's prescribed set, and nothing else.
+// Tickets 150 and 152: swap an exercise for good or just this session, on a finished
+// Session and on an open one. Card A finished 3 days ago with one Goblet Squat set ->
+// "Last session" -> both blocks offer Swap -> Swap Lying Leg Curls for Leg Extensions
+// for good (a Correction) -> Swap Goblet Squat (lifted) for Dumbbell Squat for good (a
+// Correction; the sheet lists the set, which then shows under Dumbbell Squat) -> Back ->
+// Start session (Card A again) -> Swap Dumbbell Bench Press for Incline Dumbbell Press
+// just this session, found by typing "inclined dumbbell press" (ticket 154) and taking
+// the first result. A for-good swap changes the Slot (new exercise, load 0, increment
+// NULL, re-seeded just before that Session) and that Session's prescribed set; a
+// just-this-session swap changes the prescribed set alone. Nothing else changes, and
+// no logged_set cell ever does.
 //
 //   node .claude/skills/verify-lifeview/journeys/train-swap.mjs
 //   LV_SCHEME=dark LV_DEVICE='iPhone SE' node .claude/skills/verify-lifeview/journeys/train-swap.mjs
@@ -15,7 +19,7 @@ import { blockOf, dialogOf, posted, requireNoSessions, seedFinishedRound, seedGy
 const snapshot = (db) => ({
   slot: db('SELECT * FROM slot ORDER BY id'),
   prescribed: db('SELECT * FROM prescribed_set ORDER BY id'),
-  logged: db('SELECT id, voided_at FROM logged_set ORDER BY id'),
+  logged: db('SELECT * FROM logged_set ORDER BY id'),
 });
 
 // Every changed cell, as "table#id.column".
@@ -32,7 +36,7 @@ function changes(before, after) {
 
 // `query` is what gets typed; the pick is always the first result, so a wrong
 // ranking picks the wrong exercise and the effect line below fails.
-async function swap(page, step, from, to, { correction, query = to }) {
+async function swap(page, step, from, to, { correction, query = to, forGood = true, sets = null }) {
   await blockOf(page, from).getByRole('button', { name: `Swap ${from} for another exercise` }).click();
   const d = dialogOf(page);
   await expect(d.getByText('Correction', { exact: true })).toHaveCount(correction ? 1 : 0);
@@ -40,13 +44,32 @@ async function swap(page, step, from, to, { correction, query = to }) {
   const first = d.getByRole('list', { name: 'Exercises' }).getByRole('button').first();
   await expect(first).toHaveAccessibleName(new RegExp(`^${to}`));
   await first.click();
+  const scope = d.getByRole('radiogroup', { name: 'How long' });
+  await expect(scope.getByRole('radio', { name: 'From now on' })).toHaveAttribute('aria-checked', 'true');
+  if (!forGood) await scope.getByRole('radio', { name: 'Just this session' }).click();
   await expect(d.getByTestId('swap-effect')).toContainText(
-    `From now on Full Body A does ${to} instead of ${from}. This session's slot becomes ${to} too. Its weight starts over at what you lift.`,
+    forGood
+      ? `From now on Full Body A does ${to} instead of ${from}. This session's slot becomes ${to} too. Its weight starts over at what you lift.`
+      : `This session's ${from} becomes ${to}. Full Body A still does ${from} next time.`,
   );
+  if (sets) await expect(d.getByTestId('swap-sets')).toHaveText(sets);
+  else await expect(d.getByTestId('swap-sets')).toHaveCount(0);
   await step(`confirm-${to.toLowerCase().replaceAll(' ', '-')}`);
   await Promise.all([posted(page, '/swap', 'POST'), d.getByRole('button', { name: `Swap to ${to}` }).click()]);
   await expect(d).toHaveCount(0);
   await expect(blockOf(page, to)).toBeVisible();
+}
+
+// Just this session: the prescribed set's exercise_id and load, and nothing else.
+function expectSessionOnly(db, before, sessionId, to) {
+  const [ex] = db(`SELECT id FROM exercise WHERE name = '${to}'`);
+  const [ps] = db(`SELECT * FROM prescribed_set WHERE session_id = ${sessionId} AND exercise_id = ${ex.id}`);
+  if (ps?.load !== 0) throw new Error(`prescribed_set: ${JSON.stringify(ps)}`);
+  const changed = changes(before, snapshot(db));
+  const want = [`prescribed#${ps.id}.exercise_id`, `prescribed#${ps.id}.load`].filter((c) => changed.includes(c));
+  if (JSON.stringify(changed) !== JSON.stringify(want) || !changed.includes(`prescribed#${ps.id}.exercise_id`)) {
+    throw new Error(`just this session changed more than its prescribed set: ${JSON.stringify(changed)}`);
+  }
 }
 
 function expectOnly(db, before, sessionId, slotPosition, to) {
@@ -77,14 +100,23 @@ await journey(`train-swap-${device.replace(/\s/g, '')}-${scheme}`, async ({ page
   await page.getByRole('link', { name: /^Last session · / }).click();
   await expect(page).toHaveURL(new RegExp(`/train/sessions/${aId}$`));
   await expect(blockOf(page, 'Lying Leg Curls').getByRole('button', { name: /^Swap / })).toBeVisible();
-  await expect(blockOf(page, 'Goblet Squat').getByRole('button', { name: /^Swap / })).toHaveCount(0);
-  await step('finished-session-swap-offered-on-unlogged-only');
+  await expect(blockOf(page, 'Goblet Squat').getByRole('button', { name: /^Swap / })).toBeVisible();
+  await step('finished-session-swap-offered-on-every-block');
 
   let before = snapshot(db);
   await swap(page, step, 'Lying Leg Curls', 'Leg Extensions', { correction: true });
   expectOnly(db, before, aId, 1, 'Leg Extensions');
   await expect(blockOf(page, 'Leg Extensions').getByRole('button', { name: 'Add set 1' })).toBeVisible();
   await step('finished-session-after-swap');
+
+  before = snapshot(db);
+  await swap(page, step, 'Goblet Squat', 'Dumbbell Squat', {
+    correction: true,
+    sets: 'Your 1 logged set (30.0 lb × 9) moves to Dumbbell Squat.',
+  });
+  expectOnly(db, before, aId, 0, 'Dumbbell Squat');
+  await expect(blockOf(page, 'Dumbbell Squat').getByRole('button', { name: /^Edit set 1: 9 reps at 30\.0 lb/ })).toBeVisible();
+  await step('finished-session-after-logged-swap');
 
   await page.getByRole('button', { name: 'Back' }).click();
   await Promise.all([posted(page, '/sessions', 'POST'), page.getByRole('button', { name: 'Start session' }).click()]);
@@ -93,7 +125,13 @@ await journey(`train-swap-${device.replace(/\s/g, '')}-${scheme}`, async ({ page
   await step('open-session');
 
   before = snapshot(db);
-  await swap(page, step, 'Dumbbell Bench Press', 'Incline Dumbbell Press', { correction: false, query: 'inclined dumbbell press' });
-  expectOnly(db, before, openId, 2, 'Incline Dumbbell Press');
-  await step('open-session-after-swap');
+  await swap(page, step, 'Dumbbell Bench Press', 'Incline Dumbbell Press', {
+    correction: false,
+    query: 'inclined dumbbell press',
+    forGood: false,
+  });
+  expectSessionOnly(db, before, openId, 'Incline Dumbbell Press');
+  const [benchSlot] = db("SELECT e.name FROM slot_live s JOIN exercise e ON e.id = s.exercise_id WHERE s.card_id = 1 AND s.position = 2");
+  if (benchSlot?.name !== 'Dumbbell Bench Press') throw new Error(`Card A slot 2: ${JSON.stringify(benchSlot)}`);
+  await step('open-session-after-just-this-session-swap');
 }, { device, colorScheme: scheme });

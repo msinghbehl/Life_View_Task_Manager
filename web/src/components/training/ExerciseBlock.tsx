@@ -118,17 +118,17 @@ export function ExerciseBlock({
       <div className="training-exercise__head">
         <span className="training-exercise__name">{name}</span>
         <div className="training-exercise__tools">
-          {logged.length === 0 && (
-            <SwapExerciseTool
-              sessionId={sessionId}
-              programId={programId}
-              cardId={cardId}
-              prescribedSetId={set.id}
-              exerciseId={set.exercise_id}
-              exerciseName={name}
-              finished={false}
-            />
-          )}
+          <SwapExerciseTool
+            sessionId={sessionId}
+            programId={programId}
+            cardId={cardId}
+            prescribedSetId={set.id}
+            exerciseId={set.exercise_id}
+            exerciseName={name}
+            logged={logged}
+            bodyweight={set.bodyweight}
+            finished={false}
+          />
           <button
             type="button"
             className="training-exercise__tool"

@@ -4,8 +4,7 @@ import { SwapExerciseSheet } from './SwapExerciseSheet';
 type SwapExerciseToolProps = Omit<Parameters<typeof SwapExerciseSheet>[0], 'onClose'>;
 
 /** The `Swap` tool in an exercise block's header and the sheet it opens
- * (ticket 150). The caller renders it only while the block has no live sets:
- * swapping would re-label lifted sets as another exercise. */
+ * (ticket 150), on every block: logged sets move with the swap (ticket 152). */
 export function SwapExerciseTool(props: SwapExerciseToolProps) {
   const [open, setOpen] = useState(false);
   return (

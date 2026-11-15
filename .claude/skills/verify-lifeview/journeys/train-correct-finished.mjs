@@ -11,7 +11,10 @@ import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 import { blockOf, dialogOf, field, posted, seedFinishedRound, seedGym, type } from '../scripts/train.mjs';
 
-await journey('train-correct-finished', async ({ page, step, db, seed }) => {
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
+await journey(`train-correct-finished-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seedGym(seed, db);
   const aId = seedFinishedRound(seed, db, {
     aDaysAgo: 4,
@@ -54,4 +57,4 @@ await journey('train-correct-finished', async ({ page, step, db, seed }) => {
   await expect(page.getByRole('button', { name: 'Start session' })).toBeVisible();
   await preview('45.0');
   await step('preview-after-correction');
-});
+}, { device, colorScheme: scheme });

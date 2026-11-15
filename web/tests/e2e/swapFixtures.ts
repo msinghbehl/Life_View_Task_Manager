@@ -4,7 +4,7 @@ import swapBase from './fixtures/training/swap.json' with { type: 'json' };
 import { DEFAULT_PROGRAM, exerciseDetail, psIdForSlot, type SlotFixture } from './trainingFixtures';
 
 /**
- * Route mocks for the Swap exercise sheet (ticket 150), layered on
+ * Route mocks for the Swap exercise sheet (tickets 150, 152), layered on
  * `mockTraining` (register this after it: later routes win).
  *
  * ⚠️ A successful swap rewrites `exercise_id` on the SAME `SlotFixture`
@@ -93,19 +93,29 @@ export async function mockSwap(
     const sessionId = Number(route.request().url().split('/').at(-2));
     const body = route.request().postDataJSON() as Record<string, unknown>;
     calls.swaps.push({ sessionId, body });
-    if (Object.keys(body).sort().join() !== 'exercise_id,prescribed_set_id') {
+    if (Object.keys(body).sort().join() !== 'exercise_id,for_good,prescribed_set_id') {
       return route.fulfill({ status: 422, json: { detail: 'bad keys' } });
+    }
+    if (typeof body.for_good !== 'boolean') {
+      return route.fulfill({ status: 400, json: { detail: 'for_good must be true or false' } });
     }
     if (scenario.refuse) {
       return route.fulfill({ status: scenario.refuse.status, json: { detail: scenario.refuse.detail } });
     }
     const slot = slots.find((s) => psIdForSlot(s.id) === body.prescribed_set_id);
     if (slot == null) return route.fulfill({ status: 400, json: { detail: 'no such prescribed set' } });
-    // Only `exercise_id`: the server leaves the frozen prescribed set's load
-    // alone, and this mock serves the Session's prescribed set off the Slot.
+    // Only `exercise_id`, whatever the scope: this mock serves the Session's
+    // prescribed set off the Slot, so a just-this-session swap has to move the
+    // Slot fixture too for the Session's next read to show it. The answer is
+    // still the server's: `slot_id` is null when no Slot changed.
     slot.exercise_id = body.exercise_id as number;
     return route.fulfill({
-      json: { ...swapBase, slot_id: slot.id, prescribed_set_id: body.prescribed_set_id, exercise_id: slot.exercise_id },
+      json: {
+        ...swapBase,
+        slot_id: body.for_good ? slot.id : null,
+        prescribed_set_id: body.prescribed_set_id,
+        exercise_id: slot.exercise_id,
+      },
     });
   });
 

@@ -10,7 +10,10 @@ import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
 import { blockOf, dialogOf, field, posted, seedFinishedRound, seedGym, type } from '../scripts/train.mjs';
 
-await journey('train-backfill', async ({ page, step, db, seed }) => {
+const device = process.env.LV_DEVICE ?? 'iPhone 13';
+const scheme = process.env.LV_SCHEME ?? 'light';
+
+await journey(`train-backfill-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seedGym(seed, db);
   const aId = seedFinishedRound(seed, db, { aDaysAgo: 4, sets: [['Goblet Squat', 9, 30, 1]] });
   const d = dialogOf(page);
@@ -56,4 +59,4 @@ await journey('train-backfill', async ({ page, step, db, seed }) => {
   await expect(page.getByRole('button', { name: 'Start session' })).toBeVisible();
   await preview('40.0');
   await step('preview-after-backfill');
-});
+}, { device, colorScheme: scheme });

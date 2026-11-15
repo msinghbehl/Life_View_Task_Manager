@@ -40,19 +40,19 @@ function FinishedExercise({
     <li className="training-exercise">
       <div className="training-exercise__head">
         <span className="training-exercise__name">{name}</span>
-        {logged.length === 0 && (
-          <div className="training-exercise__tools">
-            <SwapExerciseTool
-              sessionId={sessionId}
-              programId={session.program_id}
-              cardId={session.card_id}
-              prescribedSetId={set.id}
-              exerciseId={set.exercise_id}
-              exerciseName={name}
-              finished
-            />
-          </div>
-        )}
+        <div className="training-exercise__tools">
+          <SwapExerciseTool
+            sessionId={sessionId}
+            programId={session.program_id}
+            cardId={session.card_id}
+            prescribedSetId={set.id}
+            exerciseId={set.exercise_id}
+            exerciseName={name}
+            logged={logged}
+            bodyweight={set.bodyweight}
+            finished
+          />
+        </div>
       </div>
       <p className="training-exercise__target num">
         {set.target_sets} × {set.rep_lo}-{set.rep_hi}
@@ -143,8 +143,8 @@ export function FinishedSessionPage() {
           <>
             <p className="section-hint training-finished__hint">
               <span className="num">{formatWeekdayDate(data.session.occurred_on)}</span> · tap a set to
-              correct it, or tap an empty set to add one you missed. An exercise with no sets
-              can be swapped for the one you did.
+              correct it, or tap an empty set to add one you missed. Swap an exercise to say
+              you did another one.
               {addedLaterCount > 0 && ' A + marks a set added after finishing.'}
             </p>
             <ul className="training-exercises">

@@ -5,9 +5,10 @@ import { DEFAULT_SLOTS, mockTraining, psIdForSlot, type SlotFixture, type Traini
 import { mockSwap, type SwapScenario } from './swapFixtures';
 
 /**
- * Ticket 150 -- swap an exercise for good, from an open Session or a finished
- * one. Offered only on a block with no live sets; the sheet names old, new
- * and the calibration line before anything is written.
+ * Tickets 150 and 152 -- swap an exercise, for good or just this session,
+ * from an open Session or a finished one. Offered on every block, logged or
+ * not; the sheet names old, new, the scope and the sets that move before
+ * anything is written.
  */
 
 const BENCH = psIdForSlot(11);
@@ -15,6 +16,10 @@ const SQUAT = psIdForSlot(12);
 const SENTENCE =
   "From now on Push day does Incline Press instead of Back Squat. This session's slot becomes " +
   'Incline Press too. Its weight starts over at what you lift.';
+const BENCH_FOR_GOOD =
+  "From now on Push day does Incline Press instead of Bench Press. This session's slot becomes " +
+  'Incline Press too. Its weight starts over at what you lift.';
+const BENCH_JUST_THIS_SESSION = "This session's Bench Press becomes Incline Press. Push day still does Bench Press next time.";
 
 const block = (page: Page, name: string) =>
   page.locator('.training-exercise', { has: page.locator('.training-exercise__name', { hasText: name }) });
@@ -34,21 +39,72 @@ const openWithBenchLogged: TrainingScenario = {
 };
 const finishedWithBenchLogged: TrainingScenario = { ...openWithBenchLogged, startFinished: true };
 
-async function pickIncline(page: Page) {
-  await swapButton(page, 'Back Squat').click();
-  const dialog = page.getByRole('dialog', { name: 'Swap Back Squat' });
+async function pickIncline(page: Page, from = 'Back Squat') {
+  await swapButton(page, from).click();
+  const dialog = page.getByRole('dialog', { name: `Swap ${from}` });
   await dialog.getByLabel('Search exercises').fill('incl');
   await dialog.getByRole('button', { name: /^Incline Press/ }).click();
   return dialog;
 }
 
 test.describe('an open session', () => {
-  test('Swap shows only on a block with no live sets', async ({ page }) => {
+  test('Swap shows on a logged block and on an unlogged one', async ({ page }) => {
     await setUp(page, openWithBenchLogged);
     await page.goto('/train?program_id=1');
 
     await expect(swapButton(page, 'Back Squat')).toBeVisible();
-    await expect(block(page, 'Bench Press').getByRole('button', { name: /^Swap / })).toHaveCount(0);
+    await expect(swapButton(page, 'Bench Press')).toBeVisible();
+  });
+
+  test('a logged block lists the sets that move; an unlogged one has no sets line', async ({ page }) => {
+    await setUp(page, {
+      openSessionId: 501,
+      initialLogged: { [BENCH]: [{ reps: 4, load: 0 }, { reps: 3, load: 0 }] },
+    });
+    await page.goto('/train?program_id=1');
+    let dialog = await pickIncline(page, 'Bench Press');
+    await expect(dialog.getByTestId('swap-sets')).toHaveText(
+      'Your 2 logged sets (bodyweight × 4, bodyweight × 3) move to Incline Press.',
+    );
+    await dialog.getByRole('button', { name: 'Back' }).click();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    dialog = await pickIncline(page);
+    await expect(dialog.getByTestId('swap-effect')).toHaveText(SENTENCE);
+    await expect(dialog.getByTestId('swap-sets')).toHaveCount(0);
+  });
+
+  test('the scope choice defaults to from now on and changes the effect copy', async ({ page }) => {
+    await setUp(page, openWithBenchLogged);
+    await page.goto('/train?program_id=1');
+    const dialog = await pickIncline(page, 'Bench Press');
+    const scope = dialog.getByRole('radiogroup', { name: 'How long' });
+
+    await expect(scope.getByRole('radio', { name: 'From now on' })).toHaveAttribute('aria-checked', 'true');
+    await expect(dialog.getByTestId('swap-effect')).toHaveText(BENCH_FOR_GOOD);
+    await expect(dialog.getByTestId('swap-sets')).toHaveText('Your 1 logged set (135.0 lb × 10) moves to Incline Press.');
+
+    await scope.getByRole('radio', { name: 'Just this session' }).click();
+    await expect(scope.getByRole('radio', { name: 'Just this session' })).toHaveAttribute('aria-checked', 'true');
+    await expect(dialog.getByTestId('swap-effect')).toHaveText(BENCH_JUST_THIS_SESSION);
+
+    await scope.getByRole('radio', { name: 'From now on' }).click();
+    await expect(dialog.getByTestId('swap-effect')).toHaveText(BENCH_FOR_GOOD);
+  });
+
+  test('just this session sends for_good false, and the sets show under the new name', async ({ page }) => {
+    const { swapCalls } = await setUp(page, openWithBenchLogged);
+    await page.goto('/train?program_id=1');
+    const dialog = await pickIncline(page, 'Bench Press');
+    await dialog.getByRole('radiogroup', { name: 'How long' }).getByRole('radio', { name: 'Just this session' }).click();
+    await dialog.getByRole('button', { name: 'Swap to Incline Press' }).click();
+
+    await expect(dialog).toHaveCount(0);
+    expect(swapCalls.swaps).toEqual([
+      { sessionId: 501, body: { prescribed_set_id: BENCH, exercise_id: 105, for_good: false } },
+    ]);
+    await expect(block(page, 'Incline Press').getByRole('button', { name: /^Edit set 1: 10 reps/ })).toBeVisible();
+    await expect(block(page, 'Bench Press')).toHaveCount(0);
   });
 
   test('the picker hides what the card already does and what the gym lacks', async ({ page }) => {
@@ -79,7 +135,9 @@ test.describe('an open session', () => {
 
     await dialog.getByRole('button', { name: 'Swap to Incline Press' }).click();
     await expect(dialog).toHaveCount(0);
-    expect(swapCalls.swaps).toEqual([{ sessionId: 501, body: { prescribed_set_id: SQUAT, exercise_id: 105 } }]);
+    expect(swapCalls.swaps).toEqual([
+      { sessionId: 501, body: { prescribed_set_id: SQUAT, exercise_id: 105, for_good: true } },
+    ]);
     await expect(block(page, 'Incline Press')).toBeVisible();
     await expect(block(page, 'Back Squat')).toHaveCount(0);
   });
@@ -97,13 +155,13 @@ test.describe('an open session', () => {
 
   test("a refusal shows the server's reason and writes nothing on screen", async ({ page }) => {
     await setUp(page, openWithBenchLogged, {
-      refuse: { status: 409, detail: 'Back Squat has 1 logged set(s) here; a swap would re-label lifted sets' },
+      refuse: { status: 409, detail: 'this session already has Incline Press' },
     });
     await page.goto('/train?program_id=1');
     const dialog = await pickIncline(page);
     await dialog.getByRole('button', { name: 'Swap to Incline Press' }).click();
 
-    await expect(dialog.getByText('Back Squat has 1 logged set(s) here')).toBeVisible();
+    await expect(dialog.getByText('this session already has Incline Press')).toBeVisible();
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Back' }).click();
     await expect(dialog.getByLabel('Search exercises')).toBeVisible();
@@ -111,12 +169,12 @@ test.describe('an open session', () => {
 });
 
 test.describe('a finished session', () => {
-  test('Swap shows only on a block with no live sets, and its sheet is a Correction', async ({ page }) => {
+  test('Swap shows on a logged block and on an unlogged one, and its sheet is a Correction', async ({ page }) => {
     const { swapCalls } = await setUp(page, finishedWithBenchLogged);
     await page.goto('/train/sessions/501');
 
     await expect(swapButton(page, 'Back Squat')).toBeVisible();
-    await expect(block(page, 'Bench Press').getByRole('button', { name: /^Swap / })).toHaveCount(0);
+    await expect(swapButton(page, 'Bench Press')).toBeVisible();
 
     const dialog = await pickIncline(page);
     await expect(dialog.getByText('Correction', { exact: true })).toBeVisible();
@@ -125,7 +183,26 @@ test.describe('a finished session', () => {
 
     await dialog.getByRole('button', { name: 'Swap to Incline Press' }).click();
     await expect(block(page, 'Incline Press').getByRole('button', { name: 'Add set 1' })).toBeVisible();
-    expect(swapCalls.swaps).toEqual([{ sessionId: 501, body: { prescribed_set_id: SQUAT, exercise_id: 105 } }]);
+    expect(swapCalls.swaps).toEqual([
+      { sessionId: 501, body: { prescribed_set_id: SQUAT, exercise_id: 105, for_good: true } },
+    ]);
+  });
+
+  test('a logged block swaps just this session as a Correction, and its sets move', async ({ page }) => {
+    const { swapCalls } = await setUp(page, finishedWithBenchLogged);
+    await page.goto('/train/sessions/501');
+    const dialog = await pickIncline(page, 'Bench Press');
+    await expect(dialog.getByText('Correction', { exact: true })).toBeVisible();
+    await dialog.getByRole('radiogroup', { name: 'How long' }).getByRole('radio', { name: 'Just this session' }).click();
+    await expect(dialog.getByTestId('swap-effect')).toHaveText(BENCH_JUST_THIS_SESSION);
+    await expect(dialog.getByTestId('swap-sets')).toHaveText('Your 1 logged set (135.0 lb × 10) moves to Incline Press.');
+
+    await dialog.getByRole('button', { name: 'Swap to Incline Press' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(swapCalls.swaps).toEqual([
+      { sessionId: 501, body: { prescribed_set_id: BENCH, exercise_id: 105, for_good: false } },
+    ]);
+    await expect(block(page, 'Incline Press').getByRole('button', { name: /^Edit set 1: 10 reps/ })).toBeVisible();
   });
 });
 
@@ -136,11 +213,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/train/sessions/501');
     await setTheme(page, theme);
     await page.reload();
-    await swapButton(page, 'Back Squat').click();
+    await swapButton(page, 'Bench Press').click();
     await expect(page.getByRole('dialog').getByRole('button', { name: /^Incline Press/ })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.getByRole('dialog').getByRole('button', { name: /^Incline Press/ }).click();
-    await expect(page.getByTestId('swap-effect')).toBeVisible();
+    await expect(page.getByTestId('swap-sets')).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole('radio', { name: 'Just this session' }).click();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 }

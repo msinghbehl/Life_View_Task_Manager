@@ -161,8 +161,10 @@ class TestFixturesHaveTheServersShape:
         real = seeded["client"].get("/exercises?q=bench&limit=50").json()
         assert shape_diffs(shape_of(real), shape_of(fixture_json("exercise-list.json"))) == []
 
-    def test_swap(self, seeded):
-        """Ticket 150: `POST /sessions/{id}/swap` on an open Session's unlogged set."""
+    @pytest.mark.parametrize("for_good", [True, False])
+    def test_swap(self, seeded, for_good):
+        """Tickets 150/152: `POST /sessions/{id}/swap` on an open Session's set.
+        Just this Session answers `slot_id: null`: no Slot changed."""
         conn = seeded["conn"]
         other = conn.execute(
             "INSERT INTO exercise (slug, name, equipment, level, cues_json, images_json) "
@@ -174,7 +176,9 @@ class TestFixturesHaveTheServersShape:
             "SELECT id FROM prescribed_set WHERE session_id = ?", (session_id,)
         ).fetchone()["id"]
         response = seeded["client"].post(
-            f"/sessions/{session_id}/swap", json={"prescribed_set_id": prescribed, "exercise_id": other}
+            f"/sessions/{session_id}/swap",
+            json={"prescribed_set_id": prescribed, "exercise_id": other, "for_good": for_good},
         )
         assert response.status_code == 200
-        assert shape_diffs(shape_of(response.json()), shape_of(fixture_json("swap.json"))) == []
+        fixture = fixture_json("swap.json") | ({} if for_good else {"slot_id": None})
+        assert shape_diffs(shape_of(response.json()), shape_of(fixture)) == []

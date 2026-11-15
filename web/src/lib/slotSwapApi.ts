@@ -1,5 +1,5 @@
 /**
- * Swapping a Slot's exercise for good (ticket 150): the catalogue search the
+ * Swapping an exercise, for good or just this Session (tickets 150, 152): the catalogue search the
  * picker reads (`GET /exercises`, `api_routes/training_exercises.py`) and the
  * one write (`POST /sessions/{id}/swap`). Split out of `trainingApi.ts` to
  * keep that file from growing.
@@ -26,7 +26,8 @@ export interface ExercisePage {
 }
 
 export interface SwapResult {
-  slot_id: number;
+  /** `null` for a just-this-Session swap: no Slot changed. */
+  slot_id: number | null;
   prescribed_set_id: number;
   exercise_id: number;
 }
@@ -47,9 +48,10 @@ export function refusalReason(error: unknown): string | null {
 export const slotSwapApi = {
   searchExercises: (q: string) =>
     api.get<ExercisePage>(`/exercises?q=${encodeURIComponent(q)}&limit=${SEARCH_LIMIT}`),
-  swapExercise: (sessionId: number, prescribedSetId: number, exerciseId: number) =>
+  swapExercise: (sessionId: number, prescribedSetId: number, exerciseId: number, forGood: boolean) =>
     api.post<SwapResult>(`/sessions/${sessionId}/swap`, {
       prescribed_set_id: prescribedSetId,
       exercise_id: exerciseId,
+      for_good: forGood,
     }),
 };

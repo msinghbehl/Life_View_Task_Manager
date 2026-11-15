@@ -323,7 +323,7 @@ test.describe('the finished session', () => {
     await page.goto('/train/sessions/501');
 
     await expect(bench(page)).toBeVisible();
-    await expect(bench(page).getByRole('button')).toHaveCount(3);
+    await expect(bench(page).getByRole('list', { name: 'Sets for Bench Press' }).getByRole('button')).toHaveCount(3);
     await expect(bench(page).getByRole('button', { name: 'Add set 2' })).toBeVisible();
     await expect(bench(page).getByRole('button', { name: 'Add set 3' })).toBeVisible();
     await expect(bench(page).getByRole('button', { name: 'Edit set 1: 10 reps at 135.0 lb' })).toBeVisible();
