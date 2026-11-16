@@ -10,16 +10,20 @@
 #
 # D4b: on 2026-11-15 the Vite dev server (:5173) died inside Node's V8 mid-run and every
 # later WebKit test timed out at 30 s: 87 failures, all of which passed on a rerun. This
+# is a known runtime bug, not ours (https://github.com/nodejs/node/issues/66870: Buffer.byteLength's
+# V8 fast call aborts on a lazy deopt; V8's own item is https://issues.chromium.org/issues/418936518,
+# still open), so there is nothing to fix here but the damage. This
 # watches Playwright's servers while it runs. When one dies (a fatal line from its own
 # log, a refused connection to it, or a probe that saw it up and then stops answering),
-# it stops Playwright at once, prints ONE `E2E-WEB-SERVER-DIED` line naming the cause, and
-# reruns the same projects once, in full: tests that never ran cannot be told from tests
+# it stops Playwright at once (SIGINT: Playwright closes its servers on that, and leaks the :4173
+# preview on SIGTERM), prints ONE `E2E-WEB-SERVER-DIED` line naming the cause, and reruns the same projects once, in full: tests that never ran cannot be told from tests
 # that passed, so `--last-failed` is not safe here. A red run with a live server is a real
 # failure and is not retried.
 #
 #   E2E_PROBE_URLS    servers to probe (default http://localhost:5173/ http://localhost:4173/)
 #   E2E_PROBE_MISSES  consecutive unanswered probes that mean "dead" (default 4)
 #   E2E_PROBE_TIMEOUT seconds one probe waits (default 5)
+#   E2E_POLL          seconds between checks of the run (default 1)
 set -uo pipefail
 cd "$(dirname "$0")/../web"
 
@@ -34,6 +38,7 @@ set -m  # each attempt gets its own process group, so one signal reaches npx, no
 PROBE_URLS="${E2E_PROBE_URLS:-http://localhost:5173/ http://localhost:4173/}"
 MISSES="${E2E_PROBE_MISSES:-4}"
 PROBE_TIMEOUT="${E2E_PROBE_TIMEOUT:-5}"
+POLL="${E2E_POLL:-1}"
 SERVER_LINE='^\[WebServer\].*(abort: |Fatal error|FATAL ERROR|# Fatal)'
 REFUSED='(ERR_CONNECTION_REFUSED|ECONNREFUSED).*(localhost|127\.0\.0\.1):(5173|4173)'
 FINISHED='^ +[0-9]+ (passed|failed|skipped|did not run|flaky)'
@@ -73,13 +78,13 @@ attempt() {  # attempt N: one Playwright run under watch; sets RC and CAUSE
       done
     fi
     [ -n "$CAUSE" ] && { kill -INT -- "-$pid" 2>/dev/null; break; }
-    sleep 1
+    sleep "$POLL"
   done
-  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  for _ in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
   kill -KILL -- "-$pid" 2>/dev/null
   wait "$pid" 2>/dev/null
   RC=$?
-  sleep 1
+  sleep "$POLL"
   kill "$tailer" 2>/dev/null
   wait "$tailer" 2>/dev/null
   [ -n "$CAUSE" ] || { [ "$RC" != 0 ] && CAUSE="$(dead_reason)"; }

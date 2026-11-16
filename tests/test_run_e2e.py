@@ -1,6 +1,7 @@
 """`scripts/run-e2e`: which Playwright projects run, and what happens when a web server dies (ticket 159 D1, D4b).
 
-A stand-in `npx` plays Playwright. Each attempt follows one line of a plan: finish green, finish
+A stand-in `npx` plays Playwright. SIGINT is reset to its default for the script under test: a pytest started
+in the background has it ignored, and a bash stand-in cannot trap a signal it inherited as ignored (the real Playwright can). Each attempt follows one line of a plan: finish green, finish
 red with a real failure, or hang after a server died (the 2026-11-15 shape: V8 abort in the Vite
 dev server, then tests that time out). The stand-in hangs where the real thing would, so a gate
 that does not stop it and rerun takes the full minute and the test fails on the clock.
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import time
@@ -51,10 +53,11 @@ def e2e(tmp_path: Path) -> Path:
 
 def _run(root: Path, plan: list[str], *args: str) -> tuple[subprocess.CompletedProcess[str], list[str], float]:
     (root / "plan").write_text("\n".join(plan) + "\n")
-    env = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}", "E2E_PROBE_MISSES": "2", "E2E_PROBE_TIMEOUT": "1",
+    env = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}", "E2E_PROBE_MISSES": "2", "E2E_PROBE_TIMEOUT": "1", "E2E_POLL": "0.3",
            "E2E_PROBE_URLS": f"http://127.0.0.1:{(root / 'port').read_text()}/"}
     started = time.monotonic()
-    result = subprocess.run([str(root / "scripts" / "run-e2e"), *args], capture_output=True, text=True, env=env, timeout=50)
+    result = subprocess.run([str(root / "scripts" / "run-e2e"), *args], capture_output=True, text=True, env=env, timeout=50,
+                            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
     return result, (root / "npx.log").read_text().splitlines(), time.monotonic() - started
 
 
