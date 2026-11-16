@@ -18,7 +18,7 @@ import sqlite3
 from datetime import date
 
 from core.areas import validate_area_id
-from core.goals import get_live_goal_or_raise
+from core.goals import GoalKind, get_live_goal_or_raise
 
 
 def _validate_measure_edit(
@@ -51,6 +51,19 @@ def _validate_measure_edit(
         )
 
 
+def _validate_countdown(goal: sqlite3.Row, countdown: object) -> None:
+    """Ticket 147c D1: a bool, and only a Dated Goal may count down. An
+    Open-ended Goal has no date to count to; switching one off is harmless."""
+    if not isinstance(countdown, bool):
+        raise ValueError(f"countdown must be true or false, got {countdown!r}")
+    if countdown and GoalKind(goal["kind"]) is not GoalKind.DATED:
+        raise ValueError(
+            "only a Dated Goal can count down every morning -- an Open-ended "
+            "Goal has no date to count to. Give it a date first (convert it "
+            "to Dated), then switch the countdown on."
+        )
+
+
 def edit_goal(
     conn: sqlite3.Connection,
     goal_id: int,
@@ -60,6 +73,7 @@ def edit_goal(
     start_value: int | None = None,
     target_value: int | None = None,
     review_cadence_days: int | None = None,
+    countdown: bool | None = None,
     today: date | None = None,
 ) -> None:
     """Edit Goal plain fields (D4: validation in core).
@@ -87,6 +101,8 @@ def edit_goal(
         raise ValueError("review_cadence_days must be positive")
     if start_value is not None or target_value is not None:
         _validate_measure_edit(goal, start_value, target_value)
+    if countdown is not None:
+        _validate_countdown(goal, countdown)
     # Explicit per-field updates, matching the idiom in habits_edit/items_edit
     if name is not None:
         conn.execute("UPDATE goal SET name = ? WHERE id = ?", (name, goal_id))
@@ -98,5 +114,8 @@ def edit_goal(
         conn.execute("UPDATE goal SET target_value = ? WHERE id = ?", (target_value, goal_id))
     if review_cadence_days is not None:
         conn.execute("UPDATE goal SET review_cadence_days = ? WHERE id = ?", (review_cadence_days, goal_id))
-    if any(v is not None for v in (name, area_id, start_value, target_value, review_cadence_days)):
+    if countdown is not None:
+        conn.execute("UPDATE goal SET countdown = ? WHERE id = ?", (int(countdown), goal_id))
+    fields = (name, area_id, start_value, target_value, review_cadence_days, countdown)
+    if any(v is not None for v in fields):
         conn.commit()

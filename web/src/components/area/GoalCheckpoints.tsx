@@ -2,23 +2,13 @@ import './checkpoints.css';
 import { useQuery } from '@tanstack/react-query';
 import { checkpointsApi, type Checkpoint, type CheckpointLift, type StrengthCheckpoint, type WeightCheckpoint } from '../../lib/checkpointsApi';
 import { formatMonthDay } from '../../lib/dates';
+import { daysBetween, gainText } from '../../lib/liftText';
 import { formatAmount, formatAmountNoSuffix } from '../../lib/units';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const SOONEST = 3;
 
-function daysBetween(from: string, to: string): number {
-  const utc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-  return Math.round((utc(to) - utc(from)) / 86_400_000);
-}
-
 const lb = (amount: number) => formatAmount(amount, 'POUNDS');
-
-function loadText(lift: CheckpointLift, [load, reps]: [number, number]): string {
-  if (lift.kind === 'timed') return `${reps} s`;
-  if (load === 0) return `${reps} reps`;
-  return `${formatAmountNoSuffix(load, 'POUNDS').replace(/\.0$/, '')} × ${reps}`;
-}
 
 /** The month's two Checkpoints share a due date; past and future months are
  * read as one line each, the current month as the block's lead. */
@@ -61,7 +51,7 @@ function Lift({ lift, today }: { lift: CheckpointLift; today: string }) {
         left !== null && <span className="cp-lift__due num">{left === 0 ? 'due today' : `${left} d`}</span>
       )}
       {lift.next_gain.length > 0 && (
-        <span className="cp-lift__next num">{lift.next_gain.slice(0, 2).map((g) => loadText(lift, g)).join(' or ')}</span>
+        <span className="cp-lift__next num">{lift.next_gain.slice(0, 2).map((g) => gainText(lift.kind, g)).join(' or ')}</span>
       )}
     </li>
   );

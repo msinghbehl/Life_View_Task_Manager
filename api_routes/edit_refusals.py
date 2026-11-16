@@ -79,7 +79,7 @@ _PLAIN_FIELDS: dict[str, frozenset[str]] = {
     "habit": frozenset({"name", "area_id"}),
     "allowance": frozenset({"name", "area_id"}),
     "goal": frozenset(
-        {"name", "area_id", "start_value", "target_value", "review_cadence_days"}
+        {"name", "area_id", "start_value", "target_value", "review_cadence_days", "countdown"}
     ),
     "task": frozenset({"body", "area_id"}),
 }
@@ -94,6 +94,7 @@ _FIELD_OWNERS: dict[str, tuple[str, ...]] = {
     "measure_kind": ("goal",), "unit": ("allowance", "goal"),
     "name": ("habit", "allowance", "goal"), "body": ("task",),
     "start_value": ("goal",), "target_value": ("goal",), "review_cadence_days": ("goal",),
+    "countdown": ("goal",),
 }
 
 

@@ -39,7 +39,7 @@ export const MEASURES = {
 };
 
 const goal = (goal_id: number, name: string, linked: object) => ({
-  goal_id, name, area_id: 1, kind: 'open_ended', status: 'active', pinned: false,
+  goal_id, name, area_id: 1, kind: 'open_ended', status: 'active', pinned: false, countdown: false,
   rung: 'measure', fraction: null, linked: { habits: [], allowances: [], tasks: [], ...linked },
 });
 

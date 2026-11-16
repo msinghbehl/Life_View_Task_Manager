@@ -46,7 +46,9 @@ def _closing_reading(conn: sqlite3.Connection, goal_id: int, due_on: date) -> in
     return int(row["amount"]) if row is not None else None
 
 
-def _expected(start: date, from_value: int, due_on: date, to_value: int, today: date) -> int:
+def straight_line(start: date, from_value: int, due_on: date, to_value: int, today: date) -> int:
+    """The value on the straight line from `from_value` at `start` to
+    `to_value` at `due_on`, read on `today` clamped into that window."""
     if due_on <= start:
         return to_value
     elapsed = (min(max(today, start), due_on) - start).days
@@ -68,7 +70,7 @@ def _weight(
     else:
         verdict = "missed"
     current = current_value(conn, goal["id"])
-    expected = _expected(start, from_value, due_on, target, today)
+    expected = straight_line(start, from_value, due_on, target, today)
     return {
         "target_value": target,
         "start_target": from_value,

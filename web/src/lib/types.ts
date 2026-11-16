@@ -223,28 +223,8 @@ export interface QueueCountResponse {
 /* GoalProgress / MeasureChart                                        */
 /* ---------------------------------------------------------------- */
 
-export interface LinkedEntity {
-  id: number;
-  name: string;
-  home_area_id: number;
-  badged_home_area: boolean;
-}
-
-export interface GoalProgressItem {
-  goal_id: number;
-  name: string;
-  area_id: number;
-  kind: string;
-  status: string;
-  pinned: boolean;
-  rung: string;
-  fraction: Fraction | null;
-  linked: {
-    habits: LinkedEntity[];
-    allowances: LinkedEntity[];
-    tasks: (LinkedEntity & { status: string; due_date: string | null })[];
-  };
-}
+// Moved to `goalTypes.ts` so this pinned file could only shrink (147c).
+export type { GoalProgressItem, LinkedEntity } from './goalTypes';
 
 export interface ReadingRow {
   id: number;

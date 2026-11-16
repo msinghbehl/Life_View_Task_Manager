@@ -47,9 +47,13 @@ interface CommitmentsByPeriodProps {
    * (ticket 84), and offering a button that always refuses is worse
    * than offering none. */
   asOf?: string;
+  /** What Today's Countdown block shows instead (147c D7; LVTM-0019 per
+   * surface), straight from the one `/countdown` read: never recomputed
+   * here from the link set. */
+  absorbed?: { habitIds: number[]; allowanceIds: number[] };
 }
 
-export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
+export function CommitmentsByPeriod({ asOf, absorbed }: CommitmentsByPeriodProps = {}) {
   const day = asOf ?? todayIso();
   const past = asOf !== undefined;
   const {
@@ -149,8 +153,12 @@ export function CommitmentsByPeriod({ asOf }: CommitmentsByPeriodProps = {}) {
         // A Habit has no "month" cadence — only Allowances do — so that
         // group is allowances-only, and renders nothing when empty
         // rather than showing a heading over a void.
-        const groupHabits = habits.items.filter((h) => h.cadence === key);
-        const groupGauges = gauges.items.filter((g) => g.period === key);
+        const groupHabits = habits.items.filter(
+          (h) => h.cadence === key && !absorbed?.habitIds.includes(h.entity_id),
+        );
+        const groupGauges = gauges.items.filter(
+          (g) => g.period === key && !absorbed?.allowanceIds.includes(g.allowance_id),
+        );
         const groupTasks = key === 'day' ? (dueToday?.items ?? []) : [];
         const total = groupHabits.length + groupGauges.length + groupTasks.length;
         if (total === 0) return null;

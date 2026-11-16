@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LinkSheet } from '../links/LinkSheet';
+import { CountdownSwitch } from './CountdownSwitch';
 import { GoalCheckpoints } from './GoalCheckpoints';
 import { GoalMeasure } from './GoalMeasure';
 import { PlanGoalSheet } from './PlanGoalSheet';
@@ -70,6 +71,7 @@ export function GoalBlock({
       {goal.kind === 'dated' && measure && (
         <GoalCheckpoints goalId={goal.goal_id} startValue={measure.start_value} targetValue={measure.target_value} />
       )}
+      {goal.kind === 'dated' && <CountdownSwitch goalId={goal.goal_id} on={goal.countdown} />}
       <ServesList linked={goal.linked} lookup={lookup} />
       <button type="button" className="goal__link" onClick={() => setLinking(true)}>
         + Link a habit or allowance

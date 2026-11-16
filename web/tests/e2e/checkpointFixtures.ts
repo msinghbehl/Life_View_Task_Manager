@@ -14,7 +14,7 @@ const rd = (id: number, occurred_on: string, amount: number) => ({ id, occurred_
 
 const linked = { habits: [], allowances: [], tasks: [] };
 const TO_PLAN = {
-  goal_id: 4, name: 'Get stronger', area_id: 1, kind: 'open_ended', status: 'active', pinned: false,
+  goal_id: 4, name: 'Get stronger', area_id: 1, kind: 'open_ended', status: 'active', pinned: false, countdown: false,
   rung: 'plain', fraction: null, linked,
 };
 const PLANNED = { ...TO_PLAN, goal_id: 5, name: 'Lean by spring', kind: 'dated', rung: 'measure' };

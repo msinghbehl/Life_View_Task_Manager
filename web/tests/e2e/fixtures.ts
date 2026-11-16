@@ -78,6 +78,8 @@ export interface MockScenario {
   areasSummary?: unknown;
   /** `GET /goals/{id}/checkpoints`, keyed by Goal id (ticket 147b). */
   checkpoints?: Record<number, unknown>;
+  /** `GET /countdown` (ticket 147c); `null`, no Countdown, by default. */
+  countdown?: unknown;
 }
 
 const DEFAULT_GAUGE_ITEM = {
@@ -244,6 +246,11 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
   );
 
   await page.route('**/unclassified*', (route) => route.fulfill({ json: scenario.unclassified ?? [] }));
+  // ⚠️ A URL predicate, not `**/countdown*`: that glob also matches Vite's
+  // own module requests for `countdown.css` and `CountdownBlock.tsx`.
+  await page.route((url) => url.pathname === '/countdown', (route) =>
+    route.fulfill({ json: scenario.countdown ?? null }),
+  );
   await page.route('**/goals/overdue*', (route) => route.fulfill({ json: scenario.overdueGoals ?? [] }));
   await page.route('**/goals/*/checkpoints*', (route) => {
     const goalId = Number(new URL(route.request().url()).pathname.split('/')[2]);

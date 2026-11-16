@@ -2,6 +2,7 @@ import '../ui/layout.css';
 import './today.css';
 import { AlertZone } from './AlertZone';
 import { CommitmentsByPeriod } from './CommitmentsByPeriod';
+import { CountdownBlock } from './CountdownBlock';
 import { NutritionTodaySection } from './NutritionTodaySection';
 import { OpenLoopsSection } from './OpenLoopsSection';
 import { InboxRowSection } from './InboxRowSection';
@@ -9,6 +10,7 @@ import { StaleDataBanner } from '../shell/StaleDataBanner';
 import { FrozenDayBanner } from './FrozenDayBanner';
 import { TodayProgress } from './TodayProgress';
 import { todayEyebrow } from '../../lib/dates';
+import { useCountdown } from '../../hooks/useCountdown';
 
 /**
  * `Today` — where you act (LVTM-0020). Fixed at `window=today`, so there
@@ -25,6 +27,9 @@ import { todayEyebrow } from '../../lib/dates';
  * left and the rest the right.
  */
 export function TodayPage() {
+  // One read decides the block AND what it absorbs (147c D7). The
+  // commitments wait for it, so an absorbed row never flashes below first.
+  const { data: countdown, isPending } = useCountdown();
   return (
     <main className="page" data-testid="today-page">
       <div className="page__scroll">
@@ -47,10 +52,18 @@ export function TodayPage() {
             * the alert zone rather than inside it: a rest day is a chosen
             * state, not a decaying obligation (LVTM-0021). */}
           <FrozenDayBanner part="banner" />
+          {/* ⚠️ Above the alert zone and not in it (147c D6): LVTM-0021's
+            * rule does not admit it and it does not claim to be admitted.
+            * It is the switched-on Goal's block on this surface. */}
+          {countdown && <CountdownBlock countdown={countdown} />}
           <AlertZone />
           <div className="today-cols">
             <div className="panel-stack">
-              <CommitmentsByPeriod />
+              {!isPending && (
+                <CommitmentsByPeriod
+                  absorbed={countdown ? { habitIds: countdown.habit_ids, allowanceIds: countdown.allowance_ids } : undefined}
+                />
+              )}
             </div>
             <div className="panel-stack">
               <NutritionTodaySection />

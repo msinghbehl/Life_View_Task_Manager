@@ -68,7 +68,7 @@ def missed_on(conn: sqlite3.Connection, exercise_id: int, start: date, end: date
     return runs
 
 
-def _in_scope(conn: sqlite3.Connection, as_of: date) -> list[dict]:
+def in_scope_exercises(conn: sqlite3.Connection, as_of: date) -> list[dict]:
     """147a's per-exercise read for every live, active Program, one row per exercise."""
     exercises: dict[int, dict] = {}
     for program in conn.execute("SELECT id FROM program_live WHERE active = 1 ORDER BY id"):
@@ -86,7 +86,7 @@ def strength_window(conn: sqlite3.Connection, start: date, due_on: date, today: 
         return {"verdict": "in_progress", "exercises": []}
     as_of = min(today, due_on)
     exercises = []
-    for item in _in_scope(conn, as_of):
+    for item in in_scope_exercises(conn, as_of):
         due = window_due_on(conn, item["exercise_id"], start, as_of)
         exercises.append({
             **item,

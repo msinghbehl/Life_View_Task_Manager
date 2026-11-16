@@ -27,6 +27,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from api_routes.countdown import router as countdown_router
 from api_routes.deps import get_conn, get_today
 from core.allowance_log import add_pause as add_allowance_pause
 from core.allowance_log import void_pause as void_allowance_pause
@@ -40,6 +41,9 @@ from core.pause_visibility import (
 from core.sources import Source
 
 router = APIRouter(tags=["pauses"])
+# ⚠️ Mounted here, not in api.py: that file is pinned at its 2026-11-01 size,
+# and `/countdown` is top-level (147c D5), so it needs a router with no prefix.
+router.include_router(countdown_router)
 
 
 class PauseRequest(BaseModel):

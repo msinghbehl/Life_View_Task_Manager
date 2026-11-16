@@ -124,6 +124,8 @@ def goal_progress_widget(
                 "kind": row["kind"],
                 "status": goal_status(conn, row["id"]).value,
                 "pinned": bool(row["pinned"]),
+                # Ticket 147c D1: the Goal block's "Count down every morning".
+                "countdown": bool(row["countdown"]),
                 "rung": ladder.rung.value,
                 "fraction": _fraction_to_json(ladder.fraction),
                 "linked": {

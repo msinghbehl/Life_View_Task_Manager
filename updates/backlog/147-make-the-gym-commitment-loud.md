@@ -101,6 +101,6 @@ only a weigh-in Habit.
 - **147b Checkpoints** ([shipped](../shipped/147b-checkpoints-and-the-plan.md)): Goal → Goal (one level), the dated physique Goal with the
   even-split weight form, strength Checkpoints reading 147a, the
   absorbing render on the Goal block.
-- **147c Today's Countdown block and the Goal switch** (needs a, b; the
+- **147c Today's Countdown block and the Goal switch** ([shipped](../shipped/147c-the-countdown-on-today.md)) (needs a, b; the
   switch moved here from 147d because the block needs it too).
 - **147d The Countdown push** (needs a, b, c; reads c's fold).

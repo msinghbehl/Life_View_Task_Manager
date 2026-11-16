@@ -25,6 +25,7 @@
    - item.body
    - area_id (all four kinds)
    - goal.start_value, goal.target_value, goal.review_cadence_days
+   - goal.countdown (ticket 147c; a Dated Goal only, refused in core)
    - motivation.body/caption (handled by api_routes/motivation.py)
 
 D2: `core/` owns every write -- no inline SQL in routes.
@@ -65,6 +66,10 @@ class EditEntityRequest(BaseModel):
     start_value: str | None = None
     target_value: str | None = None
     review_cadence_days: int | None = None
+    # Ticket 147c D1. `Any`, like the refused fields below: a bool
+    # annotation would let Pydantic coerce `"yes"` or answer 422 before
+    # `core.goals_edit` can refuse it in words.
+    countdown: Any = None
     # ⚠️ Every refused field below is typed `Any`, deliberately. A narrower
     # annotation (`bound: str | None`) makes Pydantic reject a wrong-typed
     # value BEFORE the handler runs, so `{"bound": 999999}` -- the natural
@@ -175,7 +180,7 @@ def _edit_allowance(conn: sqlite3.Connection, allowance_id: int, updates: dict[s
 
 
 def _edit_goal(conn: sqlite3.Connection, goal_id: int, updates: dict[str, object], today: date) -> None:
-    """Edit goal's plain fields (name, area_id, start_value, target_value, review_cadence_days)."""
+    """Edit goal's plain fields (name, area_id, start_value, target_value, review_cadence_days, countdown)."""
     from core.goals_edit import edit_goal
 
     # Parse goal-specific numeric fields
@@ -210,6 +215,7 @@ def _edit_goal(conn: sqlite3.Connection, goal_id: int, updates: dict[str, object
         start_value=start_value,
         target_value=target_value,
         review_cadence_days=review_cadence_days,
+        countdown=updates.get("countdown"),  # type: ignore[arg-type]
         today=today,
     )
 
