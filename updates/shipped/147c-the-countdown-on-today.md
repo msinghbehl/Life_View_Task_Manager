@@ -295,3 +295,15 @@ W5 (days left at 30px) stayed green, correctly: 30px is still the largest
 figure on the page, so the rule held. W5b is the mutant that breaks it. A
 first W8 (rendering the week line in place of the row) failed `tsc` on an
 unread import, so it was replaced by the form above.
+
+## Orchestrator fix-up (2026-11-15): no spare day is a risk only in a multi-day period
+
+D4's `slack == 0 → at_risk` made a linked **daily** Habit read at risk every
+morning until ticked (the implementer flagged it), so 147d's 06:00 Countdown
+would have been amber daily. A daily Habit not yet done today is today's
+task, not a risk; a week with one session left and one day left is. The rule
+now skips `cadence == "day"`. Test first:
+`test_no_spare_day_is_a_risk_only_in_a_multi_day_period[day-on_pace]` failed
+on the old rule. `today-countdown.mjs` now seeds a 7-per-week Habit anchored
+today (zero slack until one tick) and opens the collapsed "This week"
+group; PASS on iPhone 13 light and iPhone SE dark.

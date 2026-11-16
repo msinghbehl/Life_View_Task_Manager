@@ -39,14 +39,16 @@ const ok = async (response, what) => {
 
 await journey(`today-countdown-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, step, db, seed }) => {
   seed('goals.py', 'add', N.goal, '--area', 'Fitness', '--open-ended');
-  seed('habits.py', 'add', N.habit, '--area', 'Fitness', '--weekdays', 'mon,tue,wed,thu,fri,sat,sun', '--from', today);
+  seed('habits.py', 'add', N.habit, '--area', 'Fitness', '--per-week', '7', '--from', today);
   seed('allowances.py', 'add', N.cap, '--area', 'Fitness', '--cap', '--period', 'day', '--unit', 'CALORIES', '--amount', '2000', '--from', pacific(1));
   const [{ id: goalId }] = db(`SELECT id FROM goal WHERE name = '${N.goal}'`);
   const [{ id: habitId }] = db(`SELECT id FROM habit WHERE name = '${N.habit}'`);
   const [{ id: capId }] = db(`SELECT id FROM allowance WHERE name = '${N.cap}'`);
 
   // Flat months then the end weight: the weight line sits on today's reading, so the
-  // daily Habit's zero slack is the only thing at risk, whatever today's date is.
+  // week's zero slack is the only thing at risk, whatever today's date is: 7 a week,
+  // anchored today, leaves no spare day until one is ticked. (A daily Habit's zero
+  // slack is today's task, not a risk: 147c's orchestrator fix.)
   await ok(await page.request.post(`/goals/${goalId}/plan`, {
     data: { target_date: target, start_value: 2150, target_value: 2000, weight_targets: [...Array(months - 1).fill(2150), 2000] },
   }), 'plan');
@@ -57,6 +59,8 @@ await journey(`today-countdown-${device.replace(/\s/g, '')}-${scheme}`, async ({
   await page.goto('/');
   await expect(page.getByTestId('today-page')).toBeVisible();
   await expect(page.getByTestId('countdown')).toHaveCount(0);
+  // A weekly Habit sits in the "This week" group, which opens collapsed.
+  await page.getByRole('button', { name: /This week/ }).click();
   await expect(page.getByRole('button', { name: `Mark "${N.habit}" done` })).toBeVisible();
   await step('today-before-switch');
 

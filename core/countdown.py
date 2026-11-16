@@ -132,6 +132,13 @@ def countdown_level(state: dict) -> str:
     ):
         return "missed"
     weight = state["weight"]
-    if (weight is not None and weight["behind_by"] > 0) or 0 in slacks or lifts:
+    # No spare day is a risk only in a multi-day period: a daily Habit not yet
+    # done today has slack 0 every morning, and that is today's task.
+    no_spare_day = any(
+        h["slack"] == 0 and h.get("cadence") != "day" and not h["paused"]
+        for h in state["habits"]
+        if h["slack"] is not None
+    )
+    if (weight is not None and weight["behind_by"] > 0) or no_spare_day or lifts:
         return "at_risk"
     return "on_pace"

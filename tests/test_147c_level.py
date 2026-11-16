@@ -102,6 +102,15 @@ def test_slack_boundary(slack: int, level: str) -> None:
     assert countdown_level(_state(habits=[{"slack": slack, "paused": False}])) == level
 
 
+@pytest.mark.parametrize(("cadence", "level"), [("day", "on_pace"), ("week", "at_risk")])
+def test_no_spare_day_is_a_risk_only_in_a_multi_day_period(cadence: str, level: str) -> None:
+    """A daily Habit not yet done today has slack 0 every morning; that is
+    today's task, not a risk, or the 06:00 Countdown would read at risk daily.
+    A week with one session left and one day left is a real risk."""
+    habits = [{"cadence": cadence, "slack": 0, "paused": False}]
+    assert countdown_level(_state(habits=habits)) == level
+
+
 @pytest.mark.parametrize(("behind_by", "level"), [(-5, "on_pace"), (0, "on_pace"), (1, "at_risk")])
 def test_behind_by_boundary(behind_by: int, level: str) -> None:
     assert countdown_level(_state(weight={"behind_by": behind_by})) == level
