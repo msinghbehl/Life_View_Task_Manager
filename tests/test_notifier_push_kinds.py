@@ -15,22 +15,23 @@ from core.habits import ScheduleKind, create_habit
 from core.units import Unit
 from notifier_ops.checkin import build_checkin
 from notifier_ops.last_call import build_last_call
-from notifier_ops.messages import CheckinPush, LastCallPush, PushKind, ReminderPush
+from notifier_ops.messages import CheckinPush, CountdownPush, LastCallPush, PushKind, ReminderPush
 from core.sources import Source
 
 
-class TestExactlyThreePushKinds:
-    def test_push_kind_has_exactly_three_members(self):
-        assert [k.value for k in PushKind] == ["checkin", "last_call", "reminder"]
+class TestExactlyFourPushKinds:
+    def test_push_kind_has_exactly_four_members(self):
+        assert [k.value for k in PushKind] == ["checkin", "last_call", "reminder", "countdown"]
 
     def test_every_push_dataclass_is_tagged_with_a_pushkind_field(self):
         assert CheckinPush.__dataclass_fields__["kind"].type == "PushKind"
         assert LastCallPush.__dataclass_fields__["kind"].type == "PushKind"
         assert ReminderPush.__dataclass_fields__["kind"].type == "PushKind"
+        assert CountdownPush.__dataclass_fields__["kind"].type == "PushKind"
 
     def test_only_one_construction_site_exists_per_push_kind(self):
         """Walks every `.py` file under `notifier_ops/` and finds every
-        call that constructs a `CheckinPush`/`LastCallPush`/`ReminderPush`
+        call that constructs a `CheckinPush`/`LastCallPush`/`ReminderPush`/`CountdownPush`
         -- there must be exactly one construction site per kind, in the
         module this phase names for it. A fourth push *kind* would need
         either a fourth dataclass (caught above) or a second construction
@@ -40,6 +41,7 @@ class TestExactlyThreePushKinds:
             "CheckinPush": [],
             "LastCallPush": [],
             "ReminderPush": [],
+            "CountdownPush": [],
         }
 
         for path in package_dir.glob("*.py"):
@@ -55,6 +57,7 @@ class TestExactlyThreePushKinds:
         assert construction_sites["CheckinPush"] == ["checkin.py"]
         assert construction_sites["LastCallPush"] == ["last_call.py"]
         assert construction_sites["ReminderPush"] == ["reminder.py"]
+        assert construction_sites["CountdownPush"] == ["countdown_push.py"]
 
 
 class TestFactsNeverPush:

@@ -18,6 +18,7 @@ The full `kind` vocabulary this phase writes, and what each guards:
 | `checkin`            | `0` (none)          | the calendar date         | one Check-in per day |
 | `last_call`          | `0` (none)          | the calendar date         | one Last Call per day |
 | `reminder`           | the Task's item id  | the Task's due datetime   | one Reminder per Task |
+| `countdown`          | the Goal's id       | the calendar date         | one Countdown per Goal per day (LVTM-0037) |
 | `pace_allowance`     | the Allowance id    | the period's start date   | once per Allowance per period |
 | `pace_goal`          | the Goal id         | the week's start date     | once per Goal per week |
 | `coaching_note`      | `0` (none)          | the month's start date    | one note per month |

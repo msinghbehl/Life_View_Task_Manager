@@ -1,16 +1,17 @@
-"""The shared push shapes -- `PushKind` (the closed three-member audit
+"""The shared push shapes -- `PushKind` (the closed four-member audit
 enum), the paired-bubble dataclasses, and the callback-data convention
 every question's keyboard uses (LVTM-0015, 20's paired-bubble delivery).
 
 ⚠️ **`PushKind` is the load-bearing artifact of this whole phase.**
-Exactly three members, permanently (LVTM-0015) -- every push-producing
-function in `notifier_ops` (`checkin.build_checkin`,
-`last_call.build_last_call`, `reminder.build_reminders`) returns a value
-tagged against one of these three, and `tests/test_notifier_push_kinds.py`
-asserts the enum has exactly three members and that no other function
-anywhere under `notifier_ops/` constructs a push-shaped object outside
-these three call sites -- the audit test this phase exists to make
-possible.
+Exactly four members (LVTM-0015's three, plus the Countdown by LVTM-0037)
+-- every push-producing function in `notifier_ops`
+(`checkin.build_checkin`, `last_call.build_last_call`,
+`reminder.build_reminders`, `countdown_push.build_countdown`) returns a
+value tagged against one of these four, and
+`tests/test_notifier_push_kinds.py` asserts the enum has exactly four
+members and that no other function anywhere under `notifier_ops/`
+constructs a push-shaped object outside these four call sites -- the
+audit test this phase exists to make possible.
 """
 from __future__ import annotations
 
@@ -20,13 +21,15 @@ from typing import Any
 
 
 class PushKind(Enum):
-    """The complete, closed set. Adding a fourth member re-opens
-    LVTM-0015 and must argue against the stated test: *does this need an
-    answer from me?*"""
+    """The complete, closed set. A fourth member was added once, by
+    LVTM-0037 (the Countdown: a fact, pushed on purpose). A fifth re-opens
+    LVTM-0015 again and needs the same argument against the stated test:
+    *does this need an answer from me?*"""
 
     CHECK_IN = "checkin"
     LAST_CALL = "last_call"
     REMINDER = "reminder"
+    COUNTDOWN = "countdown"
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,17 @@ class ReminderPush:
     text: str
     keyboard: Keyboard  # [Done] [Snooze]
     item_id: int
+
+
+@dataclass(frozen=True)
+class CountdownPush:
+    """One bubble, no keyboard (it asks nothing), and it buzzes."""
+
+    kind: PushKind
+    text: str
+    goal_id: int  # the dedupe key's entity (`notifications_sent`)
+    keyboard: Keyboard | None = None
+    disable_notification: bool = False
 
 
 def done_snooze_keyboard(item_id: int) -> Keyboard:

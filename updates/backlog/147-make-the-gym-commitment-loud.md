@@ -103,4 +103,4 @@ only a weigh-in Habit.
   absorbing render on the Goal block.
 - **147c Today's Countdown block and the Goal switch** ([shipped](../shipped/147c-the-countdown-on-today.md)) (needs a, b; the
   switch moved here from 147d because the block needs it too).
-- **147d The Countdown push** (needs a, b, c; reads c's fold).
+- **147d The Countdown push** ([shipped](../shipped/147d-the-countdown-push.md)) (needs a, b, c; reads c's fold).

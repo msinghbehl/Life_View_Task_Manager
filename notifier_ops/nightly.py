@@ -24,8 +24,9 @@ from core.training.block_review import find_weight_goal_id, generate_block_revie
 from core.model_caller import ModelCaller
 from notifier_ops import coaching, schedule
 from notifier_ops.checkin import build_checkin
+from notifier_ops.countdown_push import build_countdown
 from notifier_ops.last_call import build_last_call
-from notifier_ops.messages import CheckinPush, Keyboard, LastCallPush, ReminderPush
+from notifier_ops.messages import CheckinPush, CountdownPush, Keyboard, LastCallPush, ReminderPush
 from notifier_ops.reminder import build_reminders
 from notifier_ops.sent import NO_ENTITY, record_sent
 
@@ -36,6 +37,7 @@ class Sender(Protocol):
 
 @dataclass(frozen=True)
 class NightlyResult:
+    countdown_sent: bool
     checkin_sent: bool
     last_call_sent: bool
     reminders_sent: int
@@ -61,6 +63,10 @@ def _send_last_call(sender: Sender, push: LastCallPush) -> None:
     for question in push.question_bubbles:
         sender.send(question.text, keyboard=question.keyboard, silent=question.disable_notification)
     sender.send(push.trailer_bubble, keyboard=None, silent=push.trailer_disable_notification)
+
+
+def _send_countdown(sender: Sender, push: CountdownPush) -> None:
+    sender.send(push.text, keyboard=push.keyboard, silent=push.disable_notification)
 
 
 def _send_reminder(sender: Sender, push: ReminderPush) -> None:
@@ -108,6 +114,14 @@ def run_nightly_checks(conn: sqlite3.Connection, now: datetime, sender: Sender, 
     regenerations. Idempotent -- calling this twice for the same `now`
     sends nothing a second time, because every guard it consults is
     `notifications_sent` itself."""
+    countdown_sent = False
+    if schedule.due_countdown(conn, now):
+        countdown_push = build_countdown(conn, now.date())
+        if countdown_push is not None:
+            _send_countdown(sender, countdown_push)
+            record_sent(conn, "countdown", countdown_push.goal_id, now.date().isoformat(), now.isoformat())
+            countdown_sent = True
+
     checkin_sent = False
     if schedule.due_check_in(conn, now):
         checkin_push = build_checkin(conn, now.date())
@@ -138,6 +152,7 @@ def run_nightly_checks(conn: sqlite3.Connection, now: datetime, sender: Sender, 
     block_reviews_generated = _run_block_reviews(conn, now.date(), model)
 
     return NightlyResult(
+        countdown_sent=countdown_sent,
         checkin_sent=checkin_sent,
         last_call_sent=last_call_sent,
         reminders_sent=len(reminder_pushes),

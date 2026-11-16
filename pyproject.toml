@@ -59,6 +59,7 @@ select = ["E4", "E7", "E9", "F", "DTZ", "T20"]
 "tests/test_notifier_reminder.py" = ["DTZ001"]
 "tests/test_notifier_nightly.py" = ["DTZ001"]
 "tests/test_notifier_nightly_block_review.py" = ["DTZ001"]
+"tests/test_147d_countdown_push.py" = ["DTZ001"]
 # Feeds `today_pacific` a naive instant on purpose: the test is that a
 # naive datetime is read as UTC, not as the host's zone.
 "tests/test_tickets_42_44.py" = ["DTZ001"]
