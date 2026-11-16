@@ -42,6 +42,15 @@ ticket against the code and the live DB (read-only), agreed by the user:
   Live copy: plan as of 12-01 converts the Goal in place, links survive,
   December strength `in_progress`. Gym tick asks for a weight only on a
   day with no weigh-in (existing rule).
+- **147c ✅ `33a7470` + fix `ba774ad`**, accepted on `verify-all` PASS 44
+  at `ba774ad` (`.verify-runs/verify-all-2026-11-16T01-10-41Z.txt`). The
+  agent hit the 5-hour usage limit mid-ticket and was resumed with its work
+  intact. Orchestrator fix: D4's `slack == 0` made a linked daily Habit read
+  at risk every morning (would have made 147d's push amber daily); now only
+  a multi-day period's zero slack is a risk (test red first; the journey now
+  seeds a 7-per-week Habit). Live copy with the weight-loss Goal switched
+  on: at risk, 5.3 lb behind its line; target date still Dec 7 in the data
+  until the user closes it Nov 30. Migration 0045 adds `goal.countdown`.
 - **159** (new, from the user): `verify-all --quick` (Chrome only) for
   iterating, journeys 4 at a time on separate instances, the two Growth
   flakes. Slot: after 147, unless the user moves it up.
