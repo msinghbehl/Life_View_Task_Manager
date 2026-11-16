@@ -59,14 +59,25 @@ ticket against the code and the live DB (read-only), agreed by the user:
   at 06:15, nothing at 06:40; the weight-loss Goal links only the weigh-in
   Habit, so no gym/eating lines until the physique plan on Dec 1.
 - **147 complete** (a–d), parent moved to `shipped/`. Branch
-  `backlog-triage` is 17+ commits ahead of `main`, with migrations 0044
-  (`goal_checkpoint`) and 0045 (`goal.countdown`). **Awaiting the user's
-  merge and ship.** After ship, the user: switch on the weight-loss Goal's
-  "Count down every morning" now; close it Nov 30; "Plan it" on the physique
-  Goal Dec 1 (morning weigh-in, end weight), then switch that on.
-- **159** (new, from the user): `verify-all --quick` (Chrome only) for
-  iterating, journeys 4 at a time on separate instances, the two Growth
-  flakes. Slot: after 147, unless the user moves it up.
+  `backlog-triage` fast-forwarded into `main` at `b3efe1f` and **shipped
+  by the user 2026-11-15** (doctor: app at `b3efe1f`), migrations 0044
+  (`goal_checkpoint`) and 0045 (`goal.countdown`) live. The user: switch on
+  the weight-loss Goal's "Count down every morning" now; close it Nov 30;
+  "Plan it" on the physique Goal Dec 1 (morning weigh-in, end weight), then
+  switch that on.
+- **159 ✅ `8c6caa8` + `e09c9f6`**, accepted on `verify-all` PASS 44 at
+  `e09c9f6` in 17m38s (`.verify-runs/verify-all-2026-11-16T07-51-17Z.txt`).
+  `--quick` (chromium + mobile) 11m26s; journeys 4 at a time, ~5m → ~2m20s;
+  the full gate only 1–3 min faster because pytest and Playwright grew.
+  Both Growth flakes reproduced, then 20/20. D4b: the dev-server crash is
+  Node/V8 (nodejs/node#66870, Node v25.9 here); `scripts/run-e2e` watches
+  the servers, names a death once and reruns once, in full. Own mutant
+  (a failed retry exits 0) fails `test_a_real_failure_on_the_retry_still_fails`.
+  **Open for the user:** run Playwright against `vite preview` instead of
+  the dev server (removes the crash's cause; agent's trial 630/631 on
+  chromium + mobile in 1m47s, `offline.spec` needs its own handling) — a
+  possible follow-up ticket. Not merged to `main` yet (scripts only, no
+  migration, nothing to ship).
 - **Later, each on a trigger:** 133 (after calibration ends ~2026-11-28 and
   a stall happens), 132 (a barbell Slot enters a Card), 121 (only to update
   the public repo), 84 and 94 (documented decisions, nothing broken).
