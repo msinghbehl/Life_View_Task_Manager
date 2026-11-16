@@ -10,6 +10,11 @@
 # needs an empty gym (`train-*`) never meets another one's sessions. Exit is
 # non-zero if any journey FAILed. The raw log of each run lands next to the
 # evidence, in .verify-runs/logs/, and survives `down`.
+#
+# LV_VERIFY_INSTANCE / LV_VERIFY_PORT pass straight through to lv-verify, so several
+# run-journeys can run at once as long as each has its own (scripts/verify-all does
+# that). The instance name is part of the log's name: two instances starting the same
+# journey in the same second must not share a log.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -25,7 +30,7 @@ for spec in "$@"; do
   name="${spec##* }"
   envs=""
   [ "$spec" != "$name" ] && envs="${spec% *}"
-  log="$LOGS/$(date -u +%Y-%m-%dT%H-%M-%SZ)-$name.log"
+  log="$LOGS/$(date -u +%Y-%m-%dT%H-%M-%SZ)-$name${LV_VERIFY_INSTANCE:+-$LV_VERIFY_INSTANCE}-$$.log"
   if ! "$HERE/lv-verify" up >"$log" 2>&1; then
     echo "FAIL  $name  (instance did not come up; see $log)"
     status=1

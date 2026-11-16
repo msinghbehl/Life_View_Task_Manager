@@ -47,11 +47,30 @@ await journey(`dusk-shell-${device.replace(/\s/g, '')}-${scheme}`, async ({ page
   const views = page.getByRole('radiogroup', { name: 'Chart view' });
   // At 320x568 Playwright's own scroll parks the radio under the tab bar or the sticky eyebrow and
   // never tries the middle. Centre it, then click at its coordinates: a cover would swallow the
-  // click and the aria-checked assertion below would fail.
+  // click and the aria-checked assertion below would fail. The page is still laying out when this
+  // runs (Growth's data lands after the heading), so a click at coordinates read a frame too early
+  // misses the radio. Wait until its box has held still for three frames, click, and take the click
+  // as made only once aria-checked says so; an unmade click is retried from the centring.
   const pick = async (v) => {
     const radio = views.getByRole('radio', { name: v, exact: true });
-    await radio.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await radio.click({ force: true });
+    await expect(async () => {
+      await radio.evaluate((el) => new Promise((resolve) => {
+        el.scrollIntoView({ block: 'center' });
+        let last = '';
+        let still = 0;
+        const frame = () => {
+          const r = el.getBoundingClientRect();
+          const now = `${r.top},${r.left},${r.width},${scrollY}`;
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still >= 3) resolve();
+          else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }));
+      await radio.click({ force: true });
+      await expect(radio).toHaveAttribute('aria-checked', 'true', { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     return radio;
   };
   for (const v of ['Growth', 'Earned & lost', 'Lost']) {

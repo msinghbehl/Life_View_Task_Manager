@@ -1,23 +1,36 @@
 #!/bin/bash
 # The one gate (ticket 156 D5). A change is accepted only on a green run of this.
 #
-#   scripts/verify-all           check.sh --e2e, then every journey, each twice
+#   scripts/verify-all           check.sh --e2e, then every journey, each twice. THE acceptance run.
+#   scripts/verify-all --quick   the same, but Playwright runs chromium + mobile only (ticket 159 D1).
+#                                For iterating. Its summary says it is NOT an acceptance run.
 #
 # Steps, in order, none of which stops the rest:
 #   1. scripts/check.sh --e2e    ruff, pytest, tsc, oxlint, privacy scan, Playwright
+#                                (--quick: --e2e-quick, which runs the chromium and mobile projects)
 #   2. every .claude/skills/verify-lifeview/journeys/*.mjs through run-journeys, on a
 #      fresh isolated instance each, twice: `iPhone 13` light and `iPhone SE` dark.
 #      train-sheet-geometry sweeps its own sizes and themes, so it runs once.
+#      Up to LV_JOURNEY_JOBS (default 4) journeys run at once, each on its own instance
+#      (LV_VERIFY_INSTANCE=j<slot>) and its own port, LV_JOURNEY_PORT_BASE + slot (default
+#      8765..8768, never 8000, 5173 or 4173). The table is printed in journey order whatever
+#      order they finish in.
 #
 # Prints one table (step, PASS/FAIL, evidence), writes it to
 # .verify-runs/verify-all-<UTC timestamp>.txt, and exits non-zero if anything
-# failed. An agent's report cites that file. Takes a long while: ~40 instance
-# starts plus the full Playwright suite.
+# failed. An agent's report cites that file.
 #
 # Never touches web/dist, lifeview.db, the live database or port 8000: check.sh builds
 # nothing into web/dist, and every journey runs on lv-verify's scratch instance
-# (:8765, its own database). Never starts bot.py.
+# (its own database). Never starts bot.py.
 set -uo pipefail
+
+MODE=full
+case "${1:-}" in
+  "") ;;
+  --quick) MODE=quick ;;
+  *) echo "usage: scripts/verify-all [--quick]" >&2; exit 2 ;;
+esac
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
@@ -25,7 +38,16 @@ SKILL=".claude/skills/verify-lifeview"
 RUNS="$REPO/.verify-runs"
 STAMP="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
 SUMMARY="$RUNS/verify-all-$STAMP.txt"
+JOBS="${LV_JOURNEY_JOBS:-4}"
+PORT_BASE="${LV_JOURNEY_PORT_BASE:-8765}"
 mkdir -p "$RUNS/logs"
+
+case "$JOBS" in ''|*[!0-9]*|0) echo "verify-all: LV_JOURNEY_JOBS must be a positive integer, got '$JOBS'" >&2; exit 2 ;; esac
+for ((slot = 0; slot < JOBS; slot++)); do
+  case $((PORT_BASE + slot)) in
+    8000|5173|4173) echo "verify-all: journey port $((PORT_BASE + slot)) belongs to the live API or Playwright; move LV_JOURNEY_PORT_BASE" >&2; exit 2 ;;
+  esac
+done
 
 ROWS=()
 DETAILS=()
@@ -40,50 +62,79 @@ record() {  # record RESULT STEP EVIDENCE
 }
 
 run_check() {
-  local log="$RUNS/logs/$STAMP-check.log"
-  say "== scripts/check.sh --e2e (log: $log)"
-  if scripts/check.sh --e2e >"$log" 2>&1; then
-    record PASS "check.sh --e2e" "$log"
+  local flag=--e2e log="$RUNS/logs/$STAMP-check.log" note
+  [ "$MODE" = quick ] && flag=--e2e-quick
+  say "== scripts/check.sh $flag (log: $log)"
+  scripts/check.sh "$flag" >"$log" 2>&1
+  local status=$?
+  # run-e2e names a dead web server once; the row carries that line so a retried pass is not silent.
+  note="$(grep -m1 '^E2E-WEB-SERVER-DIED' "$log" || true)"
+  if [ "$status" = 0 ]; then
+    record PASS "check.sh $flag" "$log${note:+  ($note)}"
   else
-    record FAIL "check.sh --e2e" "$log"
-    DETAILS+=("--- check.sh --e2e, last lines of $log" "$(tail -25 "$log")")
+    record FAIL "check.sh $flag" "$log${note:+  ($note)}"
+    DETAILS+=("--- check.sh $flag, last lines of $log" "$(tail -25 "$log")")
   fi
 }
 
-run_journey() {  # run_journey NAME DEVICE SCHEME
-  local name="$1" device="$2" scheme="$3" spec out status evidence
-  spec="LV_DEVICE='$device' LV_SCHEME=$scheme $name"
-  [ "$name" = train-sheet-geometry ] && spec="$name"
-  say "== journey $name ($device $scheme)"
-  out="$("$SKILL/scripts/run-journeys" "$spec" 2>&1)"
-  status=$?
-  evidence="$(printf '%s\n' "$out" | awk '$1=="PASS"||$1=="FAIL"{print $NF}' | paste -sd, -)"
-  if [ "$status" = 0 ] && [ -n "$evidence" ]; then
-    record PASS "journey $name [$device $scheme]" "$evidence"
-  else
-    record FAIL "journey $name [$device $scheme]" "${evidence:-(no report)}"
-    DETAILS+=("--- journey $name [$device $scheme]" "$out")
-  fi
-}
-
-run_check
+SPECS=()  # SPECS[i] is run-journeys' one argument; LABELS[i] the table row's name
+LABELS=()
 for file in "$SKILL"/journeys/*.mjs; do
   name="$(basename "$file" .mjs)"
   if [ "$name" = train-sheet-geometry ]; then
-    run_journey "$name" "its own sizes" "both"
+    SPECS+=("$name"); LABELS+=("journey $name [its own sizes both]")
   else
-    run_journey "$name" "iPhone 13" light
-    run_journey "$name" "iPhone SE" dark
+    SPECS+=("LV_DEVICE='iPhone 13' LV_SCHEME=light $name"); LABELS+=("journey $name [iPhone 13 light]")
+    SPECS+=("LV_DEVICE='iPhone SE' LV_SCHEME=dark $name"); LABELS+=("journey $name [iPhone SE dark]")
   fi
 done
 
+WORK="$(mktemp -d "$RUNS/gate-XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+
+run_slot() {  # run_slot SLOT: claim the next unclaimed journey (mkdir is atomic) until none are left
+  local slot="$1" i
+  for ((i = 0; i < ${#SPECS[@]}; i++)); do
+    mkdir "$WORK/claim-$i" 2>/dev/null || continue
+    say "== ${LABELS[$i]} (instance j$slot, port $((PORT_BASE + slot)))"
+    LV_VERIFY_INSTANCE="j$slot" LV_VERIFY_PORT=$((PORT_BASE + slot)) \
+      "$SKILL/scripts/run-journeys" "${SPECS[$i]}" >"$WORK/out-$i" 2>&1
+    echo $? >"$WORK/status-$i"
+  done
+}
+
+run_check
+
+for ((slot = 0; slot < JOBS; slot++)); do run_slot "$slot" & done
+wait
+
+for ((i = 0; i < ${#SPECS[@]}; i++)); do
+  out="$(cat "$WORK/out-$i" 2>/dev/null)"
+  status="$(cat "$WORK/status-$i" 2>/dev/null || echo 1)"
+  evidence="$(printf '%s\n' "$out" | awk '$1=="PASS"||$1=="FAIL"{print $NF}' | paste -sd, -)"
+  if [ "$status" = 0 ] && [ -n "$evidence" ]; then
+    record PASS "${LABELS[$i]}" "$evidence"
+  else
+    record FAIL "${LABELS[$i]}" "${evidence:-(no report)}"
+    DETAILS+=("--- ${LABELS[$i]}" "$out")
+  fi
+done
+
+if [ "$MODE" = quick ]; then
+  MODE_NOTE="mode: quick -- NOT an acceptance run (Playwright ran chromium + mobile only; run scripts/verify-all to accept)"
+else
+  MODE_NOTE="mode: full (the acceptance run)"
+fi
 {
   echo "verify-all  $STAMP  $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet HEAD 2>/dev/null || echo ' (uncommitted changes)')"
+  echo "$MODE_NOTE"
   echo
   printf '%-5s  %-52s  %s\n' RESULT STEP EVIDENCE
   printf '%s\n' "${ROWS[@]}"
   echo
-  if [ "$failed" = 0 ]; then echo "verify-all: PASS (${#ROWS[@]} steps)"; else echo "verify-all: FAIL ($failed of ${#ROWS[@]} steps)"; fi
+  if [ "$failed" = 0 ]; then verdict="verify-all: PASS (${#ROWS[@]} steps)"; else verdict="verify-all: FAIL ($failed of ${#ROWS[@]} steps)"; fi
+  [ "$MODE" = quick ] && verdict="$verdict -- NOT an acceptance run"
+  echo "$verdict"
   if [ "${#DETAILS[@]}" -gt 0 ]; then echo; printf '%s\n' "${DETAILS[@]}"; fi
 } | tee "$SUMMARY"
 echo "summary: $SUMMARY"

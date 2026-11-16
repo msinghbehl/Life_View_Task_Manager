@@ -379,6 +379,8 @@ this table in the same change (pstack `/correct`).
 | Rule | Enforced by |
 |---|---|
 | A change is accepted only on a green `scripts/verify-all` | that script: it reports everything it ran, exits non-zero on any failure, and its summary file is what an agent's report cites; `tests/test_verify_gate.py` runs it against stand-ins |
+| `scripts/verify-all --quick` is for iterating and is never an acceptance run | its summary says so in the header and the verdict line; `tests/test_verify_gate.py`. `scripts/run-e2e --quick` is the only place the project list lives (`tests/test_run_e2e.py`) |
+| A dead web server fails once, by name, and is retried once | `scripts/run-e2e` (a watchdog over Playwright's servers; a real failure is not retried); `tests/test_run_e2e.py` |
 | Every verify-lifeview journey honours `LV_DEVICE` and `LV_SCHEME` | `tests/test_journey_flags.py` (`train-sheet-geometry` is the one named exception: it sweeps its own sizes) |
 | A ship snapshots first and smoke-tests after | `scripts/deploy.sh ship` (a labelled `pre-ship-<sha>` snapshot before the first restart, then `scripts/smoke.py`'s read-only GETs; a failure exits non-zero naming the URL, the old sha and the snapshot, and undoes nothing); `tests/test_deploy.py`, `tests/test_smoke.py` |
 | A write refreshes every screen; never hand-list query keys | `web/src/lib/queryClient.ts` invalidates everything after any mutation; `tests/test_web_query_invalidation.py` fails on a second `QueryClient` or a per-site `invalidateQueries` |

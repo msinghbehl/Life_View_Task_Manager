@@ -16,6 +16,14 @@ const slot = (page: Page, month: string) => page.locator(`.mbm-slot[data-month="
 const bar = (page: Page, month: string, which: 'up' | 'down') =>
   slot(page, month).locator(`[data-bar="${which}"]`);
 const height = async (l: Locator) => (await l.boundingBox())!.height;
+// The bars ease to their heights over 500 ms (`.mbm-bar`'s transition). A height read mid-ease is
+// not the chart's height, and two reads a few ms apart are two different charts. Wait until the
+// page has no animation left running, then read.
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+  });
 const int = (s: string) => Number(s.replace('−', '-').replace(/[^\d-]/g, ''));
 
 test('opens on Growth with the newest month selected and its figures shown', async ({ page }) => {
@@ -35,6 +43,7 @@ test('Earned & lost shows a legend and a month that lost more than it earned bot
   await page.getByRole('radio', { name: 'Earned & lost' }).click();
   await expect(section(page).getByRole('list', { name: 'Legend' })).toHaveText(/Earned\s*Lost/);
   await expect(slot(page, '2026-02')).toHaveAccessibleName('February 2026: net −30 XP, earned 120, lost 150');
+  await settled(page);
   const ratio = async () =>
     (await height(bar(page, '2026-02', 'up'))) / (await height(bar(page, '2026-02', 'down')));
   await expect.poll(ratio).toBeCloseTo(120 / 150, 1);

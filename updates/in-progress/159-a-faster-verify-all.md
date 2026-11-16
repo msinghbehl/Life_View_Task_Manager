@@ -1,6 +1,6 @@
 # 159 — A faster, steadier verify-all: Chrome-only while working, journeys in parallel, two flakes fixed
 
-Status: backlog (small)
+Status: in progress (2026-11-15)
 Raised by: the user, 2026-11-15, watching a 147a `verify-all` run for ~20
 minutes ("why has this been running for so long?")
 

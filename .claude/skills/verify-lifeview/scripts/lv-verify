@@ -5,6 +5,13 @@
 #   lv-verify doctor               read-only: is the running verify instance worth driving?
 #   lv-verify down                 stop what `up` started, delete instance state, keep evidence
 #   lv-verify env                  print the exports a drive script / seed command needs
+#   lv-verify claim                reserve $LV_VERIFY_PORT for the caller (`up` does this itself)
+#
+# Several instances may run at once (ticket 159 D2): give each its own LV_VERIFY_INSTANCE
+# name and LV_VERIFY_PORT. The name picks the directory, .verify-runs/instance-<name>; with
+# no name it is .verify-runs/instance on :8765, as before. A port is claimed in
+# .verify-runs/ports/<port> from before the build until `down`, so two instances cannot
+# both believe they own it. LV_VERIFY_RUNS moves .verify-runs (the tests do).
 #
 # Never touches the live app: the live launchd API serves ./web/dist and
 # ./lifeview.db out of THIS checkout on :8000, so this script builds to a
@@ -15,11 +22,15 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
 PORT="${LV_VERIFY_PORT:-8765}"
-RUNS="$REPO/.verify-runs"
-INSTANCE="$RUNS/instance"
+RUNS="${LV_VERIFY_RUNS:-$REPO/.verify-runs}"
+NAME="${LV_VERIFY_INSTANCE:-}"
+INSTANCE="$RUNS/instance${NAME:+-$NAME}"
 STATE="$INSTANCE/state"
+CLAIM="$RUNS/ports/$PORT"
 
 die() { echo "lv-verify: $*" >&2; exit 1; }
+
+case "$NAME" in *[!A-Za-z0-9_-]*) die "LV_VERIFY_INSTANCE must be letters, digits, - and _, got '$NAME'" ;; esac
 
 guard_port() {
   case "$PORT" in
@@ -27,10 +38,48 @@ guard_port() {
   esac
 }
 
+# `tsc -b` rewrites one shared web/node_modules/.tmp/*.tsbuildinfo, so two instances
+# starting together take turns at it. A lock whose owner is dead is stale and is taken over.
+lock_tsc() {
+  local lock="$RUNS/tsc.lock" waited=0
+  until mkdir "$lock" 2>/dev/null; do
+    kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 0)" 2>/dev/null || { [ -f "$lock/pid" ] && rm -rf "$lock"; }
+    waited=$((waited + 1)); [ "$waited" -gt 240 ] && die "waited 2 minutes for another instance's tsc"
+    sleep 0.5
+  done
+  echo $$ >"$lock/pid"
+}
+
 build_web() {
-  local out="$INSTANCE/app/web/dist"
+  local out="$INSTANCE/app/web/dist" rc=0
   echo "lv-verify: type-checking and building web into $out"
-  (cd "$REPO/web" && npx tsc -b && npx vite build --outDir "$out" --emptyOutDir --logLevel warn)
+  mkdir -p "$RUNS"
+  lock_tsc
+  (cd "$REPO/web" && npx tsc -b) || rc=$?
+  rm -rf "$RUNS/tsc.lock"
+  [ "$rc" = 0 ] || die "tsc -b failed"
+  (cd "$REPO/web" && npx vite build --outDir "$out" --emptyOutDir --logLevel warn)
+}
+
+# Claim the port for an owner pid, or die naming who holds it. A claim whose owner is
+# dead is stale and is taken over; one with no owner yet is a claimer mid-write, so it holds.
+claim_port() {  # claim_port OWNER_PID
+  mkdir -p "$RUNS/ports"
+  if ! mkdir "$CLAIM" 2>/dev/null; then
+    local owner; owner="$(cat "$CLAIM/pid" 2>/dev/null || true)"
+    if [ -z "$owner" ] || kill -0 "$owner" 2>/dev/null; then
+      die "port $PORT is claimed by instance '$(cat "$CLAIM/instance" 2>/dev/null || echo '?')' (pid ${owner:-?}); give this one its own LV_VERIFY_PORT"
+    fi
+    rm -rf "$CLAIM"
+    mkdir "$CLAIM" 2>/dev/null || die "lost the race for port $PORT"
+  fi
+  echo "${NAME:-default}" >"$CLAIM/instance"
+  echo "$1" >"$CLAIM/pid"
+}
+
+release_port() {
+  [ "$(cat "$CLAIM/instance" 2>/dev/null)" = "${NAME:-default}" ] && rm -rf "$CLAIM"
+  return 0
 }
 
 make_shadow_app() {
@@ -51,6 +100,8 @@ cmd_up() {
   guard_port
   [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null && die "already up (pid $(cat "$STATE/pid")); run doctor, or down first"
   lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 && die "port $PORT is already taken by something this script did not start"
+  claim_port "$$"
+  trap 'rc=$?; [ "$rc" = 0 ] || release_port' EXIT
   rm -rf "$INSTANCE"
   mkdir -p "$STATE"
   make_shadow_app
@@ -61,6 +112,7 @@ cmd_up() {
     nohup "$REPO/.venv/bin/uvicorn" api:app --app-dir "$INSTANCE/app" \
       --host 127.0.0.1 --port "$PORT" >"$STATE/api.log" 2>&1 &
   echo $! >"$STATE/pid"
+  echo $! >"$CLAIM/pid"
   for _ in $(seq 1 60); do
     if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 \
       && curl -fsS -H 'Accept: application/json' "http://127.0.0.1:$PORT/areas" | grep -q Fitness; then
@@ -101,6 +153,7 @@ cmd_down() {
     fi
   fi
   rm -rf "$INSTANCE"
+  release_port
   echo "lv-verify: down; evidence kept under $RUNS/evidence/"
 }
 
@@ -114,5 +167,6 @@ case "${1:-}" in
   doctor) cmd_doctor ;;
   down) cmd_down ;;
   env) cmd_env ;;
-  *) echo "usage: lv-verify up|doctor|down|env" >&2; exit 2 ;;
+  claim) guard_port; claim_port "$PPID"; echo "lv-verify: port $PORT claimed by instance '${NAME:-default}'" ;;
+  *) echo "usage: lv-verify up|doctor|down|env|claim" >&2; exit 2 ;;
 esac

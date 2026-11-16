@@ -7,6 +7,8 @@ description: Drive the real Life View web app (FastAPI + built React SPA, mobile
 
 ⚠️ **To accept a change, run `scripts/verify-all` and cite its summary file** (`.verify-runs/verify-all-<UTC timestamp>.txt`). It runs `scripts/check.sh --e2e` and every journey below, each on `iPhone 13` light and `iPhone SE` dark (`train-sheet-geometry` sweeps its own sizes, once), and exits non-zero on any failure. This skill is how you drive one journey while you build it; `verify-all` is how it is accepted. Every journey must read `LV_DEVICE` and `LV_SCHEME` (`tests/test_journey_flags.py`).
 
+`scripts/verify-all --quick` is for iterating, not accepting: Playwright runs the chromium and mobile projects only, and its summary says it is not an acceptance run. Journeys run `LV_JOURNEY_JOBS` (default 4) at a time, each on its own instance and port (below).
+
 Proves a change by driving the **real** app: the built SPA served by the real `api.py`, writing to a real (scratch) SQLite DB. The Playwright suite in `web/tests/e2e/` mocks the API with MSW, and pytest never renders a page, so neither one catches a mismatch between UI and server. This skill does.
 
 ## ⚠️ The live app may run out of this checkout. Read this before anything else.
@@ -28,7 +30,7 @@ eval "$(.claude/skills/verify-lifeview/scripts/lv-verify env)"   # exports LV_VE
 
 `up` creates `.verify-runs/instance/` (gitignored). That holds a shadow app dir: a **copied** `api.py`, so its `Path(__file__)` finds the scratch `web/dist`, plus symlinks to `core/`, `api_routes/` and the other packages. It also holds a **fresh empty DB** (migrations run at startup and seed the six Areas: Fitness, Financial, Work, …) and `state/api.log`. It is ready when `/health` answers **and** `GET /areas` lists Fitness, which means the migrations have finished. Set `LV_VERIFY_PORT` to use another port. Every `up` starts from an empty DB, so re-run `up` after any `web/src` change, because the build is a snapshot.
 
-One instance at a time per checkout. `up` refuses to start if one is already running or the port is taken.
+One instance per name. `up` refuses to start if that name is already running or the port is taken. To run several at once, give each its own `LV_VERIFY_INSTANCE` (letters, digits, `-`, `_`; the directory becomes `.verify-runs/instance-<name>`) and its own `LV_VERIFY_PORT`; `env`, `doctor` and `down` take the same two variables. A port is claimed in `.verify-runs/ports/<port>` from before the build until `down`, so a second instance on it is refused. `scripts/verify-all` uses `j0`..`j3` on 8765..8768. Never 8000, 5173 or 4173.
 
 ## Doctor
 

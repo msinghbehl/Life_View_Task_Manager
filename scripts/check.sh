@@ -4,6 +4,8 @@
 #
 #   scripts/check.sh            lint + types + all pytest + web build check (~3 min)
 #   scripts/check.sh --e2e      also the Playwright suite (MSW-mocked; slow, darwin snapshots)
+#   scripts/check.sh --e2e-quick  ... but only its chromium + mobile projects (ticket 159). For
+#                               iterating; not what a change is accepted on.
 #
 # This is the static half. `scripts/verify-all` is the whole gate: it runs this
 # with --e2e, then every journey against a real instance (ticket 156).
@@ -43,9 +45,17 @@ else
   step "privacy scan skipped: no database at $db (CI has none -- run it locally before pushing)"
 fi
 
-if [ "${1:-}" = "--e2e" ]; then
-  step "web: Playwright e2e"
-  (cd web && npx playwright test)
-fi
+case "${1:-}" in
+  --e2e)
+    step "web: Playwright e2e"
+    scripts/run-e2e
+    ;;
+  --e2e-quick)
+    step "web: Playwright e2e, chromium + mobile only (NOT the acceptance run)"
+    scripts/run-e2e --quick
+    ;;
+  "") ;;
+  *) echo "usage: scripts/check.sh [--e2e | --e2e-quick]" >&2; exit 2 ;;
+esac
 
 printf '\nall checks passed\n'
