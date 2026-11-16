@@ -1,7 +1,7 @@
 # LVTM-0039 — A Gain beats the 3-week best; a Stall is two Sessions without one
 
 Decided 2026-11-14 in the grilling session for
-[147](../../updates/backlog/147-make-the-gym-commitment-loud.md).
+[147](../../updates/shipped/147-make-the-gym-commitment-loud.md).
 **Amends [LVTM-0033](./0033-progression-is-a-fold-not-a-coach.md)'s Stall**;
 the prescription rule (what the next Session opens at) is untouched.
 

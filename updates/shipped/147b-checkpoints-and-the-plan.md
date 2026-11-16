@@ -1,7 +1,7 @@
 # 147b — Checkpoints, and planning a Goal into months
 
 Status: shipped
-Parent: [147](../backlog/147-make-the-gym-commitment-loud.md) (grilling outcome, decisions 2–6)
+Parent: [147](147-make-the-gym-commitment-loud.md) (grilling outcome, decisions 2–6)
 Decisions: [LVTM-0038](../../docs/adr/0038-a-goal-may-serve-one-goal.md)
 (read its 2026-11-14 amendment), [LVTM-0039](../../docs/adr/0039-a-gain-beats-the-three-week-best.md)
 Glossary: **Checkpoint**, **Gain**, **Open-ended Goal** ("converts to a

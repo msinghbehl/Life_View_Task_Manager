@@ -1,6 +1,6 @@
 # 147 — Make the gym commitment loud: days left, every morning and on screen
 
-Status: backlog, **parked until after 145** (user, 2026-11-11). Needs a
+Status: shipped 2026-11-16 as 147a–147d (see the split below); awaiting the user's merge and ship
 grilling session before any spec.
 
 ## The user's idea, in their words (2026-11-11)

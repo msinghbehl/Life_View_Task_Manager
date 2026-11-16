@@ -51,6 +51,19 @@ ticket against the code and the live DB (read-only), agreed by the user:
   seeds a 7-per-week Habit). Live copy with the weight-loss Goal switched
   on: at risk, 5.3 lb behind its line; target date still Dec 7 in the data
   until the user closes it Nov 30. Migration 0045 adds `goal.countdown`.
+- **147d ✅ `ea5aac5`**, accepted: own mutant (dedupe key ignores the Goal)
+  fails 2; agent's 20 mutants; `verify-all` at `ea5aac5` 43/44 PASS, the one
+  FAIL the known `dusk-shell-growth` iPhone SE flake (chart-view radio
+  `aria-checked`, 159 D4), PASS 3/3 on re-run
+  (`.verify-runs/verify-all-2026-11-16T02-01-32Z.txt`). Live copy: sends once
+  at 06:15, nothing at 06:40; the weight-loss Goal links only the weigh-in
+  Habit, so no gym/eating lines until the physique plan on Dec 1.
+- **147 complete** (a–d), parent moved to `shipped/`. Branch
+  `backlog-triage` is 17+ commits ahead of `main`, with migrations 0044
+  (`goal_checkpoint`) and 0045 (`goal.countdown`). **Awaiting the user's
+  merge and ship.** After ship, the user: switch on the weight-loss Goal's
+  "Count down every morning" now; close it Nov 30; "Plan it" on the physique
+  Goal Dec 1 (morning weigh-in, end weight), then switch that on.
 - **159** (new, from the user): `verify-all --quick` (Chrome only) for
   iterating, journeys 4 at a time on separate instances, the two Growth
   flakes. Slot: after 147, unless the user moves it up.

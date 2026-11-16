@@ -1,7 +1,7 @@
 # 147d — The Countdown push, 06:00–07:00
 
 Status: shipped
-Parent: [147](../backlog/147-make-the-gym-commitment-loud.md) (grilling outcome, decisions 9, 10, 12)
+Parent: [147](147-make-the-gym-commitment-loud.md) (grilling outcome, decisions 9, 10, 12)
 Decision: [LVTM-0037](../../docs/adr/0037-the-countdown-is-a-fourth-push.md)
 (the fourth push kind, amending LVTM-0015)
 Glossary: **Countdown**, **Push**, **Window** in `CONTEXT.md`

@@ -1,7 +1,7 @@
 # 147a — The Gain, and a Stall that reads it
 
 Status: shipped
-Parent: [147](../backlog/147-make-the-gym-commitment-loud.md) (grilling outcome, decisions 6–8)
+Parent: [147](147-make-the-gym-commitment-loud.md) (grilling outcome, decisions 6–8)
 Decision: [LVTM-0039](../../docs/adr/0039-a-gain-beats-the-three-week-best.md)
 Glossary: **Gain**, **Stall** in `CONTEXT.md`
 

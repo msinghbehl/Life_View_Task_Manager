@@ -1,7 +1,7 @@
 # LVTM-0038 — A Goal may serve one other Goal, one level deep: the Checkpoint
 
 Decided 2026-11-14 in the grilling session for
-[147](../../updates/backlog/147-make-the-gym-commitment-loud.md).
+[147](../../updates/shipped/147-make-the-gym-commitment-loud.md).
 **Extends [LVTM-0019](./0019-a-goal-absorbs-what-serves-it.md)**, whose
 serving things were Habits, Allowances and Tasks.
 

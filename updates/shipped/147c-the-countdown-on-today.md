@@ -1,7 +1,7 @@
 # 147c — The Countdown on Today, and the switch that picks its Goal
 
 Status: shipped
-Parent: [147](../backlog/147-make-the-gym-commitment-loud.md) (grilling outcome, decisions 10–13)
+Parent: [147](147-make-the-gym-commitment-loud.md) (grilling outcome, decisions 10–13)
 Decisions: [LVTM-0037](../../docs/adr/0037-the-countdown-is-a-fourth-push.md),
 [LVTM-0019](../../docs/adr/0019-a-goal-absorbs-what-serves-it.md) (per surface),
 [LVTM-0020](../../docs/adr/0020-today-acts-growth-reviews.md),

@@ -1,7 +1,7 @@
 # LVTM-0037 — The Countdown is a fourth push kind
 
 Decided 2026-11-14 in the grilling session for
-[147 — Make the gym commitment loud](../../updates/backlog/147-make-the-gym-commitment-loud.md).
+[147 — Make the gym commitment loud](../../updates/shipped/147-make-the-gym-commitment-loud.md).
 **Amends [LVTM-0015](./0015-a-push-is-a-question.md): the push kinds go from
 three to four.** The test for the other three is unchanged.
 
