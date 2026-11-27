@@ -73,11 +73,14 @@ ticket against the code and the live DB (read-only), agreed by the user:
   Node/V8 (nodejs/node#66870, Node v25.9 here); `scripts/run-e2e` watches
   the servers, names a death once and reruns once, in full. Own mutant
   (a failed retry exits 0) fails `test_a_real_failure_on_the_retry_still_fails`.
-  **Open for the user:** run Playwright against `vite preview` instead of
-  the dev server (removes the crash's cause; agent's trial 630/631 on
-  chromium + mobile in 1m47s, `offline.spec` needs its own handling) — a
-  possible follow-up ticket. Not merged to `main` yet (scripts only, no
-  migration, nothing to ship).
+  Fast-forwarded into `main` at `c571835` on 2026-11-27 (scripts only,
+  nothing to ship).
+- **160** (new, the user agreed 2026-11-27): Playwright runs against the
+  built preview, not the dev server, removing the V8 crash's cause; service
+  workers blocked except `offline.spec`; and the e2e preview no longer
+  inherits the dev proxy to :8000, which since cutover forwards any unmocked
+  `/health`/`/widgets`/`/views`/`/pinning` request to the live app.
+  In progress.
 - **Later, each on a trigger:** 133 (after calibration ends ~2026-11-28 and
   a stall happens), 132 (a barbell Slot enters a Card), 121 (only to update
   the public repo), 84 and 94 (documented decisions, nothing broken).
