@@ -135,6 +135,7 @@ test('LogEntry sends the raw typed amount, so the server scales it exactly once'
   const body = JSON.parse((await sent).postData() ?? '{}');
   const centsTheServerWouldStore = Math.round(Number(body.amount) * 100);
   expect(centsTheServerWouldStore).toBe(3300); // $33.00, not $3,300.00
+  await page.waitForLoadState('networkidle'); // the save's refetches, while the mocks are still registered
 });
 
 test('Tab cycles inside an open sheet and is never frozen by a disabled control', async ({ page }) => {

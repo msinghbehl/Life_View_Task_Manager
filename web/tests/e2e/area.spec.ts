@@ -62,9 +62,13 @@ test('the create affordance stays visible once a section is populated, not just 
 
 test('the same component renders two different Areas (LVTM-0017: no bespoke pages)', async ({ page }) => {
   await mockApi(page);
+  // ⚠️ Ticket 160: read the markup only once each Area's sections have loaded; on the built
+  // preview the first read could land before the Goals section existed (1 failure in a serial run).
   await page.goto('/areas/1');
+  await page.waitForLoadState('networkidle');
   const areaOneMarkup = await page.getByTestId('area-page').innerHTML();
   await page.goto('/areas/2');
+  await page.waitForLoadState('networkidle');
   const areaTwoMarkup = await page.getByTestId('area-page').innerHTML();
   // Same section heading structure regardless of which Area id.
   const headingsFor = (html: string) => [...html.matchAll(/<h2 class="eyebrow"[^>]*>.*?<span[^>]*>([^<]+)</gs)].map((m) => m[1]);

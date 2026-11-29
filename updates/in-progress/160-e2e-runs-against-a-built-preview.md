@@ -47,10 +47,31 @@ API (dev server and preview alike) instead of failing.
   answer, whichever actually bites; prove it by mutation). If any spec turns
   out to depend on an unmocked request succeeding, STOP and list them: that
   spec was reading the live app.
+- **D3a (amended 2026-11-27, after the implementer's D3 STOP).** The audit
+  (unmocked requests answered 502 and logged, chromium `--workers=1`) found
+  four specs that were reading the live app through the proxy:
+  `streaks.spec.ts` "Area page links" `:191`, `:275`, `:289` (the Goal
+  block's link sheet calls `GET /widgets/filtered-list?status=Open&window=all&all_areas=true`,
+  which `mockFitness` in `areaFixtures.ts` never mocks; the sibling `:235`
+  mocks it and passes), and `offline.spec.ts:47` (no `mockApi`: it filled the
+  service-worker cache from **live** Today data and asserted only that
+  `today-page` is visible). Decided: **mock them, don't relax D3.**
+  `mockFitness` mocks `filtered-list` (follow `:235`'s shape; the three tests
+  then assert exactly what they asserted before). `offline.spec.ts:47` mocks
+  Today's routes before it warms the cache, so the cache it then reads is
+  fixture data; what it asserts is unchanged. The 502 answer for unmocked
+  requests stays, so a future forgotten mock fails instead of reading the
+  live app.
 - **D4. Visual snapshots do not get re-baselined to make this pass.** A
   production build should render the same pixels. Run the `*.visual.spec.ts`
   files unchanged. If any differ, STOP and report which and the diff images;
   do not run `--update-snapshots`.
+- **D4a (amended 2026-11-27).** `versioning.visual.spec.ts` "Version-history
+  strip, light, 320px" failed 1 in 32 under `--repeat-each` on the preview:
+  the actual image has the strip **not yet open**, so it is a timing race the
+  faster server exposes, not a rendering difference. Fix the wait (screenshot
+  only once the strip is open and settled, as 159 D4 did for Growth), never
+  the snapshot, and show 40 in a row passing.
 - **D5. All four projects, both modes.** `chromium`, `mobile`, `firefox`,
   `webkit` all run against the preview, so `scripts/run-e2e` (full) and
   `--quick` (chromium + mobile) both work. 159's trial never tried firefox or
@@ -83,3 +104,12 @@ API (dev server and preview alike) instead of failing.
 
 - Changing what any spec asserts, or dropping any spec or project.
 - The journeys, `lv-verify`, CI.
+
+- **D3b (implementer's finding).** One request class stays unmockable: in
+  Firefox, `offline.spec.ts`'s service-worker test sees its worker's own
+  network-first fetches reach the preview (Firefox's `setOffline` does not
+  cut them, and `page.route` never sees a worker's requests). They get the
+  502, never the live app, and the test passes. Firefox also sends every
+  navigation past the worker while any Playwright route is registered, so
+  that test unroutes before its offline reload and re-registers the mocks
+  before reconnecting.

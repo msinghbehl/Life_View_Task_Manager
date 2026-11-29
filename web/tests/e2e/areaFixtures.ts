@@ -100,4 +100,11 @@ export async function mockFitness(page: Page, over: { measures?: unknown; goals?
   await page.route('**/widgets/remaining-gauge*', (route) =>
     route.fulfill({ json: env(everywhere(route.request().url()) ? GAUGES : GAUGES.filter((g) => !LINKED_ALLOWANCES.has(g.allowance_id))) }),
   );
+  // The Goal block's link sheet lists every open Task across Areas. Nothing here has one, and a
+  // spec that wants Tasks registers its own route after this one (route.fallback reaches it).
+  await page.route('**/widgets/filtered-list*', (route) => {
+    const u = new URL(route.request().url());
+    if (u.searchParams.get('status') !== 'Open' || u.searchParams.get('window') !== 'all' || !everywhere(u.href)) return route.fallback();
+    return route.fulfill({ json: env([]) });
+  });
 }

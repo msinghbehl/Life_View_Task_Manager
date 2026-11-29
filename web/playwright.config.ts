@@ -14,37 +14,36 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:4173',
+    // ⚠️ A registered `sw.ts` answers fetches before `page.route` sees them, so
+    // the mocks would silently stop applying. `offline.spec.ts` alone opts back
+    // in: the service worker is its subject.
+
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
-  // Two servers: the dev server (used by every spec) and a production
-  // preview build (used only by `offline.spec.ts`'s service-worker
-  // test) -- `sw.ts` is registered only outside dev (`devOptions.enabled:
-  // false` in vite.config.ts), so the real offline-cache behaviour can
-  // only be exercised against a built-and-previewed app.
-  webServer: [
-    {
-      command: 'npm run dev -- --port 5173 --strictPort',
-      url: 'http://localhost:5173',
-      reuseExistingServer: !process.env.CI,
-      timeout: 30_000,
-    },
+  // One server: a production build previewed on :4173 (ticket 160). The dev
+  // server transforms modules on request and died mid-run inside Node's V8
+  // (159 D4b); a built preview just serves files. `sw.ts` is registered only
+  // outside dev, so this is also the only place `offline.spec.ts` can run.
+  webServer: {
     // ⚠️ Never `npm run build`: that writes web/dist, which the live launchd
     // API serves straight out of this checkout, so an e2e run used to ship
     // the working tree -- WIP included -- to the real app. This preview
     // builds into its own gitignored directory instead.
-    {
-      command:
-        'npx tsc -b && npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port 4173 --strictPort',
-      url: 'http://localhost:4173',
-      // ⚠️ Never reuse this one. A server already on 4173 can be serving
-      // any build: from 2026-10-11 to 11-01 it was a leftover preview of
-      // web/dist (the live app), so offline.spec.ts tested that instead
-      // of the code under test. Fail loudly on a busy port instead.
-      reuseExistingServer: false,
-      timeout: 60_000,
-    },
-  ],
+    // ⚠️ `--config vite.e2e.config.ts`: the default config's preview proxies
+    // to :8000, the live app. The e2e one proxies nothing and answers an
+    // unmocked API request with a 502 (tests/test_e2e_preview_config.py).
+    command:
+      'npx tsc -b && npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --config vite.e2e.config.ts --outDir dist-e2e --port 4173 --strictPort',
+    url: 'http://localhost:4173',
+    // ⚠️ Never reuse this one. A server already on 4173 can be serving
+    // any build: from 2026-10-11 to 11-01 it was a leftover preview of
+    // web/dist (the live app), so offline.spec.ts tested that instead
+    // of the code under test. Fail loudly on a busy port instead.
+    reuseExistingServer: false,
+    timeout: 60_000,
+  },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     // ⚠️ Ticket 115. Every project here was a DESKTOP viewport, on an app

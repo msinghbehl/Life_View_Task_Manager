@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { mockApi } from './fixtures';
 import { DEFAULT_SLOTS, mockTraining, psIdForSlot } from './trainingFixtures';
 
 /**
@@ -82,6 +83,7 @@ test('a failed set log rolls back the optimistic count and shows an error', asyn
 });
 
 test('finishing a session shows the summary and returns to Today', async ({ page }) => {
+  await mockApi(page); // "Back to Today" loads Today; mockTraining's routes registered next take precedence
   await mockTraining(page, {
     openSessionId: 501,
     initialLogged: { [psIdForSlot(11)]: [{ reps: 10, load: 1350 }] },
@@ -95,6 +97,9 @@ test('finishing a session shows the summary and returns to Today', async ({ page
 
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await expect(page).toHaveURL('/');
+  // Let Today finish its own reads while the mocks are still registered.
+  await expect(page.getByTestId('today-page')).toBeVisible();
+  await page.waitForLoadState('networkidle');
 });
 
 test('the set-log Sheet traps focus and Escape returns it to the chip', async ({ page, browserName }) => {

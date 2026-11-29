@@ -8,7 +8,8 @@
 # one that renders it at phone width (iPhone 13; it runs just the mobile/today specs).
 # firefox and webkit are what --quick skips.
 #
-# D4b: on 2026-11-15 the Vite dev server (:5173) died inside Node's V8 mid-run and every
+# D4b: on 2026-11-15 the Vite dev server (:5173, since ticket 160 gone: every spec runs against the
+# built preview on :4173) died inside Node's V8 mid-run and every
 # later WebKit test timed out at 30 s: 87 failures, all of which passed on a rerun. This
 # is a known runtime bug, not ours (https://github.com/nodejs/node/issues/66870: Buffer.byteLength's
 # V8 fast call aborts on a lazy deopt; V8's own item is https://issues.chromium.org/issues/418936518,
@@ -20,7 +21,7 @@
 # that passed, so `--last-failed` is not safe here. A red run with a live server is a real
 # failure and is not retried.
 #
-#   E2E_PROBE_URLS    servers to probe (default http://localhost:5173/ http://localhost:4173/)
+#   E2E_PROBE_URLS    servers to probe (default http://localhost:4173/, the built preview)
 #   E2E_PROBE_MISSES  consecutive unanswered probes that mean "dead" (default 4)
 #   E2E_PROBE_TIMEOUT seconds one probe waits (default 5)
 #   E2E_POLL          seconds between checks of the run (default 1)
@@ -35,12 +36,12 @@ case "${1:-}" in
 esac
 
 set -m  # each attempt gets its own process group, so one signal reaches npx, node and the servers
-PROBE_URLS="${E2E_PROBE_URLS:-http://localhost:5173/ http://localhost:4173/}"
+PROBE_URLS="${E2E_PROBE_URLS:-http://localhost:4173/}"
 MISSES="${E2E_PROBE_MISSES:-4}"
 PROBE_TIMEOUT="${E2E_PROBE_TIMEOUT:-5}"
 POLL="${E2E_POLL:-1}"
 SERVER_LINE='^\[WebServer\].*(abort: |Fatal error|FATAL ERROR|# Fatal)'
-REFUSED='(ERR_CONNECTION_REFUSED|ECONNREFUSED).*(localhost|127\.0\.0\.1):(5173|4173)'
+REFUSED='(ERR_CONNECTION_REFUSED|ECONNREFUSED).*(localhost|127\.0\.0\.1):4173'
 FINISHED='^ +[0-9]+ (passed|failed|skipped|did not run|flaky)'
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT

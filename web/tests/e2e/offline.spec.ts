@@ -7,7 +7,7 @@ import { mockApi } from './fixtures';
  * (ticket 28's own instruction, `src/sw.ts`'s docstring).
  */
 
-test.describe('unreachable gating (dev server, no real service worker needed)', () => {
+test.describe('unreachable gating (service worker blocked)', () => {
   test('Growth shows the unreachable state, naming Tailscale, when /health fails', async ({ page }) => {
     await mockApi(page);
     await page.route('**/health', (route) => route.abort());
@@ -32,7 +32,8 @@ test.describe('unreachable gating (dev server, no real service worker needed)', 
 });
 
 test.describe('service-worker cache (production preview build)', () => {
-  test.use({ baseURL: 'http://localhost:4173' });
+  // Every other spec blocks service workers (playwright.config.ts); this one is about them.
+  test.use({ serviceWorkers: 'allow' });
 
   // ⚠️ Chromium/Firefox only: WebKit's Playwright automation has a known
   // limitation forcing `context.setOffline(true)` and then reloading a
@@ -44,6 +45,9 @@ test.describe('service-worker cache (production preview build)', () => {
   test.skip(({ browserName }) => browserName === 'webkit', 'WebKit + offline + SW reload is a known Playwright automation gap');
 
   test('Today renders from the service-worker cache when the network is cut', async ({ page, context }) => {
+    // Today's data is fixture data, so what the worker caches is too (an unmocked
+    // request would be a 502 from the preview, never the live app).
+    await mockApi(page);
     // First load registers `sw.ts` and lets it precache the app shell
     // plus Today's own data routes (see sw.ts's `TODAY_DATA_ALLOWLIST`).
     await page.goto('/');
@@ -54,9 +58,15 @@ test.describe('service-worker cache (production preview build)', () => {
       // result rather than silently skipping.
     });
 
+    // Firefox sends every navigation past the service worker while any Playwright route is
+    // registered, so the mocks come off before the offline reload that tests the worker.
+    await page.unrouteAll({ behavior: 'wait' });
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByTestId('today-page')).toBeVisible({ timeout: 10_000 });
+    // Reconnecting refetches Today; answer that from the fixtures again, not from the preview.
+    await mockApi(page);
     await context.setOffline(false);
+    await page.waitForLoadState('networkidle');
   });
 });

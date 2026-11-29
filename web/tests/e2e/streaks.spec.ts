@@ -230,6 +230,7 @@ test.describe('Area page links', () => {
     await expect(goal.locator('[data-row-name]', { hasText: 'Stretch 10 min' })).toHaveCount(1);
     await expect(page.locator('section:not(.goal) [data-row-name]', { hasText: 'Stretch 10 min' })).toHaveCount(0);
     await expect(page.locator('[data-row-name]', { hasText: 'Stretch 10 min' })).toHaveCount(1);
+    await page.waitForLoadState('networkidle'); // refetches finish while the mocks are registered
   });
 
   test('link an open Task from the Goal block, see it inside the Goal with its due date', async ({ page }) => {
@@ -284,6 +285,7 @@ test.describe('Area page links', () => {
     await sheet.getByRole('button', { name: 'Save links' }).click();
     await expect(sheet.getByRole('alert')).toContainText('already linked');
     await expect(sheet).toBeVisible();
+    await page.waitForLoadState('networkidle'); // refetches finish while the mocks are registered
   });
 
   test('unticking a linked item unlinks it', async ({ page }) => {
@@ -301,6 +303,7 @@ test.describe('Area page links', () => {
     await gym.uncheck();
     await sheet.getByRole('button', { name: 'Save links' }).click();
     await expect.poll(() => url).toBe('DELETE');
+    await page.waitForLoadState('networkidle'); // refetches finish while the mocks are registered
   });
 
   test('"Link to a goal" from a Today row lists Goals with the same save path', async ({ page }) => {
@@ -317,5 +320,7 @@ test.describe('Area page links', () => {
     await sheet.getByRole('checkbox', { name: /Run 600 minutes/ }).check();
     await sheet.getByRole('button', { name: 'Save links' }).click();
     await expect.poll(() => posts).toEqual([{ entity_kind: 'habit', entity_id: 13 }]);
+    // A save refetches every screen; let that finish while the mocks are still registered.
+    await page.waitForLoadState('networkidle');
   });
 });

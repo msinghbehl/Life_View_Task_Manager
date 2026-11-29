@@ -9,6 +9,7 @@ that does not stop it and rerun takes the full minute and the test fails on the 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import socket
@@ -28,7 +29,7 @@ case "$mode" in
   pass) echo "  3 passed (1s)" ;;
   fail) echo "  1) [chromium] > growth.spec.ts:34 > a real failure"; echo "  1 failed"; exit 1 ;;
   log) echo "[WebServer] abort: Lazy deopt after a fast API call with return value is unsupported"; __HANG__ ;;
-  refused) echo "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5173/today"; __HANG__ ;;
+  refused) echo "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:4173/today"; __HANG__ ;;
   silent)
     python3 -m http.server "$(cat "$T/port")" --bind 127.0.0.1 >/dev/null 2>&1 & srv=$!
     sleep 3; kill $srv; __HANG__ ;;
@@ -101,3 +102,16 @@ def test_a_server_that_dies_again_on_the_retry_fails_and_is_not_retried_twice(e2
     assert result.returncode == 1
     assert len(calls) == 2
     assert "died again on the retry" in result.stdout
+
+
+def test_the_watchdog_watches_the_preview_and_only_the_preview() -> None:
+    """Ticket 160 D6: :5173 is gone, so a refused :5173 is not a dead Playwright server and :4173 is."""
+    script = (ROOT / "scripts" / "run-e2e").read_text()
+    assert 'E2E_PROBE_URLS:-http://localhost:4173/}' in script
+    assert "5173|" not in script and "|5173" not in script
+    pattern = re.search(r"^REFUSED='(.*)'$", script, re.M)
+    assert pattern, "REFUSED pattern missing"
+    refused = re.compile(pattern.group(1))
+    assert refused.search("Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:4173/today")
+    assert refused.search("connect ECONNREFUSED 127.0.0.1:4173")
+    assert not refused.search("Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5173/today")

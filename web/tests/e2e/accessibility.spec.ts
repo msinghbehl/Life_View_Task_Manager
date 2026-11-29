@@ -12,6 +12,10 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(path);
       await setTheme(page, theme);
       await page.reload();
+      // ⚠️ Ticket 160: axe reads computed colours, and the built preview is quick enough to
+      // get it to read the nav tab mid-transition (a blend of two colours failed contrast once
+      // in a serial WebKit run). Wait for every animation and transition to finish first.
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
