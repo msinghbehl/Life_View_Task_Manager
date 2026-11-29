@@ -1,6 +1,6 @@
 # 134 — A new best rides the Session's finish receipt
 
-Status: needs-spec
+Status: closed 2026-11-28 — merged into [158](../backlog/158-gym-polish-bundle.md)
 Batch: gym ideas from openGym (128–136), later
 
 When finishing a Session sets a new best e1RM for an exercise

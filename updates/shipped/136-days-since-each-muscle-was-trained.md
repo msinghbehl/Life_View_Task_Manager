@@ -1,6 +1,6 @@
 # 136 — Days since each muscle was trained
 
-Status: needs-spec
+Status: closed 2026-11-28 — merged into [158](../backlog/158-gym-polish-bundle.md)
 Batch: gym ideas from openGym (128–136), later
 
 Next to coverage's weekly sets per muscle, show how many days ago each

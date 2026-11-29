@@ -7,8 +7,8 @@ Raised by: the orchestrator's backlog triage, 2026-11-14, agreed by the user
 
 Everything lives on one MacBook:
 
-- the code: GitHub `origin/main` was last pushed 2026-08-16 and is 242
-  commits behind; pushing is blocked by
+- the code: GitHub `origin/main` was last pushed 2026-08-16 and is 279
+  commits behind (as of 2026-11-28); pushing is blocked by
   [121](121-design-publishing-this-repo-safely.md) (31 private names in
   commit messages);
 - the live database, `~/LifeView/data/lifeview.db`;

@@ -1,6 +1,29 @@
 # PLAN
 
-## ⏩ RESUME HERE (2026-11-14): backlog triage, agreed order
+## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
+
+**Now:** live app at `b3efe1f` (all of 147); `main` at `c571835` (+159,
+scripts only, nothing to ship). **160** (e2e on a built preview) is in
+progress on `backlog-triage`, the agent resumed after a session cutoff;
+accept on own mutant + own full `verify-all`.
+
+**Order from here** (re-triaged 2026-11-28 with the user):
+1. **160** finish and accept.
+2. **157** offsite copy of code + backups: biggest real risk (one laptop
+   holds code, DB and every backup; GitHub 279 commits behind). One
+   decision first: where the copy lives.
+3. **158** gym polish, now also holding 134 (restated as *a Gain* rides
+   the finish receipt, one definition with the Stall) and 136 (both closed
+   into it 2026-11-28).
+4. **125** one decision, then the scratch-proven fix.
+5. **133** deload weight: restated against LVTM-0039's Stall; spec once a
+   real Stall shows (calibration ends ~11-28) and after 132 can round.
+6. **On a trigger:** 132, 121, 84, 94.
+
+**The user's own steps:** close the weight-loss Goal on Nov 30; on Dec 1
+weigh in, "Plan it" on the physique Goal, switch its countdown on.
+
+## ⏸ (2026-11-14): backlog triage, the first agreed order
 
 Branch `backlog-triage` off `main` (`5b81969`, live). Triage of every open
 ticket against the code and the live DB (read-only), agreed by the user:
