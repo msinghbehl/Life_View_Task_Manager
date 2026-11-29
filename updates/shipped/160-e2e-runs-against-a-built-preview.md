@@ -1,6 +1,6 @@
 # 160 — The browser tests run against a built preview, not the dev server
 
-Status: in progress (2026-11-27)
+Status: shipped 2026-11-29 (fe9fec1; verify-all PASS 44 at fe9fec1, 11m51s)
 Raised by: the user, 2026-11-27, agreeing to 159's open question ("I agree
 with run browser tests against a built preview")
 

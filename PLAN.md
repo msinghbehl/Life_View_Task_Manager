@@ -3,12 +3,16 @@
 ## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
 
 **Now:** live app at `b3efe1f` (all of 147); `main` at `c571835` (+159,
-scripts only, nothing to ship). **160** (e2e on a built preview) is in
-progress on `backlog-triage`, the agent resumed after a session cutoff;
-accept on own mutant + own full `verify-all`.
+scripts only, nothing to ship). **160 ✅ `fe9fec1`**, accepted 2026-11-29
+on own `verify-all` PASS 44 in 11m51s (`.verify-runs/verify-all-2026-11-29T06-07-00Z.txt`;
+159's full gate was 17m38s, `--quick` now 7m50s). Own mutant (drop
+`mockFitness`'s `filtered-list` route) fails exactly the 3 link-sheet tests.
+Accepted residual (D3b): on Firefox, `offline.spec.ts:47`'s service worker
+sends 5 fetches `page.route` cannot see; they get the e2e preview's 502,
+never :8000. Awaiting the user's merge (tests/scripts only, nothing to ship).
 
 **Order from here** (re-triaged 2026-11-28 with the user):
-1. **160** finish and accept.
+1. ~~160~~ done.
 2. **157** offsite copy of code + backups: biggest real risk (one laptop
    holds code, DB and every backup; GitHub 279 commits behind). One
    decision first: where the copy lives.
