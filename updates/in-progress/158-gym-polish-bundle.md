@@ -1,6 +1,6 @@
 # 158 — Gym polish: a Gain on the receipt, days since each muscle, two small bugs
 
-Status: ready-for-agent (specified 2026-11-30)
+Status: in-progress (specified 2026-11-30)
 Raised by: the orchestrator's backlog triage, 2026-11-14, agreed by the user
 
 One pass, five small pieces:
