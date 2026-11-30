@@ -1,7 +1,7 @@
 # LVTM-0040 — Every record is the truth of the log; nothing derived is stored
 
 Decided 2026-11-30 by the user, answering
-[125](../../updates/backlog/125-design-a-late-entry-lowers-a-shown-peak.md)'s
+[125](../../updates/shipped/125-design-a-late-entry-lowers-a-shown-peak.md)'s
 open question. **Supersedes [LVTM-0027](./0027-high-water-marks-are-stored-folds-are-not.md)**,
 **amends [LVTM-0025](./0025-a-correction-differs-a-backfill-completes.md)**
 (the two acts no longer differ in what they do to a record) and

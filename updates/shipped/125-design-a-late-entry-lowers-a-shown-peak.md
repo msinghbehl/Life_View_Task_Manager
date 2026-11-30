@@ -1,6 +1,6 @@
 # 125 — Design: a late Entry lowers a Best and an XP peak you were already shown
 
-Status: in-progress (decided and specified 2026-11-30: LVTM-0040)
+Status: accepted 2026-11-30 (d67e9c3; verify-all PASS 44 at d67e9c3, .verify-runs/verify-all-2026-11-30T23-03-19Z.txt)
 Raised by: the `formal-verify-backfill-peaks` property check, 2026-11-01
 
 LVTM-0025 and LVTM-0027 promise that only a **Correction** may lower a
@@ -162,3 +162,17 @@ mutant in the report.
 - No private names in code, tests, commits or reports; "Snacks" is the
   ticket's own invented example and is fine.
 - Commit per decision; stage files by explicit path.
+
+## Outcome (2026-11-30)
+
+Commits 3a9f75f (D1), a0d7efb (D2), 4d9125f (D3), 3901930 (D4), ee8949d
+(D5), ac0fd7a (D6). The formal check is now
+`tests/formal/test_a_shown_peak_is_the_fold.py` (skill
+`formal-verify-shown-peaks-are-folds`), no xfail. Beyond the text:
+`GET /widgets/progression-badge` no longer returns `xp_high_water`.
+An Allowance Best still counts closed periods only, as its current streak
+does, so a Cap day broken this evening moves the Level and a Habit Best at
+once and an Allowance Best only once the day closes. The orchestrator's
+mutant (a loss nets against the Level) was caught by two tests. The first
+orchestrator run failed one coverage screenshot: a 158 flake (the taller
+panel reached the animating tab bar), fixed in d67e9c3, 40/40 repeats.

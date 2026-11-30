@@ -30,7 +30,10 @@ never :8000. Awaiting the user's merge (tests/scripts only, nothing to ship).
    "chin ups" search, document scrolls + scroll-padding for the tab bar,
    `.goal-ends` wraps. Offsite copy's first push done on the 11-30 ship
    (main e3acdfc as 35ca19f7). Next: the user merges 158, then ships.
-4. **125** one decision, then the scratch-proven fix.
+4. ✅ **125** accepted 2026-11-30 (verify-all PASS 44 at d67e9c3). The
+   user chose "truth everywhere": LVTM-0040 supersedes 0027, a Best and the
+   Level are pure folds, the scratch fix was rejected, the bot says
+   `Level N (was M).` on a fall. Next: the user merges 125, then ships.
 5. **133** deload weight: restated against LVTM-0039's Stall; spec once a
    real Stall shows (calibration ends ~11-28) and after 132 can round.
 6. **On a trigger:** 132, 121, 84, 94.
