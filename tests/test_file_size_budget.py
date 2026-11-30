@@ -25,7 +25,7 @@ LIMIT = 300
 CEILINGS = {
     "core/allowance_log.py": 451,
     "api_routes/widgets/gauges.py": 421,
-    "bot_ops/classifier_prompt.py": 406,
+    "bot_ops/classifier_prompt.py": 403,
     "core/items.py": 356,
     "bot_ops/execute_food_lookup.py": 361,
     "core/habit_log.py": 369,
@@ -33,7 +33,7 @@ CEILINGS = {
     "web/src/lib/types.ts": 332,
     "core/entries.py": 348,
     "web/src/components/forms/CreateEntityForm.tsx": 336,
-    "core/food.py": 338,
+    "core/food.py": 337,
     "scripts/allowances.py": 313,
     "core/sweep.py": 313,
     "core/habit_streak.py": 308,
