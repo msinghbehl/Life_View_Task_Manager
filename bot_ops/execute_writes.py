@@ -16,6 +16,7 @@ import sqlite3
 from datetime import date
 from fractions import Fraction
 
+from bot_ops.level_receipt import level_change_line
 from bot_ops.open_tasks import repeat_offer
 from bot_ops.operations import (
     CompletionOperation,
@@ -163,8 +164,7 @@ def _execute_entry(conn: sqlite3.Connection, op: EntryOperation, today: date) ->
         )
 
     # `create_entry` itself calls `core.repair_hooks.on_backfill`
-    # (`advance_xp_high_water` + a coaching-note regeneration queue,
-    # ticket 26/30 wiring) -- no separate call needed here.
+    # (a coaching-note regeneration queue, ticket 26/30 wiring) -- no separate call needed here.
     entry_id = create_entry(
         conn, op.amount, Unit(op.unit), occurred_on,
         allowance_ids, today, note=op.note, source=Source.BOT,
@@ -285,6 +285,6 @@ def _percent(fraction: Fraction) -> int:
 def _maybe_append_level_up(
     result: ExecutionResult, conn: sqlite3.Connection, today: date, level_before: int
 ) -> None:
-    level_after = level(conn, today)
-    if level_after > level_before:
-        result.receipts.append(Receipt(f"🎉 Level up! You're now Level {level_after}."))
+    line = level_change_line(level_before, level(conn, today))
+    if line is not None:
+        result.receipts.append(Receipt(line))

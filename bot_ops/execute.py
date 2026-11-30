@@ -43,6 +43,7 @@ from bot_ops.execute_voice import (
     build_voice_reading_confirmation,
 )
 from bot_ops.humanize_refusal import humanize_refusal
+from bot_ops.level_receipt import level_change_line
 from bot_ops.open_tasks import task_choice_question
 from bot_ops.operations import (
     ActionOperation, CompletionOperation, CreateOperation, EntryOperation, FoodLookupProposal,
@@ -285,10 +286,10 @@ def confirm_operation(
     else:  # pragma: no cover - defensive, the Union above is exhaustive
         raise TypeError(f"unknown operation type {type(operation).__name__}")
 
-    level_after = level(conn, today)
-    if level_after > level_before:
+    line = level_change_line(level_before, level(conn, today))
+    if line is not None:
         receipt = Receipt(
-            text=f"{receipt.text}\n\n🎉 Level up! You're now Level {level_after}.",
+            text=f"{receipt.text}\n\n{line}",
             entity_table=receipt.entity_table,
             entity_id=receipt.entity_id,
         )

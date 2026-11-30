@@ -35,8 +35,8 @@ from core.items import Kind, Status, complete_task, delete_item, get_item_or_rai
 # Imported for the exact legality table `core.promote.promote` itself
 # checks against -- reused rather than re-derived, per this codebase's
 # own established convention of importing a sibling module's internal
-# helper across a file split (e.g. `core.habits.correct_schedule`
-# importing `core.habit_log._apply_correction_best_streak`).
+# helper across a file split (e.g. `core.entries` importing
+# `core.allowance_log` internals).
 from core.promote import _LEGAL_PROMOTIONS, PromotedToKind
 from core.sources import Source
 
@@ -113,8 +113,8 @@ def confirm_action(conn: sqlite3.Connection, op: ActionOperation, today: date) -
 
 def _confirm_done_item(conn: sqlite3.Connection, op: ActionOperation, today: date) -> Receipt:
     # `complete_task` itself calls `core.repair_hooks.on_backfill`
-    # (`advance_xp_high_water` + a coaching-note regeneration queue) --
-    # see that function's own docstring (ticket 26/30 wiring). No
+    # (a coaching-note regeneration queue) -- see that function's own
+    # docstring (ticket 26/30 wiring). No
     # separate call needed here.
     complete_task(conn, op.ref.id, completed_on=today)
     item = get_item_or_raise(conn, op.ref.id)
