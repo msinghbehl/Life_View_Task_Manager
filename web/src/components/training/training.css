@@ -326,13 +326,6 @@
 /* ── Sticky bar under the header, and Finish at the end of the list ──
  * The bar holds the count and the rest timer and nothing that ends
  * anything (ticket 148). Finish scrolls with the list. */
-/* `.page__scroll` is `overflow-y: auto` yet never overflows: the document
- * scrolls. A sticky child sticks to its nearest overflow ancestor, so the
- * old footer never stuck and the bar would not either. */
-.standalone-page > .page__scroll--flow {
-  overflow: visible;
-}
-
 .training-bar {
   position: sticky;
   top: 0;

@@ -135,7 +135,7 @@ export function CardEditorPage() {
         </button>
         <h1>Edit cards</h1>
       </header>
-      <div className="page__scroll page__scroll--flow">
+      <div className="page__scroll">
         {programsLoading || isLoading ? (
           <p className="section-hint card-editor__hint">Loading…</p>
         ) : isError ? (

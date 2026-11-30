@@ -17,9 +17,10 @@
   width: 100%;
 }
 
+/* Not an overflow container: the document scrolls, so `position: sticky`
+   inside a page reaches the viewport (158 D4a). */
 .page__scroll {
   flex: 1;
-  overflow-y: auto;
   padding-bottom: 24px;
 }
 

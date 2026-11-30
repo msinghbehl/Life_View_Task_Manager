@@ -11,6 +11,20 @@ html {
   color-scheme: light dark;
 }
 
+/* The document is what scrolls (`.page__scroll` never overflows), so the
+   browser's own scrolling must know what covers it: the floating tab bar
+   below 900px (a sidebar above, so nothing there), and `/train`'s sticky
+   bar at the top (158 D4b). */
+@media (max-width: 899.98px) {
+  html {
+    scroll-padding-bottom: var(--tabbar-clearance);
+  }
+}
+
+html:has(.training-bar) {
+  scroll-padding-top: var(--training-bar-height);
+}
+
 body {
   margin: 0;
   background: var(--bg);

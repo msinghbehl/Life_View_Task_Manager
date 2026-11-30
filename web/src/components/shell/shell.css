@@ -104,7 +104,7 @@
   flex-direction: column;
   min-height: 100dvh;
   /* Clears the floating bar so the last row is never under it. */
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--tabbar-clearance);
 }
 
 /* ── Mac: the same nav, restyled as a sidebar ────────────────────────

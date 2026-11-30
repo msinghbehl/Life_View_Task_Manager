@@ -159,6 +159,13 @@
 }
 
 :root {
+  /* The floating tab bar's footprint: `.app-shell` pads by it so the last
+     row clears the bar, and `html` scroll-padding tells the browser's own
+     scrolling (focus, scrollIntoView, anchors) about it (158 D4b). */
+  --tabbar-clearance: calc(96px + env(safe-area-inset-bottom, 0px));
+  /* `/train`'s sticky bar at its tallest: 84px at 320 with the rest timer wrapped. */
+  --training-bar-height: 88px;
+
   /* Type */
   --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-num: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
