@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_routes.deps import get_conn, get_today
 from core.training.coverage import BANDED_MUSCLES
-from core.training.coverage_logged import WINDOW_DAYS, audit_coverage, suggest_swap
+from core.training.coverage_logged import WINDOW_DAYS, audit_coverage, days_since, suggest_swap
 from core.training.programs import get_program_or_raise
 
 router = APIRouter(tags=["training"])
@@ -73,6 +73,7 @@ def get_coverage_route(
         )
 
     audit = audit_coverage(conn, program_id, window=window, today=today)
+    recency = days_since(conn, program_id, today=today)
     items = [
         {
             "muscle": muscle,
@@ -80,6 +81,7 @@ def get_coverage_route(
             "status": info["status"],
             "banded": muscle in BANDED_MUSCLES,
             "band": info["band"],
+            "days_since": recency.get(muscle),
         }
         for muscle, info in sorted(audit.items())
     ]

@@ -95,3 +95,20 @@ test('renders nothing when the Area has no active training Program', async ({ pa
   await expect(page.getByTestId('area-page')).toBeVisible();
   await expect(page.locator('.coverage-panel')).toHaveCount(0);
 });
+
+test('each muscle shows days since it was last trained: today, Nd ago, never (158 D2)', async ({ page }) => {
+  await mockApi(page);
+  await mockCoverage(page);
+  await page.goto('/areas/1');
+
+  const ago = (muscle: string) =>
+    page.locator('.coverage-panel__rows > li', { hasText: muscle }).locator('.coverage-panel__ago');
+  await expect(ago('chest')).toHaveText('today');
+  await expect(ago('biceps')).toHaveText('3d ago');
+  await expect(ago('hamstrings')).toHaveText('45d ago');
+  await expect(ago('calves')).toHaveText('never');
+
+  // Not windowed: the same figure under 30d.
+  await page.getByRole('radio', { name: '30d' }).click();
+  await expect(ago('hamstrings')).toHaveText('45d ago');
+});

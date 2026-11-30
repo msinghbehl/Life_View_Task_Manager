@@ -17,6 +17,12 @@ const STATUS_LABEL: Record<string, string> = {
  * contribution is routinely a `.5`, and truncating it to an integer
  * would silently hide the one convention (ADR 0035) this whole panel is
  * required to keep visible. */
+/** `today`, `3d ago`, `never` -- recency, never coloured by age (158 D2). */
+export function formatAgo(days: number | null): string {
+  if (days === null) return 'never';
+  return days === 0 ? 'today' : `${days}d ago`;
+}
+
 function formatSets(value: number): string {
   return value.toFixed(1);
 }
@@ -100,7 +106,10 @@ export function CoveragePanel({ areaId }: CoveragePanelProps) {
           <ul className="rows coverage-panel__rows">
             {data.items.map((item) => (
               <li key={item.muscle} data-status={item.status}>
-                <span className="row-name coverage-panel__muscle">{item.muscle}</span>
+                <span className="coverage-panel__who">
+                  <span className="row-name coverage-panel__muscle">{item.muscle}</span>
+                  <span className="num coverage-panel__ago">{formatAgo(item.days_since)}</span>
+                </span>
                 <span className="row-badge coverage-panel__badge" data-status={item.status}>
                   {STATUS_LABEL[item.status] ?? item.status}
                 </span>

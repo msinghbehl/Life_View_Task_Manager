@@ -66,6 +66,18 @@
   color: var(--ink3);
 }
 
+.coverage-panel__who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.coverage-panel__ago {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+
 .coverage-panel__sets {
   flex: none;
   width: 42px;

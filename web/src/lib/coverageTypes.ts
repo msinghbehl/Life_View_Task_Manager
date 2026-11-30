@@ -14,6 +14,9 @@ export interface CoverageItem {
   status: 'below_mv' | 'maintaining' | 'in_band' | 'above_mav' | 'unbanded';
   banded: boolean;
   band: { mv: number; mev: number; mav: number } | null;
+  /** Whole days since the muscle last got a logged set as a primary (ticket
+   * 158 D2); `null` = never. Not windowed: the window bounds volume only. */
+  days_since: number | null;
 }
 
 export type CoverageWindow = '7d' | '30d';

@@ -126,6 +126,30 @@ def logged_coverage(
     return totals
 
 
+def days_since(conn: sqlite3.Connection, program_id: int, *, today: date) -> dict[str, int]:
+    """Whole days from each muscle's last logged set to `today` (ticket 158 D2).
+
+    The same set `logged_coverage` reads (this Program, finished, live Session,
+    live set), but **not windowed** -- the window bounds volume, not recency
+    (LVTM-0018) -- and **primary only**: a secondary role is half a *set* by
+    convention (ADR 0035), and counting it as a whole trained day would let
+    every pressing day reset the triceps to 0. A muscle never trained as a
+    primary is absent; callers read that as "never". A fold on every read.
+    """
+    get_program_or_raise(conn, program_id)
+    rows = conn.execute(
+        "SELECT em.muscle AS muscle, MAX(s.occurred_on) AS last_on "
+        "FROM logged_set_live ls "
+        "JOIN session_live s ON s.id = ls.session_id "
+        "JOIN prescribed_set ps ON ps.id = ls.prescribed_set_id "
+        "JOIN exercise_muscle em ON em.exercise_id = ps.exercise_id "
+        "WHERE s.program_id = ? AND s.finished_at IS NOT NULL AND em.role = 'primary' "
+        "GROUP BY em.muscle",
+        (program_id,),
+    ).fetchall()
+    return {row["muscle"]: (today - date.fromisoformat(row["last_on"])).days for row in rows}
+
+
 # ⚠️ In-process only -- see this module's own docstring section on why no
 # migration backs this. Keyed by muscle; a muscle with no entry here uses
 # the seeded `MV`/`MEV`/`MAV` untouched. `reset_band` exists purely so

@@ -27,18 +27,18 @@ const SECONDARY_WEIGHT_NOTE =
  * name is also what `coverageSwapResponse` answers for. */
 function coverageItems(windowFactor: number) {
   return [
-    { muscle: 'abdominals', weekly_sets: 2 * windowFactor, status: 'below_mv' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'biceps', weekly_sets: 8 * windowFactor, status: 'maintaining' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'calves', weekly_sets: 2 * windowFactor, status: 'below_mv' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'chest', weekly_sets: 14 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'forearms', weekly_sets: 1.5 * windowFactor, status: 'unbanded' as const, banded: false, band: null },
-    { muscle: 'glutes', weekly_sets: 24 * windowFactor, status: 'above_mav' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'hamstrings', weekly_sets: 12 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'lats', weekly_sets: 10 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'middle back', weekly_sets: 9 * windowFactor, status: 'maintaining' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'quadriceps', weekly_sets: 13 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'shoulders', weekly_sets: 11 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
-    { muscle: 'triceps', weekly_sets: 10 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 } },
+    { muscle: 'abdominals', weekly_sets: 2 * windowFactor, status: 'below_mv' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: null },
+    { muscle: 'biceps', weekly_sets: 8 * windowFactor, status: 'maintaining' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 3 },
+    { muscle: 'calves', weekly_sets: 2 * windowFactor, status: 'below_mv' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: null },
+    { muscle: 'chest', weekly_sets: 14 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 0 },
+    { muscle: 'forearms', weekly_sets: 1.5 * windowFactor, status: 'unbanded' as const, banded: false, band: null, days_since: 12 },
+    { muscle: 'glutes', weekly_sets: 24 * windowFactor, status: 'above_mav' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 1 },
+    { muscle: 'hamstrings', weekly_sets: 12 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 45 },
+    { muscle: 'lats', weekly_sets: 10 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 2 },
+    { muscle: 'middle back', weekly_sets: 9 * windowFactor, status: 'maintaining' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 5 },
+    { muscle: 'quadriceps', weekly_sets: 13 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 4 },
+    { muscle: 'shoulders', weekly_sets: 11 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 6 },
+    { muscle: 'triceps', weekly_sets: 10 * windowFactor, status: 'in_band' as const, banded: true, band: { mv: 6, mev: 10, mav: 20 }, days_since: 7 },
   ];
 }
 
