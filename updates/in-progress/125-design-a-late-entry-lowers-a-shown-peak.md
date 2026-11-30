@@ -1,6 +1,6 @@
 # 125 — Design: a late Entry lowers a Best and an XP peak you were already shown
 
-Status: ready-for-agent (decided and specified 2026-11-30: LVTM-0040)
+Status: in-progress (decided and specified 2026-11-30: LVTM-0040)
 Raised by: the `formal-verify-backfill-peaks` property check, 2026-11-01
 
 LVTM-0025 and LVTM-0027 promise that only a **Correction** may lower a
