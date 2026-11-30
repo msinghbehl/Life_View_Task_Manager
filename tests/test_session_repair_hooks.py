@@ -5,9 +5,10 @@ write paths, rather than about one fold's pure output --
 - test 5: backfilling a missing Session restores XP in full, and the
   Mark and Streak move with it.
 - test 6: the Streak is untouched by a graded-down Session.
-- test 9: a Correction may lower `xp_high_water`; a Backfill never does.
+- test 9: (LVTM-0040, rewritten) the Level is the fold: a stored peak
+  props nothing up, and a void lowers it.
 - test 10: `finish_session`/`void_set`/`correct_prescription` each
-  re-fold `xp_high_water` and queue a coaching-note regeneration.
+  queue a coaching-note regeneration.
 """
 from __future__ import annotations
 
@@ -17,7 +18,8 @@ from datetime import date, timedelta
 from core.coaching_note import store_coaching_note
 from core.coaching_regen_queue import _month_start, period_key_for
 from core.economy.habit_units import fold_habit_economy
-from core.economy.level import xp_high_water
+from core.economy.level import _all_time_positive_xp, level, level_curve_floor
+from core.economy.price import round_xp
 from core.habit_log import current_streak, log_completion
 from core.habits import ScheduleKind, create_habit
 from core.economy.heatmap import MarkState, mark_for_day
@@ -167,11 +169,16 @@ class TestStreakUntouchedByGradedSessions:
         assert sum(e.xp for e in fold.earned) > 0  # but still earned the graded half
 
 
-class TestXpHighWaterAsymmetry:
-    """Ticket 109's test 9: a Correction may lower `xp_high_water`; a
-    Backfill (here, `finish_session`) never does."""
+def _fold(conn: sqlite3.Connection) -> int:
+    return round_xp(_all_time_positive_xp(conn, _FAR_FUTURE))
 
-    def test_finish_session_never_lowers_a_stale_high_peak(self, conn: sqlite3.Connection):
+
+class TestTheLevelIsTheFold:
+    """Ticket 109's test 9, rewritten for LVTM-0040: there is no stored
+    peak, so `finish_session` cannot hold a stale-high one and `void_set`
+    lowers the fold."""
+
+    def test_finish_session_does_not_hold_a_stale_high_peak(self, conn: sqlite3.Connection):
         conn.execute("UPDATE economy_state SET xp_high_water = ? WHERE id = 1", (10_000,))
         conn.commit()
 
@@ -181,16 +188,16 @@ class TestXpHighWaterAsymmetry:
         log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         _open_log_finish(conn, program_id, start, logged=1)  # trivial, low-XP
 
-        assert xp_high_water(conn) == 10_000  # untouched -- may only rise
+        assert level(conn, _FAR_FUTURE) < level_curve_floor(10_000)  # the dead column props nothing up
 
-    def test_void_set_can_lower_xp_high_water(self, conn: sqlite3.Connection):
+    def test_void_set_lowers_the_fold(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _n_per_week_habit(conn, start, n=3)
         program_id = _linked_program(conn, habit_id, target_sets=5)
         log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         session_id, ps_id = _open_log_finish(conn, program_id, start, logged=5)  # full
 
-        peak_before = xp_high_water(conn)
+        peak_before = _fold(conn)
         assert peak_before > 0
 
         logged_set_id = conn.execute(
@@ -199,7 +206,7 @@ class TestXpHighWaterAsymmetry:
         ).fetchone()["id"]
         void_set(conn, session_id, logged_set_id, today=_FAR_FUTURE)
 
-        assert xp_high_water(conn) < peak_before
+        assert _fold(conn) < peak_before
 
 
 # ⚠️ `void_session`'s own repair-hook wiring (H2a) and the inactive-day
@@ -209,8 +216,8 @@ class TestXpHighWaterAsymmetry:
 
 
 class TestEveryWritePathReFolds:
-    """Ticket 109's test 10: finish, void-a-set and Correct each re-fold
-    `xp_high_water` and queue a coaching-note regeneration -- not just
+    """Ticket 109's test 10: finish, void-a-set and Correct each
+    queue a coaching-note regeneration -- not just
     the happy (finish) path."""
 
     def test_finish_session_queues_a_regeneration(self, conn: sqlite3.Connection):

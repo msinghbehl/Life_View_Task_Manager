@@ -229,7 +229,7 @@ def mark_missed(conn: sqlite3.Connection, goal_id: int, today: date) -> None:
     module's own docstring on why -- pricing at the acknowledgment date
     would look up the wrong as-of rate). `core.repair_hooks
     .on_forgone_change` therefore queues a coaching-note regeneration for
-    `target_date`'s month and deliberately calls no xp_high_water hook:
+    `target_date`'s month and queues nothing else:
     a Forgone unit never contributes to `_all_time_positive_xp`."""
     goal = get_live_goal_or_raise(conn, goal_id)
     if goal["missed_at"] is not None:

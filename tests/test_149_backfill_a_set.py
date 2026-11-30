@@ -199,16 +199,17 @@ class TestRepairHook:
         _backfill(conn, session_id, ps_id)
         assert called == ["backfill"]
 
-    def test_a_backfill_never_lowers_the_peak(self, conn):
-        """The real hook: `xp_high_water` only rises on a Backfill, so a peak
-        higher than any fold survives it (a Correction would re-fold it down)."""
-        from core.economy.level import xp_high_water
+    def test_a_backfill_leaves_the_level_the_fold_of_the_log(self, conn):
+        """LVTM-0040 (was: "a Backfill never lowers the peak"). There is no
+        stored peak: a dead `xp_high_water` far above any fold must not prop
+        the Level up after a set Backfill."""
+        from core.economy.level import level, level_curve_floor
 
         _, _, session_id, ps_id = _finished_with_one_set(conn)
         conn.execute("UPDATE economy_state SET xp_high_water = 10000 WHERE id = 1")
         conn.commit()
         _backfill(conn, session_id, ps_id)
-        assert xp_high_water(conn) == 10000
+        assert level(conn, _TODAY) < level_curve_floor(10000)
 
 
 class TestMigration0042:

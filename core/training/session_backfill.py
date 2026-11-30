@@ -3,9 +3,9 @@
 
 This is LVTM-0025's **Backfill** ("the past was incomplete"), never a
 Correction: it appends, so it can only RAISE that day's Completeness, and it
-routes through `core.repair_hooks.on_backfill`, whose `xp_high_water` only
-rises (LVTM-0027). Calling `on_correction` here would let honest late logging
-lower a peak you earned.
+routes through `core.repair_hooks.on_backfill`. Calling `on_correction` here
+would mislabel the act; since LVTM-0040 neither hook holds a peak, and the
+Level is simply the fold of the log.
 
 The audit trail `log_set` once lacked is `logged_set.logged_at`, an event
 record stamped by the insert. "Added after finishing" is the fold

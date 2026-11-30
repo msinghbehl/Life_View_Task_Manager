@@ -273,7 +273,7 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
     }),
   );
   await page.route('**/widgets/progression-badge*', (route) =>
-    route.fulfill({ json: scenario.progressionBadge ?? { level: 7, xp_high_water: 4210 } }),
+    route.fulfill({ json: scenario.progressionBadge ?? { level: 7 } }),
   );
   // ⚠️ Registered BEFORE lost-forgone: `**/economy/lost-forgone*` would
   // not match this path, but keeping the more specific route first makes

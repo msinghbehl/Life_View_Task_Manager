@@ -47,8 +47,8 @@ def _require_live_session(conn: sqlite3.Connection, session_id: int) -> sqlite3.
     `void_set` on a finished Session would leave a mis-logged set
     permanently inflating that day's Completeness with no route to
     correct it -- exactly the gap ticket 109 must close (LVTM-0025's
-    Correction: "visibly labelled, routed through `core.repair_hooks` so
-    `xp_high_water` can fall")."""
+    Correction: "visibly labelled, routed through `core.repair_hooks`; the Level
+    is a fold, LVTM-0040")."""
     session = get_session_or_raise(conn, session_id)
     if session["deleted_at"] is not None:
         raise ValueError(f"session {session_id} is voided -- cannot act on it")
@@ -207,8 +207,8 @@ def void_set(
     `core.repair_hooks` must route through.** Voiding a logged set can
     only ever LOWER a graded day's Completeness (fewer live sets to count
     against the frozen `prescribed_set` denominator), so this is a
-    Correction, never a Backfill (LVTM-0025) -- `xp_high_water` MAY FALL
-    here, via `on_correction`. Called unconditionally, on both an open
+    Correction, never a Backfill (LVTM-0025) -- the Level (a fold,
+    LVTM-0040) falls with it, via `on_correction`. Called unconditionally, on both an open
     and a finished Session: whether this write moves anything already-
     closed depends on whether `session.occurred_on`'s own period has
     closed by `today`, not on `finished_at`, so there is no "safe to

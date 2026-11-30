@@ -1,6 +1,6 @@
 """`growth`, `forgone` and `lost` -- three of LVTM-0012's four windowed
 figures, folded fresh from the domain logs on every read (ticket 26;
-LVTM-0012, LVTM-0014, LVTM-0026). `level`/`xp_high_water` -- the fourth,
+LVTM-0012, LVTM-0014, LVTM-0026). `level` -- the fourth,
 deliberately unwindowed figure -- live in `core.economy.level`.
 
 ⚠️ **There is no `ledger` table.** This module iterates every Habit,
@@ -19,7 +19,7 @@ re-endorses for XP.
 ⚠️ **No lifetime total is computable from any public function here.**
 `growth`/`forgone`/`lost` all *require* `since`/`until`/`today` -- there
 is no default that silently widens to all-time, unlike `core.economy.level`'s
-`level`/`xp_high_water`, LVTM-0012's one named exception.
+`level`, LVTM-0012's one named exception.
 
 ⚠️ No wall-clock calls anywhere in this module -- `today` is always an
 explicit parameter, never `date.today()`. It is required (not merely a
@@ -113,7 +113,7 @@ def _fold_everything(conn: sqlite3.Connection, today: date) -> _AllEvents:
     `core.economy.monthly.monthly_by_area` all filter differently. Exposed with a leading underscore rather than
     hidden inside this module entirely, mirroring
     `core.habit_log`/`core.habits`'s own established cross-module
-    private-helper convention (e.g. `_apply_correction_best_streak`) --
+    private-helper convention --
     `core.economy.area` needs the identical walk and must not repeat it."""
     period_fold_horizon = today + timedelta(days=1)
 

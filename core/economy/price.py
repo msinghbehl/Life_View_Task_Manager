@@ -124,7 +124,7 @@ def round_xp(amount: Fraction) -> int:
     `core.economy.level` -- stays an exact `Fraction` all the way
     through. Only a function about to hand a figure to a human or to a
     caller outside the economy package may call this: `growth`,
-    `forgone`, `lost` (`core.economy.fold`), `level`/`xp_high_water`
+    `forgone`, `lost` (`core.economy.fold`), `level`
     (`core.economy.level`), `ForgoneReason.xp`
     (`core.economy.explain`), and `apportion` (`core.economy.monthly`,
     ticket 124 -- it rounds a *set* of cells so they sum to one

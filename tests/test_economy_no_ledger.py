@@ -1,6 +1,7 @@
 """Schema-inspecting proof that ticket 26 did not reintroduce a `ledger`
-table, and that `xp_high_water` is the only new stored economy number
-(LVTM-0026, LVTM-0027) -- extending phase 3/4's own
+table, and that no new running total was stored (LVTM-0026; LVTM-0040
+retired the one stored exception, `xp_high_water`, which stays only as a
+dead column) -- extending phase 3/4's own
 `tests/test_no_stored_counters.py` pattern for this phase's own
 named-highest-risk mistake, without modifying that phase-4 file."""
 from __future__ import annotations
@@ -13,7 +14,8 @@ import sqlite3
 _FORBIDDEN_SUBSTRINGS = ["ledger", "xp_delta", "xp_log", "booked"]
 
 # The only stored, XP-bearing state anywhere in this phase's schema --
-# LVTM-0027's third and last high-water mark, plus the coaching note
+# the rate and weight versions, the (dead) `economy_state` singleton
+# (LVTM-0040), plus the coaching note
 # (stored because it cannot be re-derived, not because it is a running
 # total).
 _ALLOWED_STORED_ECONOMY_TABLES = {"xp_rate", "entity_weight", "economy_state", "coaching_note"}
@@ -47,11 +49,12 @@ def test_no_ledger_table_or_booked_xp_row_anywhere(conn: sqlite3.Connection):
                 )
 
 
-def test_xp_high_water_is_the_only_new_stored_running_total(conn: sqlite3.Connection):
-    """LVTM-0027: exactly three stored high-water marks exist in total
-    -- `habit.best_streak`, `allowance.best_streak` (phase 3, already
-    proven by `tests/test_no_stored_counters.py`) and this phase's
-    `economy_state.xp_high_water`. No other new table introduces a
+def test_no_new_table_stores_a_running_total(conn: sqlite3.Connection):
+    """LVTM-0040: nothing derived is stored. The three former high-water
+    columns (`habit.best_streak`, `allowance.best_streak`,
+    `economy_state.xp_high_water`) remain in the schema as dead columns
+    (migrations are append-only; `tests/test_dead_columns_unused.py`
+    proves no runtime SQL touches them). No new table introduces a
     running total, a count, or a cached percentage."""
     forbidden_derived_substrings = [
         "current_streak",

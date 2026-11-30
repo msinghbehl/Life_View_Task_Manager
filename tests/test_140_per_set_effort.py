@@ -271,10 +271,11 @@ class TestRepairHook:
         _correct(conn, session_id, wrong, reps=9)
         assert calls == [(_TODAY, _DAY)]
 
-    def test_a_correction_may_lower_the_peak(self, conn):
-        """The real hook: a Correction is routed through `on_correction`,
-        so `xp_high_water` re-folds rather than only rising."""
-        from core.economy.level import xp_high_water
+    def test_a_correction_leaves_the_level_the_fold_of_the_log(self, conn):
+        """LVTM-0040 (was: "a Correction may lower the peak"). A Correction
+        routes through `on_correction`, and the Level is the fold: a dead
+        `xp_high_water` far above any fold props nothing up."""
+        from core.economy.level import level, level_curve_floor
 
         _, program_id, _ = _program(conn)
         session_id, ps_id = _session(conn, program_id)
@@ -282,7 +283,7 @@ class TestRepairHook:
         conn.execute("UPDATE economy_state SET xp_high_water = 10000 WHERE id = 1")
         conn.commit()
         _correct(conn, session_id, logged, reps=9)
-        assert xp_high_water(conn) < 10000
+        assert level(conn, _TODAY) < level_curve_floor(10000)
 
 
 class TestUniqueIndex:

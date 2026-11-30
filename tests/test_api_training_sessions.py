@@ -231,9 +231,8 @@ class TestSessionReadsAndVoid:
         self, conn: sqlite3.Connection, client_factory, monkeypatch: pytest.MonkeyPatch
     ):
         """M3, extended to the new `void_session_route` (H2a): a wrong
-        `today` here would feed `apply_correction_xp_high_water`'s
-        OVERWRITE with the wrong re-fold date, not just a cosmetic log
-        line -- see the sibling tests in
+        `today` here would reach the Correction hook as the wrong clock
+        read, not just a cosmetic log line -- see the sibling tests in
         `tests/test_api_training_session_log.py` for `void_set_route`/
         `finish_session_route`."""
         import core.training.sessions as sessions_module

@@ -292,7 +292,6 @@ export interface HeatmapDay {
 
 export interface ProgressionBadgeResponse {
   level: number;
-  xp_high_water: number;
 }
 
 export type AreaShareResponse =

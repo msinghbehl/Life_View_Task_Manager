@@ -254,9 +254,9 @@ def correct_due_date(
     "due date set on a strictly earlier day" earn test. Both the OLD and
     NEW due_date's months are queued (never just one), since either can
     be the one a fold event was priced into; `core.repair_hooks
-    .on_correction` runs the (single, not doubled) xp_high_water re-fold
-    against whichever of the two is real, falling back to `today` only
-    when the Task has never had any due date at all."""
+    .on_correction` queues against whichever of the two is real, falling
+    back to `today` only when the Task has never had any due date at
+    all."""
     versions = due_date_versions_for(conn, item_id)
     version = next((v for v in versions if v["id"] == version_id), None)
     if version is None:

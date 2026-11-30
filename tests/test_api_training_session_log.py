@@ -173,8 +173,7 @@ class TestVoidSet:
         self, conn: sqlite3.Connection, client_factory, monkeypatch: pytest.MonkeyPatch
     ):
         """M3: a wrong `today` at `void_set_route` isn't cosmetic --
-        `apply_correction_xp_high_water` OVERWRITES `xp_high_water` with
-        a re-fold AT that date, so it could zero the Level."""
+        it reaches the Correction hook as the wrong clock read."""
         import core.training.session_log as session_log_module
 
         captured: dict[str, date] = {}

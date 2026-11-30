@@ -11,7 +11,8 @@ import sqlite3
 from datetime import date, timedelta
 
 from core.coaching_regen_queue import _month_start, period_key_for
-from core.economy.level import xp_high_water
+from core.economy.level import _all_time_positive_xp
+from core.economy.price import round_xp
 from core.habit_log import log_completion
 from core.habits import ScheduleKind, create_habit
 from core.training.programs import create_card, create_program
@@ -78,25 +79,28 @@ def _pending_regen(conn: sqlite3.Connection, repaired_on: date) -> bool:
     return row is not None
 
 
-class TestVoidSessionLowersXpHighWater:
-    """Fix pass (H2a): `void_session` had NO repair hook at all -- voiding
-    a full-marks day's Session left `xp_high_water` stale-high while the
-    day it was proud of silently went to zero. Routed through
-    `on_correction` now, exactly like `void_set`."""
+def _fold(conn: sqlite3.Connection) -> int:
+    return round_xp(_all_time_positive_xp(conn, _FAR_FUTURE))
 
-    def test_void_session_can_lower_xp_high_water(self, conn: sqlite3.Connection):
+
+class TestVoidSessionLowersTheFold:
+    """Fix pass (H2a): voiding a full-marks day's Session lowers the fold
+    the Level is the curve of (LVTM-0040: there is no stored peak to go
+    stale-high). Routed through `on_correction`, exactly like `void_set`."""
+
+    def test_void_session_lowers_the_fold(self, conn: sqlite3.Connection):
         start = date(2026, 8, 3)
         habit_id = _n_per_week_habit(conn, start, n=3)
         program_id = _linked_program(conn, habit_id, target_sets=5)
         log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         session_id, _ = _open_log_finish(conn, program_id, start, logged=5)  # full
 
-        peak_before = xp_high_water(conn)
+        peak_before = _fold(conn)
         assert peak_before > 0
 
         void_session(conn, session_id, today=_FAR_FUTURE)
 
-        assert xp_high_water(conn) < peak_before
+        assert _fold(conn) < peak_before
 
     def test_void_session_queues_a_regeneration(self, conn: sqlite3.Connection):
         """Ticket 109's test 10, extended: `void_session` is a third write
@@ -126,7 +130,7 @@ class TestVoidSessionNeverRaisesViaTheInactiveDayLaunder:
     nothing; active-day voiding lowers, exactly as `void_set` already
     does."""
 
-    def test_voiding_on_an_inactive_day_moves_xp_high_water_not_at_all(
+    def test_voiding_on_an_inactive_day_moves_the_fold_not_at_all(
         self, conn: sqlite3.Connection
     ):
         from core.training.program_active import supersede_active
@@ -144,23 +148,16 @@ class TestVoidSessionNeverRaisesViaTheInactiveDayLaunder:
         ).fetchone()["id"]
         for _ in range(2):  # 2 of 18 -- irrelevant, the day is inactive
             log_set(conn, session_id, ps_id, 10, 135, source=Source.SCRIPT)
-        # ⚠️ Primes `xp_high_water` via `on_backfill` BEFORE the `peak_
-        # before` read below -- without this, `xp_high_water` is still
-        # its untouched initial value (no hook has ever run for this
-        # Habit), and `void_session`'s own `on_correction` call would be
-        # the FIRST re-fold regardless of whether voiding changes
-        # anything, making `peak_before == peak_after` true for the
-        # wrong reason (both sides never having been folded at all).
         finish_session(conn, session_id, today=_FAR_FUTURE)
 
-        peak_before = xp_high_water(conn)
+        peak_before = _fold(conn)
         assert peak_before > 0  # the inactive day's one completion still earns in full
 
         void_session(conn, session_id, today=_FAR_FUTURE)
 
         # Nothing to launder: an inactive day was already Completeness=1
         # with or without this Session, so voiding it changes nothing.
-        assert xp_high_water(conn) == peak_before
+        assert _fold(conn) == peak_before
 
     def test_voiding_on_an_active_day_lowers_and_fires_on_correction(
         self, conn: sqlite3.Connection
@@ -171,9 +168,9 @@ class TestVoidSessionNeverRaisesViaTheInactiveDayLaunder:
         log_completion(conn, habit_id, start, start, source=Source.SCRIPT)
         session_id, _ = _open_log_finish(conn, program_id, start, logged=5)  # full, active day
 
-        peak_before = xp_high_water(conn)
+        peak_before = _fold(conn)
         assert peak_before > 0
 
         void_session(conn, session_id, today=_FAR_FUTURE)
 
-        assert xp_high_water(conn) < peak_before
+        assert _fold(conn) < peak_before

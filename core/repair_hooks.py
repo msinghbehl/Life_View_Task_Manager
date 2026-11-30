@@ -1,35 +1,19 @@
-"""Shared "this write touched a closed period" hooks (tickets 26/27/30).
+"""Shared "this write touched a closed period" hooks (tickets 27/30).
 
-Factored out of `core.habit_log`/`core.habits`/`core.allowance_log`/
-`core.allowances`/`core.entries`/`core.goals`/`core.task_due_dates`
-purely to avoid restating the same two-call pattern -- `core.economy.level`'s
-xp_high_water hook plus `core.coaching_regen_queue`'s regeneration queue
--- at each of this ticket's call sites, which would have pushed several
-of those already-near-300-line files over this project's convention. Not
-an ownership boundary of any kind: a caller still decides ADVANCE vs.
-CORRECTION for itself (exactly as it already does for
-`_advance_best_streak`/`_apply_correction_best_streak`); this module only
-avoids repeating the deferred-import boilerplate and the "why" comment
-`core.economy.level` needs at every one of those call sites.
+Each hook queues the affected month(s) for a coaching-note regeneration
+(`core.coaching_regen_queue`) and does nothing else. Since LVTM-0040 the
+Level and every Best are folds of the log, read fresh, so a write has no
+stored figure to re-fold or hold: the XP high-water hook these functions
+once carried is gone (LVTM-0027, superseded).
 
-⚠️ **Deferred imports of `core.economy.level`, always inside the function
-bodies below, never at this module's own top scope.** `core.economy.level`
-transitively imports every entity module this project's write paths live
-in (`core.economy.fold` -> `core.economy.habit_units`/
-`core.economy.allowance_units`/`core.economy.goal_task_units` ->
-`core.habit_log`/`core.habits`/`core.allowance_log`/`core.allowances`/
-`core.goals`/`core.items`/`core.task_due_dates`). A module-scope import
-of `core.economy.level` *here* would be harmless in isolation, but every
-caller of this module is one of those entity modules, so keeping the
-import deferred is what lets this module itself be imported at ordinary
-module scope from all of them without flipping the cycle onto whichever
-one happens to load first -- the identical reasoning
-`core.habits.correct_schedule` already documents for importing
-`core.habit_log._apply_correction_best_streak` lazily.
-
-`core.coaching_regen_queue` carries no such constraint (it only imports
-the leaf modules `core.coaching_note`/`core.periods`), so it is imported
-normally at the top of this file.
+Correction and Backfill stay two named acts at every call site -- they
+mean different things to the person logging, and the UI keeps them
+separate (LVTM-0025, as amended by LVTM-0040) -- so `on_backfill` and
+`on_correction` remain two functions even though they now do the same
+thing. A caller still decides which act it is; nothing infers one from
+the size of the change. `today` is kept on the signatures so a call site
+reads the same whichever act it is, and so a hook that needs the clock
+again does not have to touch every caller.
 """
 from __future__ import annotations
 
@@ -43,68 +27,45 @@ from core.coaching_regen_queue import (
 
 
 def on_backfill(conn: sqlite3.Connection, today: date, repaired_on: date) -> None:
-    """The ordinary-progress/Backfill pair (LVTM-0025/LVTM-0027):
-    `advance_xp_high_water` (`max(stored, fresh)` -- may only rise) plus
-    queuing `repaired_on`'s month for a coaching-note regeneration."""
-    from core.economy.level import advance_xp_high_water
-
-    advance_xp_high_water(conn, today)
+    """The ordinary-progress/Backfill hook: queue `repaired_on`'s month
+    for a coaching-note regeneration."""
+    del today
     queue_regeneration_if_needed(conn, repaired_on)
 
 
 def on_correction(conn: sqlite3.Connection, today: date, repaired_on: date) -> None:
-    """The Correction pair: `apply_correction_xp_high_water` (a pure
-    re-fold -- may FALL) plus queuing `repaired_on`'s month for a
+    """The Correction hook: queue `repaired_on`'s month for a
     coaching-note regeneration."""
-    from core.economy.level import apply_correction_xp_high_water
-
-    apply_correction_xp_high_water(conn, today)
+    del today
     queue_regeneration_if_needed(conn, repaired_on)
 
 
 def on_correction_range(
     conn: sqlite3.Connection, today: date, start: date, end_exclusive: date
 ) -> None:
-    """The Correction pair for a Version-shaped repair
+    """The Correction hook for a Version-shaped repair
     (`correct_schedule`/`correct_bound`) whose effect spans a whole
     Version's coverage window `[start, end_exclusive)`, rather than one
-    dated event: `apply_correction_xp_high_water` once (the fold it reads
-    is global, not per-month, so calling it once is exactly as correct as
-    calling it per-affected-month and does not repeat the full-database
-    walk needlessly) plus queuing a regeneration for every affected
-    CLOSED month."""
-    from core.economy.level import apply_correction_xp_high_water
-
-    apply_correction_xp_high_water(conn, today)
+    dated event: queue a regeneration for every affected CLOSED month."""
     queue_regeneration_for_range(conn, start, end_exclusive, today)
 
 
 def on_forgone_change(conn: sqlite3.Connection, repaired_on: date) -> None:
-    """Coaching-note regeneration ONLY -- for a write that can only ever
-    move a closed month's *Forgone* total, never `earned`/`xp_high_water`.
-    `core.goals.mark_missed` is the one caller: its single possible event
-    is always Forgone, priced at `target_date`
-    (`core.economy.goal_task_units.fold_goal_economy`'s own docstring --
-    an overdue-but-still-Active Goal costs zero in every fold; only the
-    explicit `mark_missed` call ever produces a Forgone unit). No
-    xp_high_water call, for the identical reason `on_pause_change` has
-    none: nothing here can move `_all_time_positive_xp`."""
+    """Coaching-note regeneration for a write that can only ever move a
+    closed month's *Forgone* total. `core.goals.mark_missed` is the one
+    caller: its single possible event is always Forgone, priced at
+    `target_date` (`core.economy.goal_task_units.fold_goal_economy`'s own
+    docstring -- an overdue-but-still-Active Goal costs zero in every
+    fold; only the explicit `mark_missed` call ever produces a Forgone
+    unit)."""
     queue_regeneration_if_needed(conn, repaired_on)
 
 
 def on_pause_change(
     conn: sqlite3.Connection, today: date, start: date, end_exclusive: date
 ) -> None:
-    """Coaching-note regeneration ONLY, for `add_pause`/`void_pause`
-    (habit and allowance alike) -- deliberately no xp_high_water hook.
-    `core.economy.habit_units.fold_habit_economy`/
-    `core.economy.allowance_units.fold_allowance_economy` both `continue`
-    on a PAUSED period before ever building an earned `PricedEvent`, so
-    adding or voiding a Pause can never move `_all_time_positive_xp` --
-    calling the xp_high_water hook here would be a guaranteed-no-op
-    full-database fold on every Pause write, exactly the "do not simply
-    call the hook everywhere" trap this ticket's own brief warns against.
-    A Pause still changes a period's Forgone/streak-break verdict (FAILED
-    <-> PAUSED) that a coaching note's prose can reference, so the
-    regeneration queue is still worth notifying."""
+    """Coaching-note regeneration for `add_pause`/`void_pause` (habit and
+    allowance alike). A Pause still changes a period's Forgone/streak-break
+    verdict (FAILED <-> PAUSED) that a coaching note's prose can reference,
+    so the regeneration queue is worth notifying."""
     queue_regeneration_for_range(conn, start, end_exclusive, today)

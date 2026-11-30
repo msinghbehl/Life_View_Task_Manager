@@ -60,8 +60,8 @@ def correct_prescription(
     (CLAUDE.md: a write must say what it wrote, in full).
 
     Always routes through `core.repair_hooks.on_correction`, never
-    `on_backfill` -- LVTM-0027's asymmetry: a Correction may lower
-    `xp_high_water`, a Backfill never does. Works whether the Session is
+    `on_backfill` -- a Correction is its own named act (LVTM-0025);
+    the Level is a fold, so it follows the corrected log (LVTM-0040). Works whether the Session is
     open or finished (`_require_live_session`'s own carve-out) -- only a
     VOIDED Session refuses this, since there is nothing left to correct.
     """
@@ -98,8 +98,8 @@ def correct_set(
 
     ⚠️ This is a Correction (LVTM-0025), never a Backfill: it can lower or
     raise a closed verdict (a wrong load is a wrong calibration, ticket 139),
-    so it routes through `on_correction`, whose `xp_high_water` may FALL --
-    exactly as `void_set` does. Works on an open and a finished Session.
+    so it routes through `on_correction`, and the Level (a fold,
+    LVTM-0040) follows -- exactly as `void_set` does. Works on an open and a finished Session.
 
     Refuses a voided row, a row of another Session, an invalid value, and a
     correction that changes nothing (CLAUDE.md: a write that changes nothing

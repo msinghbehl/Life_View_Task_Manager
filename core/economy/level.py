@@ -1,5 +1,4 @@
-"""The Level -- LVTM-0012's sole unwindowed figure -- and the stored
-`xp_high_water` peak behind it (ticket 26; LVTM-0027).
+"""The Level -- LVTM-0012's sole unwindowed figure (ticket 26).
 
 `level = min(100, floor(sqrt(Σ Δ>0) / A))`, folding **positive** deltas
 only, all time (never net of losses -- see `core.economy.fold.growth`'s
@@ -8,42 +7,14 @@ ways). `A = 25` is 09's own worked constant, kept here as a named,
 clearly-tunable placeholder -- the ticket is explicit that the *shape* of
 the curve is this phase's job and the *value* of `A` is not.
 
-⚠️ **`xp_high_water` is one of exactly three stored numbers in the whole
-economy** (LVTM-0027) -- the peak of all-time `Σ Δ>0`, never the fold
-itself. It is moved by exactly two functions, mirroring
-`core.habit_log._advance_best_streak`/`_apply_correction_best_streak`
-(and `core.allowance_log`'s identical pair) unchanged:
-
-    advance_xp_high_water          max(stored, fresh) -- held, never lowered
-    apply_correction_xp_high_water fresh, outright -- may FALL
-
-⚠️ **Partial limitation, fixed for reads, still open for the stored
-column itself.** Phase 3 wired `_advance_best_streak`/
-`_apply_correction_best_streak` *inside* `core.habits`/`core.habit_log`'s
-own write functions, because it owned those files. This phase's global
-`xp_high_water` depends on *every* entity kind's writes (Habit
-Completions/Pauses, Allowance Entries/Pauses, Goal `mark_achieved`/
-`mark_missed`, Task `complete_task`) -- across four modules this phase is
-explicitly forbidden from editing (only `core/items.py` was flagged for a
-narrow, additive touch). There is therefore **no automatic call site**
-yet that invokes `advance_xp_high_water`/`apply_correction_xp_high_water`
-after a real domain write, the way `log_completion` automatically calls
-`_advance_best_streak`.
-
-Left as originally shipped, that gap would mean `level()` silently reads
-0 forever on every install until a future phase remembers to wire this
-up -- not a narrow edge case but the default, permanent behaviour of the
-whole feature. `level()` below closes that specific gap by self-healing
-at read time (`max(stored, fresh fold)`, `core.habit_log.best_streak`'s
-own pattern), so it needs no write-time hook to be correct. What
-self-healing does NOT fix: `xp_high_water` the *stored column* can still
-sit stale-high after a Correction that nobody's re-fold has caught up to
-yet (`max()` can raise a stale value back up, never lower one) -- closing
-that narrower case is still real work for a future orchestration layer
-(phase 6's API/bot handlers, which sit above every entity module and are
-the natural place to call the correction path after `correct_schedule`/
-`correct_bound`/`void_*`). Get the *routing rule* right once here (this
-module's whole job); a later phase supplies those remaining call sites.
+⚠️ **The Level is the fold, with no stored peak behind it** (LVTM-0040,
+superseding LVTM-0027). It is read fresh from the log as it stands now,
+so a late Entry, a void or a Correction moves it whichever way the truth
+goes, an open period's figure included. What still holds is LVTM-0012's
+other half: only *earns* are summed, so a loss (a missed gym day, a
+Breach, a lost streak) never lowers it -- it falls only when the log
+changes to say an earn never happened. `economy_state.xp_high_water` the
+column is dead and never read or written.
 
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit parameter.
@@ -67,16 +38,14 @@ MAX_LEVEL = 100
 
 
 def _all_time_positive_xp(conn: sqlite3.Connection, today: date) -> Fraction:
-    """`Σ Δ>0`, all time -- every realized-earn event ever priced,
-    completely ignoring `lost`'s negative deltas (they are excluded, not
-    netted -- Level cannot fall from a loss, only hold or rise, and a
-    Correction is the sole exception, handled by the caller choosing
-    which of the two functions below to call).
+    """`Σ Δ>0`, all time -- every realized-earn event in the log as it
+    stands now, completely ignoring `lost`'s negative deltas (they are
+    excluded, not netted: a loss never lowers the Level).
 
     Returns the exact `Fraction` sum (LVTM-0030: Consistency makes every
-    `PricedEvent.xp` an exact, usually non-integer, `Fraction`). Callers
-    round once, via `core.economy.price.round_xp`, at the point they
-    produce `level` or write `xp_high_water` -- never here."""
+    `PricedEvent.xp` an exact, usually non-integer, `Fraction`). The
+    caller rounds once, via `core.economy.price.round_xp`, at the point
+    it produces `level` -- never here."""
     events = _fold_everything(conn, today)
     return sum((e.xp for e in events.earned), Fraction(0))
 
@@ -103,67 +72,8 @@ def level_curve_floor(xp: int) -> int:
     return min(MAX_LEVEL, n)
 
 
-def xp_high_water(conn: sqlite3.Connection) -> int:
-    """The stored peak -- LVTM-0027's third and last high-water mark."""
-    row = conn.execute("SELECT xp_high_water FROM economy_state WHERE id = 1").fetchone()
-    if row is None:  # pragma: no cover - defensive; migration always seeds this row
-        raise RuntimeError("economy_state row is missing -- have migrations been run?")
-    return int(row["xp_high_water"])
-
-
 def level(conn: sqlite3.Connection, today: date) -> int:
-    """The Level -- self-healing `max(stored, fresh)`, exactly mirroring
-    `core.habit_log.best_streak`'s shape, and for the same reason: with
-    no write-time hook yet wired into any domain write path (see module
-    docstring), a bare read of the stored column alone would silently
-    return 0 forever on every install until a future phase adds that
-    wiring. Folding fresh at every read closes that gap now, at the cost
-    of one full-database walk per call -- the same trade `best_streak`
-    already makes. `advance_xp_high_water`/`apply_correction_xp_high_water`
-    remain useful as a write-time cache-refresh once wired, but `level()`
-    itself must never depend on that wiring existing.
-
-    `fresh` is rounded once, via `round_xp`, from the exact `Fraction`
-    `_all_time_positive_xp` returns -- the point this figure is produced
-    (LVTM-0030)."""
-    stored = xp_high_water(conn)
-    fresh = round_xp(_all_time_positive_xp(conn, today))
-    return level_curve_floor(max(stored, fresh))
-
-
-def _set_xp_high_water(conn: sqlite3.Connection, value: int) -> None:
-    conn.execute("UPDATE economy_state SET xp_high_water = ? WHERE id = 1", (value,))
-    conn.commit()
-
-
-def advance_xp_high_water(conn: sqlite3.Connection, today: date) -> None:
-    """`max(stored, fresh)` -- the ordinary-progress and Backfill path
-    (LVTM-0025/LVTM-0027): `xp_high_water` may rise, never falls. Call
-    after any ordinary write that could only ever add XP (a Habit
-    Completion, an Allowance Entry, a Goal `mark_achieved`, a Task
-    `complete_task`) or a Backfill of any of those.
-
-    `fresh` is rounded once (`round_xp`) before comparison -- the stored
-    column is an `int`, and `max(int, Fraction)` would compare correctly
-    but write an un-rounded `Fraction` back into an `INTEGER` column."""
-    stored = xp_high_water(conn)
-    fresh = round_xp(_all_time_positive_xp(conn, today))
-    new_value = max(stored, fresh)
-    if new_value != stored:
-        _set_xp_high_water(conn, new_value)
-
-
-def apply_correction_xp_high_water(conn: sqlite3.Connection, today: date) -> None:
-    """The pure re-fold -- `xp_high_water` is overwritten outright and
-    MAY FALL (LVTM-0025/LVTM-0027). Call after any Correction-shaped
-    write: `correct_schedule`, `correct_bound`, or a void of a
-    Completion/Entry/Pause that had been propping up the historical
-    peak. ⚠️ Getting this routing right the first time matters --
-    phase 3's own `best_streak` shipped with exactly this bug and needed
-    a second pass; every void/correction path must route here, never
-    through `advance_xp_high_water`.
-
-    Rounded once (`round_xp`) before the overwrite, for the same reason
-    `advance_xp_high_water` rounds before its comparison."""
-    fresh = round_xp(_all_time_positive_xp(conn, today))
-    _set_xp_high_water(conn, fresh)
+    """The Level: the curve of the pure positive-earn fold, read fresh
+    (LVTM-0040). The exact `Fraction` sum is rounded once, via
+    `round_xp`, at the point this figure is produced (LVTM-0030)."""
+    return level_curve_floor(round_xp(_all_time_positive_xp(conn, today)))

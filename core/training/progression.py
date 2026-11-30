@@ -267,7 +267,7 @@ def session_progression(conn: sqlite3.Connection, session_id: int) -> dict:
         # only -- the progression rule above never reads it), from each
         # set's OWN actually-lifted load, not the prescribed target --
         # plus the all-time PR fold for the exercise. Both re-scan the
-        # live log on every call; neither is cached (LVTM-0027).
+        # live log on every call; neither is cached (LVTM-0040).
         set_rows = conn.execute(
             "SELECT reps, load FROM logged_set WHERE prescribed_set_id = ? "
             "AND voided_at IS NULL",

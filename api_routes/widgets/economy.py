@@ -30,7 +30,7 @@ from api_routes.deps import get_conn, get_today
 from api_routes.empty_state import broken_view_state, list_envelope
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
 from core.economy.area import area_share
-from core.economy.level import level, xp_high_water
+from core.economy.level import level
 from core.economy.heatmap import mark_for_day
 
 router = APIRouter(prefix="/widgets", tags=["widgets"])
@@ -76,7 +76,7 @@ def progression_badge(
     today: date = Depends(get_today),
 ) -> dict[str, object]:
     del area_id, all_areas  # global figure -- see module docstring
-    return {"level": level(conn, today), "xp_high_water": xp_high_water(conn)}
+    return {"level": level(conn, today)}
 
 
 @router.get("/area-share")

@@ -5,7 +5,7 @@ project's ~300-line convention on api_routes/versions.py.
 ⚠️ **Supersede and Correct stay two separate routes on purpose** (LVTM-0025) --
 `POST /tasks/{id}/due-dates` always appends a new Version landing at the next
 boundary; `PATCH /tasks/{id}/due-dates/{version_id}` always edits one **in place**
-and may lower `xp_high_water`. Neither this module nor its callers ever infer
+and may lower the Level (a fold, LVTM-0040). Neither this module nor its callers ever infer
 which was meant from the size of the edit.
 """
 from __future__ import annotations

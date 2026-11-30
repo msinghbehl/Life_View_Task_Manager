@@ -183,9 +183,9 @@ def finish_session(conn: sqlite3.Connection, session_id: int, *, today: date) ->
     `core.repair_hooks` must route through.** Finishing a Session is the
     moment this day's graded Completeness becomes real history -- exactly
     the "ordinary progress" trigger `core.habit_log.log_completion`
-    already is for `best_streak` -- so this calls `on_backfill`
-    (`xp_high_water` may only RISE, never falls, here) after the write
-    commits. `today` is required, never defaulted to the wall clock
+    already is for a Best -- so this calls `on_backfill` (the
+    coaching-note regeneration queue; the Level is a fold, LVTM-0040)
+    after the write commits. `today` is required, never defaulted to the wall clock
     (CLAUDE.md's rule, held throughout this module)."""
     session = get_session_or_raise(conn, session_id)
     if session["deleted_at"] is not None:
@@ -213,9 +213,9 @@ def void_session(conn: sqlite3.Connection, session_id: int, *, today: date) -> N
     had NO hook at all.** Voiding a Session can move a day's graded
     Completeness in either direction depending on what `habit_day_
     completeness` reads once the row is gone -- a full-marks day can drop
-    to zero (the day's own earned XP vanishes), so `xp_high_water` must
-    be allowed to FALL, via `on_correction`, never `on_backfill` (LVTM-
-    0027's asymmetry). `today` is required, never defaulted to the wall
+    to zero (the day's own earned XP vanishes), so the Level (a fold,
+    LVTM-0040) falls with it, and the write routes through `on_correction`
+    (LVTM-0025's Correction, a void being "the past was different"). `today` is required, never defaulted to the wall
     clock (CLAUDE.md's rule, held throughout this module).
 
     ⚠️ This alone does not make voiding safe to call blindly: see

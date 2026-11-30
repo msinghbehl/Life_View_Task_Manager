@@ -272,16 +272,13 @@ def complete_task(
     a Task flips a field and no shipped ticket ever said when.
 
     ⚠️ Ticket 26/30 wiring: also calls `core.repair_hooks.on_backfill`
-    (`advance_xp_high_water` -- may only rise -- plus a coaching-note
-    regeneration queued for whichever month `completed_on` falls in).
-    There is no distinct "the real current date" parameter here (unlike
-    `core.habit_log.log_completion`'s `completed_on`/`today` pair) --
-    `completed_on` itself (real or resolved from the wall clock above) is
-    used for both purposes, which is safe: `advance_xp_high_water` only
-    ever takes `max(stored, fresh)`, so folding as of a date no later
-    than the true "today" can only under-advance, never wrongly lower,
-    the stored peak -- `core.economy.level.level`'s own self-healing read
-    catches up regardless the next time anything asks."""
+    (a coaching-note regeneration queued for whichever month `completed_on`
+    falls in). There is no distinct "the real current date" parameter
+    here (unlike `core.habit_log.log_completion`'s `completed_on`/`today`
+    pair) -- `completed_on` itself (real or resolved from the wall clock
+    above) is used for both purposes, which is safe: the hook only queues
+    a regeneration, and `core.economy.level.level` is a fold read fresh
+    on every ask (LVTM-0040)."""
     row = get_item_or_raise(conn, item_id)
     kind = Kind(row["kind"])
     status = Status(row["status"])

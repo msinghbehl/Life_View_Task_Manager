@@ -5,9 +5,9 @@ Epley: `e1rm = load * (1 + reps/30)`, accurate to roughly +/-5% in the
 2-10 rep range -- rendered **only** for sets of 10 reps or fewer, and
 always labelled an estimate. A PR is `max(fold)` over every live logged
 set for an exercise, **never a stored high-water mark**:
-[LVTM-0027](../docs/adr/0027-high-water-marks-are-stored-folds-are-not.md)'s
-test is "derived from history as it was believed at the time" -- a lift
-PR fails it outright, since voiding a set that never happened *should*
+[LVTM-0040](../docs/adr/0040-every-record-is-the-truth-of-the-log.md)
+(which superseded LVTM-0027) keeps the old test, "derived from history
+as it was believed at the time" -- a lift PR fails it outright, since voiding a set that never happened *should*
 lower it, and no XP hangs on the number (the ticket's own argument,
 verbatim). So there is no `best_e1rm` column anywhere, and
 `exercise_pr_e1rm` below re-scans the live log on every call.
