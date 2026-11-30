@@ -13,7 +13,16 @@ never :8000. Awaiting the user's merge (tests/scripts only, nothing to ship).
 
 **Order from here** (re-triaged 2026-11-28 with the user):
 1. ~~160~~ done.
-2. **157** offsite copy of code + backups: biggest real risk (one laptop
+2. **157 ✅ accepted 2026-11-30** (verify-all PASS 44 at `620ad1a`,
+   `.verify-runs/verify-all-2026-11-30T05-58-05Z.txt`). Orchestrator checks:
+   own oracle over every object of a scrubbed copy pushed to a local bare
+   repo (stub `gh`): 0 of 121 names (control: 172 objects / 45 names in the
+   real repo), no tokens/tailnet/home path, `main` only; real refs untouched.
+   Orchestrator fix `620ad1a`: the scan read `name` from `area` (its column
+   is `label`), swallowed the error, and never scanned an Area; fixtures had
+   the wrong schema. Next: merge, create the private repo (user's go-ahead),
+   `git config lifeview.offsite <url>`, then the user's ship pushes.
+   Was: **157** offsite copy of code + backups: biggest real risk (one laptop
    holds code, DB and every backup; GitHub 279 commits behind). One
    decision first: where the copy lives.
 3. **158** gym polish, now also holding 134 (restated as *a Gain* rides

@@ -1,6 +1,6 @@
 # 157 — An offsite copy of the code and the nightly backups
 
-Status: in progress (2026-11-29)
+Status: accepted 2026-11-30 (ff7ac9e, f91c879, f5167ce, 6198dc7, 620ad1a; verify-all PASS 44 at 620ad1a). First push waits on: merge to main, the private repo, the next ship
 Raised by: the orchestrator's backlog triage, 2026-11-14, agreed by the user
 
 ## Why
