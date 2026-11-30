@@ -357,10 +357,12 @@ touches a tag, another branch, or this checkout's refs. It replaces every
 private name from the live database, read-only and in any case, with
 `[private]`. Then it refuses to push unless the copy's tip tree is
 `main`'s, byte for byte, with every commit kept, and nothing private is
-left anywhere in the copy's history: names in blobs, messages and paths,
-emails other than `noreply@`, bot tokens, `sk-` keys, tailnet hostnames
-other than the two documented placeholders, and any `*.db`, `*.sqlite*` or
-`.env` ever committed. It prints counts and masked paths, never a name.
+left anywhere in the copy's history: names in blobs, messages and paths
+(in any case, even split across a line wrap), emails other than `noreply@`
+(outside `package-lock.json`, whose authors are third parties), bot
+tokens, `sk-` keys, tailnet hostnames other than the documented
+placeholders, and any `*.db`, `*.sqlite*` or `.env` ever committed. It
+prints counts and masked paths, never a name.
 
 A refusal does not undo the ship. It ends with `shipped <sha>, but the
 OFFSITE COPY FAILED: <reason>` and a non-zero exit. With no remote

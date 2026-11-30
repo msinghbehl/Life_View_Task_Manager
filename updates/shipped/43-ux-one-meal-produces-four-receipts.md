@@ -55,7 +55,7 @@ Neither behaviour is *wrong*, which is the problem: the user cannot
 predict which they will get.
 
 Worth deciding: should a food that resolves cleanly to an existing
-**Allowance** by count (coffee, fruit servings) also trigger a nutrition
+**Allowance** by count (coffee, fruit) also trigger a nutrition
 lookup? A rule like "no lookup when the message already resolved to a
 COUNT Allowance of the same name" would settle it, but needs checking
 against the case where both genuinely matter (a protein shake counts

@@ -45,7 +45,7 @@ class TestKnownFoodsAreListed:
         assert "Old Bar" not in prompt
 
     def test_the_prompt_forbids_dropping_a_brand(self, conn: sqlite3.Connection):
-        """The reported bug: "nurri protein shake" was shortened to
+        """The reported bug: "acme protein shake" was shortened to
         "protein shake", which is a DIFFERENT food, so the wrong calories
         were logged under a name that looked right."""
         prompt = build_prompt(load_context(conn), "x", date(2026, 9, 8))

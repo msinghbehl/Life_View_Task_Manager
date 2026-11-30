@@ -40,8 +40,7 @@ period, so a single frozen day pauses the **whole period containing it**:
 That is defensible for a one-off — *"I was travelling Thursday"*. Applied
 **every** Saturday it is ruinous: every week contains a Saturday, so
 every n-per-week Habit and every weekly/monthly Allowance would be
-permanently excused and could never be owed again. Gym, Walk 5,000+
-steps, Go to the workplace, Cook a meal and Call family would all quietly
+permanently excused and could never be owed again. Gym, Read a book, Go to the workplace, Cook a meal and Call family would all quietly
 retire.
 
 So the rule is:

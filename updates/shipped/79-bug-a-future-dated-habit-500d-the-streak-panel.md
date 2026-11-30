@@ -4,7 +4,7 @@ Status: **shipped**
 Found while doing the user's Teeth migration, 2026-09-13
 
 > *"I also think we should change brushing from allowance to habit, I
-> think we split it like skincare, morning brush and night brush."*
+> think we split it like skincare, first brushing and second brushing."*
 
 ## The migration itself
 
@@ -27,7 +27,7 @@ Mirrors `Morning routine`/`Evening routine` (#15/#16) exactly — same Area
 
 ⚠️ **Dated tomorrow, deliberately.** The user still had one brush
 outstanding that evening (`1 of 2`). Archiving from *today* would have
-withdrawn the floor mid-day and thrown away the morning brush already
+withdrawn the floor mid-day and thrown away the first brushing already
 logged against it; starting the Habits today would have made both due with
 no way to credit that same brush. Tomorrow is the only boundary where
 nothing is lost on either side.

@@ -10,6 +10,7 @@ every planted name, case-folded.
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import subprocess
 import unicodedata
@@ -27,12 +28,18 @@ UPPERED_NON_ASCII = "Crème Zephyrine"
 IN_A_MESSAGE = "Fennimore Crumble"
 IN_A_TAG = "Vantablue Summit"
 ON_A_SIDE_BRANCH = "Hollowmere Valley"
-NAMES = (IN_OLD_BLOB, LOWERED_IN_OLD_BLOB, UPPERED_NON_ASCII, IN_A_MESSAGE, IN_A_TAG, ON_A_SIDE_BRANCH)
+SPLIT_ACROSS_LINES = "Brindlewood Tonic"
+NAMES = (IN_OLD_BLOB, LOWERED_IN_OLD_BLOB, UPPERED_NON_ASCII, IN_A_MESSAGE, IN_A_TAG, ON_A_SIDE_BRANCH,
+         SPLIT_ACROSS_LINES)
 TABLES = ("habit", "allowance", "food", "goal", "area")
 
 
 def fold(text: str) -> str:
-    return unicodedata.normalize("NFKC", text).casefold()
+    """Case-folded, with every line break (and the quote or comment marks
+    after it) and every run of spaces read as one space, so a name re-wrapped
+    across two lines is still one name to the oracle."""
+    joined = re.sub(r"[ \t]*\r?\n[ \t>#*/-]*", " ", unicodedata.normalize("NFKC", text))
+    return re.sub(r"[ \t]+", " ", joined).casefold()
 
 
 def git(repo: Path, *args: str) -> str:
@@ -80,6 +87,7 @@ def scratch(tmp_path: Path) -> dict[str, Path]:
     git(dev, "remote", "add", "origin", "https://github.com/example-owner/public-repo.git")
     commit(dev, {
         "notes.md": f"Met {IN_OLD_BLOB} today.\n",
+        "wrapped.md": "> she wrote about the {}\n> {} again\n".format(*SPLIT_ACROSS_LINES.split(" ")),
         "lower.md": f"the {LOWERED_IN_OLD_BLOB.lower()} ran low\n",
         "upper.md": f"{UPPERED_NON_ASCII.upper()}\n",
         "keep.md": "Calories and calories are a unit, not a person.\n",
@@ -89,12 +97,13 @@ def scratch(tmp_path: Path) -> dict[str, Path]:
     git(dev, "checkout", "-q", "-b", "side")
     commit(dev, {"side.md": f"{ON_A_SIDE_BRANCH}\n"}, "side work")
     git(dev, "checkout", "-q", "main")
-    commit(dev, {"notes.md": "Met someone today.\n", "lower.md": "it ran low\n", "upper.md": "ok\n"}, "clean up")
+    commit(dev, {"notes.md": "Met someone today.\n", "lower.md": "it ran low\n", "upper.md": "ok\n",
+                 "wrapped.md": "ok\n"}, "clean up")
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     git(dev, "config", "lifeview.offsite", str(remote))
     db = make_db(tmp_path / "lifeview.db", {
         "habit": [IN_OLD_BLOB, ON_A_SIDE_BRANCH], "allowance": [LOWERED_IN_OLD_BLOB, "Calories"],
-        "food": [IN_A_MESSAGE, UPPERED_NON_ASCII], "goal": [IN_A_TAG], "area": [],
+        "food": [IN_A_MESSAGE, UPPERED_NON_ASCII, SPLIT_ACROSS_LINES], "goal": [IN_A_TAG], "area": [],
     })
     gh = tmp_path / "gh"
     gh.write_text(f'#!/bin/bash\necho "$*" >> {tmp_path}/gh.log\n'
@@ -182,6 +191,14 @@ def test_a_restore_from_the_copy_is_main_with_its_whole_history(scratch: dict[st
     assert (restored / "keep.md").read_text() == "Calories and calories are a unit, not a person.\n"
 
 
+def test_a_name_split_across_lines_in_the_current_tree_is_refused(scratch: dict[str, Path]) -> None:
+    first, second = IN_OLD_BLOB.split(" ")
+    commit(scratch["dev"], {"src/wrapped.py": f"# {first}\n# {second}\n"}, "a wrapped comment")
+    result = run(scratch)
+    assert result.returncode != 0 and "src/wrapped.py" in result.stdout
+    assert remote_refs(scratch) == []
+
+
 def test_a_name_in_the_current_tree_is_refused_and_only_paths_are_named(scratch: dict[str, Path]) -> None:
     commit(scratch["dev"], {"src/generic.py": f"# {IN_OLD_BLOB.lower()}\n"}, "a generic word")
     result = run(scratch)
@@ -246,6 +263,38 @@ def test_documented_placeholders_and_noreply_pass(scratch: dict[str, Path]) -> N
     commit(scratch["dev"], {"docs.md": "https://your-mac-name.your-tailnet.ts.net\n"},
            "docs\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
     assert run(scratch).returncode == 0
+
+
+AUTHOR = "isaac" + "@" + "pkgauthor.example.org"
+
+
+@pytest.mark.parametrize(("rel", "allowed"), [
+    ("web/package-lock.json", True),
+    ("package-lock.json", True),
+    ("web/package.json", False),
+    ("web/package-lock.json.bak", False),
+])
+def test_an_email_is_allowed_only_inside_a_lockfile(scratch: dict[str, Path], rel: str, allowed: bool) -> None:
+    """A lockfile records third-party package authors. Anywhere else an
+    address is somebody's, and is refused."""
+    commit(scratch["dev"], {rel: f'{{"author": "{AUTHOR}"}}\n'}, "plant")
+    commit(scratch["dev"], {rel: None}, "remove")
+    result = run(scratch)
+    assert (result.returncode == 0) is allowed, result.stdout + result.stderr
+    assert (remote_refs(scratch) == ["refs/heads/main"]) is allowed
+
+
+@pytest.mark.parametrize(("host", "allowed"), [
+    ("life-view.ts.net", True),
+    ("life-views" + ".ts.net", False),
+    ("my.life-view" + ".ts.net", False),
+    ("LIFE-VIEW" + ".ts.net", False),
+])
+def test_only_the_exact_placeholder_tailnet_host_is_allowed(scratch: dict[str, Path], host: str, allowed: bool) -> None:
+    commit(scratch["dev"], {"proto.html": f"<a href=\"https://{host}/\">app</a>\n"}, "plant")
+    commit(scratch["dev"], {"proto.html": None}, "remove")
+    result = run(scratch)
+    assert (result.returncode == 0) is allowed, result.stdout + result.stderr
 
 
 @pytest.mark.parametrize("remote", [

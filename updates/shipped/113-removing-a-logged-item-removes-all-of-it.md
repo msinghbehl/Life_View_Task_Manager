@@ -3,7 +3,7 @@
 Status: **shipped**
 Asked for by: the user, 2026-10-02
 
-> *"I had logged an extra office coffee but I couldn't remove it from the
+> *"I had logged an extra work latte but I couldn't remove it from the
 > calories logged since it was clubbed ... we should have a way to remove
 > the items in there and they should also clear from calories and protein
 > too."*

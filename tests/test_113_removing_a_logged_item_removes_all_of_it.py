@@ -1,6 +1,6 @@
 """Removing a logged item removes all of it (ticket 113).
 
-> *"I had logged an extra office coffee but I couldn't remove it from the
+> *"I had logged an extra work latte but I couldn't remove it from the
 > calories logged since it was clubbed ... we should have a way to remove
 > the items in there and they should also clear from calories and protein
 > too."*

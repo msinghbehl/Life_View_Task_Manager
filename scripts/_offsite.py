@@ -13,7 +13,6 @@ import os
 import re
 import sqlite3
 import subprocess
-import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
@@ -52,10 +51,9 @@ def git_dir_of(repo: Path) -> Path:
     return Path(result.stdout.strip())
 
 
-def fold(text: str) -> str:
-    """The verifier's comparison: compatibility-normalised, then case-folded.
-    Deliberately not the scrub's regex, so the check is a second opinion."""
-    return unicodedata.normalize("NFKC", text).casefold()
+#: The verifier's comparison, the same one the scan uses. Deliberately not
+#: the scrub's regex, so the check is a second opinion.
+fold = privacy_scan.fold
 
 
 def load_names(db: Path) -> frozenset[str]:
@@ -81,8 +79,11 @@ def load_names(db: Path) -> frozenset[str]:
 
 
 def _pattern(names: frozenset[str]) -> re.Pattern[str]:
+    """Each name in any case, its words joined by any `NAME_GAP`, so a name a
+    re-wrap split across two lines is scrubbed as one."""
     alternatives = sorted(names, key=len, reverse=True)
-    return re.compile("|".join(re.escape(n) for n in alternatives), re.IGNORECASE)
+    spelled = (privacy_scan.NAME_GAP.join(re.escape(w) for w in n.split()) for n in alternatives)
+    return re.compile("|".join(spelled), re.IGNORECASE)
 
 
 def scrubber(names: frozenset[str]) -> Callable[[bytes], bytes]:

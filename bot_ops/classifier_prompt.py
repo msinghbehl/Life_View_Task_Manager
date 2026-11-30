@@ -172,7 +172,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
     "5 egg whites"  -> the food op ALONE.
         NOT also an entry of 5 COUNT against Teeth (or any other
         COUNT Allowance). The 5 is how many egg whites, nothing more.
-    "office coffee" -> the food op ALONE.
+    "work latte" -> the food op ALONE.
         The coffee count is written from the food row, automatically.
   Emit an entry alongside a food ONLY when the message separately states
   something the food does not -- "5 egg whites and I brushed twice" is a
@@ -207,8 +207,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
   below, copy that name EXACTLY.** Otherwise give the name as said,
   singular ("egg", not "eggs").
 
-  ⚠️ **Never drop a brand or qualifier to reach a generic name.** "nurri
-  protein shake" is NOT "protein shake": the second is a different food
+  ⚠️ **Never drop a brand or qualifier to reach a generic name.** "acme protein shake" is NOT "protein shake": the second is a different food
   in the list, and shortening it logs the wrong calories and protein
   under a name that looks right. "microsoft grilled chicken" is not
   "chicken". Keep every word that distinguishes one food from another --
@@ -229,8 +228,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
   easily because it reads like packaging:
 
     "3 small to medium sized slices of chicken toast"
-        -> food_name "small-to-medium slice of chili chicken bread
-           toast", quantity "3"     (NOT "chicken toast":
+        -> food_name "small-to-medium slice of chicken toast", quantity "3"     (NOT "chicken toast":
            dropping it had the lookup assume a large slice with 80g of
            chicken, 320 cal, where the person said small)
     "3 small slices of garlic bread" -> "small slice of garlic bread" x3
@@ -291,8 +289,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
 
   "I ate a banana"        -> food(banana) AND entry(1 COUNT -> Fruit portions)
   "I ate salad"           -> food(salad)  AND completion("Eat a salad")
-  "2 bananas and a salad" -> food(banana, 2), entry(2 COUNT -> Fruit
-                             servings), food(salad), completion("Eat a salad")
+  "2 bananas and a salad" -> food(banana, 2), entry(2 COUNT -> fruit), food(salad), completion("Eat a salad")
 
   This reverses an earlier instruction to suppress the food operation
   when a COUNT Allowance matched. That was wrong: a banana's *fruit
@@ -341,7 +338,7 @@ Each element has a "type" field, one of "item", "entry", "completion",
 
   ⚠️ **`pause` may also name its target by NAME, not just by id.** Resolve
   it against the live Habit and Allowance lists below and emit that row's
-  real id -- "pause protein and fruit servings today" is two pause
+  real id -- "pause protein and fruit today" is two pause
   operations, A13 and A2. The name must match exactly one entry in those
   lists; if it is ambiguous or matches nothing, emit NOTHING for it rather
   than guessing, and the user will be asked.

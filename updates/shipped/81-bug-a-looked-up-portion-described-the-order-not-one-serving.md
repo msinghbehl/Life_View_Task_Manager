@@ -37,8 +37,7 @@ quantity=4 → {"portion": "4 medium chocolate chip cookies", "calories": 560}
 quantity=1 → {"portion": "1 medium chocolate chip cookie (~40g)", "calories": 180}
 ```
 
-⚠️ **It cut both ways, and the under-count was the quieter one.** `butter
-chicken biryani` came back as *"0.75 of a restaurant serving"* at quantity
+⚠️ **It cut both ways, and the under-count was the quieter one.** `Restaurant curry` came back as *"0.75 of a restaurant serving"* at quantity
 0.75, so the fraction was applied twice (`484` where `645` was meant) —
 and that food row then permanently *meant* three-quarters of a serving,
 so logging one whole serving on 2026-09-14 recorded 0.75 of one. An
@@ -72,7 +71,7 @@ row would carry that wrong identity into every future log.
 The classifier turned *"small plain cookies"* into `cookie`, and the
 lookup duly estimated a **medium chocolate-chip** one. Ticket 68's rule
 ("never drop a qualifier to reach a generic name") was framed around
-**brands** — "nurri protein shake" is not "protein shake" — and size and
+**brands** — "acme protein shake" is not "protein shake" — and size and
 style words were falling outside it, though they are most of the calorie
 difference between a small plain cookie and a large chocolate-chip one.
 

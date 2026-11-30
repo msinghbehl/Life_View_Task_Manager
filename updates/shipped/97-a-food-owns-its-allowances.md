@@ -26,7 +26,7 @@ Measured against the live database, four trials each:
 
 ```
 "5 egg whites"               -> invented ENTRY 5 COUNT -> Teeth  2/4
-"office coffee"              -> omitted  ENTRY 1 COUNT -> Caffeine    4/4
+"work latte"              -> omitted  ENTRY 1 COUNT -> Caffeine    4/4
 "had a coffee at the office" -> omitted  ENTRY 1 COUNT -> Caffeine    3/4
 ```
 
@@ -90,7 +90,7 @@ Re-measured against the live classifier after the change:
 
 ```
 "5 egg whites"                0/4 Teeth inventions   (was 2/4)
-"office coffee"               link writes Caffeine 4/4    (was 0/4)
+"work latte"               link writes Caffeine 4/4    (was 0/4)
 "had a coffee at the office"  model still echoes 4/4 -> guard drops it
 ```
 

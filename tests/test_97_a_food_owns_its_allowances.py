@@ -11,7 +11,7 @@ the classifier, per message. Measured against the live database, four
 trials each:
 
     "5 egg whites"               -> invented ENTRY 5 COUNT -> Teeth  2/4
-    "office coffee"              -> omitted  ENTRY 1 COUNT -> Caffeine    4/4
+    "work latte"              -> omitted  ENTRY 1 COUNT -> Caffeine    4/4
     "had a coffee at the office" -> omitted  ENTRY 1 COUNT -> Caffeine    3/4
 
 `Caffeine` and `Teeth` are both COUNT/day, so -- unlike CALORIES, which

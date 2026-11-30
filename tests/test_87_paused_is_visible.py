@@ -1,8 +1,7 @@
 """A paused Habit or Allowance says so on the page (ticket 87).
 
-> *"I did the command in Telegram to freeze protein and fruit servings,
-> but I feel we also need a UI change to show us that protein and fruit
-> servings is frozen today."*
+> *"I did the command in Telegram to freeze protein and fruit,
+> but I feel we also need a UI change to show us that protein and fruit is frozen today."*
 
 The pause worked; the page said nothing. Same class as ticket 80's cached
 `Today` and 83's frozen day: **a state that changes what the numbers mean,

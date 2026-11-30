@@ -59,7 +59,7 @@ above produced for a request that named a date.
 
 ```
 pause protein today                       ->  []          (3/3)
-pause protein and fruit servings today    ->  two ops     ✓
+pause protein and fruit today    ->  two ops     ✓
 ```
 
 The spec said *"use this only when the message explicitly references an
@@ -82,7 +82,7 @@ stopping the WHOLE day is a `freeze`."*
 All stable 3/3:
 
 ```
-pause protein and fruit servings today  ->  #13→2026-09-18, #2→2026-09-18
+pause protein and fruit today  ->  #13→2026-09-18, #2→2026-09-18
 pause A13 2026-09-18                    ->  #13→2026-09-18      (was None)
 pause protein today                     ->  #13→2026-09-18      (was nothing)
 pause dining out                        ->  #5→None (indefinite — correct)

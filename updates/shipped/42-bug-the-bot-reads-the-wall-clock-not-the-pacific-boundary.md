@@ -37,7 +37,7 @@ written against the following day.
 
 This is not an exotic edge case here — ticket 33 requires *every*
 voice-originated write to wait for a ✅, and late-evening logging
-("gym and a bowl of salad", the last thing before bed) is precisely when
+("gym and a bedtime routine", the last thing before bed) is precisely when
 it happens. The user taps ✅ believing they are confirming what they just
 said; the completion lands on a day they have not lived yet, and the
 day they actually did it marks as missed.

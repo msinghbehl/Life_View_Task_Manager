@@ -86,8 +86,8 @@ ambiguous and **asks** rather than guessing, which is correct — it now
 genuinely names four different drinks.
 
 ```
-'office coffee' / 'coffee at office' / 'work coffee'  -> Workplace coffee
-'home coffee'   / 'coffee at home'                    -> Caffeine at home
+'work latte' / 'coffee at office' / 'work coffee'  -> Workplace coffee
+'home brew'   / 'coffee at home'                    -> Caffeine at home
 'darigold'      / 'darigold bottle'                   -> Protein milk bottle
 'coffee'  -> ASKS (latte, decaf latte, Caffeine at home, Workplace coffee)
 ```

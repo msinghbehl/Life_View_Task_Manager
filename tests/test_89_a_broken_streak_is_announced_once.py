@@ -1,6 +1,6 @@
 """A broken streak is announced once, not every morning (ticket 89).
 
-> *"I am now daily getting this message of masturbation streak broke on
+> *"I am now daily getting this message of my habit's streak broke on
 > sept 12, I don't want that message to be repeated daily, only once when
 > the streak broke."*
 

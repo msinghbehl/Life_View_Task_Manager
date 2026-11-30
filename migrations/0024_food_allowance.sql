@@ -9,7 +9,7 @@
 -- anchoring it. Measured over four trials each against the live DB:
 --
 --     "5 egg whites"              -> invented ENTRY 5 COUNT -> Teeth   2/4
---     "office coffee"             -> omitted  ENTRY 1 COUNT -> Caffeine     4/4
+--     "work latte"             -> omitted  ENTRY 1 COUNT -> Caffeine     4/4
 --     "had a coffee at the office"-> omitted  ENTRY 1 COUNT -> Caffeine     3/4
 --
 -- Both faces are the same defect. The model was asked to decide, per
@@ -18,7 +18,7 @@
 -- 2026-09-20) and omitted the one that does.
 --
 -- This table states the fact once, on the food, where it belongs. After
--- it, "office coffee" writes Caffeine 1 every single time and "5 egg
+-- it, "work latte" writes Caffeine 1 every single time and "5 egg
 -- whites" cannot write Teeth at all, because the decision is no
 -- longer the model's to make. CLAUDE.md's standing rule: a rule stated
 -- in a prompt is a request, a rule stated in code is a rule.

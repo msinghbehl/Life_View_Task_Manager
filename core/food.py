@@ -101,8 +101,7 @@ def lookup_by_name_or_alias(conn: sqlite3.Connection, query: str) -> sqlite3.Row
     # used to `return rows[0]` -- and because the query is `ORDER BY id`,
     # that silently meant "the oldest food wins".
     #
-    # Found in use: "chicken breast" matches both `Just Bare Chicken
-    # Breast` (110 cal / 24 g, id 7) and `Canteen grilled chicken breast`
+    # Found in use: "chicken breast" matches both `Plain chicken breast` (110 cal / 24 g, id 7) and `Canteen grilled chicken breast`
     # (190 cal / 28 g, id 10). The user meant the second and the log
     # recorded the first, twice, with no signal that a choice had been
     # made at all. A generic alias on an older row quietly steals every

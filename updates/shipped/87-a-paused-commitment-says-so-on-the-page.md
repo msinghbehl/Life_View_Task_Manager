@@ -3,9 +3,8 @@
 Status: **shipped**
 Reported by: the user, 2026-09-18, from real use
 
-> *"I did the command in Telegram to freeze protein and fruit servings,
-> but I feel we also need a UI change to show us that protein and fruit
-> servings is frozen today."*
+> *"I did the command in Telegram to freeze protein and fruit,
+> but I feel we also need a UI change to show us that protein and fruit is frozen today."*
 
 The pause had worked exactly as asked:
 

@@ -80,6 +80,41 @@ One lost or dead laptop loses the code, the data and the backups together.
   local bare stand-in remote) and shows its tip tree equals `main`'s and its
   `git log` count equals `main`'s.
 
+- **D8. Amendment, decided with the user 2026-11-29 after the first dry run
+  refused.**
+  1. **The 8 generic words go into `privacy_scan.ALWAYS_FINE`.** They are
+     Coffee, Savings, Fluids, Dining out, Weigh in, Egg Whites, Brushing
+     and ON Protein. The scrub leaves them alone, and that clears the path
+     finding too (shipped ticket 96's filename).
+  2. **The 8 personal names are reworded out of the current tree**, into
+     neutral wording ("fruit", "a work latte", "first/second brushing", an
+     invented brand), keeping each file's meaning and each test's
+     assertion. The history scrub removes them from all history.
+     ⚠️ **Found while doing it, a ninth class.** 6 more names, plus 2 of
+     the 8 again, sat in the tree **split across a line wrap**, a quoted
+     `> ` line or a `--`/`#` comment. Every matcher (the scrub, D4 and
+     `privacy_scan`) read a name's words joined by one space, so all three
+     were blind to these, and a push would have carried them while every
+     gate said clean. They are reworded the same way. Every matcher now
+     reads `privacy_scan.NAME_GAP` (spaces, or a line break and the next
+     line's indent or quote or comment marks) between a name's words.
+  3. **`privacy_scan.py` matches in any case**, names and `ALWAYS_FINE`
+     alike, and across `NAME_GAP`. It shares one `fold()` with the offsite
+     check. `check.sh` keeps `--upstream main` for messages.
+  4. **D4 allowances, exact and narrow.** An email is allowed only inside a
+     file named `package-lock.json`, the one lockfile in the history; its
+     addresses are third-party package authors. The `*.ts.net` host
+     `life-view.ts.net` is allowed as that exact string. It is a made-up
+     placeholder, and the user's real tailnet name is different. Any other
+     host, or an email anywhere else, is still refused.
+  5. **Author and committer emails stay** in commit headers. It is the
+     user's own private repo.
+  6. **The `streaks-shields-linking` journey seeds its 4 frozen days inside
+     today's Pacific month**, whatever today is (`frozenRanges` in
+     `.claude/skills/verify-lifeview/scripts/month.mjs`). It used to seed
+     today −2, −1, +1 and +2, so on a month's first two and last two days
+     one day fell in the neighbouring month and "❄4" read "❄3".
+
 ## Tests
 
 - Against a scratch repo with a fixture DB of fake names planted in old

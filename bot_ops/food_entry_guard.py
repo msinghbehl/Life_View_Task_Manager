@@ -5,7 +5,7 @@ emitted the correct `FoodOperation` **and**, in 2 of 4 trials, an
 `EntryOperation(amount=5, unit=COUNT, allowance_ids=(11,))` -- 11 being
 `Teeth`, which has nothing whatever to do with egg whites. It drove
 the Teeth floor to -3 for the day. The mirror failure is the same
-defect: "office coffee" omitted the `Caffeine` count in 4 of 4 trials.
+defect: "work latte" omitted the `Caffeine` count in 4 of 4 trials.
 
 `core.food_allowances` fixes the omission by moving the decision out of
 the prompt and onto the food row. This module closes the other half: once

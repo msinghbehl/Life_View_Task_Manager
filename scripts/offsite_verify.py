@@ -16,18 +16,25 @@ from pathlib import Path
 import privacy_scan
 from _offsite import fold, git, masker
 
-#: Shapes, never values. A tailnet host is allowed only when it is one of the
-#: two placeholders the provisioning guides use.
+#: Shapes, never values.
 SECRETS = {
     "email": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
     "telegram-token": re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b"),
     "api-key": re.compile(r"\bsk-(?:or-)?[A-Za-z0-9_-]{16,}"),
     "tailnet-host": re.compile(r"\b[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.ts\.net\b", re.IGNORECASE),
 }
-ALLOWED = {
-    "email": lambda m: m.split("@", 1)[0].lower() == "noreply",
-    "tailnet-host": lambda m: m.lower() in {"vps-name.your-tailnet.ts.net", "your-mac-name.your-tailnet.ts.net"},
-}
+#: The exceptions, exact and narrow (ticket 157 D8). A lockfile records
+#: third-party package authors, so an address there is theirs. The hosts are
+#: the provisioning guides' two placeholders and a prototype's made-up one,
+#: matched as exact strings.
+LOCKFILES = {"package-lock.json"}
+TAILNET_PLACEHOLDERS = {"vps-name.your-tailnet.ts.net", "your-mac-name.your-tailnet.ts.net", "life-view.ts.net"}
+
+
+def _allowed(kind: str, match: str, path: str | None) -> bool:
+    if kind == "email":
+        return match.split("@", 1)[0].lower() == "noreply" or (path or "").rsplit("/", 1)[-1] in LOCKFILES
+    return kind == "tailnet-host" and match in TAILNET_PLACEHOLDERS
 #: A path ever committed with one of these names is a database or a secrets
 #: file, whatever it holds now. `.env.example` is the documented template.
 FORBIDDEN_PATH = re.compile(r"(^|/)(\.env(\.(?!example$)[^/]+)?|[^/]+\.(db|sqlite[0-9]*)([-.][^/]*)?)$")
@@ -94,9 +101,9 @@ def _paths_ever(git_dir: Path) -> set[str]:
     return {p.strip("\n") for p in raw.decode("utf-8", "surrogateescape").split("\0")} - {""}
 
 
-def _secrets(text: str) -> list[str]:
-    allowed = {k: ALLOWED.get(k, lambda _m: False) for k in SECRETS}
-    return [k for k, rx in SECRETS.items() if any(not allowed[k](m.group()) for m in rx.finditer(text))]
+def _secrets(text: str, path: str | None) -> list[str]:
+    """The kinds of secret in `text`. `path` is None for a commit message."""
+    return [k for k, rx in SECRETS.items() if any(not _allowed(k, m.group(), path) for m in rx.finditer(text))]
 
 
 def _names_in(data: bytes, path: str, folded: list[str], byte_names: list[bytes]) -> set[int]:
@@ -127,7 +134,7 @@ def verify(git_dir: Path, names: frozenset[str]) -> Report:
         if hits:
             name_blobs, blob_names = name_blobs + [path], blob_names | hits
         if b"\0" not in body[sha][:8192] or path.endswith(privacy_scan.TEXT_SUFFIXES):
-            secrets += [(k, mask(path)) for k in _secrets(body[sha].decode("utf-8", "ignore"))]
+            secrets += [(k, mask(path)) for k in _secrets(body[sha].decode("utf-8", "ignore"), path)]
     name_commits, commit_names = [], set()
     for sha in commits:
         raw = body[sha].decode("utf-8", "ignore")
@@ -135,7 +142,7 @@ def verify(git_dir: Path, names: frozenset[str]) -> Report:
         hits = {i for i, n in enumerate(folded) if n in text}
         if hits:
             name_commits, commit_names = name_commits + [sha[:12]], commit_names | hits
-        secrets += [(k, f"message of {sha[:12]}") for k in _secrets(raw.partition("\n\n")[2])]
+        secrets += [(k, f"message of {sha[:12]}") for k in _secrets(raw.partition("\n\n")[2], None)]
     every_path = _paths_ever(git_dir)
     return Report(
         commits=len(commits), blobs=len(paths),

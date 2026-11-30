@@ -7,12 +7,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { journey } from '../scripts/pw.mjs';
 import { expect } from '../scripts/expect.mjs';
+import { frozenRanges } from '../scripts/month.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const device = process.env.LV_DEVICE ?? 'iPhone 13';
 const scheme = process.env.LV_SCHEME ?? 'light';
 const pacific = (n) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-const ahead = (n) => pacific(-n);
 
 const NINE = 'Nine day streak';
 const FROZEN = 'Frozen four';
@@ -31,8 +31,9 @@ await journey(`streaks-${device.replace(/\s/g, '')}-${scheme}`, async ({ page, s
     seed('allowances.py', 'add', CAP, '--area', 'Fitness', '--cap', '--period', 'day', '--unit', 'CALORIES', '--amount', '2000', '--from', pacific(30));
     seed('goals.py', 'add', FIT_GOAL, '--area', 'Fitness', '--open-ended');
     seed('goals.py', 'add', FIN_GOAL, '--area', 'Financial', '--open-ended');
-    // No terminal tool freezes a past day: four frozen days this month
-    // (two past, two ahead, none today) go in through core on the scratch DB.
+    // No terminal tool freezes a past day: four frozen days this month,
+    // none today, go in through core on the scratch DB. `frozenRanges` keeps
+    // all four inside the month, so the last days of a month cannot fail it.
     const frozenId = db(`SELECT id FROM habit WHERE name = '${FROZEN}'`)[0].id;
     execFileSync(path.join(repo, '.venv/bin/python'), ['-c', `
 import sys
@@ -43,7 +44,7 @@ from core.habit_log import add_pause
 from core.sources import Source
 c = connect(${JSON.stringify(process.env.LV_VERIFY_DB)})
 today = date.fromisoformat(${JSON.stringify(pacific(0))})
-for a, b in ((${JSON.stringify(pacific(2))}, ${JSON.stringify(pacific(1))}), (${JSON.stringify(ahead(1))}, ${JSON.stringify(ahead(2))})):
+for a, b in ${JSON.stringify(frozenRanges(pacific(0)))}:
     add_pause(c, ${frozenId}, date.fromisoformat(a), date.fromisoformat(b), today, None, source=Source.SCRIPT)
 `]);
   }

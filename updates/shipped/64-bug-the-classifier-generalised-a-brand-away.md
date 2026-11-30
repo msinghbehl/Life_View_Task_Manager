@@ -1,7 +1,7 @@
 # 64 — Bug: the classifier shortened a brand away, logging a different food
 
 Status: shipped 2026-09-08
-Reported by: the user — *"I tried the nurri protein shake in telegram and it still resolved to the ON whey protein scoop"*
+Reported by: the user — *"I tried the acme protein shake in telegram and it still resolved to the ON whey protein scoop"*
 
 ## Not the matcher — the name it was given
 
@@ -9,7 +9,7 @@ Reported by: the user — *"I tried the nurri protein shake in telegram and it s
 lookup, and the lookup was fine:
 
 ```
-lookup_by_name_or_alias("nurri protein shake") -> Bottled protein shake   ✓
+lookup_by_name_or_alias("acme protein shake") -> Bottled protein shake   ✓
 ```
 
 The classifier never sent that string. It sent **`"protein shake"`** —
@@ -17,8 +17,8 @@ which is an *exact alias* of `Whey protein`, so the lookup resolved it
 correctly to the wrong food.
 
 ```
-"nurri protein shake 1 can"  ->  food_name: "protein shake"
-"had a nurri protein shake"  ->  food_name: "protein shake"
+"acme protein shake 1 can"  ->  food_name: "protein shake"
+"had an acme protein shake"  ->  food_name: "protein shake"
 ```
 
 The prompt told it `food_name` was *"the singular food/drink name as
@@ -42,8 +42,7 @@ figures reach the list, and it fails if they do.
 
 ## D2 — the rule stated positively
 
-> ⚠️ **Never drop a brand or qualifier to reach a generic name.** "nurri
-> protein shake" is NOT "protein shake": the second is a different food
+> ⚠️ **Never drop a brand or qualifier to reach a generic name.** "acme protein shake" is NOT "protein shake": the second is a different food
 > in the list, and shortening it logs the wrong calories and protein
 > under a name that looks right.
 
@@ -54,7 +53,7 @@ is how two servings of chicken sat at 110 cal for a day.
 ## Verified through the real capture path
 
 ```
-"nurri protein shake 1 can"   ->  150 cal · 30 g   (Bottled protein shake)
+"acme protein shake 1 can"   ->  150 cal · 30 g   (Bottled protein shake)
 "microsoft grilled chicken"   ->  190 cal · 28 g   (Canteen grilled chicken breast)
 "a protein shake"             ->  still Whey protein — correct, it is that alias
 "2 eggs and a banana"         ->  Egg, Banana

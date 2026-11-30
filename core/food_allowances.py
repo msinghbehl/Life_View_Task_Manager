@@ -11,7 +11,7 @@ whites belongs to.
 With no fact to read, that decision fell to the classifier, per message.
 It got it wrong in both directions -- inventing a link to `Teeth` for
 "5 egg whites" (2 of 4 trials) and omitting the real `Caffeine` link for
-"office coffee" (4 of 4). A rule stated in a prompt is a request; a rule
+"work latte" (4 of 4). A rule stated in a prompt is a request; a rule
 stated here is a rule.
 
 ⚠️ **CALORIES and GRAMS may not be linked.** They are already resolved

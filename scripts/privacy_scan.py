@@ -29,9 +29,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sqlite3
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -48,11 +50,14 @@ def default_db() -> Path:
 
 #: Common nouns and unit-tied domain concepts. See the module docstring
 #: for the test that governs additions.
+#: Matched in any case, like the names themselves (ticket 157 D8).
 ALWAYS_FINE = {
     "Walk", "Gym", "Bath", "Calories", "Protein", "Bread", "Egg", "Milk",
     "Banana", "Salmon", "Salad", "apple", "rice", "sausage", "bacon",
     "cheese", "plum", "donut", "cookie", "pizza", "medium banana",
     "large banana",
+    "Coffee", "Savings", "Fluids", "Dining out", "Weigh in", "Egg Whites",
+    "Brushing", "ON Protein",
 }
 
 #: Scanned extensions. A binary or snapshot cannot hold a readable name.
@@ -72,6 +77,22 @@ MIN_NAME_LENGTH = 4
 NAME_TABLES = ("habit", "allowance", "food", "goal", "area")
 
 
+#: What may stand between two words of a name: spaces, or a line break and
+#: whatever starts the next line (indent, `>`, `#`, `--`, `//`, `*`, `-`).
+#: Possessive, so a long run of dashes cannot backtrack.
+NAME_GAP = r"(?:[ \t]*\r?\n[ \t>#*/-]*+|[ \t]+)"
+
+
+def fold(text: str) -> str:
+    """How every name and every text is compared: compatibility-normalised,
+    every `NAME_GAP` read as one space, then case-folded.
+
+    ⚠️ Until ticket 157 the scan compared exact case on single lines, so a
+    name the tree used in another case, or one a re-wrap had split across
+    two lines, was invisible to it."""
+    return re.sub(NAME_GAP, " ", unicodedata.normalize("NFKC", text)).strip().casefold()
+
+
 def private_names(db_path: Path) -> set[str]:
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
@@ -83,7 +104,8 @@ def private_names(db_path: Path) -> set[str]:
             continue
         names |= {str(r["name"]) for r in rows if r["name"]}
     conn.close()
-    return {n for n in names if len(n) >= MIN_NAME_LENGTH and n not in ALWAYS_FINE}
+    fine = {fold(n) for n in ALWAYS_FINE}
+    return {n for n in names if len(n) >= MIN_NAME_LENGTH and fold(n) not in fine}
 
 
 def tracked_text_files() -> list[Path]:
@@ -94,15 +116,15 @@ def tracked_text_files() -> list[Path]:
 
 
 def scan(db_path: Path) -> dict[str, list[str]]:
-    names = private_names(db_path)
+    names = {n: fold(n) for n in private_names(db_path)}
     found: dict[str, list[str]] = {}
     for path in tracked_text_files():
         try:
-            body = path.read_text(encoding="utf-8", errors="ignore")
+            body = fold(path.read_text(encoding="utf-8", errors="ignore"))
         except OSError:
             continue
-        for name in names:
-            if name in body:
+        for name, folded in names.items():
+            if folded in body:
                 found.setdefault(name, []).append(str(path.relative_to(REPO)))
     return found
 
@@ -150,8 +172,8 @@ def main() -> int:
     # ⚠️ Commit messages are rewritten only by rewriting history, which
     # is a far heavier act than editing a file — so they are reported
     # separately rather than mixed into the file list.
-    log = unpushed_commit_messages(args.upstream)
-    in_messages = sorted(n for n in private_names(args.db) if n in log)
+    log = fold(unpushed_commit_messages(args.upstream))
+    in_messages = sorted(n for n in private_names(args.db) if fold(n) in log)
 
     if not found and not in_messages:
         print(f"  scanned {files} tracked files and the unpushed log — nothing found")

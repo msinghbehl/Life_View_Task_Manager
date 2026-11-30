@@ -10,8 +10,7 @@ The lookup prompt ended with *"The user is logging a quantity of 4 of
 it"*, so the model sized its portion to the whole order; `write_food_entries`
 then multiplied by the quantity a second time.
 
-⚠️ It cut both ways, and the under-count was the quieter one: `butter
-chicken biryani` at quantity 0.75 came back as "0.75 of a restaurant
+⚠️ It cut both ways, and the under-count was the quieter one: `Restaurant curry` at quantity 0.75 came back as "0.75 of a restaurant
 serving", so 0.75 was applied twice — and that food row now permanently
 *means* three-quarters of a serving.
 """
