@@ -56,6 +56,9 @@ class TestRealCatalogue:
     def test_a_plural_name_matches_a_singular_query(self, catalogue):
         assert _names(catalogue, "seated cable row", 1) == ["Seated Cable Rows"]
 
+    def test_a_plural_query_finds_a_two_letter_name_word(self, catalogue):
+        assert _names(catalogue, "chin ups", 1) == ["Chin-Up"]
+
     def test_nonsense_matches_nothing(self, catalogue):
         assert rank(catalogue, "zzqx flurbo") == []
 

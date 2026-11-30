@@ -32,8 +32,20 @@ def _query_words(q: str) -> list[str]:
     return list(dict.fromkeys(words))
 
 
+def _plural_of(query_word: str, name_word: str) -> bool:
+    """A query word is the name word plus an `s` ("ups" for `up`), which the
+    3-character prefix floor would otherwise never reach (ticket 158 D3).
+    Query side only, like the abbreviations; `ss` ("press") is not a plural."""
+    return (
+        len(query_word) >= _MIN_PREFIX
+        and query_word.endswith("s")
+        and not query_word.endswith("ss")
+        and query_word[:-1] == name_word
+    )
+
+
 def _matches(query_word: str, name_word: str) -> bool:
-    if query_word == name_word:
+    if query_word == name_word or _plural_of(query_word, name_word):
         return True
     if min(len(query_word), len(name_word)) < _MIN_PREFIX:
         return False
