@@ -395,6 +395,7 @@ this table in the same change (pstack `/correct`).
 | No private names in tracked files | `scripts/privacy_scan.py` (local only — needs `lifeview.db`), plus the untracked `.git/hooks/pre-commit` for data files. `check.sh` scans commit messages only for what is not yet on local `main`; the push (ticket 121) must run `--upstream origin/main` itself |
 | The live app runs committed `main` only, never the dev tree | `scripts/deploy.sh` (after `cutover`: `ship` is fast-forward-only from `main`); `tests/test_deploy.py` runs cutover and rollback against real SQLite files |
 | Runtime files < 300 lines; the ones over may only shrink | `tests/test_file_size_budget.py` (a ratchet: each oversized file pinned at its 2026-11-01 size) |
+| The offsite copy is `main` only, scrubbed, checked over its whole history, and pushed only to a remote `gh` confirms private; the checkout is never rewritten | `scripts/offsite.sh` (ticket 157: refuses on any finding, prints counts and masked paths only); `tests/test_offsite.py`, `tests/test_deploy_offsite.py` |
 | Never store a derived number; whitelist PATCH fields; ADR-level domain rules above | docs only — review |
 
 ## Issue board

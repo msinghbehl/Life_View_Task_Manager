@@ -106,3 +106,66 @@ One lost or dead laptop loses the code, the data and the backups together.
 
 - Publishing the repo (121); changing `origin` in any way.
 - The database or its backups leaving this Mac.
+
+# Implementation (2026-11-29)
+
+`scripts/offsite.sh push | dry-run | status`, a wrapper over
+`scripts/offsite.py` (the gates), `offsite_scrub.py` (the filter-repo child),
+`offsite_verify.py` (D4) and `_offsite.py` (names, scrub regex, a `git` that
+always sets its own `GIT_DIR`). `deploy.sh ship` runs `push` after the smoke
+test, and `doctor` runs `status`. `git-filter-repo==2.47.0` is a dev
+dependency.
+
+Choices beyond the letter of D1 to D7, each one stricter:
+
+- **The names never touch disk, not even a temp file.** Instead of
+  `--replace-text`/`--replace-message` files, filter-repo runs as a library
+  in its own process with blob and message callbacks. The names reach it as
+  JSON on stdin. The child refuses unless `GIT_DIR` is a bare repo under the
+  temp directory, and every `git` call strips an inherited `GIT_DIR`, so a
+  ship run from a git hook cannot aim the rewrite at the checkout.
+- **The scrub is Unicode-case-insensitive** (a `str` regex over
+  surrogate-escaped bytes, so an untouched blob comes back byte-identical).
+  It skips binary blobs, by filter-repo's own NUL rule. **The check is a second,
+  independent opinion.** It uses an NFKC case-fold, reads every text blob
+  whatever its suffix, reads binary blobs byte-wise, reads the whole raw
+  commit object, and checks **every path ever committed**. The scrub cannot
+  rewrite paths, so a name in a path is refused, never renamed.
+- **Refusing is the default.** A database missing any `NAME_TABLES` table, an
+  empty name list, or a name inside the placeholder each refuse. Remote
+  privacy is `gh ... --jq .isPrivate` printing exactly `true`. The remote is
+  read with `git config --local` only, so a test sandbox cannot see a global
+  one. After the push, `ls-remote` must show exactly the verified sha.
+  `--prune-empty never` keeps the commit count equal.
+- **The last push is recorded** in `~/LifeView/offsite.last` (main sha,
+  pushed sha, time) for `doctor`. It records an event, not a derived number.
+
+## The real dry run, 2026-11-29: REFUSED, as designed
+
+Against `main` (`9d3c3d8`, 287 commits, 3689 blobs) and the live database
+(read-only):
+
+| | before | after the scrub |
+|---|---|---|
+| blobs holding a name (case-folded, every text blob) | 330 across 156 paths, 50 names | 0 |
+| the same, measured as this ticket did (case-sensitive, scan suffixes) | 187 across 127 paths, 50 names | 0 |
+| commits holding a name | 35, 32 names | 0 |
+| paths holding a name | 1 | 1 |
+| secrets | email 1, tailnet host 1 | the same |
+| commits | 287 | 287 |
+
+**D3 refuses.** Case-insensitively, 16 of the names are ordinary words that
+the current tree uses in another case, in 65 files. Every one is a
+code/doc file about foods, goals or readings. The paths are in the run's
+output. The user decides, per word, between `ALWAYS_FINE` and a rename.
+
+**D4 refuses on three more findings:**
+- the one path name, `updates/shipped/96-two-[private]s-keyed-to-the-dairy.md`.
+  It is the same word class as D3, and the same decision clears it;
+- an email in `web/package-lock.json`'s history, a third-party package
+  author's address rather than the user's. The rule as written still refuses it;
+- a `*.ts.net` host in `prototypes/21-empty-states-and-app-shell.html`. It is
+  not one of the two documented placeholders.
+
+Not scanned: the author and committer emails in commit headers. They are the
+user's own identity on the user's own private repo.

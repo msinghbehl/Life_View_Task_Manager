@@ -227,6 +227,7 @@ def shippable(sandbox: dict[str, Path]) -> dict[str, Path]:
     `LV_SMOKE`) the way `launchctl` is."""
     sb = sandbox
     _run(sb, "cutover")
+    _git(sb["dev"], "init", "-q", "-b", "main")  # a real dev tree is a repo; ship's offsite step reads it
     origin = sb["tmp"] / "origin"
     origin.mkdir()
     _git(origin, "init", "-q", "-b", "main")
@@ -253,8 +254,11 @@ def shippable(sandbox: dict[str, Path]) -> dict[str, Path]:
     return {**sb, "origin": origin, "build": build, "smoke": smoke}
 
 
-def _ship(sb: dict[str, Path], check: bool = True) -> subprocess.CompletedProcess[str]:
-    return _run(sb, "ship", check=check, extra_env={"LV_BUILD": str(sb["build"]), "LV_SMOKE": str(sb["smoke"])})
+def _ship(
+    sb: dict[str, Path], check: bool = True, extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    env = {"LV_BUILD": str(sb["build"]), "LV_SMOKE": str(sb["smoke"]), **(extra_env or {})}
+    return _run(sb, "ship", check=check, extra_env=env)
 
 
 def _kickstarts(sb: dict[str, Path]) -> list[str]:

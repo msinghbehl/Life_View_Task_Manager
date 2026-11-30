@@ -337,6 +337,43 @@ applies:
 scripts/deploy.sh ship    # pull main (fast-forward only), pip, npm ci, build, pre-ship snapshot, restart, /health, read-only smoke GETs
 ```
 
+### The offsite copy of the code (ticket 157)
+
+Every good `ship` ends by pushing a private, scrubbed copy of `main`'s
+full history to a GitHub repo of its own. It is never `origin`, which is
+public. The database and its backups stay on this Mac. It needs three
+things, once:
+
+```bash
+.venv/bin/pip install -e '.[dev]'                 # git-filter-repo, into this venv only
+gh auth status                                     # gh must be signed in: it confirms the repo is private
+git config lifeview.offsite https://github.com/<you>/<private-repo>.git
+scripts/offsite.sh dry-run                         # rewrite + check, no push: counts before and after
+```
+
+`scripts/offsite.sh push` (which `ship` runs after its smoke test) fetches
+`main` alone into a throwaway bare copy under the temp directory. It never
+touches a tag, another branch, or this checkout's refs. It replaces every
+private name from the live database, read-only and in any case, with
+`[private]`. Then it refuses to push unless the copy's tip tree is
+`main`'s, byte for byte, with every commit kept, and nothing private is
+left anywhere in the copy's history: names in blobs, messages and paths,
+emails other than `noreply@`, bot tokens, `sk-` keys, tailnet hostnames
+other than the two documented placeholders, and any `*.db`, `*.sqlite*` or
+`.env` ever committed. It prints counts and masked paths, never a name.
+
+A refusal does not undo the ship. It ends with `shipped <sha>, but the
+OFFSITE COPY FAILED: <reason>` and a non-zero exit. With no remote
+configured, `ship` says it skipped; `LV_OFFSITE=0` skips it on purpose.
+`scripts/deploy.sh doctor` shows the remote, whether `gh` says it is
+private, and the last pushed `main` against the current one.
+
+⚠️ A word that is a private name only by coincidence (a generic noun
+that matches a name in another case) makes the scrub change the current
+tree, so the push is refused with the paths listed. Rename the word, or
+add the name to `ALWAYS_FINE` in `scripts/privacy_scan.py` if it alone
+tells a stranger nothing about you.
+
 To run a `scripts/*.py` tool against the live data, pass
 `--db ~/LifeView/data/lifeview.db`. Without it, a script uses this
 checkout's `lifeview.db`, which after cutover is not the live one.

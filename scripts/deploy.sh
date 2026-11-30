@@ -15,7 +15,8 @@
 #   scripts/deploy.sh render DIR write the launchd plists into DIR, for review
 #   scripts/deploy.sh cutover    one time: back up, stop, move the DB, switch, start
 #   scripts/deploy.sh rollback   undo cutover
-#   scripts/deploy.sh ship       pull main into the app, rebuild, snapshot, restart, smoke-test
+#   scripts/deploy.sh ship       pull main into the app, rebuild, snapshot, restart, smoke-test,
+#                                then push the scrubbed offsite copy (scripts/offsite.sh, ticket 157)
 #
 # Every path and the launchctl/curl/build/smoke commands can be overridden
 # (LV_*), which is how tests/test_deploy.py runs cutover, rollback and ship in
@@ -32,6 +33,8 @@ BACKUPS="${LV_BACKUPS:-$HOME/LifeView-backups}"
 AGENTS="${LV_AGENTS:-$HOME/Library/LaunchAgents}"
 LAUNCHCTL="${LV_LAUNCHCTL:-launchctl}"
 HEALTH_URL="${LV_HEALTH_URL:-http://127.0.0.1:8000/health}"
+OFFSITE="${LV_OFFSITE_CMD:-$(cd "$(dirname "$0")" && pwd)/offsite.sh}"
+OFFSITE_STATE="$LV_HOME/offsite.last"
 DOMAIN="gui/$(id -u)"
 SERVICES=(api bot backup)
 
@@ -130,6 +133,7 @@ cmd_doctor() {
   echo "dev main:  $(git -C "$DEV" log -1 --format='%h %s' main)"
   for s in api bot; do echo "launchd $s runs from: $(installed_workdir "$s")"; done
   backup_report
+  "$OFFSITE" status --repo "$DEV" --state "$OFFSITE_STATE" || echo "WARN offsite: its status check failed"
   if is_cut_over; then
     echo "state:     CUT OVER. The dev tree is not live; deploy with: scripts/deploy.sh ship"
   else
@@ -205,6 +209,17 @@ run_smoke() {  # run_smoke BASE_URL: read-only GETs against the live app
   if [ -n "${LV_SMOKE:-}" ]; then "$LV_SMOKE" "$1"; else "$APP/.venv/bin/python" "$APP/scripts/smoke.py" "$1"; fi
 }
 
+offsite_copy() {  # offsite_copy SHA: after a good smoke only. A failure is loud and undoes nothing
+  local out
+  if [ "${LV_OFFSITE:-1}" = "0" ]; then say "offsite copy skipped (LV_OFFSITE=0)"; return 0; fi
+  if out="$("$OFFSITE" push --repo "$DEV" --db "$DATA/lifeview.db" --state "$OFFSITE_STATE" 2>&1)"; then
+    printf '%s\n' "$out" | sed 's/^/  /'
+    return 0
+  fi
+  printf '%s\n' "$out" | sed 's/^/  /' >&2
+  die "shipped $1, but the OFFSITE COPY FAILED: $(printf '%s\n' "$out" | tail -1)"
+}
+
 cmd_ship() {
   is_cut_over || die "not cut over yet; run setup, then cutover"
   local previous snapshot report
@@ -225,6 +240,7 @@ cmd_ship() {
     die "smoke test failed: $(printf '%s\n' "$report" | grep '^FAIL' | head -1). The app is running $(git -C "$APP" rev-parse --short HEAD), previously $previous. Pre-ship snapshot: $snapshot. Nothing was undone."
   fi
   say "shipped $(git -C "$APP" log -1 --format='%h %s')"
+  offsite_copy "$(git -C "$APP" rev-parse --short HEAD)"
 }
 
 case "${1:-}" in
@@ -234,5 +250,5 @@ case "${1:-}" in
   cutover) cmd_cutover ;;
   rollback) cmd_rollback ;;
   ship) cmd_ship ;;
-  *) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

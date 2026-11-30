@@ -67,12 +67,16 @@ TEXT_SUFFIXES = (
 #: should be renamed in the app if they are not.
 MIN_NAME_LENGTH = 4
 
+#: Every table that holds a name the user typed. `goal` was once left out
+#: of a hand-written list (ticket 121), so this is the one list everything reads.
+NAME_TABLES = ("habit", "allowance", "food", "goal", "area")
+
 
 def private_names(db_path: Path) -> set[str]:
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     names: set[str] = set()
-    for table in ("habit", "allowance", "food", "goal", "area"):
+    for table in NAME_TABLES:
         try:
             rows = conn.execute(f"SELECT name FROM {table}").fetchall()
         except sqlite3.OperationalError:

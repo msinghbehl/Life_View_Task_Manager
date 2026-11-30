@@ -14,7 +14,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "hypothesis==6.140.2", "ruff==0.15.9"]
+# git-filter-repo: the offsite copy's rewrite (scripts/offsite.sh, ticket 157).
+# Only deploy.sh ship and its tests use it; api.py and bot.py never do.
+dev = ["pytest>=8.0", "hypothesis==6.140.2", "ruff==0.15.9", "git-filter-repo==2.47.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
