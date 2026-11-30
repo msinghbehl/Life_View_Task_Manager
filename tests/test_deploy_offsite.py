@@ -87,7 +87,8 @@ def test_the_real_copy_after_a_ship_is_scrubbed_and_doctor_reports_it(shippable:
     _git(sb["dev"], "config", "lifeview.offsite", str(remote))
     conn = sqlite3.connect(sb["data"] / "lifeview.db")
     for table in TABLES:
-        conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)")
+        col, extra = ("label", ", seeded INTEGER DEFAULT 0") if table == "area" else ("name", "")
+        conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY AUTOINCREMENT, {col} TEXT{extra})")
     conn.execute("INSERT INTO habit (name) VALUES (?)", (secret,))
     conn.commit()
     conn.close()

@@ -74,7 +74,16 @@ MIN_NAME_LENGTH = 4
 
 #: Every table that holds a name the user typed. `goal` was once left out
 #: of a hand-written list (ticket 121), so this is the one list everything reads.
-NAME_TABLES = ("habit", "allowance", "food", "goal", "area")
+#: Where each private name lives. An Area's is `label`, and only the Areas
+#: the user created count: a seeded one ("Fitness") is product vocabulary.
+NAME_QUERIES = {
+    "habit": "SELECT name FROM habit",
+    "allowance": "SELECT name FROM allowance",
+    "food": "SELECT name FROM food",
+    "goal": "SELECT name FROM goal",
+    "area": "SELECT label FROM area WHERE NOT seeded",
+}
+NAME_TABLES = tuple(NAME_QUERIES)
 
 
 #: What may stand between two words of a name: spaces, or a line break and
@@ -97,12 +106,15 @@ def private_names(db_path: Path) -> set[str]:
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     names: set[str] = set()
-    for table in NAME_TABLES:
+    # ⚠️ Never skip a table that cannot be read: `SELECT name FROM area` raised
+    # (the column is `label`), was swallowed, and no Area was ever scanned.
+    for table, query in NAME_QUERIES.items():
         try:
-            rows = conn.execute(f"SELECT name FROM {table}").fetchall()
-        except sqlite3.OperationalError:
-            continue
-        names |= {str(r["name"]) for r in rows if r["name"]}
+            rows = conn.execute(query).fetchall()
+        except sqlite3.OperationalError as exc:
+            conn.close()
+            raise SystemExit(f"privacy_scan: cannot read names from {table}: {exc}") from exc
+        names |= {str(r[0]) for r in rows if r[0]}
     conn.close()
     fine = {fold(n) for n in ALWAYS_FINE}
     return {n for n in names if len(n) >= MIN_NAME_LENGTH and fold(n) not in fine}

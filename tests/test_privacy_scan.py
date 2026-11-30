@@ -18,6 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "Glimmerbrook Stretch"
+AREA = "Quillfern Studio"
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -34,8 +35,11 @@ def repo(tmp_path: Path) -> Path:
     _git(tmp_path, "add", ".")
     _git(tmp_path, "commit", "-qm", "start")
     conn = sqlite3.connect(tmp_path / "names.db")
-    for table in ("habit", "allowance", "food", "goal", "area"):
+    for table in ("habit", "allowance", "food", "goal"):
         conn.execute(f"CREATE TABLE {table} (name TEXT)")
+    # The real schema: an Area's name is `label`, and `seeded` marks the product's defaults.
+    conn.execute("CREATE TABLE area (label TEXT, seeded INTEGER)")
+    conn.executemany("INSERT INTO area VALUES (?, ?)", [(AREA, 0), ("Fitness", 1)])
     conn.executemany("INSERT INTO habit VALUES (?)", [(NAME,), ("coffee",), ("SAVINGS",)])
     conn.commit()
     conn.close()
@@ -86,3 +90,24 @@ def test_always_fine_holds_in_any_case(repo: Path) -> None:
 
 def test_a_clean_tree_passes(repo: Path) -> None:
     assert _scan(repo).returncode == 0
+
+
+def test_an_area_you_created_is_a_private_name(repo: Path) -> None:
+    """An Area's name lives in `label`. Reading `name` raised, was swallowed, and Areas were never scanned."""
+    _commit(repo, "notes.md", f"filed under {AREA}\n")
+    result = _scan(repo)
+    assert result.returncode == 1 and "notes.md" in result.stdout, result.stdout
+
+
+def test_a_seeded_area_is_product_vocabulary_not_a_private_name(repo: Path) -> None:
+    _commit(repo, "notes.md", "the Fitness area page\n")
+    assert _scan(repo).returncode == 0
+
+
+def test_a_missing_name_column_fails_rather_than_skipping_the_table(repo: Path) -> None:
+    conn = sqlite3.connect(repo / "names.db")
+    conn.execute("ALTER TABLE goal RENAME COLUMN name TO title")
+    conn.commit()
+    conn.close()
+    result = _scan(repo)
+    assert result.returncode != 0 and "goal" in (result.stdout + result.stderr), result.stdout + result.stderr

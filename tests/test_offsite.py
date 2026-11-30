@@ -64,8 +64,10 @@ def make_db(path: Path, names: dict[str, list[str]]) -> Path:
     conn = sqlite3.connect(path)
     for table in TABLES:
         if table in names:
-            conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)")
-            conn.executemany(f"INSERT INTO {table} (name) VALUES (?)", [(n,) for n in names[table]])
+            # The real schema: an Area's name is `label`; a user-made Area is `seeded = 0`.
+            col, extra = ("label", ", seeded INTEGER DEFAULT 0") if table == "area" else ("name", "")
+            conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY AUTOINCREMENT, {col} TEXT{extra})")
+            conn.executemany(f"INSERT INTO {table} ({col}) VALUES (?)", [(n,) for n in names[table]])
     conn.commit()
     conn.close()
     return path
