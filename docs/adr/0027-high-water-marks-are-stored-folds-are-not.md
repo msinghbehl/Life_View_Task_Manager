@@ -1,5 +1,7 @@
 # LVTM-0027 — High-water marks are stored; folds are not
 
+> ⚠️ **Superseded by [LVTM-0040](./0040-every-record-is-the-truth-of-the-log.md) (2026-11-30): no peak is stored. A Best and the Level are folds, and the three columns below are dead.**
+
 Decided 2026-08-30 in
 [16 — Backdating restores the streak but not the XP](../../updates/shipped/16-backdating-cannot-restore-xp.md)
 (D3). Generalises [LVTM-0006](./0006-nothing-derived-is-stored.md)'s single

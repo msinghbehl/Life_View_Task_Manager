@@ -231,13 +231,16 @@ prices a Habit's or Allowance's completions higher the longer its streak
 ([LVTM-0030](./docs/adr/0030-consistency-re-prices-the-unit.md)).
 
 **Best**:
-The highest streak a Habit or Allowance has ever reached. Kept forever, so
-losing a streak never erases having achieved it. **LVTM-0006**'s single
-stored exception, and deliberately *not* `max(fold)`: a **Correction**
-re-folds it and may lower it, while a **Backfill** never does
-(**LVTM-0025**). Lowering it on a backfill would mean logging yesterday's
-forgotten dinner costs a record you genuinely earned — 09 D8's refused
-overshoot-pricing argument on a third gauge.
+The longest run of met periods a Habit or Allowance has in its log **as it
+stands now**: a fold, read fresh, like every other number
+([LVTM-0040](./docs/adr/0040-every-record-is-the-truth-of-the-log.md),
+superseding **LVTM-0027**'s stored peak). An open period counts as the log
+says it stands right now, so logging over a Cap this evening takes back what
+this morning showed. Whatever changes the log moves it whichever way the truth
+goes — a **Backfill**, a **Correction**, a void. ⚠️ Honest late logging can
+therefore cost a record; the user accepted that (*"Truth everywhere"*), and
+the answer to logging smaller to protect one is that the record is only ever
+the log. The old `best_streak` columns stay in the schema, unread and unwritten.
 
 **Shield**:
 An earned cushion that absorbs one `failed` period. Earned at streak 10,
@@ -662,13 +665,14 @@ it.
 _Avoid_: total, score, lifetime XP
 
 **Level**:
-The high-water mark of the economy — `Best`, for XP. Folded from
-**positive** deltas only, all time. It **can never fall** — no demotion, no
-decay — ⚠️ *except on a **Correction***, which claims the past was fictional:
-since **LVTM-0026** made XP a fold, the peak is stored as `xp_high_water`,
-held on a **Backfill** and re-folded on a Correction
-([LVTM-0027](./docs/adr/0027-high-water-marks-are-stored-folds-are-not.md)). The only unwindowed
-figure in the system, and deliberately coarse: it moves a handful of times
+The curve of all-time XP — `Best`, for XP. Folded from **positive** deltas
+only, all time, read fresh from the log as it stands now
+([LVTM-0040](./docs/adr/0040-every-record-is-the-truth-of-the-log.md),
+superseding **LVTM-0027**'s stored `xp_high_water`). It **never falls from a
+loss** — a missed gym day, a Breach or a lost streak adds nothing negative, no
+demotion, no decay — and falls only when the log changes to say an earn never
+happened (a void, a Correction, a late Entry that breaches a Cap). The only
+unwindowed figure in the system, and deliberately coarse: it moves a handful of times
 a year so that each move is an event. The curve is quadratic over 100
 levels (`A·n²`), expressing **progressive overload** — doing the same
 amount next year as last visibly slows your leveling, because that is a
@@ -743,7 +747,7 @@ _Avoid_: update, change, retune (that is the intent, not the operation)
 Editing a **Version** in place, asserting the value recorded was **never
 true**. The second and last act that can move a closed verdict
 (**LVTM-0025**), and the opposite claim to a **Backfill**: *different*, not
-*incomplete*. History re-folds and **Best** may fall.
+*incomplete*. History re-folds and **Best** follows the log (**LVTM-0040**: a **Backfill** moves it the same way, whichever direction the truth goes).
 
 ⚠️ Because it is indistinguishable from a **Supersede** at the point of use,
 the UI must keep them separate — superseding is the default, correcting is a
@@ -882,8 +886,9 @@ is restored with it, because both read the same log. The highest-**Stake**
 question there is, and the only one that can undo a loss already taken.
 ⚠️ It runs in reverse too: a **Cap** backfill revokes a fake `met`, dropping
 the earn *and* booking the break loss. That is not a tax on late logging — it
-costs exactly what logging on the day would have cost. What a backfill never
-lowers is a **high-water mark** (**LVTM-0027**).
+costs exactly what logging on the day would have cost. Nor does a **Best** or
+the **Level** hold anything back: both are folds of the log (**LVTM-0040**), so
+a backfill moves them whichever way the truth goes.
 
 Two shapes, opposite in sign and identical in rank: an unlogged **Habit**
 period **rescues a real loss**, while an unlogged **Cap** period —
@@ -892,8 +897,9 @@ which closes `met`, since nothing consumed is trivially under bound —
 that gap is [16](./updates/shipped/16-backdating-cannot-restore-xp.md).
 
 One of the **two** acts that can move a closed verdict, and the one that
-claims the past was **incomplete** rather than different (**LVTM-0025**) —
-which is why it re-folds the streak but never lowers **Best**.
+claims the past was **incomplete** rather than different (**LVTM-0025**).
+Since **LVTM-0040** it no longer differs from a **Correction** in what it does
+to **Best**: both re-fold it.
 _Avoid_: catch-up, retro log, correction (that is a different act — see
 **Correction**)
 
@@ -1014,8 +1020,8 @@ means *absent from the fold*, which never needs resetting.
 - **Nothing is written when XP is earned.** Every XP figure is folded from
   the domain logs on read, at as-of-the-date rates (**LVTM-0026**), so the
   streak, the heatmap and the XP window are three renderings of one fold and
-  cannot disagree. The only stored economy numbers are **high-water marks**
-  (**LVTM-0027**)
+  cannot disagree. No economy number is stored: the Level and every **Best**
+  are folds too (**LVTM-0040**, superseding **LVTM-0027**'s high-water marks)
 - Only **pre-committed** things earn: a **Habit** period met, an
   **Allowance** period closed `met`, a **dated** Goal achieved, a **dated**
   Task completed, and streak milestones. A dateless Task, a captured Idea
@@ -1241,8 +1247,7 @@ means *absent from the fold*, which never needs resetting.
   mistyped it* — the first must leave history untouched, the second must
   re-fold it. Treating them as one operation makes whichever is chosen as the
   default silently wrong half the time. Resolved as **Supersede** and
-  **Correction** (**LVTM-0025**), two named acts with opposite effects on
-  **Best**, kept visibly separate in the UI and never inferred from the size
+  **Correction** (**LVTM-0025**), two named acts, kept visibly separate in the UI and never inferred from the size
   of the change.
 
 - **"Workout"** was used for both the thing you intend to do and the thing you

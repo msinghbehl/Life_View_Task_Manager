@@ -1,5 +1,7 @@
 # LVTM-0012 — XP is windowed growth from a baseline; the Level is the only high-water mark
 
+> ⚠️ **Amended by [LVTM-0040](./0040-every-record-is-the-truth-of-the-log.md) (2026-11-30): the Level is a fold of the log read fresh, so it can fall when the log changes to say an earn never happened; it still never falls from a loss.**
+
 Decided 2026-08-29 in
 [09 — Progression system](../../updates/shipped/09-progression-xp-levels.md)
 (D1/D2/D3/D4/D11). Applies

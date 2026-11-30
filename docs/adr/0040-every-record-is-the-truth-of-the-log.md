@@ -53,8 +53,8 @@ adjust today and reflect the actual truth"*, and then, for closed days,
   protect except the log being true.
 - 125's finding (a late Entry lowers a Best and an XP peak you were already
   shown) stops being a bug: it is the rule.
-- The formal property in `tests/formal/test_backfill_never_lowers_a_peak.py`
-  is replaced by its opposite: a shown Best and Level always equal the fold.
+- The formal property (once `tests/formal/test_backfill_never_lowers_a_peak.py`,
+  now `tests/formal/test_a_shown_peak_is_the_fold.py`) is replaced by its opposite: a shown Best and Level always equal the fold.
 
 ## Considered options
 

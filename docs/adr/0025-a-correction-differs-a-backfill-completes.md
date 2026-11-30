@@ -1,5 +1,7 @@
 # LVTM-0025 — A correction says the past was different; a backfill says it was incomplete
 
+> ⚠️ **Amended by [LVTM-0040](./0040-every-record-is-the-truth-of-the-log.md) (2026-11-30): a Correction and a Backfill stay two named acts, but neither is held back: a Best is a fold, so both move a record whichever way the log says.**
+
 Decided 2026-08-30 in
 [15 — Versioning the counterfactual](../../updates/shipped/15-versioning-the-counterfactual.md)
 (D7–D9).

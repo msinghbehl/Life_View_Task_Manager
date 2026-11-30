@@ -1,6 +1,6 @@
 # Today: habits
 
-Today lists every Habit and Allowance due, grouped by period (`Today`, `This week`, `This month`; only `Today` is open on load, the others sit behind an `aria-expanded` heading toggle, and `This month` holds Allowances only; dateless open items live in a separate `Anytime` section), under a hero with a progress ring. A Habit row has a tick box and a **streak ring** (the count inside an arc running to the next Shield milestone). Ticking records today's completion and un-ticking voids it, which is a Correction (LVTM-0025), so it may lower `best_streak` where a tick never can. Everything secondary lives behind each row's `⋯` menu.
+Today lists every Habit and Allowance due, grouped by period (`Today`, `This week`, `This month`; only `Today` is open on load, the others sit behind an `aria-expanded` heading toggle, and `This month` holds Allowances only; dateless open items live in a separate `Anytime` section), under a hero with a progress ring. A Habit row has a tick box and a **streak ring** (the count inside an arc running to the next Shield milestone). Ticking records today's completion and un-ticking voids it, which is a Correction (LVTM-0025); the Best is a fold of the log (LVTM-0040), so un-ticking lowers it exactly as far as the log says. Everything secondary lives behind each row's `⋯` menu.
 
 ## Sub-features
 
