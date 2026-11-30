@@ -33,7 +33,7 @@ The fold reads a Slot's latest finished Session and sets the load, reps and sets
 It also runs inside `scripts/check.sh`'s pytest step. Needs `hypothesis==6.140.2` (the `dev` extra in `pyproject.toml`).
 
 **Read the result:**
-- `8 passed` is the expected state for this file. (`tests/formal` as a whole also shows `1 xfailed`: that is `formal-verify-backfill-peaks`' own open finding, not this one.)
+- `8 passed` is the expected state for this file. (`tests/formal` as a whole also runs `formal-verify-shown-peaks-are-folds`' check, which has no open finding.)
 - A P1/P2 failure prints the claim, `next_prescription -> {...}`, and the shrunk log as steps in the code's words, for example `[2026-01-06] open_session -> 1 x 8-10 @ 0 lb; log_set #1 10 reps @ 10 lb; finish_session`.
 - A P3/P4/P5 failure names the first fold that differs (`progress_for_slot differs:`), prints both values, and prints both logs.
 
