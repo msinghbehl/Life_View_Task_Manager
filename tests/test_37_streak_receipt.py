@@ -170,13 +170,14 @@ class TestStreakReceiptFix:
         # But current_streak should include today (because it's settled)
         assert current_streak(conn, habit_id, start) == 1
 
-    """Test 7: Stored best_streak not advanced by open period (D4).
+    """Test 7 (D4), rewritten for LVTM-0040: the Best includes the settled
+    open period, and there is no stored column behind it at all.
 
-    Log a completion, read the stored habit.best_streak column directly,
-    and assert it is still the closed-period value. Then assert best_streak()
-    the function nevertheless reports the higher live number.
+    Log a completion and assert best_streak() reports the open period's
+    live number at once, with the dead habit.best_streak column never
+    written (it was once the closed-period peak; it is now simply unused).
     """
-    def test_stored_best_streak_not_advanced_by_open_period(
+    def test_best_streak_counts_the_settled_open_period_and_stores_nothing(
         self, conn: sqlite3.Connection
     ):
         start = date(2026, 8, 3)
@@ -185,21 +186,21 @@ class TestStreakReceiptFix:
         # Log first completion on day of creation
         log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
-        # The STORED column should still be 0 (no closed periods)
+        # The dead column is never written
         habit = conn.execute("SELECT best_streak FROM habit WHERE id = ?", (habit_id,)).fetchone()
         assert habit["best_streak"] == 0
 
-        # But the live function should report 1
+        # The fold reports 1
         assert best_streak(conn, habit_id, start) == 1
 
         # Next day (closing the first period), log another completion
         log_completion(conn, habit_id, start + timedelta(days=1), today=start + timedelta(days=1), source=Source.SCRIPT)
 
-        # Now the STORED column should be 1
+        # Still never written
         habit = conn.execute("SELECT best_streak FROM habit WHERE id = ?", (habit_id,)).fetchone()
-        assert habit["best_streak"] == 1
+        assert habit["best_streak"] == 0
 
-        # And the live function should report 2
+        # And the fold reports 2
         assert best_streak(conn, habit_id, start + timedelta(days=1)) == 2
 
 

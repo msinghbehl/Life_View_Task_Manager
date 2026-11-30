@@ -492,12 +492,13 @@ class TestSupersedeAndBlend:
 
 
 # ---------------------------------------------------------------------------
-# Correction vs Backfill -- best_streak asymmetry
+# Correction and Backfill -- both move the Best by the fold (LVTM-0040,
+# which retired LVTM-0025/0027's asymmetry between them)
 # ---------------------------------------------------------------------------
 
 
-class TestCorrectionVsBackfillBestStreak:
-    def test_backfill_never_lowers_best_streak(self, conn: sqlite3.Connection):
+class TestCorrectionAndBackfillMoveBestByTheFold:
+    def test_backfill_raises_best_streak_by_the_fold(self, conn: sqlite3.Connection):
         """A Floor, not a Cap: an un-logged day genuinely fails (a Cap
         with nothing consumed trivially closes MET, which would not
         exercise a real reset here)."""
@@ -515,17 +516,16 @@ class TestCorrectionVsBackfillBestStreak:
             create_entry(conn, 60, Unit.GRAMS, d, [allowance_id], today=d + timedelta(days=1), source=Source.SCRIPT)
 
         best_mid = best_streak(conn, allowance_id, start + timedelta(days=10))
-        assert best_mid == 5  # never fell below the earlier peak
+        assert best_mid == 5  # the fold's longest run so far
 
-        # Backfill day 5 -- logging late reconnects the whole run and
-        # must never lower best_streak, only ever hold or raise it.
+        # Backfill day 5 -- logging late reconnects the whole run, and
+        # the Best rises because the fold of the log says so.
         d5 = start + timedelta(days=5)
         create_entry(conn, 60, Unit.GRAMS, d5, [allowance_id], today=start + timedelta(days=10), source=Source.SCRIPT)
         best_after_backfill = best_streak(conn, allowance_id, start + timedelta(days=10))
-        assert best_after_backfill == 10  # rose -- never fell
-        assert best_after_backfill >= best_mid
+        assert best_after_backfill == 10  # rose, by the fold
 
-    def test_correction_may_lower_best_streak(self, conn: sqlite3.Connection):
+    def test_correction_lowers_best_streak_by_the_fold(self, conn: sqlite3.Connection):
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)
         for offset in range(5):
@@ -561,18 +561,18 @@ class TestCorrectionVsBackfillBestStreak:
         # the same reason.
         d3 = start + timedelta(days=3)
         create_entry(conn, 1500, Unit.CALORIES, d3, [allowance_a], today=start + timedelta(days=4), source=Source.SCRIPT)
-        assert best_streak(conn, allowance_a, start + timedelta(days=4)) == 4  # rose, never fell
+        assert best_streak(conn, allowance_a, start + timedelta(days=4)) == 4  # rose, by the fold
 
         # allowance_b: Correction lowers the bound below what was
         # consumed, retroactively failing all 3 recorded days.
         [version_b] = bound_versions_for(conn, allowance_b)
         correct_bound(conn, allowance_b, version_b["id"], 1000, today=start + timedelta(days=3))
-        assert best_streak(conn, allowance_b, start + timedelta(days=3)) == 0  # fell -- Correction allows it
+        assert best_streak(conn, allowance_b, start + timedelta(days=3)) == 0  # fell, by the fold
 
 
 # ---------------------------------------------------------------------------
-# Bug fix regressions: voiding is Correction-shaped, and `best_streak()`
-# self-heals against the fold rather than trusting the stored column.
+# Bug fix regressions: voiding lowers the Best, and `best_streak()` is the
+# fold itself with no stored column behind it.
 # ---------------------------------------------------------------------------
 
 
@@ -582,8 +582,8 @@ class TestBestStreakBugFixes:
     ):
         """Reproduces Bug 1(a) on the Allowance side: voiding an Entry
         asserts it should never have counted at all -- a Correction-
-        shaped claim (LVTM-0025) -- so it must be allowed to lower
-        `best_streak`, not merely hold it via `max(stored, fold)`. Uses
+        shaped claim (LVTM-0025) -- so it lowers `best_streak`; the Best is
+        the fold, with no `max(stored, fold)` to hold it up (LVTM-0040). Uses
         a Floor, not a Cap: a Cap with nothing consumed trivially closes
         MET, which would not exercise a real failure here."""
         start = date(2026, 8, 1)
@@ -601,9 +601,8 @@ class TestBestStreakBugFixes:
         void_entry(conn, entry_ids[5], today=as_of)
 
         assert current_streak(conn, allowance_id, as_of) == 4  # days 6-9
-        # The old (buggy) code routed this through `_advance_best_streak`
-        # (`max(stored, fold)`), which can only hold or raise -- it would
-        # have left this at 10, a number no future fold can reproduce.
+        # The old (buggy) code held `max(stored, fold)`, which left this
+        # at 10, a number no future fold can reproduce.
         assert best_streak(conn, allowance_id, as_of) == 5
 
     def test_best_streak_reflects_a_streak_earned_with_no_write_ever_triggering_an_update(
@@ -611,14 +610,14 @@ class TestBestStreakBugFixes:
     ):
         """Reproduces Bug 1(b): a Cap Allowance that never has a single
         Entry logged against it earns `met` purely by *absence*, so
-        `_advance_best_streak` is never called at all -- there is no
-        write for it to hang off of. The stored column sits at 0
-        forever; a read must fold fresh rather than trust it."""
+        there is no write for a stored peak to hang off of. The Best is
+        the fold (LVTM-0040), so a read is simply right, and the dead
+        column stays 0."""
         start = date(2026, 8, 1)
         allowance_id = _cap(conn, start, bound=2000)  # zero Entries, ever
 
         row = get_allowance(conn, allowance_id)
-        assert row["best_streak"] == 0  # no write has ever touched this column
+        assert row["best_streak"] == 0  # the dead column is never written
 
         as_of = start + timedelta(days=31)
         assert current_streak(conn, allowance_id, as_of) == 31
@@ -629,14 +628,14 @@ class TestBestStreakBugFixes:
     ):
         """Reproduces Bug 1(c) on the Allowance side: an Entry logged the
         same day as its own (single-day) period cannot see that period
-        close yet, so the write-time `_advance_best_streak` call folds
-        an empty sequence and the stored column never advances."""
+        close yet, which once left a stored column stale. The Best is the
+        fold now (LVTM-0040)."""
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=50)
         create_entry(conn, 60, Unit.GRAMS, start, [allowance_id], today=start, source=Source.SCRIPT)
 
         row = get_allowance(conn, allowance_id)
-        assert row["best_streak"] == 0  # the stored column truly never advanced
+        assert row["best_streak"] == 0  # the dead column is never written
 
         # No further write ever happens. Once the day has genuinely
         # closed, a bare read must recompute the fold fresh.
@@ -647,7 +646,7 @@ class TestBestStreakBugFixes:
     def test_voiding_a_pause_that_was_propping_up_best_streak_lowers_it(
         self, conn: sqlite3.Connection
     ):
-        """`void_pause` must also route through the Correction path: an
+        """`void_pause` lowers the Best too: an
         un-voided Pause holding a period `paused` (never `failed`) can
         prop up `best_streak` the same way an un-voided Entry can."""
         start = date(2026, 8, 1)
@@ -963,17 +962,15 @@ class TestBestStreakTodayConvention:
         live_today = start + timedelta(days=1)
         assert best_streak(conn, allowance_id, today=live_today) == 1
 
-    def test_a_past_today_reports_the_live_peak_not_the_historical_truth_use_the_documented_escape_hatch_instead(
+    def test_a_past_today_reports_the_fold_as_of_that_date(
         self, conn: sqlite3.Connection
     ):
-        """Names Bug B's exact failure mode as a locked-in contract, not
-        a silently "fixed" behaviour: `best_streak` answers a *live*
-        question, so passing a genuinely past `today` still returns the
-        current stored peak (59), not the true peak as of that past
-        date (4) -- which is exactly why callers with a genuine
-        historical question must use the documented escape hatch,
-        `period_outcomes_for` + `fold_period_outcomes`, instead of
-        misusing this function's date parameter as a query horizon."""
+        """Bug B's old failure mode is gone with the stored peak
+        (LVTM-0040): `best_streak` is the fold and nothing else, so a
+        genuinely past `today` returns the true figure as of that date
+        (4), agreeing with the documented escape hatch
+        (`period_outcomes_for` + `fold_period_outcomes`). Before, the
+        stored peak (59) leaked into a past-dated question."""
         start = date(2026, 8, 1)
         allowance_id = _floor(conn, start, bound=50)
         for offset in range(59):
@@ -985,13 +982,10 @@ class TestBestStreakTodayConvention:
 
         assert best_streak(conn, allowance_id, today=real_today) == 59
 
-        # Misusing `today` as a past query horizon still returns the
-        # live stored peak -- documented, deliberate, and not this
-        # function's job to prevent.
-        assert best_streak(conn, allowance_id, today=past_date) == 59
+        # A past `today` is answered from the log as it stood then.
+        assert best_streak(conn, allowance_id, today=past_date) == 4
 
-        # The documented escape hatch gives the actually-correct
-        # historical figure instead.
+        # ...which is exactly what the documented escape hatch gives.
         historical = fold_period_outcomes(
             period_outcomes_for(conn, allowance_id, past_date)
         ).best_streak

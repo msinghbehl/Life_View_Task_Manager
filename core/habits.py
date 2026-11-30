@@ -5,13 +5,10 @@ project's ~300-line convention -- the seam is "configuration" vs. "log
 and folds", not an ownership boundary of any kind.
 
 Nothing here stores a streak, a shield count or an outcome (LVTM-0006).
-The single stored exception, `habit.best_streak` (LVTM-0027), is moved
-from `core.habit_log`, not from this module -- `correct_schedule` below
-delegates to it via `core.habit_log._apply_correction_best_streak`
-because a schedule Correction re-folds history exactly the way a
-Completion or Pause write does. The same function also re-prices XP and
-queues a coaching-note regeneration via `core.repair_hooks
-.on_correction_range` (tickets 26/30) -- safe to import at this module's
+The Best is a fold of the log too (LVTM-0040), so `correct_schedule`
+below has nothing to re-store: the re-fold is just the next read. The
+same function also re-prices XP and queues a coaching-note regeneration
+via `core.repair_hooks.on_correction_range` (tickets 26/30) -- safe to import at this module's
 top scope since `core.repair_hooks` only defers `core.economy.level`
 internally (see its own docstring).
 
@@ -120,7 +117,7 @@ def create_habit(
         raise ValueError(f"unknown schedule kind {schedule_kind!r}")
 
     cursor = conn.execute(
-        "INSERT INTO habit (area_id, name, anchor_date, best_streak) VALUES (?, ?, ?, 0)",
+        "INSERT INTO habit (area_id, name, anchor_date) VALUES (?, ?, ?)",
         (area_id, name, anchor_date),
     )
     habit_id = cursor.lastrowid
@@ -243,7 +240,7 @@ def correct_schedule(
     """Edit a schedule Version **in place** -- the Habit's Correction
     (LVTM-0025): asserting the recorded schedule was never true, not
     merely retuning it going forward. History re-folds and
-    `best_streak` may FALL. Refuses a schedule-kind switch exactly as
+    the Best follows the log. Refuses a schedule-kind switch exactly as
     `supersede_schedule` does -- a Correction can fix a miscounted
     target, never turn a weekday-set Habit into an n_per_week one.
 
@@ -253,10 +250,6 @@ def correct_schedule(
     .effective_from, next version's effective_from, or `today`)` -- never
     the Habit's whole history, since only that one Version's window
     actually re-folds."""
-    # Imported here, not at module scope, to avoid a cross-module import
-    # cycle: core.habit_log imports this module for schedule lookups.
-    from core.habit_log import _apply_correction_best_streak
-
     versions = schedule_versions_for(conn, habit_id)
     version = next((v for v in versions if v["id"] == version_id), None)
     if version is None:
@@ -286,7 +279,6 @@ def correct_schedule(
             (n_per_week, version_id),
         )
     conn.commit()
-    _apply_correction_best_streak(conn, habit_id, today)
 
     version_index = next(i for i, v in enumerate(versions) if v["id"] == version_id)
     window_start = date.fromisoformat(version["effective_from"])

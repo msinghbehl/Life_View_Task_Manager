@@ -20,7 +20,7 @@ from core.habit_log import current_streak as habit_current_streak
 def best_ever_line(conn: sqlite3.Connection, today: date) -> str | None:
     """The single strongest "at an all-time high, right now" line
     available -- a live streak whose `current_streak` equals its
-    `best_streak` (LVTM-0027's high-water mark), longest first, then
+    `best_streak` (LVTM-0040: the Best is a fold), longest first, then
     lowest id for stability. `None` if nothing currently qualifies."""
     candidates: list[tuple[int, str]] = []
 

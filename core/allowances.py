@@ -6,10 +6,8 @@ this project's ~300-line convention. Import `create_entry`/`void_entry`
 from `core.entries` directly.
 
 Nothing here stores `Remaining`, `Pace`, a streak or a shield count
-(LVTM-0006). The single stored exception, `allowance.best_streak`
-(LVTM-0027), is moved from `core.allowance_log`, not from this module --
-`correct_bound` below delegates to it because a bound Correction re-folds
-history exactly the way an Entry write does.
+(LVTM-0006). The Best is a fold of the log too (LVTM-0040), so `correct_bound` below
+has nothing to re-store: the re-fold is just the next read.
 
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit `today` parameter.
@@ -96,8 +94,8 @@ def create_allowance(
     validate_area_id(conn, area_id)
 
     cursor = conn.execute(
-        "INSERT INTO allowance (area_id, name, direction, period, unit, best_streak) "
-        "VALUES (?, ?, ?, ?, ?, 0)",
+        "INSERT INTO allowance (area_id, name, direction, period, unit) "
+        "VALUES (?, ?, ?, ?, ?)",
         (area_id, name, direction.value, period.value, unit.value),
     )
     allowance_id = cursor.lastrowid
@@ -237,17 +235,13 @@ def correct_bound(
 ) -> None:
     """Edit a bound Version **in place** -- the Allowance's Correction
     (LVTM-0025): asserting the recorded bound was never true. History
-    re-folds and `best_streak` may FALL.
+    re-folds and the Best follows the log.
 
     Also re-prices XP and queues a coaching-note regeneration
     (`core.repair_hooks.on_correction_range`) for every CLOSED month the
     corrected Version's own coverage window touches -- `[version
     .effective_from, next version's effective_from, or `today`)` -- never
     the Allowance's whole history."""
-    # Imported here, not at module scope, to avoid a cross-module import
-    # cycle: core.allowance_log imports this module for bound lookups.
-    from core.allowance_log import _apply_correction_best_streak
-
     if isinstance(new_amount, bool) or not isinstance(new_amount, int):
         raise TypeError(f"new_amount must be int, got {type(new_amount).__name__}")
     versions = bound_versions_for(conn, allowance_id)
@@ -260,7 +254,6 @@ def correct_bound(
         (new_amount, version_id),
     )
     conn.commit()
-    _apply_correction_best_streak(conn, allowance_id, today)
 
     version_index = next(i for i, v in enumerate(versions) if v["id"] == version_id)
     window_start = date.fromisoformat(version["effective_from"])

@@ -15,12 +15,11 @@ Habit-shaped and Allowance-shaped inputs — the ticket's own named risk is
 
 Nothing here is a stored counter. `fold_period_outcomes` is a pure
 function: same input sequence in, same `FoldResult` out, every time
-(LVTM-0006). The one number a caller may choose to persist —
-`best_streak` — is never written by this module; it is read off
-`FoldResult.best_streak` (a plain `max()` over the fold) and it is the
-*caller's* job to reconcile that against a stored high-water mark per
-LVTM-0025/LVTM-0027's Correction-vs-Backfill rule. This module has no
-opinion on which of those two acts is happening — it only folds.
+(LVTM-0006). The Best —
+`best_streak` — is never written by this module, nor stored by anyone:
+it is read off `FoldResult.best_streak` (a plain `max()` over the fold)
+and shown as exactly that (LVTM-0040). This module has no
+opinion on which write moved the log — it only folds.
 """
 from __future__ import annotations
 
@@ -134,13 +133,9 @@ class FoldResult:
         """The highest streak reached anywhere in this sequence — a pure
         `max()` over the fold's trajectory.
 
-        This is deliberately *not* the value a caller should blindly
-        write into a stored `best_streak` column: LVTM-0025/LVTM-0027
-        require comparing this against the stored high-water mark
-        (`max(stored, this)`) on ordinary progress or a Backfill, and
-        using this value outright only on an explicit Correction, where
-        it may be *lower* than what was previously stored. That
-        reconciliation is the entity module's job, not this module's.
+        This is the Best, shown as is (LVTM-0040): there is no stored
+        high-water mark to reconcile it against, so a late Entry, a void
+        or a Correction moves it whichever way the log says.
         """
         return max(self.streak_after, default=0)
 

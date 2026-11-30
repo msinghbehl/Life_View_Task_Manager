@@ -11,16 +11,14 @@ an ownership boundary of any kind. This module depends on
 import; callers must import `create_entry`/`void_entry` from this
 module directly.
 
-Nothing here stores `Remaining` or `best_streak` (LVTM-0006). Voiding
-an Entry re-folds `best_streak` through the Correction path
-(`_apply_correction_best_streak`), never `_advance_best_streak` --
-voiding asserts the Entry should never have counted at all, which is a
-Correction-shaped claim (LVTM-0025), not a Backfill.
+Nothing here stores `Remaining` or `best_streak` (LVTM-0006): both are
+folds of the Entry log, so a write -- a new Entry for any day, or a void --
+moves them whichever way the log says (LVTM-0040; the old held-never-lowered
+Backfill rule is gone).
 
-⚠️ **xp_high_water and coaching-note regeneration (tickets 26/27/30).**
-`create_entry`/`void_entry` call `core.repair_hooks.on_backfill`/
-`on_correction` -- ADVANCE (may only rise) vs. CORRECTION (may fall) --
-mirroring the `best_streak` routing exactly. Unlike `core.habit_log`/
+⚠️ **Coaching-note regeneration (tickets 27/30).** `create_entry`/
+`void_entry` call `core.repair_hooks.on_backfill`/`on_correction`, which
+queue the month for a regeneration. Unlike `core.habit_log`/
 `core.habits`/`core.allowance_log`/`core.allowances`, this module has no
 `core.economy.level` import-cycle constraint at all (`core.economy.level`'s
 own chain never reaches `core.entries` -- Entry rows are read by
@@ -157,13 +155,6 @@ def create_entry(
                 (entry_id, allowance_id),
             )
 
-    # Imported here, not at module scope, to avoid a cross-module import
-    # cycle: core.allowance_log imports core.allowances for bound lookups.
-    from core.allowance_log import _advance_best_streak
-
-    for allowance_id in deduped_allowance_ids:
-        _advance_best_streak(conn, allowance_id, today)
-
     on_backfill(conn, today, occurred_on)
     return entry_id
 
@@ -174,14 +165,9 @@ def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> list[int
     from here on; voiding moves both linked gauges back fully, never
     fractionally.
 
-    Routed through the Correction path (`_apply_correction_best_streak`),
-    not `_advance_best_streak`, for the same reason
-    `core.habit_log.void_completion` is: voiding asserts this Entry
-    should never have counted at all -- "the past was different"
-    (LVTM-0025) -- so it must be allowed to lower `best_streak`, exactly
-    like a bound Correction. A Backfill only ever *adds* a missing
-    Entry, so it stays held-never-lowered; a void does the opposite
-    kind of edit and needs the opposite rule."""
+    Voiding asserts this Entry should never have counted at all -- "the
+    past was different" (LVTM-0025). `best_streak` and the Level are folds
+    (LVTM-0040), so there is nothing to re-store here."""
     row = conn.execute(
         "SELECT id, occurred_on, log_group FROM entry WHERE id = ? AND voided_at IS NULL",
         (entry_id,),
@@ -212,15 +198,6 @@ def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> list[int
     else:
         siblings = [entry_id]
 
-    linked_allowance_ids = [
-        r["allowance_id"]
-        for r in conn.execute(
-            f"SELECT DISTINCT allowance_id FROM entry_allowance "
-            f"WHERE entry_id IN ({','.join('?' * len(siblings))})",
-            siblings,
-        ).fetchall()
-    ]
-
     conn.execute(
         f"UPDATE entry SET voided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
         f"WHERE id IN ({','.join('?' * len(siblings))})",
@@ -228,19 +205,9 @@ def void_entry(conn: sqlite3.Connection, entry_id: int, today: date) -> list[int
     )
     conn.commit()
 
-    from core.allowance_log import _apply_correction_best_streak
-
-    for allowance_id in linked_allowance_ids:
-        _apply_correction_best_streak(conn, allowance_id, today)
-
-    # The same Correction routing this function's docstring already
-    # argues for `best_streak`, applied to the other stored high-water
-    # mark: voiding an Entry can flip a MET period to FAILED, removing an
-    # earned event that was propping up `xp_high_water`, so the Level
-    # must be allowed to fall with it (LVTM-0025/LVTM-0027). Priced at
-    # the Entry's own `occurred_on`, never `today` -- the repaired month
-    # is the one the Entry belonged to, which is what the coaching-note
-    # regeneration needs to re-read.
+    # Priced at the Entry's own `occurred_on`, never `today` -- the
+    # repaired month is the one the Entry belonged to, which is what the
+    # coaching-note regeneration needs to re-read.
     on_correction(conn, today, date.fromisoformat(row["occurred_on"]))
     # ⚠️ Returns what was ACTUALLY voided, which for a food log is two or
     # three rows, not one. The caller needs it to say so -- a UI that

@@ -11,8 +11,8 @@ phase) supply the raw `[met|failed|paused]` sequence; `core.period_outcomes
 .fold_period_outcomes` (phase 3, not editable) runs the one shield fold
 over it. The only thing reconstructed here is the *period boundary* of
 the last entry, via the same private-helper-reuse convention this
-codebase already established across a module split (`core.habits
-.correct_schedule` importing `core.habit_log._apply_correction_best_streak`;
+codebase already established across a module split (`core.entries`
+importing `core.allowance_log` internals;
 `core.economy.habit_units`/`core.economy.allowance_units` importing
 nothing private from phase 3/4 but rebuilding the grid with *public*
 primitives instead) -- here the grid itself already exists, built by

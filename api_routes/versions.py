@@ -11,8 +11,8 @@ lives in `api_routes/backfill.py` instead for the same reason.
 (LVTM-0025) -- `POST .../versions` always appends a new Version landing
 at the next boundary (`core.allowances.supersede_bound` /
 `core.habits.supersede_schedule`); `PATCH .../versions/{id}` always edits
-one **in place** (`correct_bound` / `correct_schedule`) and may lower
-`best_streak`. Neither this module nor its callers ever infer which was
+one **in place** (`correct_bound` / `correct_schedule`) and the Best follows
+the corrected log (a fold, LVTM-0040). Neither this module nor its callers ever infer which was
 meant from the size of the edit -- the UI's own two sheets
 (`SupersedeSheet.tsx`, `CorrectSheet.tsx`) are wired to the two distinct
 HTTP verbs/paths for exactly this reason.

@@ -342,15 +342,15 @@ class TestStreakAndShields:
 
 
 # ---------------------------------------------------------------------------
-# Correction vs Backfill -- best_streak asymmetry
+# Correction and Backfill -- both move the Best by the fold (LVTM-0040,
+# which retired LVTM-0025/0027's asymmetry between them)
 # ---------------------------------------------------------------------------
 
 
-class TestCorrectionVsBackfillBestStreak:
-    def test_backfill_never_lowers_best_streak(self, conn: sqlite3.Connection):
-        """Logging yesterday's forgotten gym session must restore the
-        streak and never cost the previously-recorded record
-        (LVTM-0025)."""
+class TestCorrectionAndBackfillMoveBestByTheFold:
+    def test_backfill_raises_best_streak_by_the_fold(self, conn: sqlite3.Connection):
+        """Logging yesterday's forgotten gym session reconnects the run, and
+        the Best rises because the fold of the log says so (LVTM-0040)."""
         start = date(2026, 8, 3)  # daily habit for simplicity
         habit_id = _weekday_habit(conn, start, set(range(7)))
         for offset in range(20):
@@ -370,13 +370,13 @@ class TestCorrectionVsBackfillBestStreak:
         log_completion(conn, habit_id, start + timedelta(days=25), today=start + timedelta(days=32), source=Source.SCRIPT)
         best_after_backfill = best_streak(conn, habit_id, start + timedelta(days=32))
 
-        # The backfill reconnects the whole run: 20 (pre-gap) + day25 +
-        # 4 more days = up to a longer streak, so best_streak may RISE...
-        assert best_after_backfill >= best_after_gap
-        # ...but must never have fallen at any point in this sequence.
-        assert best_after_gap >= 0
+        # Days 20-24 stay un-logged, so the backfill only joins day 25 to
+        # the 26-29 run (5 days): the fold's longest run is still the 20.
+        # (A Backfill that bridges two runs raises the Best by the fold --
+        # see `tests/test_125_shown_records_are_folds.py`.)
+        assert best_after_backfill == 20
 
-    def test_backfill_holds_best_streak_even_when_the_current_streak_is_short(
+    def test_backfill_of_an_unrelated_day_leaves_the_fold_best_as_is(
         self, conn: sqlite3.Connection
     ):
         start = date(2026, 8, 3)
@@ -394,16 +394,15 @@ class TestCorrectionVsBackfillBestStreak:
         assert best_mid == 15  # nothing has lowered it yet
 
         # Backfill a much later, unrelated single day -- current streak
-        # stays short, but best_streak must still never have fallen
-        # below 15.
+        # stays short, and the fold's longest run is still the 15.
         log_completion(conn, habit_id, start + timedelta(days=40), today=start + timedelta(days=41), source=Source.SCRIPT)
         assert best_streak(conn, habit_id, start + timedelta(days=41)) >= 15
 
-    def test_correction_may_lower_best_streak(self, conn: sqlite3.Connection):
+    def test_correction_lowers_best_streak_by_the_fold(self, conn: sqlite3.Connection):
         """A Correction asserts the past was different -- a schedule
         Correction that widens what was required can retroactively turn
-        previously-met periods into failures, lowering best_streak
-        (LVTM-0025)."""
+        previously-met periods into failures, and the Best follows the
+        log (LVTM-0025, LVTM-0040)."""
         start = date(2026, 8, 3)  # Monday
         habit_id = _n_per_week_habit(conn, start, n=1)
         # One completion is enough to meet an n=1 target for 3 weeks.
@@ -422,11 +421,11 @@ class TestCorrectionVsBackfillBestStreak:
         )
         assert best_streak(conn, habit_id, start + timedelta(days=28)) == 0
 
-    def test_correction_pins_the_exact_asymmetry_side_by_side(
+    def test_correction_and_backfill_side_by_side(
         self, conn: sqlite3.Connection
     ):
-        """The one test the ticket explicitly asks for: Correction and
-        Backfill produce opposite effects on the same kind of history."""
+        """Correction and Backfill on the same kind of history: each moves
+        the Best exactly as the log then says (LVTM-0040)."""
         start = date(2026, 8, 3)
         habit_a = _n_per_week_habit(conn, start, n=1)
         habit_b = _n_per_week_habit(conn, start, n=1)
@@ -443,7 +442,7 @@ class TestCorrectionVsBackfillBestStreak:
 
         # habit_a: Backfill a 4th week's completion, logged late.
         log_completion(conn, habit_a, start + timedelta(days=21), today=start + timedelta(days=35), source=Source.SCRIPT)
-        assert best_streak(conn, habit_a, start + timedelta(days=35)) == 4  # rose -- never fell
+        assert best_streak(conn, habit_a, start + timedelta(days=35)) == 4  # rose, by the fold
 
         # habit_b: Correction widens the target on the first version,
         # retroactively failing all three recorded weeks.
@@ -451,12 +450,12 @@ class TestCorrectionVsBackfillBestStreak:
         correct_schedule(
             conn, habit_b, version_b["id"], today=start + timedelta(days=28), n_per_week=9
         )
-        assert best_streak(conn, habit_b, start + timedelta(days=28)) == 0  # fell -- Correction allows it
+        assert best_streak(conn, habit_b, start + timedelta(days=28)) == 0  # fell, by the fold
 
 
 # ---------------------------------------------------------------------------
-# Bug fix regressions: voiding is Correction-shaped, and `best_streak()`
-# self-heals against the fold rather than trusting the stored column.
+# Bug fix regressions: voiding lowers the Best, and `best_streak()` is the
+# fold itself with no stored column behind it.
 # ---------------------------------------------------------------------------
 
 
@@ -466,8 +465,8 @@ class TestBestStreakBugFixes:
     ):
         """Reproduces Bug 1(a): voiding asserts a Completion should
         never have counted at all -- a Correction-shaped claim
-        (LVTM-0025) -- so it must be allowed to lower `best_streak`,
-        not merely hold it via `max(stored, fold)`."""
+        (LVTM-0025) -- so it lowers `best_streak`; the Best is the fold,
+        with no `max(stored, fold)` to hold it up (LVTM-0040)."""
         start = date(2026, 8, 3)  # daily habit for simplicity
         habit_id = _weekday_habit(conn, start, set(range(7)))
         as_of = start + timedelta(days=10)
@@ -481,19 +480,17 @@ class TestBestStreakBugFixes:
         void_completion(conn, habit_id, start + timedelta(days=5), today=as_of)
 
         assert current_streak(conn, habit_id, as_of) == 4  # days 6-9
-        # The old (buggy) code routed this through `_advance_best_streak`
-        # (`max(stored, fold)`), which can only hold or raise -- it would
-        # have left this at 10, a number no future fold can reproduce.
+        # The old (buggy) code held `max(stored, fold)`, which left this
+        # at 10, a number no future fold can reproduce.
         assert best_streak(conn, habit_id, as_of) == 5
 
     def test_best_streak_reflects_a_streak_earned_with_no_write_ever_triggering_an_update(
         self, conn: sqlite3.Connection
     ):
         """Reproduces Bug 1(c): a same-day Completion cannot see its own
-        anchored week close, so the write-time `_advance_best_streak`
-        call folds an empty sequence and the stored column never
-        advances. A later read must self-heal instead of trusting a
-        stale 0 forever."""
+        anchored week close, which once left a stored column stale. The
+        Best is the fold now (LVTM-0040), so a later read is simply
+        right, and the dead column is never written."""
         start = date(2026, 8, 3)  # Monday
         habit_id = _n_per_week_habit(conn, start, n=1)
         # Completes the week's quota the same day it is logged -- the
@@ -501,7 +498,7 @@ class TestBestStreakBugFixes:
         log_completion(conn, habit_id, start, today=start, source=Source.SCRIPT)
 
         row = get_habit(conn, habit_id)
-        assert row["best_streak"] == 0  # the stored column truly never advanced
+        assert row["best_streak"] == 0  # the dead column is never written
 
         # No further write ever happens. Once the week has genuinely
         # closed, a bare read must recompute the fold fresh.
@@ -512,7 +509,7 @@ class TestBestStreakBugFixes:
     def test_voiding_a_pause_that_was_propping_up_best_streak_lowers_it(
         self, conn: sqlite3.Connection
     ):
-        """`void_pause` must also route through the Correction path: an
+        """`void_pause` lowers the Best too: an
         un-voided Pause holding a period `paused` (never `failed`) can
         prop up `best_streak` the same way an un-voided Completion can."""
         start = date(2026, 8, 3)  # Monday, scheduled every day

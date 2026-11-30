@@ -4,19 +4,16 @@
 Split out of `core.allowances` purely to keep each file under this
 project's ~300-line convention. Nothing here stores `Remaining`, `Pace`,
 a streak or a shield count (LVTM-0006); every read folds over the Entry
-log, the bound Versions and the pause intervals fresh. The single stored
-exception, `allowance.best_streak` (LVTM-0027), is moved only by
-`_advance_best_streak` (ordinary progress and Backfill: `max(stored,
-fold)`, held-never-lowered) and `_apply_correction_best_streak` (a pure
-re-fold, may fall -- called from `core.allowances.correct_bound`,
-LVTM-0025).
+log, the bound Versions and the pause intervals fresh. Best is
+the same: the fold of the log as it stands now, with no stored peak behind
+it (LVTM-0040, superseding LVTM-0027). `allowance.best_streak` the column
+is dead and never read or written.
 
-⚠️ **Coaching-note regeneration (ticket 30), no xp_high_water hook.**
-`add_pause`/`void_pause` call `core.repair_hooks.on_pause_change`, which
-queues a regeneration but deliberately never touches xp_high_water:
-`core.economy.allowance_units.fold_allowance_economy` `continue`s on a
-PAUSED period before it ever builds an earned `PricedEvent`, so pausing
-(or un-pausing) can never move `_all_time_positive_xp`.
+⚠️ **Coaching-note regeneration (ticket 30).** `add_pause`/`void_pause`
+call `core.repair_hooks.on_pause_change`, which queues a regeneration and
+nothing else: `core.economy.allowance_units.fold_allowance_economy`
+`continue`s on a PAUSED period before it ever builds an earned
+`PricedEvent`, so pausing (or un-pausing) can never move the Level.
 
 ⚠️ **The buffer (ticket 69) is read in exactly two places here.**
 `remaining`/`current_buffer` read it unblended ("in force right now",
@@ -95,7 +92,6 @@ def add_pause(
         raise RuntimeError("INSERT into allowance_pause did not produce a row id")
     conn.commit()
 
-    _advance_best_streak(conn, allowance_id, today)
     on_pause_change(
         conn, today, paused_from, (paused_until + timedelta(days=1)) if paused_until else today
     )
@@ -105,11 +101,9 @@ def add_pause(
 def void_pause(conn: sqlite3.Connection, allowance_id: int, pause_id: int, today: date) -> None:
     """Void a Pause interval -- never hard-deleted.
 
-    Routed through the Correction path, not `_advance_best_streak`: see
-    `core.habit_log.void_completion`'s docstring for the general
-    argument. Voiding a Pause asserts the interval should never have
-    covered these periods at all, which can turn a previously `paused`
-    period into `failed` and must be allowed to lower `best_streak`."""
+    Voiding a Pause asserts the interval should never have covered these
+    periods at all, which can turn a previously `paused` period into
+    `failed`; the Best, a fold (LVTM-0040), follows the log."""
     row = conn.execute(
         "SELECT * FROM allowance_pause WHERE id = ? AND allowance_id = ?",
         (pause_id, allowance_id),
@@ -125,7 +119,6 @@ def void_pause(conn: sqlite3.Connection, allowance_id: int, pause_id: int, today
         (pause_id,),
     )
     conn.commit()
-    _apply_correction_best_streak(conn, allowance_id, today)
 
     paused_from = date.fromisoformat(row["paused_from"])
     paused_until = date.fromisoformat(row["paused_until"]) if row["paused_until"] else None
@@ -404,48 +397,21 @@ def shields_held(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) 
 
 
 def best_streak(conn: sqlite3.Connection, allowance_id: int, today: date) -> int:
-    """The Allowance's *live* high-water mark (LVTM-0006's/LVTM-0027's
-    stored exception) -- self-healing against the fold, never trusting
-    the stored column alone.
+    """The Allowance's Best: the longest run of met periods in the log as
+    it stands now, and nothing else (LVTM-0040). No stored peak is read,
+    so a late Entry, a void or a Correction moves it whichever way the
+    truth goes -- including an Entry this evening that breaches a Cap
+    today's morning read as met.
 
-    Answers exactly one question: "the best streak ever reached,
-    evaluated live, right now." `today` MUST be the caller's actual
-    current date, matching the convention `log_completion`/
-    `create_entry`/`supersede_bound` already use -- never an arbitrary
-    past query horizon. `max(stored, folded-as-of(today))` self-heals
-    two cache gaps (a Cap earning `met` purely by absence of Entries;
-    a same-day write that can't see its own period close yet) -- but
-    only for the *live* case: a genuinely past `today` would wrongly
-    return today's stored peak even though far fewer periods had
-    closed by then, so no "as of a past date" mode is supported here.
-
-    For a real historical best-streak-as-of-a-past-date (nothing here
-    needs one), call `period_outcomes_for` at that date and fold it
-    yourself with `core.period_outcomes.fold_period_outcomes` -- that
-    reads only the log as it stood then, with no live cache."""
-    allowance = get_allowance_or_raise(conn, allowance_id)
-    return max(int(allowance["best_streak"]), _folded_best(conn, allowance_id, today))
+    `today` MUST be the caller's actual current date, matching the
+    convention `create_entry`/`supersede_bound` already use -- never an
+    arbitrary past query horizon. For a real historical best as of a past
+    date, call `period_outcomes_for` at that date and fold it yourself
+    with `core.period_outcomes.fold_period_outcomes`."""
+    get_allowance_or_raise(conn, allowance_id)
+    return _folded_best(conn, allowance_id, today)
 
 
 def _folded_best(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> int:
     raw = period_outcomes_for(conn, allowance_id, as_of_date)
     return fold_period_outcomes(raw).best_streak
-
-
-def _advance_best_streak(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> None:
-    """`max(stored, fold)` -- ordinary forward progress and a Backfill
-    both use this path: `best_streak` may rise, never falls."""
-    allowance = get_allowance_or_raise(conn, allowance_id)
-    fresh = _folded_best(conn, allowance_id, as_of_date)
-    new_best = max(int(allowance["best_streak"]), fresh)
-    if new_best != allowance["best_streak"]:
-        conn.execute("UPDATE allowance SET best_streak = ? WHERE id = ?", (new_best, allowance_id))
-        conn.commit()
-
-
-def _apply_correction_best_streak(conn: sqlite3.Connection, allowance_id: int, as_of_date: date) -> None:
-    """The pure re-fold `core.allowances.correct_bound` uses --
-    `best_streak` is overwritten outright and may FALL."""
-    fresh = _folded_best(conn, allowance_id, as_of_date)
-    conn.execute("UPDATE allowance SET best_streak = ? WHERE id = ?", (fresh, allowance_id))
-    conn.commit()

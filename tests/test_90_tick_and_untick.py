@@ -58,10 +58,9 @@ class TestTickingAHabit:
         assert client.delete(f"/habits/{hid}/completions/{TODAY}").status_code == 204
         assert current_streak(conn, hid, TODAY) == 0
 
-    def test_un_ticking_may_lower_the_best_streak(self, conn, client_factory):
-        """⚠️ The asymmetry that makes this a Correction rather than the
-        inverse of a Backfill (LVTM-0027). If un-ticking could not take
-        the peak back, `best_streak` would become a record of mis-taps."""
+    def test_un_ticking_lowers_the_best_streak(self, conn, client_factory):
+        """Un-ticking takes the Best back: it is the fold of the log
+        (LVTM-0040), so it can never be a record of mis-taps."""
         hid = _habit(conn)
         for d in (17, 18, 19):
             log_completion(conn, hid, date(2026, 9, d), TODAY, source=Source.SCRIPT)

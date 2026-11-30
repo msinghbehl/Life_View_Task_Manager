@@ -1,6 +1,8 @@
 """Grep-level (well, `PRAGMA table_info`-level) proof of LVTM-0006: no
-period state is stored anywhere except the two `best_streak` high-water
-marks the ADRs explicitly carve out (LVTM-0027).
+period state is stored anywhere. The two `best_streak` columns the ADRs
+once carved out (LVTM-0027) are dead since LVTM-0040: they stay in the
+schema (migrations are append-only) and nothing reads or writes them --
+`tests/test_dead_columns_unused.py` proves that.
 
 This is the ticket's own named highest-risk mistake, made a real,
 schema-inspecting test rather than a promise in a docstring.
@@ -38,8 +40,8 @@ _FORBIDDEN_SUBSTRINGS = [
     "days_overdue",
 ]
 
-# The only column anywhere in the schema allowed to be named
-# `best_streak` -- LVTM-0006's/LVTM-0027's single stored-exception class.
+# The only tables where a dead `best_streak` column remains (LVTM-0040:
+# never read or written; it stays because migrations are append-only).
 _ALLOWED_BEST_STREAK_TABLES = {"habit", "allowance"}
 
 

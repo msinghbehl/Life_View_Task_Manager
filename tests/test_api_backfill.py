@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 
+from core.habit_log import best_streak
 from core.habits import ScheduleKind, create_habit
 
 TODAY = date(2024, 6, 15)
@@ -24,9 +25,8 @@ def _make_daily_habit(conn: sqlite3.Connection, created_on: date) -> int:
 
 
 def _best_streak(conn: sqlite3.Connection, habit_id: int) -> int:
-    return conn.execute(
-        "SELECT best_streak FROM habit WHERE id = ?", (habit_id,)
-    ).fetchone()["best_streak"]
+    """The shown Best: the fold of the log (LVTM-0040), as of TODAY."""
+    return best_streak(conn, habit_id, TODAY)
 
 
 def test_backfill_completion_lands_and_advances_streak(conn: sqlite3.Connection, client_factory):
@@ -71,10 +71,11 @@ def test_backfill_duplicate_completion_is_400(conn: sqlite3.Connection, client_f
     assert second.status_code == 400
 
 
-def test_backfill_never_lowers_best_streak(conn: sqlite3.Connection, client_factory):
-    """LVTM-0025/LVTM-0027: a Backfill only ever adds a missing record, so
-    `best_streak` must hold or rise, never fall -- unlike a Correction
-    (`core.habits.correct_schedule`), which may lower it."""
+def test_backfill_leaves_best_streak_the_fold_of_the_log(conn: sqlite3.Connection, client_factory):
+    """LVTM-0040 (was LVTM-0025/0027's "a Backfill never lowers"): a
+    Backfill adds a record, and the Best is the fold of the log -- so an
+    isolated backfilled day sits below the existing run of 3 and the Best
+    is still 3 because the fold says so, not because anything held it."""
     # Habit created 6 days before TODAY, daily schedule -- every day
     # 0..5 days ago is already a closed period as of TODAY.
     habit_id = _make_daily_habit(conn, TODAY - timedelta(days=6))
@@ -100,6 +101,14 @@ def test_backfill_never_lowers_best_streak(conn: sqlite3.Connection, client_fact
     )
     assert response.status_code == 201
 
-    # The stored high-water mark must not have fallen -- it is still
-    # exactly 3, never re-derived down to the isolated day's streak of 1.
+    # The fold's longest run is still the 3, not the isolated day's 1.
     assert _best_streak(conn, habit_id) == 3
+
+    # And a Backfill that bridges raises it, by the fold: days 6..3 ago
+    # are now one run of 4.
+    response = client.post(
+        f"/habits/{habit_id}/completions",
+        json={"occurred_on": (TODAY - timedelta(days=3)).isoformat()},
+    )
+    assert response.status_code == 201
+    assert _best_streak(conn, habit_id) == 4

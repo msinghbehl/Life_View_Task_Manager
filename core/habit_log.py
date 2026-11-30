@@ -4,25 +4,18 @@ Split out of `core.habits` purely to keep each file under this project's
 ~300-line convention -- see that module's docstring. Nothing here stores
 a streak, a shield count or an outcome; every read folds
 `period_outcomes_for` through `core.period_outcomes.fold_period_outcomes`
-fresh (LVTM-0006). The single stored exception, `habit.best_streak`
-(LVTM-0027), is moved only by `_advance_best_streak` (ordinary progress
-and Backfill: `max(stored, fold)`, held-never-lowered) and
-`_apply_correction_best_streak` (a pure re-fold, may fall -- called from
-`core.habits.correct_schedule`, LVTM-0025).
+fresh (LVTM-0006). That includes the Best: it is the fold of the log as
+it stands now, with no stored peak behind it (LVTM-0040, superseding
+LVTM-0027). `habit.best_streak` the column is dead and never read or
+written.
 
-⚠️ **`xp_high_water` and coaching-note-regeneration wiring (tickets
-26/27/30), via `core.repair_hooks`.** `log_completion`/`void_completion`
-call `core.repair_hooks.on_backfill`/`on_correction` respectively --
-`advance_xp_high_water` (may only rise) vs. `apply_correction_xp_high_water`
-(may fall), each paired with queuing that date's month for a coaching-note
-regeneration. `add_pause`/`void_pause` call `on_pause_change` instead,
-which queues a regeneration but skips the xp_high_water hook entirely:
-`core.economy.habit_units.fold_habit_economy` `continue`s on a `PAUSED`
-period before it ever builds an earned `PricedEvent`, so pausing (or
-un-pausing) can never move `_all_time_positive_xp` -- calling that hook
-here would be a guaranteed-no-op full-database fold on every Pause write.
-See `core.repair_hooks`'s own module docstring for why it, not this
-module, holds the deferred import of `core.economy.level`.
+⚠️ **Coaching-note-regeneration wiring (tickets 27/30), via
+`core.repair_hooks`.** `log_completion`/`void_completion` call
+`core.repair_hooks.on_backfill`/`on_correction`, each queuing that date's
+month for a coaching-note regeneration. `add_pause`/`void_pause` call
+`on_pause_change` instead, which queues the same regeneration over the
+Pause's span. See `core.repair_hooks`'s own module docstring for why it,
+not this module, holds the deferred import of `core.economy.level`.
 
 ⚠️ No wall-clock calls anywhere in this module -- every function that
 needs "today" takes it as an explicit `today`/`as_of_date` parameter.
@@ -71,8 +64,8 @@ def log_completion(
     An ordinary write if `completed_on` falls in the still-open current
     period; a **Backfill** if it lands in an already-closed one -- needs
     no separate mechanism (LVTM-0025): appending the row is enough, and
-    the next fold sees it. Either way `best_streak` only ever holds or
-    rises here (`max(stored, fold)`), never falls."""
+    the next fold sees it. Either way the Best is simply the fold of the
+    log as it now stands (LVTM-0040)."""
     get_live_habit_or_raise(conn, habit_id)
     if completed_on > today:
         raise ValueError("cannot log a Habit completion for a future date")
@@ -94,7 +87,6 @@ def log_completion(
         raise RuntimeError("INSERT into habit_completion did not produce a row id")
     conn.commit()
 
-    _advance_best_streak(conn, habit_id, today)
     on_backfill(conn, today, completed_on)
     return completion_id
 
@@ -103,15 +95,10 @@ def void_completion(conn: sqlite3.Connection, habit_id: int, completed_on: date,
     """Void a mis-logged Completion (LVTM-0002/CONTEXT.md "Void") --
     never hard-deleted, and the fold skips it from here on.
 
-    Routed through the Correction path (`_apply_correction_best_streak`),
-    not `_advance_best_streak`: voiding asserts this Completion should
-    never have counted at all -- "the past was different"
-    (LVTM-0025), not "the past was incomplete." A Backfill only ever
-    *adds* a missing record, so it is never allowed to lower
-    `best_streak`; a void *retracts* one, so it must be allowed to,
-    exactly like a schedule Correction. Holding it at the old high-water
-    mark here would let a mis-logged completion keep propping up a
-    record no future fold could ever reproduce."""
+    Routed through the Correction hook: voiding asserts this Completion
+    should never have counted at all -- "the past was different"
+    (LVTM-0025). The Best is a fold of the log (LVTM-0040), so a void
+    lowers it exactly as far as the log says."""
     row = conn.execute(
         "SELECT id FROM habit_completion WHERE habit_id = ? AND completed_on = ? "
         "AND voided_at IS NULL",
@@ -126,7 +113,6 @@ def void_completion(conn: sqlite3.Connection, habit_id: int, completed_on: date,
         (row["id"],),
     )
     conn.commit()
-    _apply_correction_best_streak(conn, habit_id, today)
     on_correction(conn, today, completed_on)
 
 
@@ -180,7 +166,6 @@ def add_pause(
         raise RuntimeError("INSERT into habit_pause did not produce a row id")
     conn.commit()
 
-    _advance_best_streak(conn, habit_id, today)
     on_pause_change(
         conn, today, paused_from, (paused_until + timedelta(days=1)) if paused_until else today
     )
@@ -190,11 +175,9 @@ def add_pause(
 def void_pause(conn: sqlite3.Connection, habit_id: int, pause_id: int, today: date) -> None:
     """Void a Pause interval -- never hard-deleted.
 
-    Routed through the Correction path, not `_advance_best_streak`: see
-    `void_completion`'s docstring. Voiding a Pause asserts the interval
-    should never have covered these periods at all, which can turn a
-    previously `paused` period into `failed` and must be allowed to
-    lower `best_streak`."""
+    Voiding a Pause asserts the interval should never have covered these
+    periods at all, which can turn a previously `paused` period into
+    `failed`; the Best, a fold (LVTM-0040), follows the log."""
     row = conn.execute(
         "SELECT * FROM habit_pause WHERE id = ? AND habit_id = ?", (pause_id, habit_id)
     ).fetchone()
@@ -208,7 +191,6 @@ def void_pause(conn: sqlite3.Connection, habit_id: int, pause_id: int, today: da
         (pause_id,),
     )
     conn.commit()
-    _apply_correction_best_streak(conn, habit_id, today)
 
     paused_from = date.fromisoformat(row["paused_from"])
     paused_until = date.fromisoformat(row["paused_until"]) if row["paused_until"] else None
@@ -296,43 +278,21 @@ def shields_held(conn: sqlite3.Connection, habit_id: int, as_of_date: date) -> i
 
 
 def best_streak(conn: sqlite3.Connection, habit_id: int, today: date) -> int:
-    """The Habit's *live* high-water mark (LVTM-0006's/LVTM-0027's
-    stored exception) -- self-healing against the fold, never trusting
-    the stored column alone.
+    """The Habit's Best: the longest run of met periods in the log as it
+    stands now, and nothing else (LVTM-0040). No stored peak is read, so
+    a late Completion, a void or a Correction moves it whichever way the
+    truth goes.
 
-    Answers exactly one question: "the best streak ever reached,
-    evaluated live, right now." `today` MUST be the caller's actual
-    current date, matching the convention `log_completion`/`add_pause`
-    already use elsewhere in this module -- never an arbitrary past
-    query horizon. `max(stored, folded-as-of(today))` self-heals two
-    cache gaps with no bug in the writer itself (a period that closes
-    purely by the *absence* of a write, e.g. a Cap with no Entries ever
-    logged; a same-day write that can't see its own period close yet)
-    -- but only for the *live* case: a genuinely past `today` would
-    wrongly return today's stored peak even though far fewer periods
-    had closed by then, so no "as of a past date" mode is supported
-    here. The column stays current from every write path as an
-    optimisation, but this read must never assume it fired.
+    `today` MUST be the caller's actual current date -- never an
+    arbitrary past query horizon. For a real historical best as of a past
+    date, call `period_outcomes_for` at that date and fold it yourself
+    with `core.period_outcomes.fold_period_outcomes`.
 
-    For a real historical best-streak-as-of-a-past-date (nothing here
-    needs one), call `period_outcomes_for` at that date and fold it
-    yourself with `core.period_outcomes.fold_period_outcomes` -- that
-    reads only the log as it stood then, with no live cache.
-
-    ⚠️ Ticket 37 (D4): include the settled-open period in the max, so the
-    live best_streak() can never show current_streak lower than best_streak."""
-    habit = get_habit_or_raise(conn, habit_id)
-    return max(int(habit["best_streak"]), _folded_best_with_settled_today(conn, habit_id, today))
-
-
-def _folded_best(conn: sqlite3.Connection, habit_id: int, as_of_date: date) -> int:
-    """The best streak folded from closed periods only (no open period).
-
-    Used by `_advance_best_streak` and `_apply_correction_best_streak`
-    to update the stored column -- the stored column must NEVER be
-    advanced by an unsettled open period (ticket 37 D4)."""
-    raw = period_outcomes_for(conn, habit_id, as_of_date)
-    return fold_period_outcomes(raw).best_streak
+    ⚠️ Ticket 37 (D4): the settled-open period is included, so the shown
+    current streak can never read above the shown Best (both are this one
+    fold)."""
+    get_habit_or_raise(conn, habit_id)
+    return _folded_best_with_settled_today(conn, habit_id, today)
 
 
 def _folded_best_with_settled_today(conn: sqlite3.Connection, habit_id: int, as_of_date: date) -> int:
@@ -347,23 +307,3 @@ def _folded_best_with_settled_today(conn: sqlite3.Connection, habit_id: int, as_
     if settled is not None:
         raw.append(settled)
     return fold_period_outcomes(raw).best_streak
-
-
-def _advance_best_streak(conn: sqlite3.Connection, habit_id: int, as_of_date: date) -> None:
-    """`max(stored, fold)` -- ordinary forward progress and a Backfill
-    both use this path, per LVTM-0025/LVTM-0027: `best_streak` may rise,
-    never falls."""
-    habit = get_habit_or_raise(conn, habit_id)
-    fresh = _folded_best(conn, habit_id, as_of_date)
-    new_best = max(int(habit["best_streak"]), fresh)
-    if new_best != habit["best_streak"]:
-        conn.execute("UPDATE habit SET best_streak = ? WHERE id = ?", (new_best, habit_id))
-        conn.commit()
-
-
-def _apply_correction_best_streak(conn: sqlite3.Connection, habit_id: int, as_of_date: date) -> None:
-    """The pure re-fold `core.habits.correct_schedule` uses --
-    `best_streak` is overwritten outright and may FALL (LVTM-0025)."""
-    fresh = _folded_best(conn, habit_id, as_of_date)
-    conn.execute("UPDATE habit SET best_streak = ? WHERE id = ?", (fresh, habit_id))
-    conn.commit()
