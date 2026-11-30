@@ -127,16 +127,24 @@
   background: var(--good);
 }
 
+/* Wraps rather than overflows at iPhone SE width (158 D5). Each span stays
+   nowrap so a figure never splits mid-number; the target keeps the right edge
+   when it drops to a line of its own. */
 .goal-ends {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 8px;
   font-size: 11.5px;
   color: var(--ink2);
 }
 
 .goal-ends span {
   white-space: nowrap;
+}
+
+.goal-ends span:last-child {
+  margin-left: auto;
 }
 
 /* ---- What serves it ---- */

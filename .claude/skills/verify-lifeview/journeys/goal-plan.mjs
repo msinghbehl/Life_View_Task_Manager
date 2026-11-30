@@ -88,4 +88,17 @@ await journey(`goal-plan-${device.replace(/\s/g, '')}-${scheme}`, async ({ page,
   await expect(now.getByTestId('cp-strength')).toContainText('1/1');
   await expect(now.getByRole('list', { name: 'Gains due soonest' })).toContainText('Goblet Squat');
   await step('after-weigh-in-and-session');
+
+  // 158 D5: the start / done-of / target line wraps inside its panel instead of overflowing it.
+  const ends = await goal.locator('.goal-ends').evaluate((el) => {
+    const panel = el.closest('section.goal').getBoundingClientRect();
+    const spans = [...el.children].map((c) => c.getBoundingClientRect());
+    return {
+      scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, panelRight: panel.right, panelLeft: panel.left,
+      spans: spans.map((r) => ({ left: r.left, right: r.right })),
+    };
+  });
+  if (ends.scrollWidth > ends.clientWidth || ends.spans.some((s) => s.right > ends.panelRight + 0.5 || s.left < ends.panelLeft - 0.5)) {
+    throw new Error(`.goal-ends overflows its panel: ${JSON.stringify(ends)}`);
+  }
 }, { device, colorScheme: scheme });
