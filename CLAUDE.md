@@ -85,14 +85,13 @@ ticket's outcome and what that pass fixed:
   ⚠️ **The economy is a fold too** — there is **no `ledger` table**, so a
   backdated Completion moves the streak, the heatmap *and* the XP together
   ([LVTM-0026](./docs/adr/0026-the-economy-is-a-fold-not-a-ledger.md)).
-  The only stored exceptions are **high-water marks** — `best_streak` per
-  Habit, `best_streak` per Allowance, and the global `xp_high_water` behind
-  the Level — and they are **not** `max(fold)`: a **Correction** may lower
-  one, a **Backfill** never does
-  ([LVTM-0027](./docs/adr/0027-high-water-marks-are-stored-folds-are-not.md),
-  [LVTM-0025](./docs/adr/0025-a-correction-differs-a-backfill-completes.md)).
-  Before storing any number, ask whether it is a **peak**; if not, it is a
-  fold.
+  ⚠️ **There are no exceptions any more**: a **Best** and the **Level** are
+  folds of the log as it stands, so any change to the log, a late Entry
+  included, moves them to the truth
+  ([LVTM-0040](./docs/adr/0040-every-record-is-the-truth-of-the-log.md),
+  superseding LVTM-0027's stored high-water marks). `habit.best_streak`,
+  `allowance.best_streak` and `economy_state.xp_high_water` are dead
+  columns: never read them, never write them.
 - **Never put a float in an amount.** Amounts are integer counts of the
   unit's smallest increment — $12.00 is `1200`, 2.5 lbs is `25`
   ([LVTM-0007](./docs/adr/0007-amounts-are-scaled-integers.md)).
@@ -216,8 +215,10 @@ ticket's outcome and what that pass fixed:
 - **XP is growth from a baseline, never a score.** Every XP figure is
   windowed and carries its `since` date; **no lifetime total is ever
   rendered**. The **Level** is the sole exception — it folds *positive*
-  deltas only, all time, so it can never fall, and there are **no per-Area
-  levels** ([LVTM-0012](./docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)).
+  deltas only, all time, so it **never falls from a loss**; it falls only
+  when the log changes to say an earn never happened (LVTM-0040). There are
+  **no per-Area levels**
+  ([LVTM-0012](./docs/adr/0012-xp-is-windowed-growth-from-a-baseline.md)).
 - **Only pre-commitment earns, and every earn has a forgone twin.** Before
   adding any earn source, name what it would be like to *forgo* it; if you
   cannot, it must not earn. Dateless Tasks, captures and Readings earn
@@ -267,12 +268,14 @@ ticket's outcome and what that pass fixed:
 - **Exactly two acts move a closed verdict** — a **Correction** (*the past
   was different*) and a **Backfill** (*the past was incomplete*)
   ([LVTM-0025](./docs/adr/0025-a-correction-differs-a-backfill-completes.md)).
-  ⚠️ **Never let a backfill lower anything.** 14 D1's Cap backfill can turn a
-  `met` period into a breach, so a penalty there means honest late logging
-  costs you — 09 D8's refused overshoot argument on a third gauge, and every
-  fold in the system runs on honest logs. Correcting is an in-place edit, so
-  the UI must keep the two acts visibly separate and **never infer** which was
-  meant from the size of the change.
+  ⚠️ **Amended by
+  [LVTM-0040](./docs/adr/0040-every-record-is-the-truth-of-the-log.md):**
+  the two acts no longer differ in what they do to a record. Both move every
+  fold, a Best and the Level included, to what the log now says, so honest
+  late logging *can* cost a record; the user chose truth over that
+  protection. Correcting is still an in-place edit, so the UI must keep the
+  two acts visibly separate and **never infer** which was meant from the
+  size of the change.
 - **Structure punishes, the economy rewards.** A realized XP loss prices only
   the **destruction of accumulated state**, so overdue Goals, extensions and
   lapsed Tasks cost **no XP** — `slip_count` and the 3-extension cap already
@@ -389,7 +392,7 @@ this table in the same change (pstack `/correct`).
 | Today is read in Pacific, never the host's zone | `core.periods.today_pacific()`; ruff `DTZ` (selected in `pyproject.toml`); `tests/test_clock_reads.py` bans inline `# noqa: DTZ` in runtime code — exceptions live in `per-file-ignores` |
 | No UTC SQLite clock date in runtime SQL; audit instants (`T%H` format) are fine | `tests/test_clock_reads.py` bans `strftime('%Y-%m-%d','now')`, `date('now')`, `CURRENT_DATE`, `'localtime'` in runtime code and `migrations/`; the allow-list `SQL_CLOCK_DATE_ALLOWED` is empty |
 | No `print()` in runtime code | ruff `T20` (`scripts/` exempt — it is CLI output) |
-| A Backfill never lowers a shown peak | `tests/formal/` (Hypothesis, skill `formal-verify-backfill-peaks`) — currently a strict xfail: open finding |
+| A shown Best and Level always equal the fold of the current log (LVTM-0040) | `tests/formal/` (Hypothesis) — ticket 125 rewrites the property |
 | A change works in the real app, not just in mocks | skill `verify-lifeview` journeys (isolated instance; never `web/dist` or `lifeview.db`) |
 | e2e never builds into `web/dist` | `web/playwright.config.ts` previews from `dist-e2e/` |
 | No private names in tracked files, in any case and across a line wrap | `scripts/privacy_scan.py` (local only — needs `lifeview.db`; `tests/test_privacy_scan.py`), plus the untracked `.git/hooks/pre-commit` for data files. `check.sh` scans commit messages only for what is not yet on local `main`; the push (ticket 121) must run `--upstream origin/main` itself |
