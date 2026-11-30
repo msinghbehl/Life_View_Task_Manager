@@ -8,6 +8,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { SessionPreview } from './SessionPreview';
 import { OpenSession } from './OpenSession';
 import { SessionFinished } from './SessionFinished';
+import type { FinishGain } from '../../lib/trainingApi';
 import { useOpenSession, useTodaySession, useTrainingPrograms } from '../../hooks/useTraining';
 
 /**
@@ -52,6 +53,7 @@ export function TrainPage() {
     logged: number;
     total: number;
     sessionId: number;
+    gains: FinishGain[];
   } | null>(null);
 
   return (
@@ -68,6 +70,7 @@ export function TrainPage() {
             logged={finishedSummary.logged}
             total={finishedSummary.total}
             sessionId={finishedSummary.sessionId}
+            gains={finishedSummary.gains}
           />
         ) : programsLoading ? (
           <p className="section-hint">Loading…</p>
@@ -98,11 +101,12 @@ export function TrainPage() {
           <OpenSession
             programId={program.id}
             detail={today.session}
-            onFinished={() =>
+            onFinished={(response) =>
               setFinishedSummary({
                 logged: today.session.logged_sets,
                 total: today.session.prescribed_sets,
                 sessionId: today.session.session.id,
+                gains: response.gains,
               })
             }
           />

@@ -142,6 +142,33 @@ def session_gains(conn: sqlite3.Connection, session_id: int, exercise_id: int) -
     return [lift for lift, _ in lifts if is_gain(lift, bar.lift, timed=timed)]
 
 
+def finished_gains(conn: sqlite3.Connection, session_id: int) -> list[dict]:
+    """The finish receipt's Gains (ticket 158 D1): one item per exercise of the
+    Session with a Gain, in the order the exercises first appear, carrying that
+    exercise's strongest Gain set (`_strength`; ties go to the later set). Every
+    Gain comes from `session_gains`, so the receipt and the Stall rule cannot
+    disagree about the same set."""
+    rows = conn.execute(
+        "SELECT exercise_id FROM prescribed_set WHERE session_id = ? ORDER BY position, id",
+        (session_id,),
+    ).fetchall()
+    out = []
+    for exercise_id in dict.fromkeys(r["exercise_id"] for r in rows):
+        gains = session_gains(conn, session_id, exercise_id)
+        if not gains:
+            continue
+        exercise = get_exercise_or_raise(conn, exercise_id)
+        timed = is_timed(exercise)
+        best = max(
+            enumerate(gains), key=lambda pair: (_strength(pair[1], timed=timed), pair[0])
+        )[1]
+        out.append({
+            "exercise_id": exercise_id, "name": exercise["name"],
+            "load": best.load, "reps": best.reps, "timed": timed,
+        })
+    return out
+
+
 def _logged_sessions(conn: sqlite3.Connection, exercise_id: int, today: date) -> list[sqlite3.Row]:
     """Live Sessions on or before `today` with a live set of the exercise, newest first."""
     return conn.execute(

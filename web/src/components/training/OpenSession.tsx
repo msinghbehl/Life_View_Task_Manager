@@ -9,7 +9,7 @@ import {
   useProgramDetail,
   useSessionProgression,
 } from '../../hooks/useTraining';
-import type { ExerciseProgression, SessionDetail } from '../../lib/trainingApi';
+import type { ExerciseProgression, FinishResponse, SessionDetail } from '../../lib/trainingApi';
 
 interface OpenSessionProps {
   programId: number;
@@ -18,7 +18,7 @@ interface OpenSessionProps {
    * what happens next (showing `SessionFinished`) -- see that
    * component's docstring for why this must not be decided locally from
    * a post-finish refetch. */
-  onFinished: () => void;
+  onFinished: (response: FinishResponse) => void;
 }
 
 /**

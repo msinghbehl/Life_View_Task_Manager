@@ -141,3 +141,28 @@ test('Finish with every set logged takes one tap', async ({ page }) => {
   await expect(page.getByText('Session logged')).toBeVisible();
   expect(finishes.n).toBe(1);
 });
+
+test('the finish receipt shows each Gain from the finish response, and none for gains: []', async ({ page }) => {
+  await open(page, {
+    ...ALL_LOGGED,
+    finishGains: [
+      { exercise_id: 1, name: 'Bench Press', load: 1350, reps: 6, timed: false },
+      { exercise_id: 2, name: 'Pull-Up', load: 0, reps: 12, timed: false },
+      { exercise_id: 3, name: 'Plank', load: 0, reps: 45, timed: true },
+    ],
+  });
+  await finishButton(page).click();
+  await expect(page.getByText('Session logged')).toBeVisible();
+  const lines = page.locator('.session-gain');
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toHaveText('Gain: Bench Press 135 lb × 6');
+  await expect(lines.nth(1)).toHaveText('Gain: Pull-Up × 12');
+  await expect(lines.nth(2)).toHaveText('Gain: Plank 45 s');
+});
+
+test('a finish with no Gain renders no Gain line', async ({ page }) => {
+  await open(page, ALL_LOGGED);
+  await finishButton(page).click();
+  await expect(page.getByText('Session logged')).toBeVisible();
+  await expect(page.locator('.session-gain')).toHaveCount(0);
+});

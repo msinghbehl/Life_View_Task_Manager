@@ -388,3 +388,17 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* A Gain on the finish receipt (158 D1): your own activity, so the amber
+   signal; never --good (empty-and-complete wins) and never --bad. */
+.session-gain {
+  display: block;
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.session-gain__figure {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}

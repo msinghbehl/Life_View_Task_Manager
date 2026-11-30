@@ -5,6 +5,7 @@ import {
   type EquipmentRow,
   type SessionDetail,
   type TodaySessionResponse,
+  type FinishResponse,
 } from '../lib/trainingApi';
 import type { CoverageWindow } from '../lib/coverageTypes';
 
@@ -119,7 +120,7 @@ export function useLogSet(programId: number, sessionId: number | undefined) {
  * flips to tomorrow's preview and unmounts the caller first -- the callback
  * then never runs and "Session logged" is replaced by the next workout. A
  * hook-level `onSuccess` runs before that refetch starts. */
-export function useFinishSession(onFinished: () => void) {
+export function useFinishSession(onFinished: (response: FinishResponse) => void) {
   return useMutation({
     mutationFn: (sessionId: number) => trainingApi.finishSession(sessionId),
     onSuccess: onFinished,

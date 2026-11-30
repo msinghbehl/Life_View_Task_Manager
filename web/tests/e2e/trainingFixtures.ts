@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { FinishGain } from '../../src/lib/trainingApi';
 import exerciseBase from './fixtures/training/exercise-detail.json' with { type: 'json' };
 import sessionBase from './fixtures/training/session-detail.json' with { type: 'json' };
 import previewBase from './fixtures/training/today-preview.json' with { type: 'json' };
@@ -159,6 +160,8 @@ export interface TrainingScenario {
    * actually lands. */
   logSetDelayMs?: number;
   finishStatus?: number;
+  /** The `gains` the finish response carries (ticket 158); default none. */
+  finishGains?: FinishGain[];
   /** The open Session is already finished when the page loads (the
    * `/train/sessions/:id` review screen). Needs `openSessionId`. */
   startFinished?: boolean;
@@ -354,7 +357,7 @@ export async function mockTraining(
       return route.fulfill({ status: scenario.finishStatus, body: 'rejected' });
     }
     finished = true;
-    return route.fulfill({ json: { ok: true } });
+    return route.fulfill({ json: { ok: true, gains: scenario.finishGains ?? [] } });
   });
 
   // `/train/sessions/501` is also a page URL, so answer the fetch and let the

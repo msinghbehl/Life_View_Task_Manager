@@ -116,6 +116,20 @@ export interface SessionExerciseDetail {
   warmups: { load: number; reps: number }[]; // ticket 131, display only
 }
 
+/** One exercise's strongest Gain of the Session just finished (ticket 158 D1). */
+export interface FinishGain {
+  exercise_id: number;
+  name: string;
+  load: number;
+  reps: number;
+  timed: boolean;
+}
+
+export interface FinishResponse {
+  ok: true;
+  gains: FinishGain[];
+}
+
 export interface SessionDetail {
   session: SessionRow;
   exercises: SessionExerciseDetail[];
@@ -253,7 +267,7 @@ export const trainingApi = {
     api.get<TodaySessionResponse>(`/sessions/today?program_id=${programId}`),
   openSession: (programId: number) =>
     api.post<{ id: number }>('/sessions', { program_id: programId }),
-  finishSession: (sessionId: number) => api.post<{ ok: true }>(`/sessions/${sessionId}/finish`),
+  finishSession: (sessionId: number) => api.post<FinishResponse>(`/sessions/${sessionId}/finish`),
   exercise: (exerciseId: number) => api.get<ExerciseDetail>(`/exercises/${exerciseId}`),
   sessionProgression: (sessionId: number) =>
     api.get<SessionProgression>(`/sessions/${sessionId}/progression`),

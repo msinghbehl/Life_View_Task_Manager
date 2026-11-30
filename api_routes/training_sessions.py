@@ -40,6 +40,7 @@ from api_routes.training_sets import router as sets_router
 from api_routes.training_slots import _previewed_slot_summary
 from core.training.bodyweight import is_bodyweight
 from core.training.exercises import get_exercise_or_raise, is_timed
+from core.training.gain import finished_gains
 from core.training.programs import get_program_or_raise
 from core.training.ring import next_card
 from core.training.session_log import log_set, session_detail
@@ -251,7 +252,7 @@ def finish_session_route(
         finish_session(conn, session_id, today=today)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True}
+    return {"ok": True, "gains": finished_gains(conn, session_id)}
 
 
 @router.delete("/sessions/{session_id}", status_code=204)
