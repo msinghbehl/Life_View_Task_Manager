@@ -1,6 +1,6 @@
 # 158 — Gym polish: a Gain on the receipt, days since each muscle, two small bugs
 
-Status: in-progress (specified 2026-11-30)
+Status: accepted 2026-11-30 (f1854a4; verify-all PASS 44 at f1854a4, .verify-runs/verify-all-2026-11-30T20-30-44Z.txt)
 Raised by: the orchestrator's backlog triage, 2026-11-14, agreed by the user
 
 One pass, five small pieces:
@@ -182,3 +182,13 @@ report.
   commits or reports. Use invented exercise names in fixtures if a real
   catalogue name is not needed.
 - Commit per decision; stage files by explicit path.
+
+## Outcome (2026-11-30)
+
+Commits cf05c22 (D1), 423bf72 (D2), 80aeb54 (D3), f2239e4 (D5), e8d7a78
+(D4), f1854a4 (re-recorded snapshots). D4a's stop condition did not
+trigger: on every route `.page__scroll` never overflowed. Loads on the
+receipt read in lb, like every other training screen. The orchestrator's
+own mutants: dropping `finished_at` from `days_since` is caught; letting
+`ss` count as a plural survives, because any word it would admit is already
+a 3+ character prefix match, so that guard is unobservable, not uncovered.
