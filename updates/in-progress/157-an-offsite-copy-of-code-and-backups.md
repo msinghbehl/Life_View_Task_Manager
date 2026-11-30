@@ -204,3 +204,23 @@ output. The user decides, per word, between `ALWAYS_FINE` and a rename.
 
 Not scanned: the author and committer emails in commit headers. They are the
 user's own identity on the user's own private repo.
+
+## The dry run after D8, 2026-11-29: every gate passes once this branch is on `main`
+
+The counts below are smaller than the first run's, because the 8 generic
+words left the name list. Matching is now case-folded and reads across a
+line wrap.
+
+| | before the scrub | after |
+|---|---|---|
+| blobs holding a name | 145 across 89 paths, 43 names | 0 |
+| commits holding a name | 25, 26 names | 0 |
+| paths holding a name | 0 (ticket 96's filename is now a generic word) | 0 |
+| secrets, forbidden paths | 0, 0 (the lockfile email and the placeholder host are allowed) | 0, 0 |
+
+- **Against `main` as it is (`9d3c3d8`):** D4 finds 0 and D7 holds
+  (287 = 287). D3 refuses on 23 files, exactly the files this branch
+  rewords, because `main` does not have the rewording yet.
+- **Against a throwaway clone whose `main` is this branch's tip:** D3
+  passes (the tip tree is byte-identical), D7 holds (290 = 290), and D4
+  finds 0. So the first real push passes once this branch is merged.
