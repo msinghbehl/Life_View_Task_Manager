@@ -22,3 +22,12 @@ export interface OverdueGoalRow {
 export const overdueGoalsApi = {
   list: () => api.get<OverdueGoalRow[]>('/goals/overdue'),
 };
+
+/** Close a dated Goal (ticket 161). Irreversible, no body: the server dates it
+ * today. ⚠️ Nothing here refreshes a screen: `lib/queryClient.ts` does. */
+export type CloseKind = 'achieved' | 'missed';
+
+export const closeGoalApi = {
+  close: (goalId: number, kind: CloseKind) =>
+    api.post<{ ok: true; status: CloseKind }>(`/goals/${goalId}/${kind}`),
+};

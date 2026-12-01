@@ -15,6 +15,10 @@ export interface GoalProgressItem {
   area_id: number;
   kind: string;
   status: string;
+  /** A dated Goal's target date; null when open-ended. */
+  target_date: string | null;
+  /** The day it was closed (Achieved or Missed); null while Active. */
+  closed_on: string | null;
   pinned: boolean;
   /** "Count down every morning" (ticket 147c D1); only a Dated Goal may be on. */
   countdown: boolean;

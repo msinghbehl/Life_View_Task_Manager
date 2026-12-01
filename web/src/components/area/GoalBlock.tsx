@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CloseGoalButton, formatCloseDate } from './CloseGoal';
 import { LinkSheet } from '../links/LinkSheet';
 import { CountdownSwitch } from './CountdownSwitch';
 import { GoalCheckpoints } from './GoalCheckpoints';
@@ -27,6 +28,13 @@ function plainHeader(g: GoalProgressItem): { sub: string; pill: string | null } 
   return { sub: `Goal · ${dated}`, pill: status };
 }
 
+/** A closed Goal's pill: its outcome and the day it was closed (ticket 161 D3). */
+function closedPill(g: GoalProgressItem): string | null {
+  if (g.status !== 'achieved' && g.status !== 'missed') return null;
+  const word = g.status === 'achieved' ? 'Achieved' : 'Missed';
+  return g.closed_on ? `${word} · ${formatCloseDate(g.closed_on)}` : word;
+}
+
 /** One Goal and everything that serves it (LVTM-0019): the numbers, the
  * chart and the linked Habits/Allowances live in this block alone. */
 export function GoalBlock({
@@ -44,7 +52,10 @@ export function GoalBlock({
   const plannable = goal.kind === 'open_ended' && goal.status === 'active' && !measure?.readings.length;
   const f = measure ? measureFigures(measure) : null;
   const plain = measure ? null : plainHeader(goal);
-  const pill = f ? (f.percent === null ? null : `${f.reached ? '✓ ' : ''}${f.percent}%`) : plain?.pill;
+  const closed = closedPill(goal);
+  const active = goal.status === 'active';
+  const open = f ? (f.percent === null ? null : `${f.reached ? '✓ ' : ''}${f.percent}%`) : plain?.pill;
+  const pill = closed ?? open;
   const taskShare = !measure && goal.rung === 'task_share' && goal.fraction;
   return (
     <section className="panel goal" aria-labelledby={`goal-${goal.goal_id}`}>
@@ -54,7 +65,11 @@ export function GoalBlock({
           <small>{measure ? measuredSub(measure) : plain?.sub}</small>
         </h2>
         {pill && (
-          <span className="goal__pill num" data-reached={f?.reached || undefined}>
+          <span
+            className="goal__pill num"
+            data-reached={(!closed && f?.reached) || undefined}
+            data-closed={closed ? goal.status : undefined}
+          >
             {pill}
           </span>
         )}
@@ -71,7 +86,10 @@ export function GoalBlock({
       {goal.kind === 'dated' && measure && (
         <GoalCheckpoints goalId={goal.goal_id} startValue={measure.start_value} targetValue={measure.target_value} />
       )}
-      {goal.kind === 'dated' && <CountdownSwitch goalId={goal.goal_id} on={goal.countdown} />}
+      {goal.kind === 'dated' && active && <CountdownSwitch goalId={goal.goal_id} on={goal.countdown} />}
+      {goal.kind === 'dated' && active && goal.target_date && (
+        <CloseGoalButton goalId={goal.goal_id} goalName={goal.name} targetDate={goal.target_date} />
+      )}
       <ServesList linked={goal.linked} lookup={lookup} />
       <button type="button" className="goal__link" onClick={() => setLinking(true)}>
         + Link a habit or allowance

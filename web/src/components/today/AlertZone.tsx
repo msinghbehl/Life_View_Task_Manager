@@ -50,7 +50,7 @@ export function AlertZone() {
             <span className="zone__mark" aria-hidden="true">
               ⚠
             </span>
-            <span className="zone__txt">{g.name}</span>
+            <Link to={`/areas/${g.area_id}`} className="zone__txt">{g.name}</Link>
             {g.slips_exhausted && <span className="zone__terminal">no road left</span>}
             <span className="zone__age num">{g.days_overdue}d</span>
             <span className="zone__chev" aria-hidden="true">
