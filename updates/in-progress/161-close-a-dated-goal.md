@@ -107,3 +107,46 @@ to the Close button.
 - An undo or a Correction for a close.
 - Closing from the bot or from a Check-in answer.
 - The Open-ended Review's "abandon".
+
+## Outcome (2026-11-30, implementing agent; the orchestrator re-verifies)
+
+Built to the spec. Commits: the two routes + core guard + widget fields, the
+sheet / pill / Overdue link, and a `close-goal` verify-lifeview journey.
+
+**Deviations**
+- `tests/test_147b_convert.py::test_refuses_a_closed_goal` and
+  `tests/test_level_fold_wiring.py::test_mark_missed_on_an_open_ended_goal...`
+  closed an Open-ended Goal through `mark_*`, which the new core guard now
+  refuses. The first closes the row with SQL instead; the second now asserts
+  the refusal and that the fold does not move.
+- `GET /widgets/goal-progress` gains `target_date` and `closed_on` (the pill
+  needs the date; the spec's D3 implied it).
+- The Overdue row's name is the `Link`, not the whole `<li>`, matching the
+  Held row beside it.
+- The Playwright suite and `scripts/verify-all` bind :4173, which this task
+  was told never to use. The e2e run below used a throwaway copy of the
+  config on :4391 (deleted). A full `scripts/verify-all` was NOT run; the
+  orchestrator must run it.
+
+**Mutants** (`tests/test_161_close_goal.py` unless noted; each restored)
+| Mutant | Failing test |
+|---|---|
+| core guard dropped from both functions | `test_an_open_ended_goal_is_409_through_the_route[*]`, `test_core_refuses_an_open_ended_goal_directly[*]` |
+| routes call each other's function | `test_achieved_writes_achieved_at_only`, `test_achieved_earns_xp_on_the_day_it_is_closed` |
+| `mark_achieved` writes `missed_at` | same two |
+| 409 swallowed into `{"ok": true}` | `test_a_second_close_is_409_and_writes_nothing[*]`, `test_an_open_ended_goal_is_409_through_the_route[*]` |
+| Missed forgone dated today, not `target_date` | `test_an_early_missed_forgone_is_dated_at_target_date_not_today` |
+| soft-deleted Goal not 404 | `test_unknown_and_deleted_goals_are_404[*]` |
+| body `extra="forbid"` -> ignore | `test_a_body_field_is_422[*]` |
+| `closed_on` dropped from goal-progress | `test_goal_progress_carries_the_target_date_and_the_day_it_was_closed` |
+| (web/tests/e2e/close-goal.spec.ts) Overdue row not a link | `an Overdue Goal row on Today links to its Area page` |
+| Close shown on a closed Goal | `a closed Goal shows its pill and no Close...` (light, dark) |
+| Confirm enabled with no choice | `Confirm is disabled until a choice...` |
+| achieved/missed URLs swapped | `achieved posts to...`, `missed posts to...`, `a refused close shows...` |
+
+**Ran, green:** `scripts/check.sh` (ruff, all pytest, tsc, oxlint, privacy
+scan); Playwright chromium + mobile projects, 647 passed, no screenshot
+baseline changed (firefox/webkit not run); journey `close-goal` on iPhone 13
+light and iPhone SE dark, evidence in
+`.verify-runs/evidence/2026-12-01T01-23-11-677Z-close-goal-iPhone13-light` and
+`...01-23-17-780Z-close-goal-iPhoneSE-dark`.
