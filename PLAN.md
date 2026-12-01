@@ -38,13 +38,21 @@ never :8000. Awaiting the user's merge (tests/scripts only, nothing to ship).
 5. **161** close a dated Goal (Achieved/Missed): specced 11-30. Nothing
    could call `mark_achieved`/`mark_missed`; found when the user asked to
    close the weight-loss Goal as Missed (target not met). ✅ accepted 11-30
-   (verify-all PASS 46 at 8574086). Next: the user merges, ships, closes it.
-6. **133** deload weight: restated against LVTM-0039's Stall; spec once a
+   (verify-all PASS 46 at 8574086). Merged and shipped 11-30 (main c7b8bc3).
+6. **162** a level Goal reads its weekly average (LVTM-0041, user-decided
+   11-30: calendar Mon–Sun weeks, headline = last full week + week so far,
+   verdict = last full week on/before the due date, every level Goal).
+   Specced. Next: agent builds.
+7. **163** the Overdue Check-in states the verdict (162's weekly average)
+   and answers Achieved/Missed in Telegram behind a ✅; Extend added to the
+   web sheet. Specced; after 162.
+8. **133** deload weight: restated against LVTM-0039's Stall; spec once a
    real Stall shows (calibration ends ~11-28) and after 132 can round.
-7. **On a trigger:** 132, 121, 84, 94.
+9. **On a trigger:** 132, 121, 84, 94.
 
-**The user's own steps:** once 161 ships, close the weight-loss Goal as
-Missed (the user did not hit the target); on Dec 1
+**The user's own steps:** the weight-loss Goal (due Dec 7, target not met)
+can be closed as Missed from its sheet now, or answered from the Dec 8
+Check-in once 163 ships; on Dec 1
 weigh in, "Plan it" on the physique Goal, switch its countdown on.
 
 ## ⏸ (2026-11-14): backlog triage, the first agreed order
