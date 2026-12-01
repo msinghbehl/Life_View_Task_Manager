@@ -33,12 +33,17 @@ never :8000. Awaiting the user's merge (tests/scripts only, nothing to ship).
 4. ✅ **125** accepted 2026-11-30 (verify-all PASS 44 at d67e9c3). The
    user chose "truth everywhere": LVTM-0040 supersedes 0027, a Best and the
    Level are pure folds, the scratch fix was rejected, the bot says
-   `Level N (was M).` on a fall. Next: the user merges 125, then ships.
-5. **133** deload weight: restated against LVTM-0039's Stall; spec once a
+   `Level N (was M).` on a fall. Merged and shipped 11-30 (main 43ef198,
+   offsite 528dd906).
+5. **161** close a dated Goal (Achieved/Missed): specced 11-30. Nothing
+   could call `mark_achieved`/`mark_missed`; found when the user asked to
+   close the weight-loss Goal as Missed (target not met). Next: agent builds.
+6. **133** deload weight: restated against LVTM-0039's Stall; spec once a
    real Stall shows (calibration ends ~11-28) and after 132 can round.
-6. **On a trigger:** 132, 121, 84, 94.
+7. **On a trigger:** 132, 121, 84, 94.
 
-**The user's own steps:** close the weight-loss Goal on Nov 30; on Dec 1
+**The user's own steps:** once 161 ships, close the weight-loss Goal as
+Missed (the user did not hit the target); on Dec 1
 weigh in, "Plan it" on the physique Goal, switch its countdown on.
 
 ## ⏸ (2026-11-14): backlog triage, the first agreed order
