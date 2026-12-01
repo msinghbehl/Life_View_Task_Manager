@@ -123,6 +123,9 @@ def goal_progress_widget(
                 "area_id": row["area_id"],
                 "kind": row["kind"],
                 "status": goal_status(conn, row["id"]).value,
+                # Ticket 161 D3: a closed Goal's pill names its date.
+                "target_date": row["target_date"],
+                "closed_on": row["achieved_at"] or row["missed_at"],
                 "pinned": bool(row["pinned"]),
                 # Ticket 147c D1: the Goal block's "Count down every morning".
                 "countdown": bool(row["countdown"]),

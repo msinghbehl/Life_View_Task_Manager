@@ -18,7 +18,7 @@ from core.goal_overdue import list_overdue_goals
 from core.goal_progress import LinkedKind, link_to_goal, linked_entity_ids
 from core.goal_readings import add_reading, progress, void_reading
 from core.goal_reviews import ReviewOutcome, is_stalled, log_review, reviews_for
-from core.goals import GoalKind, MeasureKind, create_goal, delete_goal, get_goal, mark_achieved, mark_missed
+from core.goals import GoalKind, MeasureKind, create_goal, delete_goal, get_goal
 from core.goals_convert import convert_to_dated
 from core.habits import ScheduleKind, create_habit
 from core.sources import Source
@@ -118,10 +118,12 @@ def test_refuses_a_soft_deleted_goal(conn: sqlite3.Connection) -> None:
     _unchanged(conn, goal_id, before)
 
 
-@pytest.mark.parametrize("close", [mark_achieved, mark_missed])
-def test_refuses_a_closed_goal(conn: sqlite3.Connection, close) -> None:
+@pytest.mark.parametrize("column", ["achieved_at", "missed_at"])
+def test_refuses_a_closed_goal(conn: sqlite3.Connection, column: str) -> None:
     goal_id = _open_ended(conn)
-    close(conn, goal_id, date(2026, 11, 30))
+    # ⚠️ Ticket 161: `mark_*` refuse an Open-ended Goal, so close the row directly.
+    conn.execute(f"UPDATE goal SET {column} = '2026-11-30' WHERE id = ?", (goal_id,))
+    conn.commit()
     before = get_goal(conn, goal_id)
     with pytest.raises(ValueError, match="settled"):
         convert_to_dated(conn, goal_id, target_date=END, today=TODAY, **WEIGHT)

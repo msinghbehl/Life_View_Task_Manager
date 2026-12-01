@@ -17,6 +17,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+import pytest
+
 from core.allowance_log import add_pause as add_allowance_pause
 from core.allowance_log import void_pause as void_allowance_pause
 from core.allowances import AllowancePeriod, Direction, correct_bound, create_allowance
@@ -195,12 +197,15 @@ class TestGoalMissedNeverMovesTheFold:
         mark_missed(conn, goal_id, date(2026, 6, 15))
         assert _xp(conn, today) == before == 0
 
-    def test_mark_missed_on_an_open_ended_goal_does_not_raise(self, conn: sqlite3.Connection):
-        """`mark_missed` has no GoalKind gate; an Open-ended Goal has no
-        `target_date` at all, so the wiring must not crash reading it."""
+    def test_mark_missed_on_an_open_ended_goal_is_refused_and_moves_nothing(
+        self, conn: sqlite3.Connection
+    ):
+        """Ticket 161: only a dated Goal is closed, so an Open-ended Goal
+        (no `target_date` to price a Forgone unit at) is refused up front."""
         today = date(2026, 12, 15)
         goal_id = create_goal(conn, _area_id(conn), "Read more", GoalKind.OPEN_ENDED)
-        mark_missed(conn, goal_id, date(2026, 6, 15))
+        with pytest.raises(ValueError, match="open-ended"):
+            mark_missed(conn, goal_id, date(2026, 6, 15))
         assert _xp(conn, today) == 0
 
 

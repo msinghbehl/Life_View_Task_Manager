@@ -209,8 +209,15 @@ def mark_achieved(conn: sqlite3.Connection, goal_id: int, today: date) -> None:
     `today`), so this calls `core.repair_hooks.on_backfill` -- an
     ADVANCE, never a Correction: a Goal can only ever be marked Achieved
     once (the guard above), so there is no existing earned event this
-    call could retract, only a new one it can add."""
+    call could retract, only a new one it can add.
+
+    Only a dated Goal is closed (ticket 161): an Open-ended Goal has no
+    target to meet, so this raises `ValueError` for one."""
     goal = get_live_goal_or_raise(conn, goal_id)
+    if goal["kind"] != GoalKind.DATED.value:
+        raise ValueError(
+            f"goal {goal_id} is open-ended: only a dated Goal is closed; an open-ended one is reviewed"
+        )
     if goal["achieved_at"] is not None:
         raise ValueError(f"goal {goal_id} is already marked Achieved")
     if goal["missed_at"] is not None:
@@ -230,17 +237,19 @@ def mark_missed(conn: sqlite3.Connection, goal_id: int, today: date) -> None:
     would look up the wrong as-of rate). `core.repair_hooks
     .on_forgone_change` therefore queues a coaching-note regeneration for
     `target_date`'s month and queues nothing else:
-    a Forgone unit never contributes to `_all_time_positive_xp`."""
+    a Forgone unit never contributes to `_all_time_positive_xp`.
+
+    Only a dated Goal is closed (ticket 161): an Open-ended Goal has no
+    target to miss, so this raises `ValueError` for one."""
     goal = get_live_goal_or_raise(conn, goal_id)
+    if goal["kind"] != GoalKind.DATED.value:
+        raise ValueError(
+            f"goal {goal_id} is open-ended: only a dated Goal is closed; an open-ended one is reviewed"
+        )
     if goal["missed_at"] is not None:
         raise ValueError(f"goal {goal_id} is already marked Missed")
     if goal["achieved_at"] is not None:
         raise ValueError(f"goal {goal_id} is already marked Achieved")
     conn.execute("UPDATE goal SET missed_at = ? WHERE id = ?", (today.isoformat(), goal_id))
     conn.commit()
-    # `fold_goal_economy` returns empty outright for an Open-ended Goal
-    # (no `target_date` to price a Forgone unit at, and no schedule to
-    # ever have been overdue against) -- guard rather than crash on the
-    # `None`, mirroring that same GoalKind gate.
-    if goal["target_date"] is not None:
-        on_forgone_change(conn, date.fromisoformat(goal["target_date"]))
+    on_forgone_change(conn, date.fromisoformat(goal["target_date"]))

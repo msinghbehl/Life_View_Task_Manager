@@ -59,8 +59,8 @@ def _validate_bucket_3_refusal(kind: str, field: str) -> str | None:
         "goal": {
             "target_date": "target_date is special — extend a dated Goal with core.goals.extend_goal, which records a reason and increments slip_count (capped at 3). A plain PATCH is a free, unlimited extension that deletes the punishment.",
             "kind": "kind is special — convert an open-ended Goal to dated with core.goals.convert_to_dated. The open-ended → dated transition is the one legal path; you cannot edit kind freely.",
-            "achieved_at": "achieved_at is special — mark a Goal as achieved through core.goals.mark_achieved, which is an explicit settlement. This is an event record, not a setting.",
-            "missed_at": "missed_at is special — mark a Goal as missed through core.goals.mark_missed, which is an explicit settlement. This is an event record, not a setting.",
+            "achieved_at": "achieved_at is special — close a dated Goal as achieved through POST /goals/{id}/achieved (core.goals.mark_achieved), which is an explicit settlement. This is an event record, not a setting.",
+            "missed_at": "missed_at is special — close a dated Goal as missed through POST /goals/{id}/missed (core.goals.mark_missed), which is an explicit settlement. This is an event record, not a setting.",
         },
         "task": {
             "status": "status is special — complete a task with core.items.complete_task or delete it with core.items.delete_item. This is an event record, not a setting.",
