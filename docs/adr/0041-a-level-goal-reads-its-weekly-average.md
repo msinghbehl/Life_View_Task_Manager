@@ -1,6 +1,6 @@
 # LVTM-0041 — A level Goal reads its weekly average, never one Reading
 
-Decided 2026-11-30 by the user ([162](../../updates/backlog/162-a-level-goal-reads-its-weekly-average.md)).
+Decided 2026-11-30 by the user ([162](../../updates/shipped/162-a-level-goal-reads-its-weekly-average.md)).
 **Amends [LVTM-0011](./0011-measured-goals-fold-a-reading-log.md)**: a `level`
 Goal's `current` was "the latest live Reading"; it is now a weekly average.
 `sum` Goals are unchanged.

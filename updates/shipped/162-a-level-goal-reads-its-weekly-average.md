@@ -1,6 +1,6 @@
 # 162 — A level Goal reads its weekly average
 
-Status: in-progress (built 2026-11-30; awaiting the orchestrator's `scripts/verify-all`)
+Status: accepted 2026-11-30 (e47665b; verify-all PASS 48 at e47665b, .verify-runs/verify-all-2026-12-01T04-48-55Z.txt)
 
 Decided by the user 2026-11-30; the rule is
 [LVTM-0041](../../docs/adr/0041-a-level-goal-reads-its-weekly-average.md).
@@ -150,3 +150,15 @@ Built to the spec. The fold is `core/goal_weekly.py` (`week_average`,
 
 **Baselines re-recorded (chromium, 10 files; each moved because the level-Goal headline label, weekly-line chart or week-of text is now on screen)**
 `fitness-area-{light,dark}-{390,1280}`, `planned-goal-{light,dark}-{320,390}`, `countdown-{light,dark}-390`.
+
+## Acceptance (orchestrator)
+
+- Own mutants on `core/goal_weekly.py`: a Sunday counted as a completed
+  week, banker's rounding, a Sunday due date excluded from its own verdict
+  each fail on an assertion. Counting Readings dated after `on` survives,
+  and is equivalent: `add_reading` refuses a future date, and
+  `weekly_reading` is only called with today.
+- Screenshot read: the weekly headline, week-so-far line and W/M chart
+  (iPhone 13 light).
+- verify-all PASS 48 at e47665b, including the new weekly-average journey
+  in both device/scheme pairs and the 10 re-recorded baselines.

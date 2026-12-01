@@ -42,7 +42,8 @@ never :8000. Awaiting the user's merge (tests/scripts only, nothing to ship).
 6. **162** a level Goal reads its weekly average (LVTM-0041, user-decided
    11-30: calendar Mon–Sun weeks, headline = last full week + week so far,
    verdict = last full week on/before the due date, every level Goal).
-   Specced. Next: agent builds.
+   ✅ accepted 11-30 (verify-all PASS 48 at e47665b). Next: the user
+   merges and ships; then 163 is built.
 7. **163** the Overdue Check-in states the verdict (162's weekly average)
    and answers Achieved/Missed in Telegram behind a ✅; Extend added to the
    web sheet. Specced; after 162.
