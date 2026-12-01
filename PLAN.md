@@ -37,7 +37,8 @@ never :8000. Awaiting the user's merge (tests/scripts only, nothing to ship).
    offsite 528dd906).
 5. **161** close a dated Goal (Achieved/Missed): specced 11-30. Nothing
    could call `mark_achieved`/`mark_missed`; found when the user asked to
-   close the weight-loss Goal as Missed (target not met). Next: agent builds.
+   close the weight-loss Goal as Missed (target not met). ✅ accepted 11-30
+   (verify-all PASS 46 at 8574086). Next: the user merges, ships, closes it.
 6. **133** deload weight: restated against LVTM-0039's Stall; spec once a
    real Stall shows (calibration ends ~11-28) and after 132 can round.
 7. **On a trigger:** 132, 121, 84, 94.

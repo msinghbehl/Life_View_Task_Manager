@@ -1,6 +1,6 @@
 # 161 — Close a dated Goal: Achieved or Missed
 
-Status: ready-for-agent (specced 2026-11-30)
+Status: accepted 2026-11-30 (8574086; verify-all PASS 46 at 8574086, .verify-runs/verify-all-2026-12-01T03-14-29Z.txt)
 
 ## Why
 
@@ -150,3 +150,15 @@ baseline changed (firefox/webkit not run); journey `close-goal` on iPhone 13
 light and iPhone SE dark, evidence in
 `.verify-runs/evidence/2026-12-01T01-23-11-677Z-close-goal-iPhone13-light` and
 `...01-23-17-780Z-close-goal-iPhoneSE-dark`.
+
+## Acceptance (orchestrator)
+
+- Own mutants: dropping only `mark_missed`'s open-ended guard (with the old
+  `target_date` None-check restored so it cannot crash) fails three tests on
+  the refusal itself; a route answering `ok` on a 409 and the missed route
+  calling `mark_achieved` each fail. Dropping `on_backfill` from
+  `mark_achieved` survives: since 125 it only regenerates the coaching
+  note, and no test covered it before 161 either. Not held against 161.
+- Screenshots read: the sheet (SE dark) and the closed pill (13 light).
+- verify-all PASS 46 at 8574086 (the new close-goal journey runs in both
+  device/scheme pairs).
