@@ -60,17 +60,26 @@ await journey(`area-page-${device.replace(/\s/g, '')}-${scheme}`, async ({ page,
       ends: (await g.locator('.goal-ends').innerText()).replace(/\n/g, ' | '),
     };
     const byGrain = {};
-    for (const k of ['D', 'W', 'M']) {
+    const grains = await g.getByRole('group', { name: 'Chart grain' }).getByRole('button').allInnerTexts();
+    for (const k of grains) {
       await g.getByRole('group', { name: 'Chart grain' }).getByRole('button', { name: k, exact: true }).click();
       byGrain[k] = { ...(await read()), label: await g.locator('.measure-chart__label').innerText(), points: await g.locator('.measure-chart__dot').count() };
     }
     console.log('GOAL', name, JSON.stringify({ ...fixed, byGrain }));
-    await g.getByRole('group', { name: 'Chart grain' }).getByRole('button', { name: 'D', exact: true }).click();
+    await g.getByRole('group', { name: 'Chart grain' }).getByRole('button', { name: grains[0], exact: true }).click();
     console.log('  SERVES', JSON.stringify(await g.locator('.area-row').evaluateAll((ns) => ns.map((n) => n.innerText.replace(/\n+/g, ' | ')))));
   }
   console.log('LOOSE', JSON.stringify(await page.locator('section:not(.goal) .area-row', { hasText: sfx }).evaluateAll((ns) => ns.map((n) => n.innerText.replace(/\n+/g, ' | ')))));
   const weightGoal = page.locator('section.goal', { hasText: N.weight });
-  await expect(weightGoal.getByTestId('goal-current')).toHaveText('182.1 lb');
+  // LVTM-0041: the headline is the last completed Pacific Monday-Sunday week's mean, never the latest weigh-in.
+  const dayOf = (iso) => Date.parse(`${iso}T00:00:00Z`);
+  const weekStart = (iso) => new Date(dayOf(iso) - ((new Date(dayOf(iso)).getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+  const weeks = {};
+  for (const [d, v] of weight) (weeks[weekStart(ago(d))] ??= []).push(Math.round(v * 10));
+  const done = Object.keys(weeks).filter((w) => dayOf(w) + 6 * 86_400_000 < dayOf(ago(0))).sort();
+  const wk = weeks[done.at(-1)];
+  const expected = Math.floor(wk.reduce((a, b) => a + b, 0) / wk.length + 0.5) / 10;
+  await expect(weightGoal.getByTestId('goal-current')).toHaveText(`${expected.toFixed(1)} lb`);
   await expect(weightGoal.locator('.goal-now__delta')).toContainText('since start');
   await expect(weightGoal.locator('.area-row', { hasText: N.log })).toHaveCount(1);
   await expect(page.locator('section:not(.goal) .area-row', { hasText: N.log })).toHaveCount(0);

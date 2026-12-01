@@ -81,10 +81,11 @@ await journey(`goal-plan-${device.replace(/\s/g, '')}-${scheme}`, async ({ page,
     throw new Error(`checkpoint targets: ${JSON.stringify(checkpoints)}`);
   }
 
+  // Both of today's weigh-ins (215.0, 212.0) are this week so far: the headline is their mean (LVTM-0041).
   seed('goals.py', 'reading', String(goalId), '--value', '212.0');
   seedFinishedRound(seed, db, { aDaysAgo: 3, sets: [['Goblet Squat', 12, 120]] });
   await page.reload();
-  await expect(now.getByTestId('cp-weight')).toContainText('212.0 lb →');
+  await expect(now.getByTestId('cp-weight')).toContainText('213.5 lb →');
   await expect(now.getByTestId('cp-strength')).toContainText('1/1');
   await expect(now.getByRole('list', { name: 'Gains due soonest' })).toContainText('Goblet Squat');
   await step('after-weigh-in-and-session');
