@@ -85,6 +85,16 @@
   background: var(--fill);
 }
 
+.measure-chart__dot[data-faint='true'] {
+  opacity: 0.35;
+}
+
+.measure-chart__dot[data-avg='true'] {
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+}
+
 .measure-chart__target {
   stroke: var(--good);
   stroke-width: 1;

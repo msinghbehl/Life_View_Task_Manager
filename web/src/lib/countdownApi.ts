@@ -55,6 +55,9 @@ export interface Countdown {
     from_value: number;
     target_value: number;
     current_value: number;
+    /** LVTM-0041: `current_value` is a weekly average. */
+    current_week_start: string | null;
+    current_source: 'completed_week' | 'week_so_far' | 'start';
     expected_today: number;
     /** Positive when the current reading is worse than the line. */
     behind_by: number;

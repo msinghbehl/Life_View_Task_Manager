@@ -14,14 +14,14 @@ test.describe('measured Goal numbers come from the server, not from the chart', 
   test('B1: the headline is current_value and no grain moves it', async ({ page }) => {
     await page.goto('/areas/1');
     const b = block(page, 'Body weight');
-    for (const g of ['D', 'W', 'M'] as const) {
+    for (const g of ['W', 'M'] as const) {
       await grain(b, g).click();
-      await expect(b.getByTestId('goal-current')).toHaveText('182.1 lb');
+      await expect(b.getByTestId('goal-current')).toHaveText('184.0 lb');
     }
-    // Bench at M used to read 203.6 (a bucket mean); the truth is 210.0.
+    // Bench at M used to read 203.6 (a bucket mean); the truth is last week's 200.0.
     const bench = block(page, 'Bench 225');
     await grain(bench, 'M').click();
-    await expect(bench.getByTestId('goal-current')).toHaveText('210.0 lb');
+    await expect(bench.getByTestId('goal-current')).toHaveText('200.0 lb');
   });
 
   test('B2: a sum Goal shows its running total, never a per-bucket average', async ({ page }) => {
@@ -40,21 +40,21 @@ test.describe('measured Goal numbers come from the server, not from the chart', 
   test('B3: the change is measured from the start value and coloured by direction', async ({ page }) => {
     await page.goto('/areas/1');
     const down = block(page, 'Body weight').locator('.goal-now__delta');
-    await expect(down).toHaveText('−7.9 lb since start');
+    await expect(down).toHaveText('−6.0 lb since start');
     await expect(down).toHaveAttribute('data-good', 'true');
     const up = block(page, 'Bench 225').locator('.goal-now__delta');
-    await expect(up).toHaveText('+25.0 lb since start');
+    await expect(up).toHaveText('+15.0 lb since start');
     await expect(up).toHaveAttribute('data-good', 'true');
   });
 
   test('B4: progress and target are shown, overshoot is shown uncapped as reached', async ({ page }) => {
     await page.goto('/areas/1');
     const w = block(page, 'Body weight');
-    await expect(w.locator('.goal__pill')).toHaveText('53%');
-    await expect(w.locator('.goal-ends')).toHaveText('190.0 lb start7.9 of 15.0 lb175.0 lb target');
+    await expect(w.locator('.goal__pill')).toHaveText('40%');
+    await expect(w.locator('.goal-ends')).toHaveText('190.0 lb start6.0 of 15.0 lb175.0 lb target');
     const bench = block(page, 'Bench 225');
-    await expect(bench.locator('.goal__pill')).toHaveText('63%');
-    await expect(bench.locator('.goal-ends')).toContainText('25.0 of 40.0 lb');
+    await expect(bench.locator('.goal__pill')).toHaveText('38%');
+    await expect(bench.locator('.goal-ends')).toContainText('15.0 of 40.0 lb');
     const run = block(page, 'Run 600 minutes');
     await expect(run.locator('.goal__pill')).toHaveText('✓ 117%');
     await expect(run.locator('.goal-bar')).toHaveAttribute('data-reached', 'true');
@@ -76,17 +76,44 @@ test.describe('measured Goal numbers come from the server, not from the chart', 
   });
 });
 
+test.describe('a level Goal reads its weekly average (LVTM-0041)', () => {
+  test('the headline names its week and the week so far sits beneath it', async ({ page }) => {
+    await page.goto('/areas/1');
+    const b = block(page, 'Body weight');
+    await expect(b.getByTestId('goal-current')).toHaveText('184.0 lb');
+    await expect(b.getByTestId('goal-current-label')).toContainText('week of Aug 17 avg');
+    await expect(b.getByTestId('goal-week-so-far')).toHaveText('· this week so far 182.5 · 2 weigh-ins');
+    // A sum Goal has no week to name.
+    await expect(block(page, 'Run 600 minutes').getByTestId('goal-current-label')).toHaveCount(0);
+  });
+
+  test('daily Readings are faint dots and the weekly averages are the line', async ({ page }) => {
+    await page.goto('/areas/1');
+    const b = block(page, 'Body weight');
+    await expect(b.locator('.measure-chart__dot[data-faint="true"]')).toHaveCount(8);
+    await expect(b.locator('.measure-chart__dot[data-avg="true"]')).toHaveCount(5);
+    const polyline = await b.locator('.measure-chart__line').getAttribute('points');
+    expect(polyline!.trim().split(' ')).toHaveLength(5);
+    await expect(b.getByRole('group', { name: 'Chart grain' }).getByRole('button')).toHaveText(['W', 'M']);
+    await expect(grain(b, 'W')).toHaveAttribute('aria-pressed', 'true');
+    await grain(b, 'M').click();
+    await expect(b.locator('.measure-chart__dot[data-avg="true"]')).toHaveCount(2);
+    await expect(b.locator('.measure-chart__label')).toContainText('Monthly average');
+  });
+});
+
 test.describe('the chart draws time and keeps its dots round', () => {
   test('B5: x is spaced by date, so a 13-day gap is a 13-day gap', async ({ page }) => {
     await page.goto('/areas/1');
-    const dots = block(page, 'Body weight').locator('.measure-chart__dot');
+    const dots = block(page, 'Body weight').locator('.measure-chart__dot:not([data-avg])');
     expect(await dots.count()).toBe(8);
     const left = async (i: number) => parseFloat((await dots.nth(i).getAttribute('style'))!.match(/left:\s*([\d.]+)%/)![1]);
-    // Aug 2 -> Aug 25 is 23 days; Aug 10 is day 8, Aug 23 is day 21.
-    expect(await left(0)).toBeCloseTo(0, 1);
-    expect(await left(4)).toBeCloseTo((8 / 23) * 100, 1);
-    expect(await left(5)).toBeCloseTo((21 / 23) * 100, 1);
-    expect(await left(7)).toBeCloseTo(100, 1);
+    // The axis runs Jul 30 (mid-week of Jul 27) to Aug 27 (mid-week of Aug 24): 28 days.
+    // Aug 2 is day 3, Aug 10 day 11, Aug 23 day 24, Aug 25 day 26.
+    expect(await left(0)).toBeCloseTo((3 / 28) * 100, 1);
+    expect(await left(4)).toBeCloseTo((11 / 28) * 100, 1);
+    expect(await left(5)).toBeCloseTo((24 / 28) * 100, 1);
+    expect(await left(7)).toBeCloseTo((26 / 28) * 100, 1);
   });
 
   test('B5: dots stay circles at Mac width and the label counts readings honestly', async ({ page }) => {
@@ -95,7 +122,6 @@ test.describe('the chart draws time and keeps its dots round', () => {
     const b = block(page, 'Body weight');
     const box = (await b.locator('.measure-chart__dot').first().boundingBox())!;
     expect(box.width).toBeCloseTo(box.height, 1);
-    await grain(b, 'W').click();
     // 8 readings fall in 5 ISO weeks (Mondays Jul 27, Aug 3, 10, 17, 24).
     await expect(b.getByRole('img', { name: /^8 readings, 5 points shown/ })).toBeVisible();
     await expect(b.locator('.measure-chart__label')).toContainText('Weekly average');
@@ -103,7 +129,7 @@ test.describe('the chart draws time and keeps its dots round', () => {
 
   test('B5: grain buttons are at least 40x32', async ({ page }) => {
     await page.goto('/areas/1');
-    const box = (await grain(block(page, 'Body weight'), 'D').boundingBox())!;
+    const box = (await grain(block(page, 'Body weight'), 'W').boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(40);
     expect(box.height).toBeGreaterThanOrEqual(32);
   });

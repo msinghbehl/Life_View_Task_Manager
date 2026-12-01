@@ -22,6 +22,8 @@ const PLANNED = { ...TO_PLAN, goal_id: 5, name: 'Lean by spring', kind: 'dated',
 const PLANNED_MEASURE = {
   goal_id: 5, name: 'Lean by spring', unit: 'POUNDS', measure_kind: 'level', start_value: 2150,
   target_value: 1850, current_value: 2070, progress: { numerator: 80, denominator: 300 },
+  current_week_start: '2027-01-11', current_source: 'completed_week', week_so_far: { value: 2070, count: 1 },
+  weekly: [{ week_start: '2026-11-30', value: 2150, count: 1 }, { week_start: '2026-12-14', value: 2110, count: 1 }, { week_start: '2026-12-21', value: 2095, count: 1 }, { week_start: '2027-01-11', value: 2070, count: 1 }],
   readings: [rd(301, '2026-12-01', 2150), rd(302, '2026-12-15', 2110), rd(303, '2026-12-31', 2095), rd(304, '2027-01-16', 2070)],
   pinned: false, area_id: 1, note: null,
 };
@@ -31,7 +33,8 @@ const base = (id: number, kind: 'weight' | 'strength', due_on: string, window_st
 });
 const weight = (id: number, due_on: string, start: string, target: number, from: number, extra: object) => ({
   ...base(id, 'weight', due_on, start, 'in_progress'), target_value: target, start_target: from,
-  current_value: 2070, closing_value: null, expected_today: target, behind_by: 2070 - target, ...extra,
+  current_value: 2070, closing_value: null, closing_week_start: null,
+  current_week_start: '2027-01-11', current_source: 'completed_week', expected_today: target, behind_by: 2070 - target, ...extra,
 });
 const lift = (exercise_id: number, name: string, extra: object) => ({
   exercise_id, name, kind: 'weighted', bar: { load: 1200, reps: 12, on: '2027-01-09' }, last_gain_on: '2027-01-09',
@@ -56,7 +59,7 @@ export const PLANNED_CHECKPOINTS = {
   today: TODAY,
   current_due_on: '2027-01-31',
   checkpoints: [
-    weight(1, '2026-12-31', '2026-12-01', 2090, 2150, { verdict: 'missed', closing_value: 2095, current: false, editable: false }),
+    weight(1, '2026-12-31', '2026-12-01', 2090, 2150, { verdict: 'missed', closing_value: 2095, closing_week_start: '2026-12-21', current: false, editable: false }),
     strength(2, '2026-12-31', '2026-12-01', 'met', []),
     weight(3, '2027-01-31', '2026-12-31', 2030, 2090, { expected_today: 2061, behind_by: 9 }),
     strength(4, '2027-01-31', '2027-01-01', 'in_progress', JANUARY_LIFTS.map(lifted)),

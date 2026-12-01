@@ -74,6 +74,8 @@ test('the block carries the checkpoint, weight, gym week, Gains due and eating',
   await expect(b.getByTestId('countdown-weight')).toContainText('214.1 lb');
   await expect(b.getByTestId('countdown-weight')).toContainText('209.0');
   await expect(b.getByTestId('countdown-weight')).toContainText('1.1 lb behind pace');
+  await expect(b.getByTestId('countdown-weight-source')).toHaveText('week avg · ');
+  await expect(b.getByTestId('countdown-weight')).toContainText('on Dec 13');
   await expect(b.getByTestId('countdown-week-7')).toContainText('1 of 3');
   const lifts = b.getByTestId('countdown-lifts').getByRole('listitem');
   await expect(lifts).toHaveCount(2);

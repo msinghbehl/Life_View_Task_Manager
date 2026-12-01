@@ -82,7 +82,12 @@ function CurrentMonth({ due_on, weight, strength, today }: {
           <span className="cp-row__figure num">
             {lb(weight.current_value)} → {formatAmountNoSuffix(weight.target_value, 'POUNDS')}
           </span>
-          <span className="cp-row__sub">{pace(weight)}</span>
+          <span className="cp-row__sub">
+            {weight.current_source === 'completed_week' && weight.current_week_start && (
+              <span data-testid="cp-current-week">week of {formatMonthDay(weight.current_week_start)} avg · </span>
+            )}
+            {pace(weight)}
+          </span>
         </div>
       )}
       {strength && (
@@ -118,6 +123,11 @@ function PastMonth({ due_on, weight, strength, descending }: {
             <span className="num">
               {weight.closing_value === null ? 'no weigh-in' : lb(weight.closing_value)} · {bound(weight, descending)}
             </span>
+            {weight.closing_week_start && (
+              <span className="cp-month__week" data-testid="cp-closing-week">
+                {' '}· week of {formatMonthDay(weight.closing_week_start)}
+              </span>
+            )}
           </span>
         )}
         {strength && (

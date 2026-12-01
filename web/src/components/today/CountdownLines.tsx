@@ -1,5 +1,5 @@
 import { daysBetween, gainText } from '../../lib/liftText';
-import { formatMonthDay } from '../../lib/dates';
+import { addDays, formatMonthDay } from '../../lib/dates';
 import { formatAmount, formatAmountNoSuffix } from '../../lib/units';
 import type { Countdown, CountdownEating, CountdownLift, CountdownWeek } from '../../lib/countdownApi';
 
@@ -21,7 +21,15 @@ export function WeightLine({ weight }: { weight: NonNullable<Countdown['weight']
         {formatAmount(weight.current_value, weight.unit)} → {formatAmountNoSuffix(weight.target_value, weight.unit)}
       </span>
       <span className="countdown__sub">
-        {pace} · line at <span className="num">{formatAmount(weight.expected_today, weight.unit)}</span> today
+        {weight.current_source !== 'start' && (
+          <span data-testid="countdown-weight-source">
+            {weight.current_source === 'completed_week' ? 'week avg' : 'this week so far'}{' · '}
+          </span>
+        )}
+        {pace} · line at <span className="num">{formatAmount(weight.expected_today, weight.unit)}</span>{' '}
+        {weight.current_source === 'completed_week' && weight.current_week_start
+          ? `on ${formatMonthDay(addDays(weight.current_week_start, 6))}`
+          : 'today'}
       </span>
     </div>
   );

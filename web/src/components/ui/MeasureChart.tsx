@@ -2,16 +2,19 @@ import './measure-chart.css';
 import { useState } from 'react';
 import { formatAmount } from '../../lib/units';
 import {
+  buildLevelSeries,
   buildSeries,
   grainLabel,
   shortDate,
   type ChartGrain,
   type MeasureKind,
 } from '../../lib/measureSeries';
-import type { ReadingRow } from '../../lib/types';
+import type { ReadingRow, WeeklyPoint } from '../../lib/types';
 
 interface MeasureChartProps {
   readings: ReadingRow[];
+  /** A level Goal's weekly averages, the server's (LVTM-0041). */
+  weekly: WeeklyPoint[];
   unit: string;
   kind: MeasureKind;
   /** Drawn as a dashed rule so progress is read against what it is aimed at. */
@@ -19,7 +22,7 @@ interface MeasureChartProps {
   startValue: number;
 }
 
-const GRAINS: ChartGrain[] = ['D', 'W', 'M'];
+const GRAINS: Record<MeasureKind, ChartGrain[]> = { sum: ['D', 'W', 'M'], level: ['W', 'M'] };
 const PAD = 8;
 
 /**
@@ -38,24 +41,29 @@ const PAD = 8;
  * ⚠️ The x axis is TIME. Index spacing drew a 13-day gap as one step and
  * made a week with no Readings vanish at the W grain.
  */
-export function MeasureChart({ readings, unit, kind, targetValue, startValue }: MeasureChartProps) {
-  const [grain, setGrain] = useState<ChartGrain>('D');
+export function MeasureChart({ readings, weekly, unit, kind, targetValue, startValue }: MeasureChartProps) {
+  const [grain, setGrain] = useState<ChartGrain>(kind === 'level' ? 'W' : 'D');
 
   if (readings.length === 0) {
     return <p className="measure-chart__empty">No readings yet — the line starts with your first one.</p>;
   }
 
-  const points = buildSeries(readings, kind, startValue, grain);
+  // A level Goal: faint daily dots under a weekly-average line. A sum Goal: its
+  // running total, every point a dot on the line.
+  const level = kind === 'level' ? buildLevelSeries(readings, weekly, grain) : null;
+  const points = level ? level.line : buildSeries(readings, kind, startValue, grain);
+  const dots = level ? level.dots : points;
+  const shown = [...dots, ...points];
   // The scale spans the series AND both bounds, so the target is always on canvas.
-  const values = [...points.map((p) => p.value), targetValue, startValue];
+  const values = [...shown.map((p) => p.value), targetValue, startValue];
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
-  const d0 = points[0].day;
-  const dSpan = points[points.length - 1].day - d0;
+  const d0 = Math.min(...shown.map((p) => p.day));
+  const dSpan = Math.max(...shown.map((p) => p.day)) - d0;
   const x = (day: number) => (dSpan === 0 ? 50 : ((day - d0) / dSpan) * 100);
   const y = (v: number) => PAD + (1 - (v - min) / span) * (100 - 2 * PAD);
-  const first = points[0];
-  const last = points[points.length - 1];
+  const first = shown.reduce((a, p) => (p.day < a.day ? p : a));
+  const last = shown.reduce((a, p) => (p.day > a.day ? p : a));
 
   return (
     <div className="measure-chart">
@@ -64,7 +72,7 @@ export function MeasureChart({ readings, unit, kind, targetValue, startValue }: 
           {grainLabel(kind, grain)} · dashed line is the target
         </p>
         <span className="measure-chart__grain" role="group" aria-label="Chart grain">
-          {GRAINS.map((g) => (
+          {GRAINS[kind].map((g) => (
             <button
               key={g}
               type="button"
@@ -92,12 +100,22 @@ export function MeasureChart({ readings, unit, kind, targetValue, startValue }: 
             />
           )}
         </svg>
-        {points.map((p, i) => (
+        {dots.map((p, i) => (
           <span
             key={i}
             className="measure-chart__dot"
+            data-faint={level ? 'true' : undefined}
             style={{ left: `${x(p.day)}%`, top: `${y(p.value)}%` }}
             title={`${shortDate(p.iso)}: ${formatAmount(Math.round(p.value), unit)}`}
+          />
+        ))}
+        {level && points.map((p, i) => (
+          <span
+            key={`avg-${i}`}
+            className="measure-chart__dot"
+            data-avg="true"
+            style={{ left: `${x(p.day)}%`, top: `${y(p.value)}%` }}
+            title={`Week avg ${shortDate(p.iso)}: ${formatAmount(Math.round(p.value), unit)}`}
           />
         ))}
       </div>

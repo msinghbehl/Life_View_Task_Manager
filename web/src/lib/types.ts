@@ -233,19 +233,7 @@ export interface ReadingRow {
   note: string | null;
 }
 
-export interface MeasureChartItem {
-  goal_id: number;
-  name: string;
-  area_id: number;
-  unit: string;
-  measure_kind: string;
-  start_value: number;
-  target_value: number;
-  current_value: number;
-  progress: Fraction | null;
-  readings: ReadingRow[];
-  pinned: boolean;
-}
+export type { MeasureChartItem, WeeklyPoint } from './measureTypes';
 
 /* ---------------------------------------------------------------- */
 /* Heatmap / ProgressionBadge / AreaShare                              */

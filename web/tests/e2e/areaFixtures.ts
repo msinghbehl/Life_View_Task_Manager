@@ -15,19 +15,26 @@ export const WEIGHT_READINGS = [
 const RUN_AMOUNTS = [30, 45, 20, 60, 35, 40, 50, 25, 45, 55, 30, 40, 60, 35, 50, 60, 20];
 export const RUN_READINGS = RUN_AMOUNTS.map((a, i) => rd(100 + i, `2026-08-${String(2 + i).padStart(2, '0')}`, a));
 
-const measure = (o: object) => ({ pinned: false, area_id: 1, note: null, ...o });
+const wk = (week_start: string, value: number, count: number) => ({ week_start, value, count });
+/** LVTM-0041, with today Wed 2026-08-26: a level Goal's headline is the last completed week's average. */
+const noWeekly = { current_week_start: null, current_source: null, week_so_far: null, weekly: [] };
+const measure = (o: object) => ({ pinned: false, area_id: 1, note: null, ...noWeekly, ...o });
 
 export const MEASURES = {
   items: [
     measure({
       goal_id: 1, name: 'Body weight', unit: 'POUNDS', measure_kind: 'level', start_value: 1900,
-      target_value: 1750, current_value: 1821, progress: { numerator: 79, denominator: 150 },
+      target_value: 1750, current_value: 1840, progress: { numerator: 60, denominator: 150 },
       readings: WEIGHT_READINGS,
+      current_week_start: '2026-08-17', current_source: 'completed_week', week_so_far: { value: 1825, count: 2 },
+      weekly: [wk('2026-07-27', 1898, 1), wk('2026-08-03', 1885, 3), wk('2026-08-10', 1872, 1), wk('2026-08-17', 1840, 1), wk('2026-08-24', 1825, 2)],
     }),
     measure({
       goal_id: 2, name: 'Bench 225', unit: 'POUNDS', measure_kind: 'level', start_value: 1850,
-      target_value: 2250, current_value: 2100, progress: { numerator: 250, denominator: 400 },
+      target_value: 2250, current_value: 2000, progress: { numerator: 150, denominator: 400 },
       readings: [rd(20, '2026-08-03', 1900), rd(21, '2026-08-17', 2000), rd(22, '2026-08-24', 2100)],
+      current_week_start: '2026-08-17', current_source: 'completed_week', week_so_far: { value: 2100, count: 1 },
+      weekly: [wk('2026-08-03', 1900, 1), wk('2026-08-17', 2000, 1), wk('2026-08-24', 2100, 1)],
     }),
     measure({
       goal_id: 3, name: 'Run 600 minutes', unit: 'MINUTES', measure_kind: 'sum', start_value: 0,

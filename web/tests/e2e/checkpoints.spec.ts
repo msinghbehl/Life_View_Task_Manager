@@ -97,6 +97,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(past.locator('[data-verdict="missed"]')).toHaveText('Missed');
     await expect(past.locator('[data-verdict="met"]')).toHaveText('✓ Met');
     await expect(past).toContainText('209.5 lb · ≤ 209.0 lb');
+    await expect(past.getByTestId('cp-closing-week')).toContainText('week of Dec 21');
+    await expect(now.getByTestId('cp-current-week')).toContainText('week of Jan 11 avg');
     await expect(goal.getByRole('list', { name: 'Months to come' }).getByRole('listitem')).toHaveText([
       'Feb 28≤ 197.0 lb+ strength', 'Mar 31≤ 191.0 lb+ strength', 'Apr 30≤ 185.0 lb+ strength',
     ]);

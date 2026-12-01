@@ -26,6 +26,10 @@ export interface WeightCheckpoint extends CheckpointBase {
   start_target: number;
   current_value: number;
   closing_value: number | null;
+  /** Monday of the week whose average `closing_value` is (LVTM-0041). */
+  closing_week_start: string | null;
+  current_week_start: string | null;
+  current_source: 'completed_week' | 'week_so_far' | 'start';
   expected_today: number;
   /** Positive when the current reading is worse than the straight line. */
   behind_by: number;

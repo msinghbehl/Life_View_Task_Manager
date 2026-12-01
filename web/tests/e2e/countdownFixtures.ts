@@ -41,6 +41,7 @@ export function countdownAt(level: Level) {
     days_left: 21,
     weight: {
       from_value: 2150, target_value: 2090, current_value: level === 'on_pace' ? 2126 : 2141,
+      current_week_start: '2026-12-07', current_source: 'completed_week',
       expected_today: 2130, behind_by: level === 'on_pace' ? -4 : 11, unit: 'POUNDS',
     },
     habits: [{

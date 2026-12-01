@@ -1,4 +1,4 @@
-import type { Fraction, MeasureChartItem, ReadingRow } from './types';
+import type { Fraction, MeasureChartItem, ReadingRow, WeeklyPoint } from './types';
 import { formatAmount } from './units';
 
 export type ChartGrain = 'D' | 'W' | 'M';
@@ -74,11 +74,51 @@ export function buildSeries(
   });
 }
 
+/** A level Goal's chart (LVTM-0041): every daily Reading is a faint dot, and
+ * the line is the SERVER's weekly averages, placed mid-week. At M the weeks
+ * roll up into a monthly mean of those weekly averages. The server's figures
+ * are used as they are: the browser never re-averages a Reading. */
+export function buildLevelSeries(
+  readings: ReadingRow[],
+  weekly: WeeklyPoint[],
+  grain: ChartGrain,
+): { dots: SeriesPoint[]; line: SeriesPoint[] } {
+  const dots = [...readings]
+    .sort((a, b) => a.occurred_on.localeCompare(b.occurred_on) || a.id - b.id)
+    .map((r) => ({ day: isoToDay(r.occurred_on), iso: r.occurred_on, value: r.amount }));
+  const weeks = weekly.map((w) => {
+    const day = isoToDay(w.week_start) + 3;
+    return { day, iso: new Date(day * DAY_MS).toISOString().slice(0, 10), value: w.value, month: w.week_start.slice(0, 7) };
+  });
+  if (grain !== 'M') return { dots, line: weeks };
+  const months = new Map<string, typeof weeks>();
+  weeks.forEach((w) => months.set(w.month, [...(months.get(w.month) ?? []), w]));
+  const line = [...months.values()].map((group) => {
+    const last = group[group.length - 1];
+    return { day: last.day, iso: last.iso, value: group.reduce((t, w) => t + w.value, 0) / group.length };
+  });
+  return { dots, line };
+}
+
 export function grainLabel(kind: MeasureKind, grain: ChartGrain): string {
   if (kind === 'sum') {
     return grain === 'D' ? 'Running total' : grain === 'W' ? 'Running total, by week' : 'Running total, by month';
   }
-  return grain === 'D' ? 'Every reading' : grain === 'W' ? 'Weekly average' : 'Monthly average';
+  return grain === 'M' ? 'Monthly average of weeks' : 'Weekly average';
+}
+
+/** The quiet label under a level Goal's headline: which week it is the
+ * average of. Null for a sum Goal. */
+export function headlineLabel(m: MeasureChartItem): string | null {
+  if (m.current_source === 'completed_week' && m.current_week_start) {
+    return `week of ${shortDate(m.current_week_start)} avg`;
+  }
+  if (m.current_source === 'week_so_far') return 'this week so far';
+  return m.current_source === 'start' ? 'start value' : null;
+}
+
+export function weighIns(count: number): string {
+  return `${count} ${count === 1 ? 'weigh-in' : 'weigh-ins'}`;
 }
 
 export const fractionPercent = (f: Fraction): number =>
