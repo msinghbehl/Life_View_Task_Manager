@@ -106,13 +106,13 @@ class TestLinks:
         link_to_goal(conn, goal_a, LinkedKind.TASK, task_id)
         link_to_goal(conn, goal_b, LinkedKind.TASK, task_id)
 
-        assert progress_ladder(conn, goal_a) == GoalProgress(ProgressRung.TASK_SHARE, Fraction(0, 1))
-        assert progress_ladder(conn, goal_b) == GoalProgress(ProgressRung.TASK_SHARE, Fraction(0, 1))
+        assert progress_ladder(conn, goal_a, today=date(2026, 12, 9)) == GoalProgress(ProgressRung.TASK_SHARE, Fraction(0, 1))
+        assert progress_ladder(conn, goal_b, today=date(2026, 12, 9)) == GoalProgress(ProgressRung.TASK_SHARE, Fraction(0, 1))
 
         complete_task(conn, task_id)
 
-        assert progress_ladder(conn, goal_a) == GoalProgress(ProgressRung.TASK_SHARE, Fraction(1, 1))
-        assert progress_ladder(conn, goal_b) == GoalProgress(ProgressRung.TASK_SHARE, Fraction(1, 1))
+        assert progress_ladder(conn, goal_a, today=date(2026, 12, 9)) == GoalProgress(ProgressRung.TASK_SHARE, Fraction(1, 1))
+        assert progress_ladder(conn, goal_b, today=date(2026, 12, 9)) == GoalProgress(ProgressRung.TASK_SHARE, Fraction(1, 1))
 
 
 # ---------------------------------------------------------------------------
@@ -124,7 +124,7 @@ class TestProgressLadder:
     def test_measured_goal_resolves_to_the_measure_rung(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn)
         add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
-        result = progress_ladder(conn, goal_id)
+        result = progress_ladder(conn, goal_id, today=date(2026, 12, 9))
         assert result.rung is ProgressRung.MEASURE
         assert result.fraction == Fraction(1, 2)
 
@@ -137,9 +137,9 @@ class TestProgressLadder:
         task_id = _task(conn)
         link_to_goal(conn, goal_id, LinkedKind.TASK, task_id)
 
-        before = progress_ladder(conn, goal_id)
+        before = progress_ladder(conn, goal_id, today=date(2026, 12, 9))
         complete_task(conn, task_id)
-        after = progress_ladder(conn, goal_id)
+        after = progress_ladder(conn, goal_id, today=date(2026, 12, 9))
 
         assert before == after == GoalProgress(ProgressRung.MEASURE, Fraction(1, 2))
 
@@ -151,13 +151,13 @@ class TestProgressLadder:
         link_to_goal(conn, goal_id, LinkedKind.TASK, open_task)
         complete_task(conn, done_task)
 
-        result = progress_ladder(conn, goal_id)
+        result = progress_ladder(conn, goal_id, today=date(2026, 12, 9))
         assert result.rung is ProgressRung.TASK_SHARE
         assert result.fraction == Fraction(1, 2)
 
     def test_unmeasured_goal_with_no_links_is_plain(self, conn: sqlite3.Connection):
         goal_id = _dated_goal(conn)
-        result = progress_ladder(conn, goal_id)
+        result = progress_ladder(conn, goal_id, today=date(2026, 12, 9))
         assert result == GoalProgress(ProgressRung.PLAIN, None)
 
     def test_linked_habits_and_allowances_never_move_the_percentage(
@@ -178,7 +178,7 @@ class TestProgressLadder:
         link_to_goal(conn, goal_id, LinkedKind.HABIT, habit_id)
         link_to_goal(conn, goal_id, LinkedKind.ALLOWANCE, allowance_id)
 
-        before = progress_ladder(conn, goal_id)
+        before = progress_ladder(conn, goal_id, today=date(2026, 12, 9))
         assert before == GoalProgress(ProgressRung.PLAIN, None)
 
         # Drive the Habit to a real streak and breach the Allowance --
@@ -190,7 +190,7 @@ class TestProgressLadder:
         assert habit_streak(conn, habit_id, date(2026, 8, 4)) >= 0  # sanity: fold runs
         assert allowance_streak(conn, allowance_id, date(2026, 8, 4)) >= 0  # sanity: fold runs
 
-        after = progress_ladder(conn, goal_id)
+        after = progress_ladder(conn, goal_id, today=date(2026, 12, 9))
         assert after == before == GoalProgress(ProgressRung.PLAIN, None)
 
 

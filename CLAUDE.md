@@ -203,7 +203,13 @@ ticket's outcome and what that pass fixed:
 - **A measured Goal folds a `Reading` log; `sum` and `level` are folds, not
   kinds** ([LVTM-0011](./docs/adr/0011-measured-goals-fold-a-reading-log.md)).
   Progress is `(current − start_value) / (target_value − start_value)` for
-  both, so descending Goals need no direction field. A **Reading** is not an
+  both, so descending Goals need no direction field. ⚠️ A `level` Goal's
+  `current` is its **weekly average** — the last completed Pacific
+  Monday–Sunday week's mean, never the latest Reading
+  ([LVTM-0041](./docs/adr/0041-a-level-goal-reads-its-weekly-average.md)).
+  `core.goal_readings.current_value(…, today=)` is still the one fold of it,
+  over `core.goal_weekly`; a second one is the bug to watch for. A pace line
+  is read at the Sunday closing that week, never today. A **Reading** is not an
   **Entry** — an Entry is period-scoped and may name several Allowances, a
   Reading is goal-lifetime-scoped and names exactly one Goal, carrying no
   unit of its own. Never derive one from the other; the bot emits both from

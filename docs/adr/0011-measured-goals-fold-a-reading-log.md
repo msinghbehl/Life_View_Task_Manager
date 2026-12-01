@@ -1,5 +1,9 @@
 # LVTM-0011 — A measured Goal folds a Reading log; sum and level are folds, not kinds
 
+> ⚠️ **Amended by [LVTM-0041](./0041-a-level-goal-reads-its-weekly-average.md):** a `level` Goal's
+> `current` is no longer "the latest live Reading" (below); it is the weekly average of the latest
+> completed Pacific Monday–Sunday week. `sum` is unchanged, and so is everything else in this ADR.
+
 Decided 2026-08-29 in
 [13 — Measured Goals](../../updates/shipped/13-measured-goal-reading-log.md)
 (D1/D2/D3). **Closes the last hole in

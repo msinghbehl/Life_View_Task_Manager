@@ -24,6 +24,7 @@ import sqlite3
 from datetime import date
 from fractions import Fraction
 
+from core.goal_weekly import weekly_reading
 from core.goals import MeasureKind, get_goal_or_raise, get_live_goal_or_raise
 from core.sources import Source
 
@@ -107,14 +108,6 @@ def list_live_readings(conn: sqlite3.Connection, goal_id: int) -> list[sqlite3.R
     ).fetchall()
 
 
-def _latest_live_reading(conn: sqlite3.Connection, goal_id: int) -> sqlite3.Row | None:
-    return conn.execute(
-        "SELECT * FROM goal_reading_live WHERE goal_id = ? "
-        "ORDER BY occurred_on DESC, id DESC LIMIT 1",
-        (goal_id,),
-    ).fetchone()
-
-
 def _sum_live_readings(conn: sqlite3.Connection, goal_id: int) -> int:
     row = conn.execute(
         "SELECT COALESCE(SUM(amount), 0) AS total FROM goal_reading_live WHERE goal_id = ?",
@@ -128,29 +121,25 @@ def _sum_live_readings(conn: sqlite3.Connection, goal_id: int) -> int:
 # ---------------------------------------------------------------------------
 
 
-def current_value(conn: sqlite3.Connection, goal_id: int) -> int:
+def current_value(conn: sqlite3.Connection, goal_id: int, *, today: date) -> int:
     """The folded `current` a Measured Goal's Readings resolve to --
     never stored (LVTM-0006/LVTM-0011).
 
-    `level`: the latest live Reading's amount, or `start_value` if none
-    yet logged. `sum`: `start_value + Σ(live readings)`. Voiding the
-    latest Reading on a `level` Goal therefore falls back to the
-    previous live one automatically -- this simply re-queries; voiding a
-    middle Reading on a `level` Goal changes nothing, since only the
-    latest live row is ever read."""
+    `level`: the weekly average of the latest completed week with a Reading,
+    else this week so far, else `start_value` (LVTM-0041, via
+    `core.goal_weekly`). `sum`: `start_value + Σ(live readings)`, which
+    ignores `today`."""
     goal = get_goal_or_raise(conn, goal_id)
     if goal["measure_kind"] is None:
         raise ValueError(f"goal {goal_id} is not measured -- it has no current_value")
 
-    start_value = int(goal["start_value"])
     kind = MeasureKind(goal["measure_kind"])
     if kind is MeasureKind.LEVEL:
-        latest = _latest_live_reading(conn, goal_id)
-        return int(latest["amount"]) if latest is not None else start_value
-    return start_value + _sum_live_readings(conn, goal_id)
+        return weekly_reading(conn, goal_id, on=today).value
+    return int(goal["start_value"]) + _sum_live_readings(conn, goal_id)
 
 
-def progress(conn: sqlite3.Connection, goal_id: int) -> Fraction:
+def progress(conn: sqlite3.Connection, goal_id: int, *, today: date) -> Fraction:
     """`(current - start_value) / (target_value - start_value)` --
     LVTM-0011's one formula, ascending and descending alike, as an exact
     `Fraction`, never a `float`. May exceed 1 (clamp the bar, never the
@@ -161,7 +150,7 @@ def progress(conn: sqlite3.Connection, goal_id: int) -> Fraction:
 
     start_value = int(goal["start_value"])
     target_value = int(goal["target_value"])
-    current = current_value(conn, goal_id)
+    current = current_value(conn, goal_id, today=today)
     # ⚠️ All three write paths refuse start_value == target_value --
     # `create_goal` and `core.goals_convert.convert_to_dated` (and so
     # `core.goal_plan.plan_goal`) via `_validate_measure_fields`, and

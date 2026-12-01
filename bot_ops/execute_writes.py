@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date
-from fractions import Fraction
 
 from bot_ops.level_receipt import level_change_line
 from bot_ops.open_tasks import repeat_offer
@@ -29,13 +28,14 @@ from bot_ops.reading_guard import (
     ambiguous_reading_question,
     reading_target_is_certain,
 )
+from bot_ops.reading_receipt import reading_receipt_text
 from bot_ops.receipts import ExecutionResult, Question, Receipt
 from core.allowance_log import remaining
 from core.allowances import get_allowance_or_raise, started_by
 from core.areas import get_area, get_unsorted_area
 from core.economy.level import level
 from core.entries import create_entry
-from core.goal_readings import current_value, measured_goals_awaiting_reading, progress
+from core.goal_readings import measured_goals_awaiting_reading
 from core.goals import get_goal_or_raise
 from core.habit_log import current_streak, log_completion
 from core.habits import get_habit_or_raise
@@ -263,23 +263,12 @@ def _execute_reading(conn: sqlite3.Connection, op: ReadingOperation, today: date
     from core.goal_readings import add_reading
 
     goal = get_goal_or_raise(conn, op.goal_id)
-    unit = Unit(goal["unit"])
 
     reading_id = add_reading(
         conn, op.goal_id, op.amount, date.fromisoformat(op.occurred_on), today,
         note=op.note, source=Source.BOT,
     )
-    current = current_value(conn, op.goal_id)
-    pct = _percent(progress(conn, op.goal_id))
-    text = f"📈 {goal['name']}: {unit.format(current)} {unit.value} ({pct}% to target)"
-    return Receipt(text, "goal_reading", reading_id)
-
-
-def _percent(fraction: Fraction) -> int:
-    """Exact integer percentage, floored -- never a float (LVTM-0007's
-    rule extended to every derived quantity a receipt displays)."""
-    scaled = fraction * 100
-    return scaled.numerator // scaled.denominator
+    return Receipt(reading_receipt_text(conn, goal, op.amount, today), "goal_reading", reading_id)
 
 
 def _maybe_append_level_up(

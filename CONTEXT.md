@@ -151,7 +151,9 @@ _Avoid_: measure type, goal type, aggregation
 One append-only row on a **Measured Goal**: amount, date, optional note.
 Carries **no unit of its own** — it inherits the Goal's, because it names
 **exactly one** Goal and a second copy could only ever disagree. Voidable
-like an **Entry**, never hard-deleted.
+like an **Entry**, never hard-deleted. A `level` Goal does not read its
+latest Reading: it reads the **Weekly average** of its Readings
+(**LVTM-0041**).
 
 Deliberately **not an Entry**, despite the identical shape: an Entry is
 *period-scoped*, driving **Remaining** against a bound inside a day, week or
@@ -162,6 +164,17 @@ genuinely both — "$500 into savings" — is captured as two operations from
 one message, never derived one from the other.
 _Avoid_: measurement, datapoint, weigh-in (that is the **Habit**), progress
 entry
+
+**Weekly average**:
+The mean of a `level` **Measured Goal**'s live **Readings** dated in one
+Pacific Monday–Sunday calendar week. A `level` Goal's `current` is the
+Weekly average of the latest *completed* week that has a Reading (else the
+week so far, else `start_value`), and a due date's verdict is the Weekly
+average of the latest completed week ending on or before it. Daily Readings
+stay as logged; only what the Goal *reads* from them changes. **This week so
+far** is shown beside the headline and never feeds a percentage, a verdict
+or a pace (**LVTM-0041**).
+_Avoid_: rolling average, 7-day average, moving average
 
 **Habit**:
 A recurring commitment tracked by consecutive completions, with its own
@@ -1001,8 +1014,9 @@ means *absent from the fold*, which never needs resetting.
   simply Active/Achieved. **Habit** and **Allowance** adherence do *not*
   feed the percentage — they are linked to a Goal to show what serves it
 - A **measured Goal** owns many **Readings** and stores no current value at
-  all. Its `current` is a fold — the **latest** live Reading for a `level`,
-  `start_value + Σ` for a `sum` — and progress is
+  all. Its `current` is a fold — the **Weekly average** of the latest
+  completed week for a `level` (**LVTM-0041**, amending LVTM-0011's "latest
+  live Reading"), `start_value + Σ` for a `sum` — and progress is
   `(current − start_value) / (target_value − start_value)`, one formula for
   ascending and descending alike (**LVTM-0011**). A **Reading** names
   **exactly one** Goal, unlike an **Entry**, which may name several

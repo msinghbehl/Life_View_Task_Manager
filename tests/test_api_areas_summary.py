@@ -66,7 +66,7 @@ def test_a_seeded_area_reports_counts_highlights_and_its_best_streak(conn, clien
     assert row["counts"] == {"goals": 2, "habits": 1, "allowances": 1}
     # (1821 - 1900) / (1750 - 1900) = 79/150 -> 53%; 2200 cap - 550 logged = 1650 left.
     assert row["highlights"] == [
-        {"kind": "goal_progress", "name": "Body weight", "percent": 53},
+        {"kind": "goal_progress", "name": "Body weight", "percent": 43},
         {
             "kind": "allowance_remaining", "name": "Calories", "direction": "cap",
             "period": "day", "unit": "CALORIES", "remaining": 1650,

@@ -175,9 +175,17 @@ def test_the_weight_line_is_current_to_target_and_how_far_off_the_line(conn: sql
     add_reading(conn, goal_id, 2089, WED, WED, source=Source.WEB)
     lines = _text(conn, WED).splitlines()
     # The line runs Oct 1 (215.0) to Dec 7 (200.0): about 205.8 on Nov 11, so behind.
-    assert lines[3].startswith("Weight 208.9 → 200.0 lb · ")
+    assert lines[3].startswith("Weight 208.9 (week so far) → 200.0 lb · ")
     assert lines[3].endswith("behind the line")
     assert lines[0].startswith("🟠")
+
+
+def test_a_completed_weeks_mean_is_labelled_a_week_average(conn: sqlite3.Connection) -> None:
+    goal_id = _goal(conn, measured=True)
+    add_reading(conn, goal_id, 2100, date(2026, 11, 3), date(2026, 11, 3), source=Source.WEB)
+    add_reading(conn, goal_id, 2080, date(2026, 11, 5), date(2026, 11, 5), source=Source.WEB)
+    add_reading(conn, goal_id, 1990, WED, WED, source=Source.WEB)
+    assert _text(conn, WED).splitlines()[3].startswith("Weight 209.0 (week avg) → 200.0 lb · ")
 
 
 def test_a_weight_below_the_line_says_ahead(conn: sqlite3.Connection) -> None:

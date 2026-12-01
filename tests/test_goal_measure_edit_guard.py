@@ -52,7 +52,7 @@ class TestTheDenominatorCannotCollapse:
         with pytest.raises(ValueError, match="must differ"):
             edit_goal(conn, goal_id, target_value=2150, today=TODAY)
 
-        assert progress(conn, goal_id) is not None  # still readable
+        assert progress(conn, goal_id, today=date(2026, 12, 9)) is not None  # still readable
 
     def test_editing_start_to_equal_the_stored_target_is_refused(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn)
@@ -75,7 +75,7 @@ class TestTheDenominatorCannotCollapse:
 
         row = conn.execute("SELECT target_value FROM goal WHERE id = ?", (goal_id,)).fetchone()
         assert row["target_value"] == 1900
-        assert progress(conn, goal_id) is not None
+        assert progress(conn, goal_id, today=date(2026, 12, 9)) is not None
 
     def test_the_refused_edit_left_the_row_untouched(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn)

@@ -26,6 +26,9 @@ from core.units import Unit
 from core.sources import Source
 
 
+TODAY = date(2026, 9, 10)
+
+
 def _area_id(conn: sqlite3.Connection, label: str = "Fitness") -> int:
     return conn.execute("SELECT id FROM area WHERE label = ?", (label,)).fetchone()["id"]
 
@@ -76,7 +79,7 @@ class TestThe1975Regression:
         goal_id = _measured_goal(conn, start=start, target=target, measure_kind=MeasureKind.LEVEL)
         add_reading(conn, goal_id, reading, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
 
-        result = progress(conn, goal_id)
+        result = progress(conn, goal_id, today=TODAY)
 
         assert result == Fraction(1, 8)
         assert result == Fraction(-25, -200)
@@ -94,25 +97,25 @@ class TestAscendingAndDescending:
     def test_ascending_savings_goal(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=5000, measure_kind=MeasureKind.SUM, unit=Unit.USD)
         add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
-        assert current_value(conn, goal_id) == 2000
-        assert progress(conn, goal_id) == Fraction(2000, 5000) == Fraction(2, 5)
+        assert current_value(conn, goal_id, today=TODAY) == 2000
+        assert progress(conn, goal_id, today=TODAY) == Fraction(2000, 5000) == Fraction(2, 5)
 
     def test_descending_weight_goal(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=2000, target=1800, measure_kind=MeasureKind.LEVEL)
         add_reading(conn, goal_id, 1900, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
-        assert current_value(conn, goal_id) == 1900
+        assert current_value(conn, goal_id, today=TODAY) == 1900
         # (1900 - 2000) / (1800 - 2000) = -100 / -200 = 1/2
-        assert progress(conn, goal_id) == Fraction(1, 2)
+        assert progress(conn, goal_id, today=TODAY) == Fraction(1, 2)
 
     def test_progress_may_exceed_one(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
         add_reading(conn, goal_id, 150, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
-        assert progress(conn, goal_id) == Fraction(3, 2)
+        assert progress(conn, goal_id, today=TODAY) == Fraction(3, 2)
 
     def test_no_readings_yet_progress_is_zero(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
-        assert current_value(conn, goal_id) == 0
-        assert progress(conn, goal_id) == Fraction(0)
+        assert current_value(conn, goal_id, today=TODAY) == 0
+        assert progress(conn, goal_id, today=TODAY) == Fraction(0)
 
 
 # ---------------------------------------------------------------------------
@@ -126,55 +129,45 @@ class TestSumFold:
         add_reading(conn, goal_id, 5, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
         add_reading(conn, goal_id, 10, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
         add_reading(conn, goal_id, 15, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
-        assert current_value(conn, goal_id) == 30
+        assert current_value(conn, goal_id, today=TODAY) == 30
 
     def test_voiding_a_middle_reading_changes_the_sum_total(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=300, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
         add_reading(conn, goal_id, 5, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
         middle_id = add_reading(conn, goal_id, 10, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
         add_reading(conn, goal_id, 15, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
-        assert current_value(conn, goal_id) == 30
+        assert current_value(conn, goal_id, today=TODAY) == 30
 
         void_reading(conn, middle_id)
-        assert current_value(conn, goal_id) == 20  # 5 + 15, the middle 10 dropped
+        assert current_value(conn, goal_id, today=TODAY) == 20  # 5 + 15, the middle 10 dropped
 
 
 class TestLevelFold:
-    def test_level_reads_only_the_latest_live_reading(self, conn: sqlite3.Connection):
+    """A `level` Goal reads its weekly average (LVTM-0041); the exhaustive
+    cases live in tests/test_162_weekly_average.py."""
+
+    def test_level_reads_the_last_completed_weeks_mean_not_the_latest_reading(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=2000, target=1800, measure_kind=MeasureKind.LEVEL)
         add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
         add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
         add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
-        assert current_value(conn, goal_id) == 1975
+        assert current_value(conn, goal_id, today=TODAY) == 1988  # (2000+1990+1975)/3, Aug 31 week
 
-    def test_voiding_the_latest_reading_falls_back_to_the_previous_live_one(
-        self, conn: sqlite3.Connection
-    ):
-        """Validation gate: voiding the LATEST reading on a `level` Goal
-        falls back to the previous live one."""
+    def test_voiding_the_latest_reading_moves_the_mean(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=2000, target=1800, measure_kind=MeasureKind.LEVEL)
         add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
-        middle_id = add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
+        add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
         latest_id = add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
-        assert current_value(conn, goal_id) == 1975
-
         void_reading(conn, latest_id)
-        assert current_value(conn, goal_id) == 1990  # falls back to the previous live one
+        assert current_value(conn, goal_id, today=TODAY) == 1995
 
-        void_reading(conn, middle_id)
-        assert current_value(conn, goal_id) == 2000  # falls back again, to the first
-
-    def test_voiding_a_middle_reading_changes_nothing_for_level(self, conn: sqlite3.Connection):
-        """Validation gate: voiding a MIDDLE reading on a `level` Goal
-        changes NOTHING -- only the latest live reading matters."""
+    def test_voiding_a_middle_reading_moves_the_mean_too(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=2000, target=1800, measure_kind=MeasureKind.LEVEL)
         add_reading(conn, goal_id, 2000, date(2026, 9, 1), date(2026, 9, 3), source=Source.SCRIPT)
         middle_id = add_reading(conn, goal_id, 1990, date(2026, 9, 2), date(2026, 9, 3), source=Source.SCRIPT)
         add_reading(conn, goal_id, 1975, date(2026, 9, 3), date(2026, 9, 3), source=Source.SCRIPT)
-        assert current_value(conn, goal_id) == 1975
-
         void_reading(conn, middle_id)
-        assert current_value(conn, goal_id) == 1975  # unchanged
+        assert current_value(conn, goal_id, today=TODAY) == 1988  # (2000+1975)/2 = 1987.5, half-up
 
 
 # ---------------------------------------------------------------------------
@@ -191,12 +184,12 @@ class TestReadingGuardrails:
     def test_current_value_raises_for_an_unmeasured_goal(self, conn: sqlite3.Connection):
         goal_id = _qualitative_goal(conn)
         with pytest.raises(ValueError, match="not measured"):
-            current_value(conn, goal_id)
+            current_value(conn, goal_id, today=TODAY)
 
     def test_progress_raises_for_an_unmeasured_goal(self, conn: sqlite3.Connection):
         goal_id = _qualitative_goal(conn)
         with pytest.raises(ValueError, match="not measured"):
-            progress(conn, goal_id)
+            progress(conn, goal_id, today=TODAY)
 
     def test_cannot_log_a_reading_for_a_future_date(self, conn: sqlite3.Connection):
         goal_id = _measured_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)

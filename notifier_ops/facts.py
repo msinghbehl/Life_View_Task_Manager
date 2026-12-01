@@ -230,7 +230,7 @@ def goal_pace_warnings(conn: sqlite3.Connection, today: date) -> list[PaceWarnin
         elapsed_days = (today - created).days
 
         time_fraction = Fraction(elapsed_days, total_days)
-        distance_fraction = progress(conn, goal_id)
+        distance_fraction = progress(conn, goal_id, today=today)
         if time_fraction <= distance_fraction:
             continue  # on pace or ahead
 

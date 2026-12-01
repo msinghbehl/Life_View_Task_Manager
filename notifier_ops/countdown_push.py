@@ -6,7 +6,7 @@ and level, worded. No new fold lives here.
 🟠 15 DAYS LEFT · at risk
 <Goal name> · November checkpoint, Nov 30
 
-Weight 208.9 → 204.1 lb · 1.2 lb behind the line
+Weight 208.9 (week avg) → 204.1 lb · 1.2 lb behind the line
 Gym 2 of 3 this week · 1 left, 2 days to do it
 Gains due: Chin-Up by Nov 26 (bodyweight × 5) · Leg Press by Nov 26 (220 × 14)
 Eating yesterday: Calories ✓ 1,980 of 2,200 cal · Protein 🔴 short, 120 of 150 g
@@ -79,8 +79,9 @@ def _weight_line(weight: dict) -> str:
         pace = "on the line"
     else:
         pace = f"{_amount(abs(behind), unit)} {'behind' if behind > 0 else 'ahead of'} the line"
+    label = {"completed_week": " (week avg)", "week_so_far": " (week so far)"}.get(weight["current_source"], "")
     return (
-        f"Weight {_amount(weight['current_value'], unit, suffix=False)} → "
+        f"Weight {_amount(weight['current_value'], unit, suffix=False)}{label} → "
         f"{_amount(weight['target_value'], unit)} · {pace}"
     )
 

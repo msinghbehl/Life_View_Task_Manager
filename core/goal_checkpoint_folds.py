@@ -6,12 +6,16 @@ window      the first Checkpoint of a kind opens at the Goal's first live
             Reading (the plan's weigh-in); each later one at the previous
             one's due_on (weight: the line starts there) or the day after
             it (strength: the days that belong to this month)
-weight      in_progress until due_on has passed; then met iff the latest
-            live Reading on or before due_on is at or past the target in the
-            Goal's direction, else missed. A Reading after due_on never counts
+weight      in_progress until due_on has passed; then met iff the weekly
+            average of the last completed week ending on or before due_on
+            (`core.goal_weekly.verdict_reading`) is at or past the target in
+            the Goal's direction, else missed. Nothing after that week counts
             expected_today = the straight line from the window's starting
-            target (the previous target, or start_value) to this target
-            behind_by = how far the current Reading is worse than expected
+            target (the previous target, or start_value) to this target,
+            read at the Sunday closing the week `current` came from (today
+            when `current` is a week so far or the start): like with like
+            behind_by = how far `current` (the weekly average, LVTM-0041) is
+            worse than expected
 strength    core.training.checkpoint_strength
 current     the first due_on that has not passed
 ```
@@ -25,7 +29,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 
 from core.goal_checkpoints import live_checkpoints
-from core.goal_readings import current_value
+from core.goal_weekly import verdict_reading, weekly_reading
 from core.goals import get_goal_or_raise
 from core.training.checkpoint_strength import strength_window
 
@@ -35,15 +39,6 @@ def _first_reading_on(conn: sqlite3.Connection, goal_id: int) -> date | None:
         "SELECT MIN(occurred_on) FROM goal_reading_live WHERE goal_id = ?", (goal_id,)
     ).fetchone()
     return date.fromisoformat(row[0]) if row[0] else None
-
-
-def _closing_reading(conn: sqlite3.Connection, goal_id: int, due_on: date) -> int | None:
-    row = conn.execute(
-        "SELECT amount FROM goal_reading_live WHERE goal_id = ? AND occurred_on <= ? "
-        "ORDER BY occurred_on DESC, id DESC LIMIT 1",
-        (goal_id, due_on.isoformat()),
-    ).fetchone()
-    return int(row["amount"]) if row is not None else None
 
 
 def straight_line(start: date, from_value: int, due_on: date, to_value: int, today: date) -> int:
@@ -62,16 +57,21 @@ def _weight(
     due_on = date.fromisoformat(row["due_on"])
     target = int(row["target_value"])
     descending = int(goal["target_value"]) < int(goal["start_value"])
-    closing = _closing_reading(conn, goal["id"], due_on)
+    verdict_week = verdict_reading(conn, goal["id"], due_on, today=today)
+    closing = None if verdict_week is None else verdict_week.value
     if today <= due_on:
         verdict = "in_progress"
     elif closing is not None and (closing <= target if descending else closing >= target):
         verdict = "met"
     else:
         verdict = "missed"
-    current = current_value(conn, goal["id"])
-    expected = straight_line(start, from_value, due_on, target, today)
+    now = weekly_reading(conn, goal["id"], on=today)
+    current = now.value
+    expected = straight_line(start, from_value, due_on, target, now.anchor_day or today)
     return {
+        "current_week_start": None if now.week_start is None else now.week_start.isoformat(),
+        "current_source": now.source,
+        "closing_week_start": None if verdict_week is None else verdict_week.week_start.isoformat(),
         "target_value": target,
         "start_target": from_value,
         "current_value": current,

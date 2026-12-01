@@ -173,7 +173,7 @@ def _task_share(conn: sqlite3.Connection, task_ids: list[int]) -> Fraction:
     return Fraction(done, len(task_ids))
 
 
-def progress_ladder(conn: sqlite3.Connection, goal_id: int) -> GoalProgress:
+def progress_ladder(conn: sqlite3.Connection, goal_id: int, *, today: date) -> GoalProgress:
     """Resolves top-down, first match wins (LVTM-0011):
 
     1. Its numeric measure, if it has one.
@@ -186,7 +186,7 @@ def progress_ladder(conn: sqlite3.Connection, goal_id: int) -> GoalProgress:
     Allowances -- only a linked Task can move the Task-share rung."""
     goal = get_goal_or_raise(conn, goal_id)
     if goal["measure_kind"] is not None:
-        return GoalProgress(ProgressRung.MEASURE, progress(conn, goal_id))
+        return GoalProgress(ProgressRung.MEASURE, progress(conn, goal_id, today=today))
 
     task_ids = linked_entity_ids(conn, goal_id, LinkedKind.TASK)
     if task_ids:
@@ -226,6 +226,6 @@ def pace(conn: sqlite3.Connection, goal_id: int, today: date) -> Fraction | None
         return None
 
     target_value = int(goal["target_value"])
-    current = current_value(conn, goal_id)
+    current = current_value(conn, goal_id, today=today)
     remaining_amount = target_value - current
     return Fraction(remaining_amount * 7, days_left)

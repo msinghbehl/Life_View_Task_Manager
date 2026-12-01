@@ -228,7 +228,9 @@ def test_a_lift_overdue_before_the_month_gets_its_window_due_date(conn: sqlite3.
     # Logged Nov 20 with no Gain since: 147a says due Dec 4, the month says Dec 15.
     _session(conn, program_id, date(2026, 11, 20), _first(conn, program_id))
     _tick(conn, habit_id, date(2026, 12, 7), date(2026, 12, 8), date(2026, 12, 9))
-    add_reading(conn, goal_id, 2100, date(2026, 12, 10), date(2026, 12, 10), source=Source.WEB)
+    # The plan's 2150 (Dec 1) and this 2050 average 2100 for the week of Nov 30, ahead of the
+    # line's 2140 at that week's Sunday.
+    add_reading(conn, goal_id, 2050, date(2026, 12, 3), date(2026, 12, 3), source=Source.WEB)
     thursday = countdown_state(conn, date(2026, 12, 10))
     assert (thursday["gains_due"]["through"], thursday["gains_due"]["lifts"]) == ("2026-12-13", [])
     assert countdown_level(thursday) == "on_pace"
@@ -252,7 +254,7 @@ def test_a_missed_strength_month_stays_missed_after_a_gain(conn: sqlite3.Connect
                      (date(2026, 12, 20), 11), (date(2026, 12, 24), 12)):
         _session(conn, program_id, on, {exercise_id: (1000, reps)})
     _tick(conn, habit_id, date(2026, 12, 21), date(2026, 12, 22), date(2026, 12, 24))
-    add_reading(conn, goal_id, 2000, date(2026, 12, 26), date(2026, 12, 26), source=Source.WEB)
+    add_reading(conn, goal_id, 2000, date(2026, 12, 3), date(2026, 12, 3), source=Source.WEB)
     state = countdown_state(conn, date(2026, 12, 26))
     assert state["checkpoint"]["strength_verdict"] == "missed"
     assert (state["gains_due"]["lifts"], state["habits"][0]["slack"], state["weight"]["behind_by"] <= 0) == (

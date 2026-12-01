@@ -229,7 +229,7 @@ class TestLifecycle:
 
         goal_id = _measured_dated_goal(conn, start=0, target=100, measure_kind=MeasureKind.SUM, unit=Unit.COUNT)
         add_reading(conn, goal_id, 150, date(2026, 9, 1), date(2026, 9, 1), source=Source.SCRIPT)
-        assert progress(conn, goal_id) > 1
+        assert progress(conn, goal_id, today=date(2026, 12, 9)) > 1
         assert goal_status(conn, goal_id) is GoalStatus.ACTIVE
         row = get_goal(conn, goal_id)
         assert row["achieved_at"] is None

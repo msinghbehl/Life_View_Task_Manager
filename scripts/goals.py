@@ -65,15 +65,15 @@ from core.sources import Source
 from core.units import Unit  # noqa: E402
 
 
-def _measure_label(conn, goal) -> str:  # type: ignore[no-untyped-def]
+def _measure_label(conn, goal, today: date) -> str:  # type: ignore[no-untyped-def]
     """`-` for a qualitative Goal; otherwise `current/target UNIT (pct%)`,
     folded fresh on every call (LVTM-0006/LVTM-0011) -- never cached on
     the row, since `progress` re-reads `goal_reading` each time."""
     if goal["measure_kind"] is None:
         return "-"
     unit = Unit(goal["unit"])
-    current = current_value(conn, goal["id"])
-    pct = float(progress(conn, goal["id"])) * 100
+    current = current_value(conn, goal["id"], today=today)
+    pct = float(progress(conn, goal["id"], today=today)) * 100
     return (
         f"{unit.format(current)}/{unit.format(int(goal['target_value']))} "
         f"{unit.value} ({pct:.0f}%)"
@@ -97,7 +97,7 @@ def cmd_list(conn, args) -> None:  # type: ignore[no-untyped-def]
                 "kind": kind.value,
                 "target": target,
                 "status": goal_status(conn, r["id"]).value,
-                "progress": _measure_label(conn, r),
+                "progress": _measure_label(conn, r, today_from(args)),
             }
         )
     print_rows(

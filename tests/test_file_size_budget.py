@@ -30,7 +30,7 @@ CEILINGS = {
     "bot_ops/execute_food_lookup.py": 361,
     "core/habit_log.py": 309,
     "core/habits.py": 353,
-    "web/src/lib/types.ts": 331,
+    "web/src/lib/types.ts": 319,
     "core/entries.py": 315,
     "web/src/components/forms/CreateEntityForm.tsx": 336,
     "core/food.py": 337,

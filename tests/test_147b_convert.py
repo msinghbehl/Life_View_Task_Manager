@@ -170,7 +170,7 @@ def test_the_converted_goal_reads_as_dated_and_measured_everywhere(conn: sqlite3
 
     assert is_stalled(conn, goal_id, two_reviews_missed) is False
     add_reading(conn, goal_id, 2000, TODAY, TODAY, source=Source.WEB)
-    assert progress(conn, goal_id) == Fraction(150, 300)
+    assert progress(conn, goal_id, today=date(2026, 12, 9)) == Fraction(150, 300)
     assert list_overdue_goals(conn, END) == []
     assert [g.goal_id for g in list_overdue_goals(conn, date(2027, 5, 1))] == [goal_id]
     measured = load_context(conn).measured_goals

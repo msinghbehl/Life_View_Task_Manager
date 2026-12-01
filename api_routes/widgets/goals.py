@@ -35,6 +35,7 @@ from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_s
 from core.goal_progress import LinkedKind, linked_entity_ids, progress_ladder
 from core.goal_readings import current_value, list_live_readings
 from core.goal_readings import progress as goal_progress_fraction
+from core.goal_weekly import week_so_far, weekly_reading, weekly_series
 from core.goals import goal_status
 from core.views import Scope
 
@@ -101,12 +102,31 @@ def _linked_block(conn: sqlite3.Connection, goal_id: int, goal_area_id: int, kin
     return entries
 
 
+def _weekly_fields(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str, Any]:
+    """LVTM-0041: a `level` Goal's weekly figures. A `sum` Goal has none."""
+    if row["measure_kind"] != "level":
+        return {"current_week_start": None, "current_source": None, "week_so_far": None, "weekly": []}
+    now = weekly_reading(conn, row["id"], on=today)
+    so_far = week_so_far(conn, row["id"], on=today)
+    return {
+        "current_week_start": None if now.week_start is None else now.week_start.isoformat(),
+        "current_source": now.source,
+        "week_so_far": None if so_far is None else {"value": so_far.value, "count": so_far.count},
+        "weekly": [
+            {"week_start": w.week_start.isoformat(), "value": w.value, "count": w.count}
+            for w in weekly_series(conn, row["id"])
+            if w.week_start is not None
+        ],
+    }
+
+
 @router.get("/goal-progress")
 def goal_progress_widget(
     area_id: list[int] | None = Query(default=None),
     all_areas: bool = Query(default=False),
     view_id: int | None = Query(default=None),
     conn: sqlite3.Connection = Depends(get_conn),
+    today: date = Depends(get_today),
 ) -> dict[str, object]:
     scope, broken = _resolve_or_broken(conn, ScopeParams(area_id, all_areas, view_id))
     if broken is not None:
@@ -115,7 +135,7 @@ def goal_progress_widget(
 
     items = []
     for row in _live_goals_in_scope(conn, scope):
-        ladder = progress_ladder(conn, row["id"])
+        ladder = progress_ladder(conn, row["id"], today=today)
         items.append(
             {
                 "goal_id": row["id"],
@@ -129,6 +149,7 @@ def goal_progress_widget(
                 "pinned": bool(row["pinned"]),
                 # Ticket 147c D1: the Goal block's "Count down every morning".
                 "countdown": bool(row["countdown"]),
+                **_weekly_fields(conn, row, today),
                 "rung": ladder.rung.value,
                 "fraction": _fraction_to_json(ladder.fraction),
                 "linked": {
@@ -156,7 +177,6 @@ def measure_chart(
     conn: sqlite3.Connection = Depends(get_conn),
     today: date = Depends(get_today),
 ) -> dict[str, object]:
-    del today  # unused: a Reading series has no "as of" horizon of its own
     scope, broken = _resolve_or_broken(conn, ScopeParams(area_id, all_areas, view_id))
     if broken is not None:
         return broken
@@ -184,8 +204,9 @@ def measure_chart(
                 "measure_kind": row["measure_kind"],
                 "start_value": row["start_value"],
                 "target_value": row["target_value"],
-                "current_value": current_value(conn, row["id"]),
-                "progress": _fraction_to_json(goal_progress_fraction(conn, row["id"])),
+                "current_value": current_value(conn, row["id"], today=today),
+                "progress": _fraction_to_json(goal_progress_fraction(conn, row["id"], today=today)),
+                **_weekly_fields(conn, row, today),
                 "readings": readings,
                 "pinned": bool(row["pinned"]),
             }

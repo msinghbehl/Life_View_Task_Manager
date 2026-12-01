@@ -200,72 +200,82 @@ def test_in_progress_until_the_due_date_has_passed(conn: sqlite3.Connection) -> 
     assert (dec["verdict"], dec["current"], dec["editable"]) == ("in_progress", True, True)
 
 
-def test_met_when_the_last_reading_by_the_date_is_at_or_under_the_target(conn: sqlite3.Connection) -> None:
+def test_met_when_the_last_completed_weeks_mean_by_the_date_is_at_or_under_the_target(conn: sqlite3.Connection) -> None:
     goal_id = _planned(conn)
-    _reading(conn, goal_id, 2095, date(2026, 12, 20))
-    _reading(conn, goal_id, 2090, date(2026, 12, 31))
+    # Dec 31 is a Thursday: the week Dec 21-27 judges it (mean 2090). The
+    # Dec 31 weigh-in is in a week that had not completed by the due date.
+    _reading(conn, goal_id, 2095, date(2026, 12, 22))
+    _reading(conn, goal_id, 2085, date(2026, 12, 24))
+    _reading(conn, goal_id, 2200, date(2026, 12, 31))
     dec = _weights(conn, goal_id, date(2027, 1, 1))[0]
     assert (dec["verdict"], dec["closing_value"], dec["current"], dec["editable"]) == ("met", 2090, False, False)
 
 
-def test_missed_when_the_last_reading_by_the_date_is_over_the_target(conn: sqlite3.Connection) -> None:
+def test_missed_when_the_last_completed_weeks_mean_is_over_the_target(conn: sqlite3.Connection) -> None:
     goal_id = _planned(conn)
-    _reading(conn, goal_id, 2080, date(2026, 12, 20))
-    _reading(conn, goal_id, 2091, date(2026, 12, 30))
+    _reading(conn, goal_id, 2080, date(2026, 12, 22))
+    _reading(conn, goal_id, 2102, date(2026, 12, 24))
+    _reading(conn, goal_id, 2000, date(2026, 12, 30))
     assert _weights(conn, goal_id, date(2027, 1, 1))[0]["verdict"] == "missed"
 
 
 def test_a_reading_after_the_date_does_not_count(conn: sqlite3.Connection) -> None:
     goal_id = _planned(conn)
-    _reading(conn, goal_id, 2100, date(2026, 12, 28))
+    _reading(conn, goal_id, 2100, date(2026, 12, 22))
     _reading(conn, goal_id, 2050, date(2027, 1, 1))
     dec = _weights(conn, goal_id, date(2027, 1, 2))[0]
-    assert (dec["verdict"], dec["closing_value"], dec["current_value"]) == ("missed", 2100, 2050)
+    assert (dec["verdict"], dec["closing_value"], dec["current_value"]) == ("missed", 2100, 2100)
 
 
 def test_a_voided_reading_does_not_count(conn: sqlite3.Connection) -> None:
     goal_id = _planned(conn)
-    _reading(conn, goal_id, 2100, date(2026, 12, 20))
-    void_reading(conn, _reading(conn, goal_id, 2080, date(2026, 12, 30)))
+    _reading(conn, goal_id, 2100, date(2026, 12, 22))
+    void_reading(conn, _reading(conn, goal_id, 2080, date(2026, 12, 23)))
     assert _weights(conn, goal_id, date(2027, 1, 1))[0]["verdict"] == "missed"
 
 
 def test_ascending_direction(conn: sqlite3.Connection) -> None:
     goal_id = _planned(conn, [1880, 1910, 1940, 1970, 2000], start=1850, end=2000)
-    _reading(conn, goal_id, 1880, date(2026, 12, 31))
-    _reading(conn, goal_id, 1905, date(2027, 1, 31))
+    _reading(conn, goal_id, 1880, date(2026, 12, 22))
+    _reading(conn, goal_id, 1905, date(2027, 1, 26))
     jan1, feb1 = date(2027, 1, 1), date(2027, 2, 1)
     assert _weights(conn, goal_id, jan1)[0]["verdict"] == "met"
     assert [c["verdict"] for c in _weights(conn, goal_id, feb1)[:2]] == ["met", "missed"]
 
 
-def test_expected_today_is_the_straight_line_and_behind_by_is_positive_when_worse(conn: sqlite3.Connection) -> None:
+def test_expected_today_is_the_line_at_the_sunday_of_the_weeks_mean(conn: sqlite3.Connection) -> None:
     goal_id = _planned(conn)
-    # Dec 1 -> Dec 31 is 30 days from 215.0 to 209.0: 0.2 lb a day.
-    _reading(conn, goal_id, 2140, date(2026, 12, 11))
-    dec = _weights(conn, goal_id, date(2026, 12, 11))[0]
+    # Dec 1 -> Dec 31 is 30 days from 215.0 to 209.0: 0.2 lb a day. The week
+    # Dec 7-13 averages 214.5; its line is read at Sunday Dec 13, 12 days in.
+    _reading(conn, goal_id, 2140, date(2026, 12, 9))
+    _reading(conn, goal_id, 2150, date(2026, 12, 11))
+    today = date(2026, 12, 16)
+    dec = _weights(conn, goal_id, today)[0]
     assert (dec["window_start"], dec["start_target"], dec["expected_today"], dec["behind_by"]) == (
-        "2026-12-01", 2150, 2130, 10,
+        "2026-12-01", 2150, 2126, 19,
     )
-    _reading(conn, goal_id, 2120, date(2026, 12, 11))
-    assert _weights(conn, goal_id, date(2026, 12, 11))[0]["behind_by"] == -10
+    _reading(conn, goal_id, 2000, date(2026, 12, 12))
+    assert _weights(conn, goal_id, today)[0]["behind_by"] == 2097 - 2126
 
 
 def test_a_later_month_starts_its_line_at_the_previous_target(conn: sqlite3.Connection) -> None:
     goal_id = _planned(conn)
-    # Dec 31 -> Jan 31 is 31 days from 209.0 to 203.0.
-    _reading(conn, goal_id, 2070, date(2027, 1, 16))
+    # Dec 31 -> Jan 31 is 31 days from 209.0 to 203.0; the week Jan 4-10
+    # averages 209.0 and its line is read at Sunday Jan 10, 10 days in.
+    _reading(conn, goal_id, 2080, date(2027, 1, 6))
+    _reading(conn, goal_id, 2100, date(2027, 1, 8))
     jan = _weights(conn, goal_id, date(2027, 1, 16))[1]
     assert (jan["window_start"], jan["start_target"], jan["expected_today"], jan["behind_by"], jan["current"]) == (
-        "2026-12-31", 2090, 2059, 11, True,
+        "2026-12-31", 2090, 2071, 19, True,
     )
 
 
 def test_behind_by_on_an_ascending_goal(conn: sqlite3.Connection) -> None:
     goal_id = _planned(conn, [1880, 1910, 1940, 1970, 2000], start=1850, end=2000)
-    _reading(conn, goal_id, 1855, date(2026, 12, 16))
+    _reading(conn, goal_id, 1850, date(2026, 12, 8))
+    _reading(conn, goal_id, 1860, date(2026, 12, 10))
     dec = _weights(conn, goal_id, date(2026, 12, 16))[0]
-    assert (dec["expected_today"], dec["behind_by"]) == (1865, 10)
+    assert (dec["expected_today"], dec["behind_by"]) == (1862, 7)
 
 
 def test_current_is_the_first_month_not_yet_past(conn: sqlite3.Connection) -> None:

@@ -108,8 +108,20 @@ def test_days_left_and_the_weight_line_of_a_goal_without_checkpoints(conn: sqlit
     assert state["days_left"] == 35
     assert state["weight"] == {
         "from_value": 2150, "target_value": 2000, "current_value": 2076, "expected_today": 2075,
-        "behind_by": 1, "unit": "POUNDS",
+        "behind_by": 1, "unit": "POUNDS", "current_week_start": "2026-11-02", "current_source": "week_so_far",
     }
+
+
+def test_the_goal_line_reads_the_last_weeks_mean_at_that_weeks_sunday(conn: sqlite3.Connection) -> None:
+    # Oct 1 -> Dec 10 is 70 days, 150 units: 15/7 a day. Last week (Nov 2-8)
+    # averaged 2080; its line is read at Sunday Nov 8 (38 days in): 2069, not
+    # at Nov 11 (41 days in): 2062. The newest weigh-in, 2000, moves nothing.
+    goal_id = _goal(conn, date(2026, 12, 10), measured=True)
+    for day, amount in ((date(2026, 11, 3), 2090), (date(2026, 11, 6), 2070), (date(2026, 11, 10), 2000)):
+        add_reading(conn, goal_id, amount, day, day, source=Source.WEB)
+    weight = countdown_state(conn, NOV11)["weight"]
+    assert (weight["current_value"], weight["expected_today"], weight["behind_by"]) == (2080, 2069, 11)
+    assert (weight["current_week_start"], weight["current_source"]) == ("2026-11-02", "completed_week")
 
 
 def test_an_unmeasured_goal_has_no_weight_line(conn: sqlite3.Connection) -> None:
@@ -132,10 +144,10 @@ def test_a_planned_goal_leads_with_its_current_checkpoint(conn: sqlite3.Connecti
     state = countdown_state(conn, date(2026, 12, 11))
     assert state["days_left"] == 20
     assert state["checkpoint"] == {"due_on": "2026-12-31", "weight_target": 2090, "strength_verdict": "in_progress"}
-    # 2150 on Dec 1 to 2090 on Dec 31: a third of the way on Dec 11 is 2130.
+    # 2150 on Dec 1 to 2090 on Dec 31, read at Sunday Dec 6 (the plan's weigh-in week): 2140.
     assert state["weight"] == {
-        "from_value": 2150, "target_value": 2090, "current_value": 2150, "expected_today": 2130,
-        "behind_by": 20, "unit": "POUNDS",
+        "from_value": 2150, "target_value": 2090, "current_value": 2150, "expected_today": 2140,
+        "behind_by": 10, "unit": "POUNDS", "current_week_start": "2026-11-30", "current_source": "completed_week",
     }
     state = countdown_state(conn, date(2027, 1, 1))
     assert (state["days_left"], state["checkpoint"]["due_on"], state["weight"]["from_value"]) == (

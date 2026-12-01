@@ -311,8 +311,8 @@ class TestNothingFoldsOverSource:
             level(conn, self.FOLD_TODAY),
             growth(conn, date(2026, 9, 1), self.FOLD_TODAY, self.FOLD_TODAY),
             remaining(conn, allowance_id, self.FOLD_TODAY),
-            current_value(conn, goal_id),
-            progress(conn, goal_id),
+            current_value(conn, goal_id, today=date(2026, 12, 9)),
+            progress(conn, goal_id, today=date(2026, 12, 9)),
             is_frozen(conn, date(2026, 9, 12)),
             [mark_for_day(conn, date(2026, 9, 1) + timedelta(days=i)) for i in range(12)],
             # Listings, not folds -- but `source` must be invisible to

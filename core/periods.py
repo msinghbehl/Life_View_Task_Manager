@@ -168,6 +168,14 @@ def calendar_week_period(d: date) -> Period:
     return Period(start=start, end=start + timedelta(days=6))
 
 
+def monday_week_period(d: date) -> Period:
+    """The Monday-Sunday calendar week containing `d` -- the week a `level`
+    Goal averages its Readings over (LVTM-0041). Not `calendar_week_period`,
+    which starts Sunday for Allowances and the heatmap."""
+    start = d - timedelta(days=d.weekday())
+    return Period(start=start, end=start + timedelta(days=6))
+
+
 def calendar_month_period(d: date) -> Period:
     """The calendar month containing `d`, resetting on the 1st —
     reconciles against paychecks, rent and statements (LVTM-0008)."""

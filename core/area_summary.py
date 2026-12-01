@@ -91,7 +91,7 @@ def _highlights(
             {
                 "kind": "goal_progress",
                 "name": measured["name"],
-                "percent": _percent(progress(conn, measured["id"])),
+                "percent": _percent(progress(conn, measured["id"], today=today)),
             }
         )
     tight = _tightest_allowance(conn, allowances, today)

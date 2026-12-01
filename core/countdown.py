@@ -8,7 +8,9 @@ goal       the soonest-target_date live Goal switched on, Dated, neither
            Overdue Goal is never chosen: the Overdue machinery speaks for it
 days_left  to the current Checkpoint's due_on, else the Goal's target_date
 weight     the current weight Checkpoint's line (147b), else the Goal's own
-           start -> target line, for a Measured Goal; absent otherwise
+           start -> target line, for a Measured Goal; absent otherwise.
+           `current_value` is the weekly average (LVTM-0041) and the line is
+           read at the Sunday closing that week, not today
 level      missed   a linked Habit's period can no longer be met (slack < 0),
                     a listed lift is missed, or the current strength
                     Checkpoint is already missed
@@ -27,7 +29,7 @@ from datetime import date
 from core.allowances import has_started_by
 from core.countdown_lines import eating_line, gains_due, gym_habit_id, gym_week
 from core.goal_checkpoint_folds import checkpoint_folds, straight_line
-from core.goal_readings import current_value
+from core.goal_weekly import weekly_reading
 
 
 def countdown_goal(conn: sqlite3.Connection, today: date) -> sqlite3.Row | None:
@@ -57,12 +59,16 @@ def _goal_line(conn: sqlite3.Connection, goal: sqlite3.Row, today: date) -> dict
     ).fetchone()[0]
     start = min(filter(None, (goal["created_at"][:10], first)))
     start_value, target = int(goal["start_value"]), int(goal["target_value"])
+    now = weekly_reading(conn, goal["id"], on=today)
+    current = now.value
     expected = straight_line(
-        date.fromisoformat(start), start_value, date.fromisoformat(goal["target_date"]), target, today
+        date.fromisoformat(start), start_value, date.fromisoformat(goal["target_date"]), target,
+        now.anchor_day or today,
     )
-    current = current_value(conn, goal["id"])
     return {
         "from_value": start_value, "target_value": target, "current_value": current,
+        "current_week_start": None if now.week_start is None else now.week_start.isoformat(),
+        "current_source": now.source,
         "expected_today": expected,
         "behind_by": current - expected if target < start_value else expected - current,
     }
@@ -74,6 +80,7 @@ def _weight(conn: sqlite3.Connection, goal: sqlite3.Row, checkpoint: dict | None
     else:
         line = {"from_value": checkpoint["start_target"], **{key: checkpoint[key] for key in (
             "target_value", "current_value", "expected_today", "behind_by",
+            "current_week_start", "current_source",
         )}}
     return None if line is None else {**line, "unit": goal["unit"]}
 
