@@ -1,6 +1,6 @@
 # 163 — The Overdue Check-in states the verdict and can be answered
 
-Status: in-progress -- built, awaiting the orchestrator's `scripts/verify-all` (specced 2026-11-30). **After 162** (it reads
+Status: accepted 2026-12-01 (caf11bc; verify-all PASS 50 at caf11bc, .verify-runs/verify-all-2026-12-02T00-24-05Z.txt)
 `verdict_reading`).
 
 ## Why
@@ -155,3 +155,20 @@ Built as specced, with the deviations below.
 journey `extend-goal` PASS on iPhone 13 light and iPhone SE dark, `close-goal`
 still PASS. Full `scripts/verify-all` not run by the implementer. No screenshot
 baseline changed.
+
+## Acceptance (orchestrator)
+
+- Own mutants: the ascending met/short comparison flipped; `extend_goal`'s
+  "later than the current date" guard dropped; a closed Goal's extend and
+  an open-ended Goal's extend mapped to 422 instead of 409. Each fails on an
+  assertion.
+- ⚠️ The route maps a core `ValueError` to 409 by matching its message
+  (`_STATE_REFUSALS`); the two 409 tests pin each phrase, so rewording a
+  core message fails a test rather than silently becoming a 422.
+- Screenshot read: the Extend choice on iPhone SE dark (the sheet scrolls
+  inside 88vh; the full-page capture clips it).
+- First verify-all at 20b61e4 failed 3/50, none in 163's code: the
+  streaks journey's scope check is false on the 1st/2nd of any month
+  (its pause lands in the future), and 162's B5 counted chart dots before
+  the chart drew. Both fixed in caf11bc (tests only); verify-all PASS 50
+  at caf11bc.

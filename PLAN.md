@@ -43,10 +43,11 @@ never :8000. Awaiting the user's merge (tests/scripts only, nothing to ship).
    11-30: calendar Mon–Sun weeks, headline = last full week + week so far,
    verdict = last full week on/before the due date, every level Goal).
    ✅ accepted 11-30 (verify-all PASS 48 at e47665b). Next: the user
-   merges and ships; then 163 is built.
+   merges and ships; then 163 is built. Merged 12-01 (main 8064124).
 7. **163** the Overdue Check-in states the verdict (162's weekly average)
    and answers Achieved/Missed in Telegram behind a ✅; Extend added to the
-   web sheet. Specced; after 162.
+   web sheet. ✅ accepted 12-01 (verify-all PASS 50 at caf11bc). Next: the
+   user merges and ships before the Dec 8 Check-in.
 8. **133** deload weight: restated against LVTM-0039's Stall; spec once a
    real Stall shows (calibration ends ~11-28) and after 132 can round.
 9. **On a trigger:** 132, 121, 84, 94.
