@@ -122,10 +122,16 @@ for a, b in ${JSON.stringify(frozenRanges(pacific(0)))}:
   // Area heatmap is scoped: differs from the all-Areas one.
   const hm = async (q) =>
     (await (await page.request.get(`/widgets/heatmap?since=${pacific(10)}&until=${pacific(1)}&${q}`)).json()).items.map((d) => d.state).join(',');
+  // ⚠️ Compared against Financial, not Fitness. Fitness reads `partial` on
+  // every day of this window whenever `frozenRanges` puts the whole pause in
+  // the future (the 1st and 2nd of a month), so Fitness == all-Areas then and
+  // this failed one day in fifteen. Financial is one never-done Habit, so it
+  // is `none met` where all-Areas is `partial` (the nine-day streak), any day.
+  const finId = db(`SELECT id FROM area WHERE label = 'Financial'`)[0].id;
   const all = await hm('all_areas=true');
-  const fit = await hm('area_id=1');
-  console.log(`heatmap all=${all}\nheatmap fit=${fit}`);
-  if (all === fit) throw new Error('Area-scoped heatmap equals the all-Areas one');
+  const fin = await hm(`area_id=${finId}`);
+  console.log(`heatmap all=${all}\nheatmap fin=${fin}`);
+  if (all === fin) throw new Error('Area-scoped heatmap equals the all-Areas one');
   await expect(page.getByText('Everything in Fitness')).toBeVisible();
 
   // Unlink: soft delete.

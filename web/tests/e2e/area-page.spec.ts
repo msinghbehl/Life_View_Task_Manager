@@ -106,7 +106,8 @@ test.describe('the chart draws time and keeps its dots round', () => {
   test('B5: x is spaced by date, so a 13-day gap is a 13-day gap', async ({ page }) => {
     await page.goto('/areas/1');
     const dots = block(page, 'Body weight').locator('.measure-chart__dot:not([data-avg])');
-    expect(await dots.count()).toBe(8);
+    // Waits for the chart: a bare `count()` read 0 before it drew (chromium, once).
+    await expect(dots).toHaveCount(8);
     const left = async (i: number) => parseFloat((await dots.nth(i).getAttribute('style'))!.match(/left:\s*([\d.]+)%/)![1]);
     // The axis runs Jul 30 (mid-week of Jul 27) to Aug 27 (mid-week of Aug 24): 28 days.
     // Aug 2 is day 3, Aug 10 day 11, Aug 23 day 24, Aug 25 day 26.
