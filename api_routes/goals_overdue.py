@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends
 from api_routes.deps import get_conn, get_today
 from api_routes.goal_checkpoints import router as goal_checkpoints_router
 from api_routes.goal_close import router as goal_close_router
+from api_routes.goal_extend import router as goal_extend_router
 from api_routes.goal_links import router as goal_links_router
 from core.goal_overdue import list_overdue_goals
 
@@ -25,6 +26,7 @@ router = APIRouter(prefix="/goals", tags=["goals"])
 router.include_router(goal_links_router)
 router.include_router(goal_checkpoints_router)
 router.include_router(goal_close_router)
+router.include_router(goal_extend_router)
 
 
 @router.get("/overdue")

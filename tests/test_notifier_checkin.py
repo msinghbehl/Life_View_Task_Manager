@@ -117,10 +117,12 @@ class TestDedupeAndIdempotence:
         first = build_checkin(conn, today)
         assert first is not None
 
-        # Extended to a still-overdue-but-different target date -- a new
-        # dedupe key (14 D7: "an extension is what re-earns the question").
-        extend_goal(conn, goal_id, date(2026, 7, 15), "needed more time", today)
-        second = build_checkin(conn, today)
+        # Extended to a new target date (a past one is refused, ticket 163):
+        # not overdue until it passes, then a new dedupe key (14 D7: "an
+        # extension is what re-earns the question").
+        extend_goal(conn, goal_id, date(2026, 8, 20), "needed more time", today)
+        assert build_checkin(conn, today) is None
+        second = build_checkin(conn, date(2026, 8, 25))
         assert second is not None
         assert len(second.question_bubbles) == 1
 

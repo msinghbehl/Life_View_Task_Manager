@@ -32,6 +32,7 @@ from api_routes.empty_state import (
     list_envelope,
 )
 from api_routes.scope import BrokenViewError, ScopeError, ScopeParams, resolve_scope
+from core.goal_extensions import slip_count
 from core.goal_progress import LinkedKind, linked_entity_ids, progress_ladder
 from core.goal_readings import current_value, list_live_readings
 from core.goal_readings import progress as goal_progress_fraction
@@ -149,6 +150,8 @@ def goal_progress_widget(
                 "pinned": bool(row["pinned"]),
                 # Ticket 147c D1: the Goal block's "Count down every morning".
                 "countdown": bool(row["countdown"]),
+                # Ticket 163 D4: the Extend choice's "Uses 1 of 3 extensions".
+                "slip_count": slip_count(conn, row["id"]),
                 **_weekly_fields(conn, row, today),
                 "rung": ladder.rung.value,
                 "fraction": _fraction_to_json(ladder.fraction),

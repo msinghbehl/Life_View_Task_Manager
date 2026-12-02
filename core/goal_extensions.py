@@ -72,6 +72,9 @@ def extend_goal(
             "-- only Achieved or Missed remain"
         )
 
+    if new_target_date < today:
+        raise ValueError("an extended target_date can't be in the past")
+
     old_target_date = goal["target_date"]
     assert old_target_date is not None  # guaranteed by the DATED check above
     if new_target_date <= date.fromisoformat(old_target_date):
