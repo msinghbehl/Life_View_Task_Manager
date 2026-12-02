@@ -86,7 +86,12 @@ Where a Dated Goal sits once its target date has passed un-achieved. It
 stays Active, pins to **Today**'s **Alert zone** (uncapped, slips-exhausted
 first), and its countdown runs
 negative. Nothing auto-closes — it waits to be answered with Achieved,
-Extend, or Missed.
+Extend, or Missed: in the **Check-in** (Achieved and Missed, each behind a ✅
+that names the Goal, the figure and "can't be undone"; Extend there only points
+to the web) or on the Goal's "Close this goal…" sheet (all three; Extend needs
+a new date and a reason). The Check-in's question states the verdict the data
+gives — a `level` Goal's weekly average of the last completed week by its due
+date, a `sum` Goal's total — without preselecting an answer (ticket 163).
 
 It is also a **Check-in** question, but *not* a guaranteed daily one — and
 under **LVTM-0023** it is asked roughly **once**. It sits permanently in

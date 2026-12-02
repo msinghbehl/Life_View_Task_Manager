@@ -31,3 +31,14 @@ export const closeGoalApi = {
   close: (goalId: number, kind: CloseKind) =>
     api.post<{ ok: true; status: CloseKind }>(`/goals/${goalId}/${kind}`),
 };
+
+/** Extend a dated Goal (ticket 163): a new date and a written reason; the
+ * server dates it today and refuses a past date, a fourth extension and a
+ * closed Goal. */
+export const extendGoalApi = {
+  extend: (goalId: number, body: { target_date: string; reason: string }) =>
+    api.post<{ ok: true; target_date: string; slip_count: number; max: number }>(`/goals/${goalId}/extend`, body),
+};
+
+/** Mirrors `core.goal_extensions.MAX_EXTENSIONS`. */
+export const MAX_EXTENSIONS = 3;

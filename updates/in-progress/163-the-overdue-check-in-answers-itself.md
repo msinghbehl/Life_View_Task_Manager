@@ -1,6 +1,6 @@
 # 163 — The Overdue Check-in states the verdict and can be answered
 
-Status: ready-for-agent (specced 2026-11-30). **After 162** (it reads
+Status: in-progress -- built, awaiting the orchestrator's `scripts/verify-all` (specced 2026-11-30). **After 162** (it reads
 `verdict_reading`).
 
 ## Why
@@ -97,3 +97,61 @@ Rename `_needs_more_than_a_tap`'s docstring for what is left (`review`).
   only asks once a Goal is Overdue).
 - Extending from Telegram (a date and a reason; LVTM-0009 sends that to a
   form).
+
+## Outcome (implementing agent, 2026-12-01)
+
+Built as specced, with the deviations below.
+
+- **D1** `notifier_ops/goal_verdict.py` (new) reads `verdict_reading` (level)
+  or `current_value` (sum); `goal_candidates._overdue_text` builds the text.
+  An unmeasured Goal, or a level Goal with no completed week by its due
+  date, keeps the old text. Dedupe key untouched.
+- **D2** `answers._overdue_goal` returns a `CloseGoalProposal` (first tap
+  writes nothing). `bot_transport/callbacks.py` parks it in `state.PENDING`
+  as a `PendingConfirmation(CloseGoalOperation)`; `bot_ops/close_goal.py`
+  writes through `mark_achieved`/`mark_missed` on the tick, and
+  `confirm_operation` appends the Level line. Closed already -> words
+  (`core/goal_closed.py`, one wording for the tap and the tick).
+- **D3** the Extend tap names Areas -> <Area> -> Goal -> Close this goal.
+- **D4** `api_routes/goal_extend.py`; `core.extend_goal` gained the
+  past-date guard (it had none); `slip_count` added to goal-progress; the
+  sheet has a third choice.
+- **D5** CONTEXT.md **Overdue**; `_needs_more_than_a_tap` is `review` only.
+
+### Deviations
+
+1. `answer_checkin` returns `str | CloseGoalProposal`, not a
+   `PendingConfirmation`: `tests/test_package_layering.py` forbids
+   `notifier_ops` importing `bot_ops`, so the notifier layer returns its own
+   value and `bot_transport` wraps it.
+2. The ✖ text is `Nothing closed -- nothing was written.` (the decline path
+   has no DB, so it cannot name the Goal).
+3. The sheet's extension line reads "Uses extension N of 3 (M left after
+   this)" rather than "Uses 1 of 3 (n left)", which is contradictory once a
+   slip exists.
+4. `core.extend_goal` refuses `new_target_date < today` (today itself is
+   allowed; the sheet's input is min tomorrow). One existing test extended an
+   Overdue Goal to a past date; `test_extending_the_goal_re_earns_the_question`
+   now extends to a future date and reads the next Check-in after it passes.
+5. 409 vs 422 is decided by matching core's three state-refusal messages.
+6. No migration.
+
+### Mutants (each reintroduced, failed on an assertion, restored)
+
+| Mutant | Caught by |
+|---|---|
+| first tap writes (Missed written in `_overdue_goal`) | `TestTheAnswers::test_the_first_tap_writes_nothing_and_returns_the_confirm_text` |
+| the ✖ tap confirms | `TestTheTransport::test_the_cross_writes_nothing_and_says_so` |
+| extend past-date guard dropped | `test_refusals_are_422_and_write_nothing[body0]` |
+| verdict read from the latest Reading | `TestTheQuestionStatesTheVerdict::test_a_descending_level_goal_is_short_by` |
+| tick writes the other column | `TestTheTransport::test_the_tick_writes_missed_and_the_receipt_says_so` |
+| tick ignores an already-closed Goal | `TestTheTransport::test_a_tick_after_a_web_close_answers_in_words` |
+| Extend tap writes an extension | `TestTheAnswers::test_extend_answers_in_words_and_writes_nothing` |
+| route's 409 mapping lost | `test_a_fourth_extension_is_409` |
+
+### Evidence
+
+`scripts/check.sh` green; Playwright `close-goal.spec.ts` chromium 11/11 (3 new);
+journey `extend-goal` PASS on iPhone 13 light and iPhone SE dark, `close-goal`
+still PASS. Full `scripts/verify-all` not run by the implementer. No screenshot
+baseline changed.

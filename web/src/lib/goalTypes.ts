@@ -22,6 +22,8 @@ export interface GoalProgressItem {
   pinned: boolean;
   /** "Count down every morning" (ticket 147c D1); only a Dated Goal may be on. */
   countdown: boolean;
+  /** Extensions used so far (ticket 163); the cap is 3. */
+  slip_count: number;
   rung: string;
   fraction: Fraction | null;
   linked: {

@@ -88,7 +88,7 @@ export function GoalBlock({
       )}
       {goal.kind === 'dated' && active && <CountdownSwitch goalId={goal.goal_id} on={goal.countdown} />}
       {goal.kind === 'dated' && active && goal.target_date && (
-        <CloseGoalButton goalId={goal.goal_id} goalName={goal.name} targetDate={goal.target_date} />
+        <CloseGoalButton goalId={goal.goal_id} goalName={goal.name} targetDate={goal.target_date} slipCount={goal.slip_count} />
       )}
       <ServesList linked={goal.linked} lookup={lookup} />
       <button type="button" className="goal__link" onClick={() => setLinking(true)}>

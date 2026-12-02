@@ -56,3 +56,8 @@
   color: var(--ink2);
   font-size: 13px;
 }
+
+.close-goal__choice[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

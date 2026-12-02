@@ -8,7 +8,7 @@ import { setTheme } from './fixtures';
 
 const linked = { habits: [], allowances: [], tasks: [] };
 const dated = (goal_id: number, name: string, extra: object = {}) => ({
-  goal_id, name, area_id: 1, kind: 'dated', status: 'active', pinned: false, countdown: true,
+  goal_id, name, area_id: 1, kind: 'dated', status: 'active', pinned: false, countdown: true, slip_count: 0,
   rung: 'plain', fraction: null, target_date: '2026-12-10', closed_on: null, linked, ...extra,
 });
 
@@ -103,4 +103,54 @@ test('an Overdue Goal row on Today links to its Area page', async ({ page }) => 
   await page.goto('/');
   const row = page.getByTestId('alert-zone').getByRole('link', { name: 'Run a race' });
   await expect(row).toHaveAttribute('href', '/areas/3');
+});
+
+// Ticket 163 D4: Extend on the sheet.
+test('Extend asks for a new date and a reason, and posts both', async ({ page }) => {
+  await mockGoals(page, [dated(7, 'Run a race', { slip_count: 1 })]);
+  const posted: { path: string; body: unknown }[] = [];
+  await page.route('**/goals/7/extend', async (route) => {
+    posted.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+    return route.fulfill({ json: { ok: true, target_date: '2099-01-10', slip_count: 2, max: 3 } });
+  });
+  await page.goto('/areas/1');
+  await block(page, 'Run a race').getByRole('button', { name: 'Close this goal…' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toContainText('Uses extension 2 of 3 (1 left after this)');
+  await expect(sheet.getByLabel('New target date')).toHaveCount(0);
+  await sheet.getByLabel(/Extend/).check();
+  const confirm = sheet.getByRole('button', { name: 'Extend goal' });
+  await expect(confirm).toBeDisabled();
+  await sheet.getByLabel('New target date').fill('2099-01-10');
+  await expect(confirm).toBeDisabled();
+  await sheet.getByLabel('Reason').fill('  injured  ');
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(posted).toEqual([{ path: '/goals/7/extend', body: { target_date: '2099-01-10', reason: '  injured  ' } }]);
+});
+
+test('Extend is disabled with "No extensions left" at three', async ({ page }) => {
+  await mockGoals(page, [dated(7, 'Run a race', { slip_count: 3 })]);
+  await page.goto('/areas/1');
+  await block(page, 'Run a race').getByRole('button', { name: 'Close this goal…' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByLabel(/Extend/)).toBeDisabled();
+  await expect(sheet).toContainText('No extensions left');
+  await expect(sheet.getByLabel(/Achieved/)).toBeEnabled();
+});
+
+test('a refused Extend shows the server message and keeps the sheet', async ({ page }) => {
+  await mockGoals(page, [dated(7, 'Run a race')]);
+  await page.route('**/goals/7/extend', (route) =>
+    route.fulfill({ status: 422, json: { detail: 'an extended target_date must be later than the current one' } }),
+  );
+  await page.goto('/areas/1');
+  await block(page, 'Run a race').getByRole('button', { name: 'Close this goal…' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel(/Extend/).check();
+  await sheet.getByLabel('New target date').fill('2099-01-10');
+  await sheet.getByLabel('Reason').fill('why');
+  await sheet.getByRole('button', { name: 'Extend goal' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('must be later');
 });
