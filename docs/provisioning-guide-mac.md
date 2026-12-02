@@ -115,7 +115,7 @@ bot for this project.
    clips — a bug, now fixed). This needs a genuinely audio-capable model,
    which `OPENROUTER_MODEL`'s mid-tier default is not. `OPENROUTER_VOICE_MODEL`
    in `.env.example` already defaults to one that works
-   (`google/gemini-2.5-flash`), so **no `.env` change is required** — add
+   (`google/gemini-3.7-flash`), so **no `.env` change is required** — add
    the line only if you want to override it. Audio tokens price higher
    than text, so a voice-heavy habit will add more than the ~$0.25–1/month
    estimate above, which covered typed classification only.

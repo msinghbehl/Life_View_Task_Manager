@@ -198,7 +198,7 @@ def make_food_model_caller(client: httpx.Client, *, fallback: ModelCaller) -> Mo
 # is therefore its own setting, and audio tokens price higher than text --
 # budget accordingly (04 D9's ~$0.25-1/month covers classification only).
 OPENROUTER_VOICE_MODEL_ENV_VAR = "OPENROUTER_VOICE_MODEL"
-DEFAULT_VOICE_MODEL = "google/gemini-2.5-flash"
+DEFAULT_VOICE_MODEL = "google/gemini-3.7-flash"
 
 
 def call_openrouter_audio(messages: list[dict[str, Any]]) -> str:
