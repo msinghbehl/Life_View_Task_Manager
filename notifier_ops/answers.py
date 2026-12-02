@@ -33,10 +33,13 @@ from datetime import date
 from core.allowance_log import remaining as allowance_remaining
 from core.allowances import get_allowance_or_raise
 from core.entries import create_entry
+from core.goal_closed import already_closed_text
+from core.goals import GoalKind, get_goal_or_raise
 from core.habit_log import current_streak, log_completion
 from core.habits import get_live_habit_or_raise
 from core.sources import Source
 from core.units import Unit
+from notifier_ops.goal_verdict import verdict_for
 
 
 @dataclass(frozen=True)
@@ -74,8 +77,21 @@ def parse_checkin_callback(data: str) -> CheckinAnswer | None:
         return None
 
 
-def answer_checkin(conn: sqlite3.Connection, answer: CheckinAnswer, today: date) -> str:
-    """Apply one tapped answer and return the reply text."""
+@dataclass(frozen=True)
+class CloseGoalProposal:
+    """Achieved / Missed on an Overdue Goal: nothing is written by the tap
+    that returns this. `bot_transport` parks it behind ✅/✖ (LVTM-0029)."""
+
+    goal_id: int
+    outcome: str  # "achieved" | "missed"
+    prompt_text: str
+
+
+def answer_checkin(
+    conn: sqlite3.Connection, answer: CheckinAnswer, today: date
+) -> str | CloseGoalProposal:
+    """Apply one tapped answer and return the reply text, or, for an
+    Overdue Goal's Achieved / Missed, a proposal to confirm."""
     handler = _HANDLERS.get(answer.kind)
     if handler is None:
         return f"⚠️ I don't know how to answer a {answer.kind!r} question yet."
@@ -122,19 +138,40 @@ def _last_call_allowance(conn: sqlite3.Connection, answer: CheckinAnswer, today:
     return f'✅ {name} — logged {unit.format(outstanding)} to reach the Floor.'
 
 
-def _needs_more_than_a_tap(conn: sqlite3.Connection, answer: CheckinAnswer, today: date) -> str:
-    """⚠️ `review` and `overdue_goal` carry answers that need a DATE, and
-    a date cannot ride a button. LVTM-0009 is explicit that a multi-turn
-    chat flow to set a value belongs in a form instead -- so this says so
-    plainly and names the surface, rather than opening an interrogation
-    or, worse, writing a guessed date.
+def _overdue_goal(conn: sqlite3.Connection, answer: CheckinAnswer, today: date) -> str | CloseGoalProposal:
+    """⚠️ The first tap NEVER writes (ticket 163 D2). Achieved / Missed
+    return a proposal naming the Goal and the figure; Extend needs a date
+    and a reason, which a button cannot carry (LVTM-0009), so it names the
+    web sheet that can."""
+    goal = get_goal_or_raise(conn, answer.entity_id)
+    closed = already_closed_text(goal)
+    if closed is not None:
+        return closed
+    if goal["kind"] != GoalKind.DATED.value:
+        return f'⚠️ "{goal["name"]}" is open-ended: only a dated Goal is closed.'
+    if answer.argument == "extend":
+        area = conn.execute("SELECT label FROM area WHERE id = ?", (goal["area_id"],)).fetchone()
+        return (
+            f'To extend, open Life View → Areas → {area["label"]} → "{goal["name"]}" → '
+            "Close this goal… → Extend. It needs a new date and a reason."
+        )
+    if answer.argument not in ("achieved", "missed"):
+        return f"⚠️ I don't know how to answer {answer.argument!r} for an Overdue Goal."
+    verdict = verdict_for(conn, goal, today)
+    figure = f" {verdict.brief()}." if verdict else ""
+    return CloseGoalProposal(
+        answer.entity_id, answer.argument,
+        f'Close "{goal["name"]}" as {answer.argument.capitalize()}?{figure} This can\'t be undone.',
+    )
 
-    This is still strictly better than what shipped: the button now tells
-    the truth instead of claiming to have expired."""
-    where = {
-        "review": "the Goal's Review on the web UI",
-        "overdue_goal": "the Goal page on the web UI",
-    }[answer.kind]
+
+def _needs_more_than_a_tap(conn: sqlite3.Connection, answer: CheckinAnswer, today: date) -> str:
+    """⚠️ `review` carries answers that need a DATE, and a date cannot
+    ride a button. LVTM-0009 is explicit that a multi-turn chat flow to set
+    a value belongs in a form instead -- so this says so plainly and names
+    the surface, rather than opening an interrogation or, worse, writing a
+    guessed date."""
+    where = "the Goal's Review on the web UI"
     return (
         f'📝 "{answer.argument}" needs a date, which a button can\'t carry — '
         f"set it in {where}. (Noted, nothing was written.)"
@@ -174,5 +211,5 @@ _HANDLERS = {
     "backfill_habit": _backfill,
     "backfill_allowance": _backfill,
     "review": _needs_more_than_a_tap,
-    "overdue_goal": _needs_more_than_a_tap,
+    "overdue_goal": _overdue_goal,
 }

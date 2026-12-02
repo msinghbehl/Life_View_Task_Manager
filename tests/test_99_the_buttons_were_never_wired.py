@@ -198,9 +198,8 @@ class TestWhatCannotRideAButton:
         assert conn.execute("SELECT COUNT(*) c FROM entry").fetchone()["c"] == 0
         assert "How much" in reply
 
-    @pytest.mark.parametrize("kind", ["review", "overdue_goal"])
-    def test_a_date_answer_says_so_instead_of_expiring(self, conn, kind):
-        answer = parse_checkin_callback(f"checkin:{kind}:goal:3:2026-09-20:extend")
+    def test_a_date_answer_says_so_instead_of_expiring(self, conn):
+        answer = parse_checkin_callback("checkin:review:goal:3:2026-09-20:date")
         reply = answer_checkin(conn, answer, TODAY)
         assert "needs a date" in reply
         assert "expired" not in reply.lower()

@@ -6,6 +6,7 @@ log -- there is no DB access here to decline. Split out of
 """
 from __future__ import annotations
 
+from bot_ops.close_goal import CloseGoalOperation
 from bot_ops.operations import (
     ActionOperation,
     CompletionOperation,
@@ -26,7 +27,8 @@ def decline_operation(
     | ReadingOperation
     | ItemOperation
     | FoodOperation
-    | FoodLookupProposal,
+    | FoodLookupProposal
+    | CloseGoalOperation,
 ) -> str:
     """Writes nothing at all -- the declined half of 04 D10's split and
     33 D1's confirmation gate. Takes the operation only so a caller has
@@ -38,6 +40,8 @@ def decline_operation(
 
     A declined voice write leaves no row (33's validation gate) since
     voice operations are never written until confirmation (33 D1)."""
+    if isinstance(operation, CloseGoalOperation):
+        return "👍 Nothing closed — nothing was written."
     if isinstance(operation, CreateOperation):
         return f'Cancelled: create {operation.commitment_kind.value} "{operation.name}".'
     elif isinstance(operation, ActionOperation):

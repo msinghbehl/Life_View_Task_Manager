@@ -22,6 +22,7 @@ from datetime import date, timedelta
 
 from core.goal_extensions import days_until_due, is_overdue, slip_count
 from core.goal_reviews import reviews_for
+from notifier_ops.goal_verdict import day_label, verdict_for, verdict_sentence
 from notifier_ops.stake import Candidate, Tier
 
 REVIEW_KIND = "review"
@@ -95,6 +96,16 @@ def review_candidates(conn: sqlite3.Connection, today: date) -> list[Candidate]:
     return candidates
 
 
+def _overdue_text(conn: sqlite3.Connection, goal: sqlite3.Row, days_overdue: int, today: date) -> str:
+    """States the verdict when the data has one (ticket 163 D1); no verdict
+    word is preselected and no button is hidden (LVTM-0011)."""
+    verdict = verdict_for(conn, goal, today)
+    if verdict is None:
+        return f'"{goal["name"]}" is {days_overdue} day(s) overdue -- Achieved, Extend, or Missed?'
+    due = day_label(date.fromisoformat(goal["target_date"]))
+    return f'"{goal["name"]}" was due {due}. {verdict_sentence(verdict)}\nAchieved, Extend, or Missed?'
+
+
 def overdue_goal_candidates(conn: sqlite3.Connection, today: date) -> list[Candidate]:
     """One `Candidate` per Dated Goal past its `target_date` and still
     unsettled -- tier `EXIT` (nothing is getting worse; day 40 == day
@@ -120,10 +131,7 @@ def overdue_goal_candidates(conn: sqlite3.Connection, today: date) -> list[Candi
                 entity_table="goal",
                 entity_id=goal_id,
                 entity_name=str(goal["name"]),
-                question_text=(
-                    f'"{goal["name"]}" is {days_overdue} day(s) overdue -- Achieved, '
-                    "Extend, or Missed?"
-                ),
+                question_text=_overdue_text(conn, goal, days_overdue, today),
                 secondary_sort=(slips_exhausted, days_overdue),
                 dedupe_kind=OVERDUE_GOAL_KIND,
                 dedupe_entity_id=goal_id,

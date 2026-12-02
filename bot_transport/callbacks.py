@@ -5,21 +5,24 @@ Moved verbatim from `bot.py` (ticket 126, item 5). Also holds
 """
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
+from bot_ops.close_goal import CloseGoalOperation
 from bot_ops.execute import confirm_operation
 from bot_ops.execute_decline import decline_operation
 from bot_ops.humanize_refusal import humanize_refusal
 from bot_ops.offset import set_chat_id
+from bot_ops.receipts import PendingConfirmation
 from bot_ops.task_buttons import answer_task_button
 from bot_transport import state
 from bot_transport.messages import handle_message
 from core.model_caller import ModelCaller
 from core.periods import today_pacific
-from notifier_ops.answers import answer_checkin, parse_checkin_callback
+from notifier_ops.answers import CloseGoalProposal, answer_checkin, parse_checkin_callback
 from notifier_ops.reminder import handle_done, handle_snooze
-from clients.telegram import TelegramClient, buttons_keyboard
+from clients.telegram import TelegramClient, buttons_keyboard, confirmation_keyboard
 
 def handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[str, Any], today: date) -> None:
     data = callback.get("data", "")
@@ -89,6 +92,15 @@ def _handle_checkin_callback(
         )
         return
     reply = answer_checkin(conn, answer, today)
+    if isinstance(reply, CloseGoalProposal):
+        # Nothing is written until the ✅ tap (`confirm_operation`).
+        key = uuid.uuid4().hex[:12]
+        state.PENDING[key] = PendingConfirmation(
+            CloseGoalOperation(reply.goal_id, reply.outcome), reply.prompt_text, proposed_date=today
+        )
+        telegram.send_message(chat_id, reply.prompt_text, reply_markup=confirmation_keyboard(key))
+        telegram.answer_callback_query(callback["id"], "Confirm?")
+        return
     telegram.send_message(chat_id, reply)
     telegram.answer_callback_query(callback["id"], "Got it.")
 

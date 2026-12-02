@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from bot_ops.classifier import ModelCaller
+from bot_ops.close_goal import CloseGoalOperation, confirm_close_goal
 from bot_ops.execute_actions import build_pending_confirmation, confirm_action
 from bot_ops.execute_creates import build_create_confirmation, confirm_create
 # Re-exported so `bot_ops.execute` stays the one import site for the
@@ -228,6 +229,7 @@ def confirm_operation(
     | ReadingOperation
     | ItemOperation
     | FreezeOperation
+    | CloseGoalOperation
     | FoodOperation
     | FoodLookupProposal,
     today: date,
@@ -283,6 +285,8 @@ def confirm_operation(
         receipt = outcome
     elif isinstance(operation, FreezeOperation):
         receipt = confirm_freeze(conn, operation, today)
+    elif isinstance(operation, CloseGoalOperation):
+        receipt = confirm_close_goal(conn, operation, today)
     else:  # pragma: no cover - defensive, the Union above is exhaustive
         raise TypeError(f"unknown operation type {type(operation).__name__}")
 

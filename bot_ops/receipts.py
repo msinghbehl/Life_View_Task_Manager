@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import TYPE_CHECKING
 
 from bot_ops.operations import (
     ActionOperation,
@@ -30,6 +31,9 @@ from bot_ops.operations import (
     ReadingOperation,
     TaskChoiceOperation,
 )
+
+if TYPE_CHECKING:
+    from bot_ops.close_goal import CloseGoalOperation
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,7 @@ class PendingConfirmation:
         | ItemOperation
         | FoodOperation
         | FoodLookupProposal
+        | CloseGoalOperation
     )
     prompt_text: str
     proposed_date: date | None = None
