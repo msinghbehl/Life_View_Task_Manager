@@ -148,3 +148,19 @@ Slot order; the cardio-Habit auto-tick question (164 "Still open").
   through one shared helper in `core/training/exercises.py`.
 - Accepted: the pinned dataset counts in `tests/test_exercises.py` and
   `tests/test_api_training_exercises.py` move with the import.
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `4a8dcda`.** Implementer's
+`verify-all` PASS 52 steps (`.verify-runs/verify-all-2026-12-07T14-56-35Z.txt`,
+final tree before commit). Re-verified: full pytest `5142 passed, 19 skipped`,
+ruff clean; no strength fold file changed; mutant "drop the cardio refusal in
+`create_slot`" re-run by hand (red), restored. The no-strength-number-moves
+test compares two replayed DBs on Coverage, prescriptions, Completeness and
+growth, with non-zero stakes asserted.
+
+Departures accepted: D5 as amended; the two read-side guards; `correct_bout`
+edits in place (no `replaces_id`); a value-identical cardio Slot edit is
+refused; one live cardio Slot per exercise per Card; log writers call no
+repair hook and standalone takes `today`; two old migration tests seed via
+raw SQL (`tests/old_schema_seed.py`).
