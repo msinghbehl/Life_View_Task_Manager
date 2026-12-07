@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useUnclassified } from '../../hooks/useGaps';
 import { useQueueCount } from '../../hooks/useWidgets';
-import { usePendingChangeSet } from '../../hooks/useChangeSets';
+import { usePendingChangeSet, useReshapes } from '../../hooks/useChangeSets';
 import { EmptyState } from '../ui/EmptyState';
 import { unclassifiedApi } from '../../lib/inboxApi';
 import { Button } from '../ui/Button';
@@ -40,6 +40,7 @@ export function InboxPage() {
   const { data: unclassified } = useUnclassified();
   const { data: unsorted } = useQueueCount({ all_areas: true });
   const { data: changeSet } = usePendingChangeSet();
+  const { data: reshapes = [] } = useReshapes();
 
   const [keeping, setKeeping] = useState<{ id: number; rawText: string } | null>(null);
 
@@ -55,7 +56,7 @@ export function InboxPage() {
 
   const unclassifiedCount = unclassified?.length ?? 0;
   const unsortedCount = unsorted?.count ?? 0;
-  const drained = unclassifiedCount === 0 && unsortedCount === 0 && !changeSet;
+  const drained = unclassifiedCount === 0 && unsortedCount === 0 && !changeSet && reshapes.length === 0;
 
   return (
     <main className="page standalone-page" data-testid="inbox-page">
@@ -90,6 +91,22 @@ export function InboxPage() {
                       Review →
                     </Link>
                   </li>
+                </ul>
+              </section>
+            )}
+            {reshapes.length > 0 && (
+              <section className="section panel" aria-labelledby="reshape-heading" data-testid="inbox-reshapes">
+                <h2 className="eyebrow" id="reshape-heading">
+                  <span>Ask your agent to re-shape</span>
+                  <span className="n">{reshapes.length}</span>
+                </h2>
+                {/* No button drafts anything: the agent runs in your own chat client. */}
+                <ul className="rows">
+                  {reshapes.map((r) => (
+                    <li key={`${r.goal_id}-${r.event_date}`}>
+                      <span className="row-name cs-inbox__summary">{r.question}</span>
+                    </li>
+                  ))}
                 </ul>
               </section>
             )}

@@ -48,6 +48,7 @@ export async function serveChangeSet(page: Page, initial = PENDING_SET, facts = 
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (path.endsWith('/standing-facts')) return route.fulfill({ json: facts });
+    if (path.endsWith('/reshapes')) return route.fulfill({ json: [] });
     const select = path.match(/\/lines\/(\d+)\/selected$/);
     if (select && current) {
       const { selected } = req.postDataJSON() as { selected: boolean };

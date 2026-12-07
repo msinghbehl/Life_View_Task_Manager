@@ -111,3 +111,17 @@ test('the Inbox shows a pending Change set and leads to /changes', async ({ page
   await expect(page).toHaveURL(/\/changes$/);
   await expect(page.getByTestId('cs-count')).toBeVisible();
 });
+
+test('the Inbox shows a Re-shape and offers nothing that drafts (ticket 170)', async ({ page }) => {
+  const question = '"Driver\'s licence" was achieved — re-shape what served it?';
+  await mockApi(page, {
+    reshapes: [{ goal_id: 4, goal_name: "Driver's licence", event: 'achieved', event_date: '2026-12-06', question }],
+  });
+  await page.goto('/inbox');
+  const item = page.getByTestId('inbox-reshapes');
+  await expect(item).toContainText('Ask your agent to re-shape');
+  await expect(item).toContainText(question);
+  await expect(item.getByRole('button')).toHaveCount(0);
+  await expect(item.getByRole('link')).toHaveCount(0);
+  await expect(page.getByText('Inbox drained')).toHaveCount(0);
+});

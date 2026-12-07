@@ -81,3 +81,22 @@ Gate: `scripts/verify-all` green.
 
 Drafting anything from a Re-shape (the agent runs in your client); history,
 Program and system lines (6–8).
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `62a7bec`.** Implementer's
+`verify-all` PASS 52 rows (`.verify-runs/verify-all-2026-12-07T10-06-18Z.txt`).
+Its first mutation pass failed to restore (a backup path collided with a
+directory) and it reverted by hand; checked: the committed `core/reshapes.py`
+and `notifier_ops/reshape_candidates.py` carry the real filter, exclusion and
+`(-1, …)` sort. Re-verified: full pytest `4988 passed, 19 skipped`, ruff clean;
+the sort mutant re-run by hand (2 red), restored green.
+
+Departures accepted: the derivation lives in `core/reshapes.py` (shared by the
+Check-in, the API and the agent context); a bare `achieved_at`/`missed_at` date
+counts from that day's Pacific midnight; same-day events on one Goal collapse to
+one question (the dedupe key would otherwise crash `record_sent`).
+
+⚠️ Found in passing, pre-existing: `CONTEXT.md`'s **Inbox** says it holds the
+Check-in questions that lost the cap (Backfill, Overdue, Review), but the
+Inbox page lists none of them — only Re-shapes now. Not this ticket's to fix.

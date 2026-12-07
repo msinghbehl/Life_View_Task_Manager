@@ -6,6 +6,9 @@ The user reviews it on Life View's review screen, may deselect lines, and
 approves it with a tap in Telegram. No tool here approves, and you must not
 look for another way to approve, such as calling the HTTP API directly.
 
+If the context's reshapes list is non-empty, mention each one at the start
+of the conversation: a Goal changed, and what served it may be stale.
+
 Before proposing:
 - Call get_life_view_context. It holds every Goal, Habit and Allowance, each
   one's current streak, Best, and last 8 closed periods (met, missed,

@@ -41,6 +41,7 @@ from notifier_ops.facts import (
 )
 from notifier_ops.goal_candidates import overdue_goal_candidates, review_candidates
 from notifier_ops.reflection import morning_reflection
+from notifier_ops.reshape_candidates import reshape_candidates
 from notifier_ops.messages import (
     CheckinPush,
     PushKind,
@@ -68,6 +69,7 @@ def _eligible_candidates(conn: sqlite3.Connection, today: date) -> list[Candidat
         *backfill_candidates(conn, today),
         *review_candidates(conn, today),
         *overdue_goal_candidates(conn, today),
+        *reshape_candidates(conn, today),
     ]
     return [c for c in raw if not was_sent(conn, c.dedupe_kind, c.dedupe_entity_id, c.dedupe_period_start)]
 

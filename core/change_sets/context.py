@@ -24,6 +24,7 @@ from core.goals import goal_status
 from core.habits import parse_weekdays, schedule_versions_for
 from core.items import Kind, Status
 from core.period_outcomes import RawOutcome
+from core.reshapes import open_reshapes
 from core.standing_facts import StandingFact, get_fact, live_facts
 
 RECENT_PERIODS = 8
@@ -164,4 +165,5 @@ def agent_context(conn: sqlite3.Connection, today: date) -> dict[str, Any]:
         "standing_facts": standing_facts_view(conn),
         "pending_change_set": pending_view(conn, pending) if pending is not None else None,
         "applied_change_sets": _applied_sets(conn),
+        "reshapes": [reshape.view() for reshape in open_reshapes(conn, today)],
     }
