@@ -1,7 +1,7 @@
 # 178 — Cardio folds II: Gain, Stall, the cardio Coverage row
 
-Status: ready-for-agent (after 177 merges)
-Batch: cardio, slice 3b of [164](164-design-cardio-is-part-of-training.md).
+Status: ready-for-agent
+Batch: cardio, slice 3b of [164](../backlog/164-design-cardio-is-part-of-training.md).
 Decisions: [LVTM-0043](../../docs/adr/0043-cardio-is-a-bout-folded-like-a-set.md),
 [LVTM-0039](../../docs/adr/0039-a-gain-beats-the-three-week-best.md),
 [LVTM-0035](../../docs/adr/0035-the-volume-band-audits-the-program-it-never-generates-it.md).

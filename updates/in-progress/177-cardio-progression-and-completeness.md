@@ -3,7 +3,7 @@
 Status: ready-for-agent
 Batch: cardio, slice 3a of [164](../backlog/164-design-cardio-is-part-of-training.md).
 164's slice 3 is split in two: this ticket is 3a, and
-[178](../backlog/178-cardio-gain-stall-coverage.md) is 3b (Gain, Stall, Coverage).
+[178](178-cardio-gain-stall-coverage.md) is 3b (Gain, Stall, Coverage).
 Builds on [175](175-cardio-schema.md) and [176](176-cardio-logging.md).
 Decisions: [LVTM-0043](../../docs/adr/0043-cardio-is-a-bout-folded-like-a-set.md),
 [LVTM-0033](../../docs/adr/0033-progression-is-a-fold-not-a-coach.md),
