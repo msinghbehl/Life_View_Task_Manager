@@ -20,22 +20,28 @@ export const PENDING_SET = {
   approval_requested: false,
   lines: [
     {
-      position: 1, kind: 'habit_archive', reason_source: 'log', selected: true,
+      position: 1, kind: 'habit_archive', reason_source: 'log', selected: true, rewrites_history: false,
       reason: 'Kept 8 of the last 30 days.',
       shown_impact: 'Ends a 2-day streak; Best 11 unchanged.',
       cited_fact: null as (typeof STANDING_FACTS)[number] | null,
     },
     {
-      position: 2, kind: 'habit_create', reason_source: 'chat', selected: true,
+      position: 2, kind: 'habit_create', reason_source: 'chat', selected: true, rewrites_history: false,
       reason: 'You said the test is in March and you want three sessions a week.',
       shown_impact: 'New Habit "Driving practice" in Personal, from 2026-12-07.\nPermanent: 3×/week.',
       cited_fact: null,
     },
     {
-      position: 3, kind: 'task_create', reason_source: 'standing_fact', selected: true,
+      position: 3, kind: 'task_create', reason_source: 'standing_fact', selected: true, rewrites_history: false,
       reason: 'Your licence renews every ten years.',
       shown_impact: 'New Task "Book the driving test" in Personal.',
       cited_fact: STANDING_FACTS[1],
+    },
+    {
+      position: 4, kind: 'habit_backfill', reason_source: 'chat', selected: true, rewrites_history: true,
+      reason: 'You said you practised on Tuesday and forgot to log it.',
+      shown_impact: 'Tue 2026-12-01 marked done: streak 4 → 9, Best 11 unchanged; re-folds November\'s coaching note.',
+      cited_fact: null,
     },
   ],
 };

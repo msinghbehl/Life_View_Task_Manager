@@ -16,7 +16,8 @@ from typing import Any
 from core import allowance_log, habit_log
 from core.allowances import Direction, bound_versions_for, get_allowance_or_raise
 from core.areas import get_area
-from core.change_sets.lines import WEIGHTS, LineKind
+from core.change_sets.fields import WEIGHTS
+from core.change_sets.lines import LineKind
 from core.economy.xp_rates import entity_weight_as_of
 from core.goals import GoalKind, get_goal_or_raise
 from core.habits import ScheduleKind, get_habit_or_raise, schedule_versions_for
@@ -47,7 +48,7 @@ def _name(conn: sqlite3.Connection, entity: str, entity_id: int) -> str:
     return get_item_or_raise(conn, entity_id)["body"]
 
 
-def _schedule(version: sqlite3.Row) -> str:
+def schedule_text(version: sqlite3.Row) -> str:
     if version["schedule_kind"] == ScheduleKind.WEEKDAY_SET.value:
         return " ".join(_WEEKDAYS[int(d)] for d in version["weekdays"].split(","))
     return f"{version['n_per_week']}×/week"
@@ -109,7 +110,7 @@ def _habit_create(conn: sqlite3.Connection, p: Any, today: date) -> Render:
         habit = get_habit_or_raise(copy, habit_id)
         version = schedule_versions_for(copy, habit_id)[0]
         if version["schedule_kind"] == ScheduleKind.WEEKDAY_SET.value:
-            permanent = f"schedule {_schedule(version)}"
+            permanent = f"schedule {schedule_text(version)}"
         else:
             resets = date.fromisoformat(habit["anchor_date"]).strftime("%A")
             permanent = f"schedule {version['n_per_week']}× per week, week resets {resets}s"
@@ -121,11 +122,11 @@ def _habit_create(conn: sqlite3.Connection, p: Any, today: date) -> Render:
 
 
 def _habit_supersede(conn: sqlite3.Connection, p: Any, today: date) -> Render:
-    before = _schedule(schedule_versions_for(conn, p.habit_id)[-1])
+    before = schedule_text(schedule_versions_for(conn, p.habit_id)[-1])
 
     def render(copy: sqlite3.Connection, _: int | None) -> str:
         after = schedule_versions_for(copy, p.habit_id)[-1]
-        return f"From {after['effective_from']}: {before} → {_schedule(after)}"
+        return f"From {after['effective_from']}: {before} → {schedule_text(after)}"
     return render
 
 

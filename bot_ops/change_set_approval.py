@@ -13,6 +13,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import Any
 
+from core.change_sets.lines import HISTORY_KINDS
 from core.change_sets.requests import lines_phrase, mark_sent, unsent_requests
 from core.change_sets.store import get_change_set
 
@@ -35,8 +36,10 @@ def send_requested_approvals(conn: sqlite3.Connection, send: Sender) -> None:
     unsent for the next loop and is logged, never raised into the poller."""
     for request in unsent_requests(conn):
         change_set = get_change_set(conn, request.change_set_id)
-        selected = sum(1 for line in change_set.lines if line.selected)
-        text = (f"{change_set.summary}\n{lines_phrase(selected)} selected. "
+        selected = [line for line in change_set.lines if line.selected]
+        history = sum(1 for line in selected if line.kind in HISTORY_KINDS)
+        rewrites = f" ({history} rewrite history)" if history else ""
+        text = (f"{change_set.summary}\n{lines_phrase(len(selected))} selected{rewrites}. "
                 "✅ approves exactly what the screen showed.")
         try:
             send(text, approval_keyboard(request.id))

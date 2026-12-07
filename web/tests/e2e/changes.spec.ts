@@ -7,7 +7,7 @@ test('/changes lists every line with its impact, kind and reason source', async 
   await serveChangeSet(page);
   await page.goto('/changes');
   await expect(page.getByRole('heading', { name: PENDING_SET.summary })).toBeVisible();
-  await expect(page.getByTestId('cs-count')).toHaveText('3 of 3 lines selected');
+  await expect(page.getByTestId('cs-count')).toHaveText('4 of 4 lines selected');
   const first = page.getByTestId('cs-line-1');
   await expect(first).toContainText('Ends a 2-day streak; Best 11 unchanged.');
   await expect(first).toContainText('habit archive');
@@ -61,7 +61,7 @@ test('deselecting a line dims it, keeps it, and updates the count', async ({ pag
   await expect(page.getByRole('switch', { name: 'Include line 2' })).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('cs-line-2')).toHaveAttribute('data-selected', 'no');
   await expect(page.getByTestId('cs-line-2')).toBeVisible();
-  await expect(page.getByTestId('cs-count')).toHaveText('2 of 3 lines selected');
+  await expect(page.getByTestId('cs-count')).toHaveText('3 of 4 lines selected');
 });
 
 test('Approve in Telegram posts a request and shows the sent state; a second press sends again', async ({ page }) => {
@@ -105,7 +105,7 @@ test('the Inbox shows a pending Change set and leads to /changes', async ({ page
   await page.goto('/inbox');
   const item = page.getByTestId('inbox-change-set');
   await expect(item).toContainText('A Change set awaits review');
-  await expect(item).toContainText(`${PENDING_SET.summary} · 3 lines`);
+  await expect(item).toContainText(`${PENDING_SET.summary} · 4 lines`);
   await expect(page.getByText('Inbox drained')).toHaveCount(0);
   await item.getByRole('link', { name: 'Review →' }).click();
   await expect(page).toHaveURL(/\/changes$/);
@@ -124,4 +124,27 @@ test('the Inbox shows a Re-shape and offers nothing that drafts (ticket 170)', a
   await expect(item.getByRole('button')).toHaveCount(0);
   await expect(item.getByRole('link')).toHaveCount(0);
   await expect(page.getByText('Inbox drained')).toHaveCount(0);
+});
+
+test('history lines sit apart, after the others, under Rewrites history with its sentence', async ({ page }) => {
+  await mockApi(page);
+  await serveChangeSet(page);
+  await page.goto('/changes');
+  const history = page.getByTestId('cs-history');
+  await expect(history.getByRole('heading', { name: 'Rewrites history' })).toBeVisible();
+  await expect(history).toContainText('These change days already closed — streaks, Best and coaching notes move.');
+  await expect(history.getByTestId('cs-line-4')).toContainText('marked done: streak 4 → 9');
+  for (const position of [1, 2, 3]) {
+    await expect(history.getByTestId(`cs-line-${position}`)).toHaveCount(0);
+  }
+  const order = await page.locator('[data-testid^="cs-line-"]').evaluateAll((rows) => rows.map((r) => r.dataset.testid));
+  expect(order).toEqual(['cs-line-1', 'cs-line-2', 'cs-line-3', 'cs-line-4']);
+});
+
+test('with no history line there is no Rewrites history group', async ({ page }) => {
+  await mockApi(page);
+  await serveChangeSet(page, { ...PENDING_SET, lines: PENDING_SET.lines.filter((l) => !l.rewrites_history) });
+  await page.goto('/changes');
+  await expect(page.getByTestId('cs-line-1')).toBeVisible();
+  await expect(page.getByTestId('cs-history')).toHaveCount(0);
 });

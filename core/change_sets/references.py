@@ -6,7 +6,8 @@ from collections.abc import Iterable
 from dataclasses import fields
 from typing import Any
 
-from core.change_sets.lines import CREATES, LineRef, ParsedLine
+from core.change_sets.fields import LineRef
+from core.change_sets.lines import CREATES, ParsedLine
 
 
 def references(payload: Any) -> Iterable[tuple[str, LineRef, str]]:

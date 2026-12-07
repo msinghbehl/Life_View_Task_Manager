@@ -9,12 +9,13 @@ these figures or the user's own words.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from core import allowance_log, habit_log
 from core.allowances import bound_versions_for
-from core.change_sets.lines import WEIGHTS
+from core.change_sets.fields import WEIGHTS
+from core.change_sets.lines import HISTORY_KINDS
 from core.change_sets.requests import has_live_request
 from core.change_sets.store import ChangeSet, StoredLine, get_change_set, pending_change_set
 from core.economy.xp_rates import EconomyEntityKind, entity_weight_as_of
@@ -29,6 +30,7 @@ from core.standing_facts import StandingFact, get_fact, live_facts
 
 RECENT_PERIODS = 8
 RECENT_APPLIED_SETS = 10
+RECENT_DAYS = 30
 _OUTCOME_WORDS = {RawOutcome.MET: "met", RawOutcome.FAILED: "missed", RawOutcome.PAUSED: "paused"}
 _WEIGHT_WORDS = {weight: word for word, weight in WEIGHTS.items()}
 
@@ -64,8 +66,39 @@ def _goal(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str, 
     }
 
 
+def _since(today: date) -> str:
+    return (today - timedelta(days=RECENT_DAYS)).isoformat()
+
+
+def _schedule_view(version: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": version["id"], "kind": version["schedule_kind"],
+        "weekdays": sorted(parse_weekdays(version["weekdays"])) if version["weekdays"] else None,
+        "n_per_week": version["n_per_week"], "effective_from": version["effective_from"],
+    }
+
+
+def _recent_completions(conn: sqlite3.Connection, habit_id: int, today: date) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT id, completed_on FROM habit_completion WHERE habit_id = ? AND voided_at IS NULL "
+        "AND completed_on >= ? ORDER BY completed_on, id",
+        (habit_id, _since(today)),
+    ).fetchall()
+    return [{"id": r["id"], "date": r["completed_on"]} for r in rows]
+
+
+def _recent_entries(conn: sqlite3.Connection, allowance_id: int, today: date) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT e.id, e.occurred_on, e.amount FROM entry e JOIN entry_allowance ea ON ea.entry_id = e.id "
+        "WHERE ea.allowance_id = ? AND e.voided_at IS NULL AND e.occurred_on >= ? ORDER BY e.occurred_on, e.id",
+        (allowance_id, _since(today)),
+    ).fetchall()
+    return [{"id": r["id"], "date": r["occurred_on"], "amount": r["amount"]} for r in rows]
+
+
 def _habit(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str, Any]:
-    version = schedule_versions_for(conn, row["id"])[-1]
+    versions = schedule_versions_for(conn, row["id"])
+    version = versions[-1]
     return {
         "id": row["id"], "name": row["name"], "area_id": row["area_id"],
         "schedule": {
@@ -77,11 +110,14 @@ def _habit(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str,
         "current_streak": habit_log.current_streak(conn, row["id"], today),
         "best": habit_log.best_streak(conn, row["id"], today),
         "last_periods": _last_periods(habit_log.period_outcomes_for(conn, row["id"], today)),
+        "versions": [_schedule_view(v) for v in versions],
+        "recent_completions": _recent_completions(conn, row["id"], today),
     }
 
 
 def _allowance(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str, Any]:
-    bound = bound_versions_for(conn, row["id"])[-1]
+    versions = bound_versions_for(conn, row["id"])
+    bound = versions[-1]
     return {
         "id": row["id"], "name": row["name"], "area_id": row["area_id"],
         "direction": row["direction"], "period": row["period"], "unit": row["unit"],
@@ -91,6 +127,9 @@ def _allowance(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[
         "current_streak": allowance_log.current_streak(conn, row["id"], today),
         "best": allowance_log.best_streak(conn, row["id"], today),
         "last_periods": _last_periods(allowance_log.period_outcomes_for(conn, row["id"], today)),
+        "versions": [{"id": v["id"], "amount": v["amount"], "effective_from": v["effective_from"]}
+                     for v in versions],
+        "recent_entries": _recent_entries(conn, row["id"], today),
     }
 
 
@@ -122,6 +161,7 @@ def _line_view(conn: sqlite3.Connection, line: StoredLine) -> dict[str, Any]:
     cited = get_fact(conn, line.reason_fact_id) if line.reason_fact_id is not None else None
     return {"position": line.position, "kind": line.kind.value, "reason": line.reason,
             "reason_source": line.reason_source.value, "selected": line.selected,
+            "rewrites_history": line.kind in HISTORY_KINDS,
             "shown_impact": line.shown_impact, "cited_fact": fact_view(cited) if cited else None}
 
 

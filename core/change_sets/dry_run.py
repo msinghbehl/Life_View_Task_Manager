@@ -13,9 +13,12 @@ from dataclasses import dataclass
 from datetime import date
 
 from core.change_sets.apply import apply_line, resolve
+from core.change_sets.history_impacts import HISTORY_IMPACTS
 from core.change_sets.impacts import IMPACTS
 from core.change_sets.lines import ParsedLine
 from core.sources import Source
+
+_IMPACTS = {**IMPACTS, **HISTORY_IMPACTS}
 
 
 @dataclass(frozen=True)
@@ -44,7 +47,7 @@ def dry_run(conn: sqlite3.Connection, lines: Sequence[ParsedLine], today: date) 
         impacts: dict[int, str] = {}
         for line in sorted(lines, key=lambda line: line.position):
             try:
-                render = IMPACTS[line.kind](copy, resolve(line.payload, refs), today)
+                render = _IMPACTS[line.kind](copy, resolve(line.payload, refs), today)
                 # The source only reaches `item.source` on the throwaway copy.
                 created = apply_line(copy, line, refs, today, Source.SCRIPT, line_id=None)
                 impacts[line.position] = render(copy, created)

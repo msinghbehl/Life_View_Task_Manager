@@ -34,8 +34,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "get_life_view_context",
         "description": "Areas, Goals, Habits and Allowances with their streaks, Bests and last 8 "
-                       "closed periods, open Tasks, Standing facts, the pending Change set and "
-                       "recently applied ones.",
+                       "closed periods, their versions and last 30 days of records, open Tasks, "
+                       "Standing facts, the pending Change set and recently applied ones.",
         "inputSchema": _NO_ARGS,
     },
     {

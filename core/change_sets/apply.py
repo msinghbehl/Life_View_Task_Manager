@@ -12,11 +12,17 @@ from dataclasses import fields, replace
 from datetime import date
 from typing import Any
 
-from core import allowances, goal_progress, goals, goals_edit, habits, items, standing_facts
+from core import (
+    allowances, entries, goal_progress, goal_readings, goals, goals_edit, habit_log, habits, items,
+    standing_facts,
+)
+from core.change_sets.fields import LineRef
+from core.change_sets import backfill_days
 from core.change_sets.lines import (
-    AllowanceArchive, AllowanceCreate, AllowanceSupersede, GoalCreate, GoalEdit, GoalLink,
-    HabitArchive, HabitCreate, HabitSupersede, LineKind, LineRef, ParsedLine, StandingFactAdd,
-    StandingFactRetire, TaskCreate, WeightSet,
+    AllowanceArchive, AllowanceCorrect, AllowanceCreate, AllowanceSupersede, EntryBackfill,
+    EntryVoid, GoalCreate, GoalEdit, GoalLink, HabitArchive, HabitCorrect, HabitCreate, HabitDay,
+    HabitSupersede, LineKind, ParsedLine, ReadingBackfill, StandingFactAdd, StandingFactRetire,
+    TaskCreate, WeightSet,
 )
 from core.economy import xp_rates
 from core.sources import Source
@@ -113,6 +119,43 @@ def _standing_fact_retire(
     standing_facts.retire_fact(conn, p.fact_id, line_id)
 
 
+def _habit_backfill(conn: sqlite3.Connection, p: HabitDay, today: date, source: Source, line_id: int | None) -> None:
+    backfill_days.habit_day(conn, p.habit_id, p.completed_on, today)
+    habit_log.log_completion(conn, p.habit_id, p.completed_on, today, source=source)
+
+
+def _habit_void(conn: sqlite3.Connection, p: HabitDay, today: date, source: Source, line_id: int | None) -> None:
+    habit_log.void_completion(conn, p.habit_id, p.completed_on, today)
+
+
+def _entry_backfill(conn: sqlite3.Connection, p: EntryBackfill, today: date, source: Source, line_id: int | None) -> None:
+    backfill_days.entry_day(conn, p.allowance_ids, p.occurred_on, today)
+    entries.create_entry(
+        conn, p.amount, p.unit, p.occurred_on, p.allowance_ids, today, p.note, source=source,
+    )
+
+
+def _entry_void(conn: sqlite3.Connection, p: EntryVoid, today: date, source: Source, line_id: int | None) -> None:
+    entries.void_entry(conn, p.entry_id, today)
+
+
+def _reading_backfill(conn: sqlite3.Connection, p: ReadingBackfill, today: date, source: Source, line_id: int | None) -> None:
+    backfill_days.reading_day(conn, p.goal_id, p.occurred_on, today)
+    goal_readings.add_reading(conn, p.goal_id, p.amount, p.occurred_on, today, p.note, source=source)
+
+
+def _habit_correct(conn: sqlite3.Connection, p: HabitCorrect, today: date, source: Source, line_id: int | None) -> None:
+    habits.correct_schedule(
+        conn, p.habit_id, p.version_id, today, weekdays=p.weekdays, n_per_week=p.n_per_week,
+    )
+
+
+def _allowance_correct(
+    conn: sqlite3.Connection, p: AllowanceCorrect, today: date, source: Source, line_id: int | None
+) -> None:
+    allowances.correct_bound(conn, p.allowance_id, p.version_id, p.amount, today)
+
+
 Writer = Callable[[sqlite3.Connection, Any, date, Source, int | None], int | None]
 
 _WRITERS: Mapping[LineKind, Writer] = {
@@ -130,6 +173,13 @@ _WRITERS: Mapping[LineKind, Writer] = {
     LineKind.WEIGHT_SET: _weight_set,
     LineKind.STANDING_FACT_ADD: _standing_fact_add,
     LineKind.STANDING_FACT_RETIRE: _standing_fact_retire,
+    LineKind.HABIT_BACKFILL: _habit_backfill,
+    LineKind.HABIT_VOID: _habit_void,
+    LineKind.ENTRY_BACKFILL: _entry_backfill,
+    LineKind.ENTRY_VOID: _entry_void,
+    LineKind.READING_BACKFILL: _reading_backfill,
+    LineKind.HABIT_CORRECT: _habit_correct,
+    LineKind.ALLOWANCE_CORRECT: _allowance_correct,
 }
 
 
