@@ -19,7 +19,7 @@ from core.change_sets.lines import HISTORY_KINDS
 from core.change_sets.program_context import equipment_view, programs_view
 from core.change_sets.requests import has_live_request
 from core.change_sets.store import ChangeSet, StoredLine, get_change_set, pending_change_set
-from core.economy.xp_rates import EconomyEntityKind, entity_weight_as_of
+from core.economy.xp_rates import EconomyEntityKind, XpEvent, entity_weight_as_of, xp_rate_as_of
 from core.goal_progress import LinkedKind, linked_entity_ids
 from core.goal_readings import current_value
 from core.goals import goal_status
@@ -48,6 +48,10 @@ def _last_periods(outcomes: list[RawOutcome]) -> dict[str, Any]:
 def _areas(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute("SELECT id, label FROM area_live WHERE is_unsorted = 0 ORDER BY id").fetchall()
     return [{"id": r["id"], "label": r["label"]} for r in rows]
+
+
+def _xp_rates(conn: sqlite3.Connection, today: date) -> list[dict[str, Any]]:
+    return [{"event": event.value, "xp": xp_rate_as_of(conn, event, today)} for event in XpEvent]
 
 
 def _goal(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> dict[str, Any]:
@@ -199,6 +203,7 @@ def agent_context(conn: sqlite3.Connection, today: date) -> dict[str, Any]:
     return {
         "today": today.isoformat(),
         "areas": _areas(conn),
+        "xp_rates": _xp_rates(conn, today),
         "goals": [_goal(conn, row, today) for row in goals],
         "habits": [_habit(conn, row, today) for row in habits],
         "allowances": [_allowance(conn, row, today) for row in allowances],

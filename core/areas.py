@@ -53,6 +53,11 @@ def _discover_area_bearing_tables(conn: sqlite3.Connection) -> list[tuple[str, s
     return bearing
 
 
+def area_bearing_tables(conn: sqlite3.Connection) -> list[tuple[str, str]]:
+    """The `(table, column)` pairs a merge re-points, as `retire_area` finds them."""
+    return _discover_area_bearing_tables(conn)
+
+
 def list_live_areas(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     """Every non-retired Area, `Unsorted` included.
 

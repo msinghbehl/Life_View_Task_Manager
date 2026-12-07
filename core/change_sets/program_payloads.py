@@ -15,7 +15,7 @@ from core.change_sets.fields import (
 
 @dataclass(frozen=True)
 class ProgramCreate:
-    area_id: int = required(integer)
+    area_id: Id = ref(entity="area")
     name: str = required(text)
     habit_id: Id | None = optional_ref(entity="habit")
     active: bool | None = optional(boolean)
