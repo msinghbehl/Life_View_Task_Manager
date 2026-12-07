@@ -77,7 +77,7 @@ class TestCmdImport:
         assert DEFAULT_EXERCISES_JSON == DATASET_PATH
         cmd_import(conn, argparse.Namespace(path=None))
         output = capsys.readouterr().out
-        assert "584 added" in output
+        assert "598 added" in output  # 584 strength + 14 cardio (ticket 175)
 
     def test_rerun_is_idempotent_at_the_cli_layer(
         self, conn: sqlite3.Connection, small_json_file: Path, capsys: pytest.CaptureFixture

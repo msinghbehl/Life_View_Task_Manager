@@ -25,6 +25,7 @@ from core.training.session_correction import correct_set
 from core.training.session_log import log_set, session_detail, void_set
 from core.training.sessions import finish_session, open_session, void_session
 from core.training.slots import create_slot
+from tests.old_schema_seed import seed_session
 
 _ESTABLISHED = date(2020, 1, 1)
 _DAY = date(2026, 3, 2)
@@ -225,8 +226,7 @@ class TestMigration0042:
             if path.name < "0042":
                 (scratch / path.name).write_text(path.read_text())
         run_migrations(db, scratch)
-        _, program_id = _program(db)
-        session_id, ps_id = _session(db, program_id)
+        session_id, ps_id = seed_session(db)
         db.execute(
             "INSERT INTO logged_set (session_id, prescribed_set_id, set_no, reps, load, source) "
             "VALUES (?, ?, 1, 10, 135, 'script')",

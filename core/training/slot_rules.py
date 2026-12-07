@@ -37,7 +37,9 @@ def refuse_second_live_slot(
 
 
 def refuse_emptying_card(conn: sqlite3.Connection, card_id: int) -> None:
-    """Refuse removing a Slot when it is the Card's last live one."""
+    """Refuse removing a Slot when it is the Card's last live strength one.
+    Cardio Slots do not count (ticket 175): `open_session` refuses a Card
+    with no strength Slot, so a cardio-only Card would jam the ring."""
     live = conn.execute(
         "SELECT COUNT(*) FROM slot_live WHERE card_id = ?", (card_id,)
     ).fetchone()[0]

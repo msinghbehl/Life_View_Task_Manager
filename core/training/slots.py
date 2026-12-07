@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.training.exercises import get_exercise_or_raise
+from core.training.exercises import get_exercise_or_raise, require_kind
 from core.training.programs import get_live_card_or_raise
 from core.training.slot_rules import refuse_emptying_card, refuse_second_live_slot
 
@@ -147,6 +147,7 @@ def create_slot(
     exercise = get_exercise_or_raise(conn, exercise_id)
     if exercise["deleted_at"] is not None:
         raise ValueError(f"exercise {exercise_id} is soft-deleted -- cannot slot it")
+    require_kind(exercise, "strength")
     refuse_second_live_slot(conn, card_id, exercise_id)
     _validate_prescription(target_sets, rep_lo, rep_hi, load)
     if position is not None:
@@ -216,6 +217,7 @@ def edit_slot(
         exercise = get_exercise_or_raise(conn, exercise_id)
         if exercise["deleted_at"] is not None:
             raise ValueError(f"exercise {exercise_id} is soft-deleted -- cannot slot it")
+        require_kind(exercise, "strength")
         refuse_second_live_slot(conn, slot["card_id"], exercise_id, slot_id=slot_id)
     if increment is not _UNSET and increment is not None:
         _validate_increment(increment)

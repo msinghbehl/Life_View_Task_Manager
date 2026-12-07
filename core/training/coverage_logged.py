@@ -257,7 +257,8 @@ def suggest_swap(
     rows whose **primary** muscle is `muscle` (never a secondary --
     ADR 0035's swap is meant to move the needle, not add another 0.5),
     filtered to what `core.training.equipment`'s inventory currently marks
-    available. ⚠️ **Read-only, always** -- this is the one boundary
+    available. Strength rows only: the dataset tags cardio `quadriceps`
+    (ticket 175). ⚠️ **Read-only, always** -- this is the one boundary
     LVTM-0035 draws in ink: the band may *offer* a swap, it may never
     *apply* one. Nothing here writes a row; callers (the HTTP route, the
     Area-page panel) must never let this function's result reach a
@@ -268,6 +269,7 @@ def suggest_swap(
         "SELECT exercise_live.* FROM exercise_live "
         "JOIN exercise_muscle ON exercise_muscle.exercise_id = exercise_live.id "
         "WHERE exercise_muscle.muscle = ? AND exercise_muscle.role = 'primary' "
+        "AND exercise_live.kind = 'strength' "
         "ORDER BY exercise_live.id",
         (muscle,),
     ).fetchall()
