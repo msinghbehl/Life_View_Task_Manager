@@ -1,0 +1,183 @@
+/* `/changes`, the Change set review (ticket 167; LVTM-0036 dusk glass,
+ * LVTM-0042). The impact is the primary text on each line: it is the app's
+ * own computed figure. The switch is amber when on, because including a line
+ * is your own act. A deselected line dims and stays. */
+
+.cs-review {
+  padding-bottom: 14px;
+}
+
+.cs-review__summary {
+  margin: 14px 0 2px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.cs-review__count {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.cs-review__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cs-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule-faint);
+  transition: opacity var(--duration-fast) ease;
+}
+
+.cs-line:last-child {
+  border-bottom: 0;
+}
+
+.cs-line[data-selected='no'] .cs-line__body {
+  opacity: 0.45;
+}
+
+.cs-line__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cs-line__kind {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--ink3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  padding: 1px 8px;
+}
+
+.cs-line__impact {
+  margin: 6px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.cs-line__reason {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+
+.cs-line__source {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.cs-line__switch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-top: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.cs-line__track {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  transition: background var(--duration-fast) ease;
+}
+
+.cs-line__track span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg2);
+  box-shadow: 0 1px 3px var(--shadow);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+
+.cs-line__switch[aria-checked='true'] .cs-line__track {
+  background: var(--fill);
+}
+
+.cs-line__switch[aria-checked='true'] .cs-line__track span {
+  transform: translateX(16px);
+}
+
+.cs-line__switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.cs-line__switch:disabled {
+  cursor: progress;
+}
+
+.cs-review__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.cs-review__sent {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.cs-review__discard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.cs-review__discard > span {
+  flex: 1 1 100%;
+}
+
+.cs-review__discard-open {
+  align-self: flex-start;
+}
+
+.cs-review__error {
+  margin: 8px 0 0;
+  color: var(--bad);
+  font-size: 12.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-line,
+  .cs-line__track,
+  .cs-line__track span {
+    transition: none;
+  }
+}

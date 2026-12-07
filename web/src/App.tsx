@@ -6,6 +6,7 @@ import { DayPage } from './components/growth/DayPage';
 import { AreasHub } from './components/areas/AreasHub';
 import { AreaPage } from './components/area/AreaPage';
 import { InboxPage } from './components/inbox/InboxPage';
+import { ChangeSetReview } from './components/changes/ChangeSetReview';
 import { TrainPage } from './components/training/TrainPage';
 import { FinishedSessionPage } from './components/training/FinishedSessionPage';
 import { BlockReviewPage } from './components/training/BlockReviewPage';
@@ -60,6 +61,8 @@ function App() {
         />
       </Route>
       <Route path="/inbox" element={<InboxPage />} />
+      {/* Ticket 167: reached from the Inbox; reviews only, never approves (LVTM-0042). */}
+      <Route path="/changes" element={<ChangeSetReview />} />
       {/* Ticket 107d: the grid tapped through at the gym. Outside
         * ShellLayout exactly like /inbox -- a live set logger is neither
         * Today's act surface nor Growth's review surface (LVTM-0017/

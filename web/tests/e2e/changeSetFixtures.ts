@@ -1,0 +1,57 @@
+import type { Page } from '@playwright/test';
+
+/** A pending Change set as `GET /change-sets/pending` returns it (ticket 167). */
+export const PENDING_SET = {
+  id: 7,
+  summary: 'Make room for driving practice',
+  created_at: '2026-12-06T18:00:00.000Z',
+  approval_requested: false,
+  lines: [
+    {
+      position: 1, kind: 'habit_archive', reason_source: 'log', selected: true,
+      reason: 'Kept 8 of the last 30 days.',
+      shown_impact: 'Ends a 2-day streak; Best 11 unchanged.',
+    },
+    {
+      position: 2, kind: 'habit_create', reason_source: 'chat', selected: true,
+      reason: 'You said the test is in March and you want three sessions a week.',
+      shown_impact: 'New Habit "Driving practice" in Personal, from 2026-12-07.\nPermanent: 3×/week.',
+    },
+    {
+      position: 3, kind: 'task_create', reason_source: 'standing_fact', selected: true,
+      reason: 'Your licence renews every ten years.',
+      shown_impact: 'New Task "Book the driving test" in Personal.',
+    },
+  ],
+};
+
+/** Serves the set statefully: PUT deselects, POST requests approval, as the server does. */
+export async function serveChangeSet(page: Page, initial = PENDING_SET) {
+  let current: typeof PENDING_SET | null = structuredClone(initial);
+  const posted: string[] = [];
+  await page.route('**/change-sets/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const select = path.match(/\/lines\/(\d+)\/selected$/);
+    if (select && current) {
+      const { selected } = req.postDataJSON() as { selected: boolean };
+      current = {
+        ...current,
+        approval_requested: false,
+        lines: current.lines.map((l) => (l.position === Number(select[1]) ? { ...l, selected } : l)),
+      };
+      return route.fulfill({ json: current });
+    }
+    if (path.endsWith('/approval-request')) {
+      posted.push(path);
+      if (current) current = { ...current, approval_requested: true };
+      return route.fulfill({ status: 202, json: { request_id: posted.length } });
+    }
+    if (path.endsWith('/discard')) {
+      current = null;
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(current) });
+  });
+  return { posted };
+}

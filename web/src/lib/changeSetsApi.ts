@@ -1,0 +1,36 @@
+/**
+ * A pending Change set (ticket 167), served by `api_routes/change_sets.py`.
+ *
+ * ⚠️ There is deliberately no `approve` here, and the server has no route for
+ * one (LVTM-0042). The screen asks; the Telegram ✅ approves.
+ */
+import { api } from './apiClient';
+
+export type ReasonSource = 'log' | 'chat' | 'standing_fact';
+
+export interface ChangeSetLine {
+  position: number;
+  kind: string;
+  reason: string;
+  reason_source: ReasonSource;
+  selected: boolean;
+  shown_impact: string;
+}
+
+export interface PendingChangeSet {
+  id: number;
+  summary: string;
+  created_at: string;
+  lines: ChangeSetLine[];
+  /** An unanswered request whose fingerprint matches this exact selection. */
+  approval_requested: boolean;
+}
+
+export const changeSetsApi = {
+  pending: () => api.get<PendingChangeSet | null>('/change-sets/pending'),
+  select: (setId: number, position: number, selected: boolean) =>
+    api.put<PendingChangeSet>(`/change-sets/${setId}/lines/${position}/selected`, { selected }),
+  requestApproval: (setId: number) =>
+    api.post<{ request_id: number }>(`/change-sets/${setId}/approval-request`),
+  discard: (setId: number) => api.post<{ ok: true }>(`/change-sets/${setId}/discard`),
+};

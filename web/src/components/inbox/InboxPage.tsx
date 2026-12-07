@@ -1,9 +1,10 @@
 import './inbox.css';
 import '../ui/layout.css';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useUnclassified } from '../../hooks/useGaps';
 import { useQueueCount } from '../../hooks/useWidgets';
+import { usePendingChangeSet } from '../../hooks/useChangeSets';
 import { EmptyState } from '../ui/EmptyState';
 import { unclassifiedApi } from '../../lib/inboxApi';
 import { Button } from '../ui/Button';
@@ -38,6 +39,7 @@ export function InboxPage() {
   const navigate = useNavigate();
   const { data: unclassified } = useUnclassified();
   const { data: unsorted } = useQueueCount({ all_areas: true });
+  const { data: changeSet } = usePendingChangeSet();
 
   const [keeping, setKeeping] = useState<{ id: number; rawText: string } | null>(null);
 
@@ -53,7 +55,7 @@ export function InboxPage() {
 
   const unclassifiedCount = unclassified?.length ?? 0;
   const unsortedCount = unsorted?.count ?? 0;
-  const drained = unclassifiedCount === 0 && unsortedCount === 0;
+  const drained = unclassifiedCount === 0 && unsortedCount === 0 && !changeSet;
 
   return (
     <main className="page standalone-page" data-testid="inbox-page">
@@ -73,6 +75,24 @@ export function InboxPage() {
           />
         ) : (
           <>
+            {changeSet && (
+              <section className="section panel" aria-labelledby="change-set-heading" data-testid="inbox-change-set">
+                <h2 className="eyebrow" id="change-set-heading">
+                  <span>A Change set awaits review</span>
+                  <span className="n">{changeSet.lines.length}</span>
+                </h2>
+                <ul className="rows">
+                  <li>
+                    <span className="row-name cs-inbox__summary">
+                      {changeSet.summary} · {changeSet.lines.length} line{changeSet.lines.length === 1 ? '' : 's'}
+                    </span>
+                    <Link className="btn btn--secondary btn--inline cs-inbox__review" to="/changes">
+                      Review →
+                    </Link>
+                  </li>
+                </ul>
+              </section>
+            )}
             <section className="section panel" aria-labelledby="unclassified-heading">
               <h2 className="eyebrow" id="unclassified-heading">
                 <span>Unclassified</span>

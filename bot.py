@@ -29,6 +29,7 @@ from typing import Any
 
 import httpx
 
+from bot_ops.change_set_approval import send_requested_approvals
 from bot_ops.offset import get_chat_id, get_last_offset, set_last_offset
 from bot_transport import state
 from bot_transport.callbacks import dispatch_update
@@ -125,6 +126,21 @@ def _maybe_run_notifier(
         except Exception:  # noqa: BLE001 -- one bad tick must never crash the poller
             _logger.exception("error running nightly notifier checks")
     return now_monotonic
+
+
+def _send_change_set_approvals(conn: Any, telegram: TelegramClient) -> None:
+    """Ticket 167: drain the review screen's "Approve in Telegram" requests on
+    every loop iteration, outside the notifier's throttle -- one indexed
+    query, and the person is waiting on the reply."""
+    chat_id = state.last_chat_id
+    if chat_id is None:
+        return
+    try:
+        send_requested_approvals(
+            conn, lambda text, markup: telegram.send_message(chat_id, text, reply_markup=markup)
+        )
+    except Exception:  # noqa: BLE001 -- one bad drain must never crash the poller
+        _logger.exception("error sending Change set approval requests")
 
 
 def run_forever() -> None:  # pragma: no cover -- real network loop, see module docstring
@@ -233,6 +249,7 @@ def run_forever() -> None:  # pragma: no cover -- real network loop, see module 
                 offset = update["update_id"] + 1
                 set_last_offset(conn, offset)
 
+            _send_change_set_approvals(conn, telegram)
             last_notifier_check = _maybe_run_notifier(conn, telegram, prose_model, last_notifier_check)
 
 
