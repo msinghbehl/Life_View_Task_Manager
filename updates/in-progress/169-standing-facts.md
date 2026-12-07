@@ -91,3 +91,15 @@ Gate: `scripts/verify-all` green.
 ## Out of scope
 
 Editing a fact's text (retire and add); facts outside Change sets; Re-shape (5).
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `894924d`.** Implementer's
+`verify-all` PASS 52 rows (`.verify-runs/verify-all-2026-12-07T09-42-51Z.txt`).
+Re-verified: full pytest `4971 passed, 19 skipped`, ruff clean; the
+retired-fact mutant re-run by hand (red), restored green.
+
+Departures accepted: a read-only `GET /change-sets/standing-facts` for the
+web's Remembered section; reference helpers moved to `references.py` to keep
+`lines.py` under 300 lines; the 167 journey now remembers a fact the real way
+before citing it; blank statements/quotes refused.
