@@ -1,0 +1,57 @@
+"""Dry-run a Change set's lines through the real writers on an in-memory copy
+of the database (ticket 166 D4).
+
+Every core writer commits on its own, so a rolled-back transaction cannot
+hold a dry run: the first writer would commit it. The live connection is
+only ever read, by `backup`.
+"""
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from core.change_sets.apply import apply_line, resolve
+from core.change_sets.impacts import IMPACTS
+from core.change_sets.lines import ParsedLine
+from core.sources import Source
+
+
+@dataclass(frozen=True)
+class DryRunPassed:
+    impacts: Mapping[int, str]
+
+
+@dataclass(frozen=True)
+class DryRunFailure:
+    position: int
+    message: str
+
+
+DryRunResult = DryRunPassed | DryRunFailure
+
+
+def dry_run(conn: sqlite3.Connection, lines: Sequence[ParsedLine], today: date) -> DryRunResult:
+    """Apply `lines` in position order on a copy of `conn`, rendering each
+    line's impact. The first line that raises stops the run."""
+    copy = sqlite3.connect(":memory:")
+    copy.row_factory = conn.row_factory
+    try:
+        conn.backup(copy)
+        copy.execute("PRAGMA foreign_keys = ON")
+        refs: dict[int, int] = {}
+        impacts: dict[int, str] = {}
+        for line in sorted(lines, key=lambda line: line.position):
+            try:
+                render = IMPACTS[line.kind](copy, resolve(line.payload, refs), today)
+                # The source only reaches `item.source` on the throwaway copy.
+                created = apply_line(copy, line, refs, today, Source.SCRIPT)
+                impacts[line.position] = render(copy, created)
+            except Exception as exc:  # any failure refuses the set, whatever raised it
+                return DryRunFailure(line.position, str(exc) or type(exc).__name__)
+            if created is not None:
+                refs[line.position] = created
+        return DryRunPassed(impacts)
+    finally:
+        copy.close()
