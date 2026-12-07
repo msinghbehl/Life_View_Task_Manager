@@ -79,3 +79,16 @@ Push windows (above); cardio (164, then slice 9).
   `area_id` too: the merge impact counts Items by `kind` (Tasks, Notes, …) and
   names every other area-bearing table through a table→noun map; a table with
   no noun in the map is still counted (as its table name), never skipped.
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `abb6672`.** Implementer's
+`verify-all` PASS 52 steps (`.verify-runs/verify-all-2026-12-07T11-30-21Z.txt`).
+Re-verified: full pytest `5053 passed, 19 skipped`, ruff clean; mutant "applied
+rate dated today" re-run by hand (red), restored.
+
+Departures accepted: `area_id` on create lines (and goal_edit) accepts a
+`{"line": N}` reference to an `area_create`; XP impact reads "Applies to every
+Habit (N now), not one."; a negative XP rate is refused; the 30-day window is
+today−29..today; merge counts include soft-deleted rows, as `retire_area`
+re-points them.
