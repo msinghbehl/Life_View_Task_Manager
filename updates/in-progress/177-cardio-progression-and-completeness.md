@@ -125,3 +125,14 @@ Gate: `scripts/verify-all` green; cite the `.verify-runs/` file.
 
 Gain, Stall, Coverage (178). Change set lines (179). The cardio Habit
 auto-tick question.
+
+## Decided 2026-12-07 (orchestrator, on the implementer's open question)
+
+- **D3 amended: in a Session with cardio, logged sets are capped at the
+  prescribed count.** The mixed formula is `(min(logged_sets, prescribed_sets)
+  + Σ cardio units) / (prescribed_sets + n_bouts)`. Otherwise 4 of 3 sets plus
+  no ride grades 1, so extra sets buy a missed cardio unit, the mirror of the
+  long-ride-covers-missed-sets hole the cardio cap closes. A strength-only
+  Session is unchanged (C6 still holds).
+- A cardio-only Session's open bar does not say "0 of 0 sets". It counts Bouts
+  instead (e.g. "0 of 1 bouts").
