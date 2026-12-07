@@ -115,3 +115,19 @@ Cardio Slots (164's slices, then 165 slice 9); loads (never).
   settles the weight)". D2's "opened by the progression fold" claim is
   withdrawn: every new Slot opens at its own `load = 0` (`create_slot` seeds
   after the newest Session).
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `003c185`.** Implementer's
+`verify-all` PASS 52 steps (`.verify-runs/verify-all-2026-12-07T11-05-55Z.txt`,
+final tree). Re-verified: full pytest `5041 passed, 19 skipped`, ruff clean;
+`core/training/` untouched (property suite 8 passed per implementer); mutants
+re-run by hand — drop the load guard (4 red), a swap keeps its load
+(`test_a_swap_opens_at_load_zero` red) — each restored.
+
+Departures accepted: history payloads moved to `history_payloads.py`;
+`equipment` is a top-level context key; Coverage figures are Fraction-formatted
+strings; "Coverage: unchanged." when nothing moves; Slot lines name their Card;
+an unavailable exercise warns "you marked X unavailable"; a no-op edit is
+refused; `program_edit` cannot clear a habit link; reorder ids are plain ints;
+`history_source_problem` renamed `source_problem`.
