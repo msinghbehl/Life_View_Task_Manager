@@ -132,3 +132,19 @@ Gate: `scripts/verify-all` green; cite the `.verify-runs/` file.
 
 The MCP server (slice 3); friendlier unit suffixes in impact text; Standing
 facts, Re-shape, history, Program and system lines (slices 4–8).
+
+## Comments
+
+**2026-12-06 — accepted by the orchestrator at `b7072b2`.** Implementer's
+`verify-all` PASS 52 rows (`.verify-runs/verify-all-2026-12-07T06-00-13Z.txt`,
+on the final tree before commit). Re-verified: full pytest `4923 passed, 19
+skipped`, ruff clean; mutants re-run by hand — skip the fingerprint check
+(`test_stale_fingerprint_writes_nothing` red), route `cs:` after
+`state.PENDING` (5 red) — each restored green. Review-screen snapshot read.
+
+Departures accepted: the no-approve-route test walks `app.openapi()["paths"]`
+(`app.routes` holds opaque included routers in this FastAPI); plural "line(s)";
+discard also needs a matching fingerprint; an answered request is spent for
+every outcome; `approval_requested` is true only for an unanswered request
+matching the current selection; Playwright mocks with `page.route`, not MSW;
+`api.py`'s docstring trimmed to keep its 310-line pin.
