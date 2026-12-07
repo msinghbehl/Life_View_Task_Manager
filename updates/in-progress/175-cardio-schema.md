@@ -130,3 +130,21 @@ Gate: `scripts/verify-all` green; cite the `.verify-runs/` file.
 The logging sheet and display units (slice 2); every fold (slice 3); Change
 set lines (slice 4); Apple Health (slice 5); interleaving cardio and strength
 Slot order; the cardio-Habit auto-tick question (164 "Still open").
+
+## Decided 2026-12-07 (orchestrator, on the implementer's stop-and-report)
+
+- **D5 amended: a Card keeps at least one live strength Slot in this slice.**
+  `refuse_emptying_card` counts strength Slots only; deleting a cardio Slot
+  never empties a Card. D5 as first written jams the ring (`open_session`
+  refuses a Card with no strength Slots, 153 D6), and admitting cardio-only
+  Cards makes `completeness.py`'s `prescribed <= 0 → Fraction(1)` branch live,
+  a free gym-Habit day. Slice 3 lifts the rule when it defines cardio
+  Completeness. Mutation 5 becomes: `refuse_emptying_card` counts cardio
+  Slots → deleting the last strength Slot is allowed and the next
+  `open_session` raises.
+- **Accepted: two read-side guards** so importing cardio moves no strength
+  behaviour: `coverage_logged.suggest_swap` filters `kind='strength'`, and
+  `slot_swap.swap_exercise` (both `for_good` paths) refuses a cardio Exercise
+  through one shared helper in `core/training/exercises.py`.
+- Accepted: the pinned dataset counts in `tests/test_exercises.py` and
+  `tests/test_api_training_exercises.py` move with the import.
