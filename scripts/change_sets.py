@@ -31,7 +31,8 @@ from core.change_sets.store import ChangeSetRefused, ProposedLine, propose_chang
 def cmd_propose(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
     spec = json.loads(args.json)
     lines = [
-        ProposedLine(line["kind"], line["payload"], line["reason"], line["reason_source"])
+        ProposedLine(line["kind"], line["payload"], line["reason"], line["reason_source"],
+                     line.get("reason_fact_id"))
         for line in spec["lines"]
     ]
     try:
@@ -50,7 +51,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     propose = sub.add_parser("propose", help="store a pending Change set from JSON")
-    propose.add_argument("json", help='{"summary": ..., "lines": [{kind, payload, reason, reason_source}]}')
+    propose.add_argument("json", help='{"summary": ..., "lines": [{kind, payload, reason, reason_source, reason_fact_id?}]}')
     propose.set_defaults(func=cmd_propose)
 
     answer = sub.add_parser("answer", help="approve or discard through an approval request")

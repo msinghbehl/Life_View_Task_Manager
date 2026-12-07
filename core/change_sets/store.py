@@ -14,7 +14,9 @@ from enum import StrEnum
 from typing import Any
 
 from core.change_sets.dry_run import DryRunFailure, dry_run
-from core.change_sets.lines import LineKind, ParsedLine, ReasonSource, parse_line, reference_problem
+from core.change_sets.lines import LineKind, ParsedLine, ReasonSource, parse_line
+from core.change_sets.references import reference_problem
+from core.standing_facts import is_live
 
 NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
 
@@ -33,6 +35,7 @@ class ProposedLine:
     payload: Any
     reason: str
     reason_source: str
+    reason_fact_id: int | None = None
 
 
 class ChangeSetRefused(Exception):
@@ -47,11 +50,13 @@ class ChangeSetRefused(Exception):
 
 @dataclass(frozen=True)
 class StoredLine:
+    id: int
     position: int
     kind: LineKind
     payload: Any
     reason: str
     reason_source: ReasonSource
+    reason_fact_id: int | None
     selected: bool
     shown_impact: str
     applied_entity_id: int | None
@@ -72,7 +77,22 @@ class ChangeSet:
     lines: tuple[StoredLine, ...]
 
 
-def _parse_proposed(lines: list[ProposedLine]) -> list[ParsedLine]:
+def _citation_problem(conn: sqlite3.Connection, line: ProposedLine) -> str | None:
+    """A Standing fact is cited by `reason_source: "standing_fact"` and only
+    by it, and must be live (169 D4); a fact itself comes only from chat (D3)."""
+    if line.reason_source != ReasonSource.STANDING_FACT:
+        if line.reason_fact_id is not None:
+            return f"reason_fact_id is only for reason_source 'standing_fact', not {line.reason_source!r}"
+    elif isinstance(line.reason_fact_id, bool) or not isinstance(line.reason_fact_id, int):
+        return "reason_source 'standing_fact' needs the reason_fact_id of a live Standing fact"
+    elif not is_live(conn, line.reason_fact_id):
+        return f"Standing fact id={line.reason_fact_id} is not live"
+    if line.kind == LineKind.STANDING_FACT_ADD and line.reason_source != ReasonSource.CHAT:
+        return "a Standing fact can only come from the user's own words: reason_source must be 'chat'"
+    return None
+
+
+def _parse_proposed(conn: sqlite3.Connection, lines: list[ProposedLine]) -> list[ParsedLine]:
     parsed = []
     for position, line in enumerate(lines, start=1):
         if not isinstance(line.reason, str) or not line.reason.strip():
@@ -80,6 +100,9 @@ def _parse_proposed(lines: list[ProposedLine]) -> list[ParsedLine]:
         if line.reason_source not in set(ReasonSource):
             raise ChangeSetRefused(position, f"reason_source {line.reason_source!r} is not one of "
                                              f"{', '.join(ReasonSource)}")
+        problem = _citation_problem(conn, line)
+        if problem is not None:
+            raise ChangeSetRefused(position, problem)
         try:
             kind, payload = parse_line(line.kind, line.payload)
         except ValueError as exc:
@@ -100,7 +123,7 @@ def propose_change_set(
         raise ChangeSetRefused(0, "summary must not be empty")
     if not lines:
         raise ChangeSetRefused(0, "a Change set needs at least one line")
-    parsed = _parse_proposed(lines)
+    parsed = _parse_proposed(conn, lines)
     result = dry_run(conn, parsed, today)
     if isinstance(result, DryRunFailure):
         raise ChangeSetRefused(result.position, result.message)
@@ -113,10 +136,10 @@ def propose_change_set(
         ).lastrowid
         conn.executemany(
             "INSERT INTO change_set_line (change_set_id, position, kind, payload_json, reason, "
-            "reason_source, shown_impact) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "reason_source, reason_fact_id, shown_impact) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 (set_id, position, line.kind, json.dumps(line.payload, sort_keys=True),
-                 line.reason.strip(), line.reason_source, result.impacts[position])
+                 line.reason.strip(), line.reason_source, line.reason_fact_id, result.impacts[position])
                 for position, line in enumerate(lines, start=1)
             ],
         )
@@ -130,8 +153,9 @@ def propose_change_set(
 def _stored_line(row: sqlite3.Row) -> StoredLine:
     kind, payload = parse_line(row["kind"], json.loads(row["payload_json"]))
     return StoredLine(
-        position=row["position"], kind=kind, payload=payload,
+        id=row["id"], position=row["position"], kind=kind, payload=payload,
         reason=row["reason"], reason_source=ReasonSource(row["reason_source"]),
+        reason_fact_id=row["reason_fact_id"],
         selected=not row["deselected"], shown_impact=row["shown_impact"],
         applied_entity_id=row["applied_entity_id"], applied_at=row["applied_at"],
     )

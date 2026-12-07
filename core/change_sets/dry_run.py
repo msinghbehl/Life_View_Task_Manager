@@ -46,7 +46,7 @@ def dry_run(conn: sqlite3.Connection, lines: Sequence[ParsedLine], today: date) 
             try:
                 render = IMPACTS[line.kind](copy, resolve(line.payload, refs), today)
                 # The source only reaches `item.source` on the throwaway copy.
-                created = apply_line(copy, line, refs, today, Source.SCRIPT)
+                created = apply_line(copy, line, refs, today, Source.SCRIPT, line_id=None)
                 impacts[line.position] = render(copy, created)
             except Exception as exc:  # any failure refuses the set, whatever raised it
                 return DryRunFailure(line.position, str(exc) or type(exc).__name__)

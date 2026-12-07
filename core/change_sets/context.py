@@ -24,6 +24,7 @@ from core.goals import goal_status
 from core.habits import parse_weekdays, schedule_versions_for
 from core.items import Kind, Status
 from core.period_outcomes import RawOutcome
+from core.standing_facts import StandingFact, get_fact, live_facts
 
 RECENT_PERIODS = 8
 RECENT_APPLIED_SETS = 10
@@ -107,17 +108,27 @@ def _open_tasks(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     ]
 
 
-def _line_view(line: StoredLine) -> dict[str, Any]:
+def fact_view(fact: StandingFact) -> dict[str, Any]:
+    return {"id": fact.id, "statement": fact.statement, "quote": fact.quote,
+            "said_on": fact.said_on.isoformat()}
+
+
+def standing_facts_view(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    return [fact_view(fact) for fact in live_facts(conn)]
+
+
+def _line_view(conn: sqlite3.Connection, line: StoredLine) -> dict[str, Any]:
+    cited = get_fact(conn, line.reason_fact_id) if line.reason_fact_id is not None else None
     return {"position": line.position, "kind": line.kind.value, "reason": line.reason,
             "reason_source": line.reason_source.value, "selected": line.selected,
-            "shown_impact": line.shown_impact}
+            "shown_impact": line.shown_impact, "cited_fact": fact_view(cited) if cited else None}
 
 
 def pending_view(conn: sqlite3.Connection, change_set: ChangeSet) -> dict[str, Any]:
     """A pending set as the review screen and the agent both read it."""
     return {
         "id": change_set.id, "summary": change_set.summary, "created_at": change_set.created_at,
-        "lines": [_line_view(line) for line in change_set.lines],
+        "lines": [_line_view(conn, line) for line in change_set.lines],
         "approval_requested": has_live_request(conn, change_set),
     }
 
@@ -130,7 +141,7 @@ def _applied_sets(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     sets = [get_change_set(conn, r["id"]) for r in rows]
     return [
         {"id": s.id, "summary": s.summary, "status": s.status.value, "decided_at": s.decided_at,
-         "lines": [_line_view(line) for line in s.lines]}
+         "lines": [_line_view(conn, line) for line in s.lines]}
         for s in sets
     ]
 
@@ -150,6 +161,7 @@ def agent_context(conn: sqlite3.Connection, today: date) -> dict[str, Any]:
         "habits": [_habit(conn, row, today) for row in habits],
         "allowances": [_allowance(conn, row, today) for row in allowances],
         "open_tasks": _open_tasks(conn),
+        "standing_facts": standing_facts_view(conn),
         "pending_change_set": pending_view(conn, pending) if pending is not None else None,
         "applied_change_sets": _applied_sets(conn),
     }

@@ -6,6 +6,11 @@ export function usePendingChangeSet() {
   return useQuery({ queryKey: ['change-sets', 'pending'], queryFn: changeSetsApi.pending });
 }
 
+/** The live Standing facts, read-only (ticket 169). */
+export function useStandingFacts() {
+  return useQuery({ queryKey: ['change-sets', 'standing-facts'], queryFn: changeSetsApi.standingFacts });
+}
+
 /** Each write re-reads the pending set through `lib/queryClient.ts`, which
  * refreshes every query after every write. */
 export function useChangeSetActions(setId: number) {
