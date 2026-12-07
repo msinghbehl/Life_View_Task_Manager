@@ -9,6 +9,11 @@ Prerequisite for its cardio lines only: [164](updates/backlog/164-design-cardio-
 (design resolved the same day: [LVTM-0043](docs/adr/0043-cardio-is-a-bout-folded-like-a-set.md),
 terms **Bout** / **Zone**, 5 slices). Neither is ordered against the backlog yet.
 
+**165 slice 1 = [166](updates/in-progress/166-change-set-core.md) ✅ accepted
+2026-12-06 at `2e36c4b`** on `claude/life-view-ai-agent-1b8b5e` (core only, no
+surface; migration `0046_change_set.sql` — append-only once shipped). Next:
+slice 2, the review screen + Telegram ✅ with no approve route.
+
 ## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
 
 **Now:** live app at `b3efe1f` (all of 147); `main` at `c571835` (+159,

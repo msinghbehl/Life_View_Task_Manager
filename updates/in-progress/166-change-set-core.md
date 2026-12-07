@@ -207,3 +207,26 @@ HTTP routes, MCP, the review screen, Telegram approval (slices 2–3); Standing
 facts beyond accepting the `standing_fact` source value (slice 4); Re-shape
 (5); Correction/Backfill lines (6); Program lines (7); Areas, `xp_rates`, push
 settings (8); cardio (9). Making core writers transactional.
+
+## Comments
+
+**2026-12-06 — accepted by the orchestrator at `2e36c4b`** (not yet merged, so
+not yet moved to `shipped/`). Implementer's `verify-all` PASS 51 rows,
+`.verify-runs/verify-all-2026-12-07T05-24-02Z.txt` (run on the tree just before
+its commit). Re-verified independently: full pytest `4888 passed, 19 skipped`
+(baseline 4850 + 38), ruff clean, and three mutants re-run by hand — dry run on
+`conn` (29 tests red), skip the moved-impact check (1 red), ignore `deselected`
+(1 red) — each restored to green.
+
+Spec amendments the implementation made, accepted:
+- The never-writes-live test checks a checksum over every table **except**
+  `change_set`/`change_set_line` (propose must write those), plus
+  `total_changes` grew by exactly `1 + len(lines)`.
+- Weight is `"light"/"standard"/"heavy"` in the payload, mapped to 1/2/3 —
+  there is no weight enum.
+- Units print as `bot_ops/execute_creates.py` does (`2100 CALORIES`), not
+  `kcal`. A friendlier suffix belongs to slice 2's screen.
+- `*_create` lines start on the **approval day** (as the bot's `confirm_create`
+  does); approving on a later day than proposing moves the impact once.
+- A whole-set refusal (empty set, nothing selected) uses position 0.
+- A reference must name a `*_create` of the right entity kind.
