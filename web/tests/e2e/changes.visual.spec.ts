@@ -12,7 +12,7 @@ for (const theme of ['light', 'dark'] as const) {
       await setTheme(page, theme);
       await page.reload();
       await page.getByRole('switch', { name: 'Include line 2' }).click();
-      await expect(page.getByTestId('cs-count')).toHaveText('2 of 3 lines selected');
+      await expect(page.getByTestId('cs-count')).toHaveText('3 of 4 lines selected');
       await expect(page).toHaveScreenshot(`changes-review-${theme}-${bp.name}.png`, { fullPage: true });
     });
 

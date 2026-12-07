@@ -24,6 +24,8 @@ export interface ChangeSetLine {
   reason_source: ReasonSource;
   selected: boolean;
   shown_impact: string;
+  /** A Correction or Backfill: it changes days already closed (ticket 171). */
+  rewrites_history: boolean;
   /** The Standing fact a `standing_fact` reason cites, else `null`. */
   cited_fact: StandingFact | null;
 }

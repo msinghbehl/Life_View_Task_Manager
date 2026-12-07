@@ -12,8 +12,10 @@ from datetime import date
 from enum import Enum
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
+from core.change_sets import fields as parsers
 from core.change_sets import lines
-from core.change_sets.lines import PAYLOADS, WEIGHTS, LineKind
+from core.change_sets.fields import WEIGHTS
+from core.change_sets.lines import PAYLOADS, LineKind
 
 _PRIMITIVES: dict[Any, str] = {int: "integer", str: "string", bool: "boolean", date: "date"}
 
@@ -33,16 +35,18 @@ def _describe(spec: Field, hint: Any) -> dict[str, Any]:
     }
     parse = spec.metadata["parse"]
     hint = _without_none(hint)
-    if parse is lines._id:
+    if parse is parsers.id_or_ref:
         refers_to = spec.metadata["entity"] or f"the kind named by {spec.metadata['entity_from']!r}"
         return {**described, "type": "integer", "reference": True, "refers_to": refers_to,
                 "or": '{"line": N}: the id made by earlier *_create line N'}
-    if parse is lines._weight:
+    if parse is parsers.weight_word:
         return {**described, "type": "string", "enum": list(WEIGHTS)}
     if isinstance(hint, type) and issubclass(hint, Enum):
         return {**described, "type": "string", "enum": [member.value for member in hint]}
-    if parse is lines._weekdays:
+    if parse is parsers.weekday_list:
         return {**described, "type": "array", "items": "integer 0-6, Monday=0"}
+    if parse is parsers.integer_list:
+        return {**described, "type": "array", "items": "integer"}
     if hint in _PRIMITIVES:
         return {**described, "type": _PRIMITIVES[hint]}
     raise TypeError(f"no description for field {spec.name!r} of type {hint!r}")

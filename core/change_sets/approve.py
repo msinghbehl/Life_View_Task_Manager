@@ -12,6 +12,7 @@ from datetime import date
 
 from core.change_sets.apply import apply_line
 from core.change_sets.dry_run import DryRunFailure, dry_run
+from core.change_sets.lines import history_source_problem
 from core.change_sets.references import references
 from core.change_sets.store import NOW, StoredLine, get_pending_or_raise
 from core.sources import Source
@@ -63,6 +64,15 @@ def _cites_retired_fact(conn: sqlite3.Connection, lines: tuple[StoredLine, ...])
     return None
 
 
+def _history_not_from_chat(lines: tuple[StoredLine, ...]) -> Refused | None:
+    """A selected history line whose reason is not the user's words (171 D2)."""
+    for line in lines:
+        problem = history_source_problem(line.kind, line.reason_source) if line.selected else None
+        if problem is not None:
+            return Refused(line.position, problem)
+    return None
+
+
 def _apply_live(
     conn: sqlite3.Connection, set_id: int, selected: list[StoredLine], today: date, source: Source
 ) -> Applied | PartiallyApplied:
@@ -98,7 +108,10 @@ def approve_change_set(
     """Apply the selected lines of pending set `set_id`, written as `source`.
     Raises `ValueError` if the set is not pending."""
     change_set = get_pending_or_raise(conn, set_id)
-    refused = _missing_dependency(change_set.lines) or _cites_retired_fact(conn, change_set.lines)
+    refused = (
+        _missing_dependency(change_set.lines) or _cites_retired_fact(conn, change_set.lines)
+        or _history_not_from_chat(change_set.lines)
+    )
     if refused is not None:
         return refused
 

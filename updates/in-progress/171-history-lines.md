@@ -83,3 +83,18 @@ Gate: `scripts/verify-all` green.
 ## Out of scope
 
 Program and system lines (7–8); inferring Correction vs Supersede (never).
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `9228f07`.** Implementer's
+`verify-all` PASS 52 rows (`.verify-runs/verify-all-2026-12-07T10-36-14Z.txt`);
+`formal-verify-shown-peaks-are-folds` passed. Re-verified: full pytest
+`5022 passed, 19 skipped`, ruff clean; the chat-only source mutant re-run by
+hand (15 red), restored green.
+
+Departures accepted: parsers moved to `fields.py` and history impacts to
+`history_impacts.py` (300-line budget); history id fields take no `{"line": N}`
+reference; the coaching-note clause appears on every history kind whose copy
+queued a regeneration; a weekday-set schedule correction counts each day no
+longer due as a changed outcome; `instructions.md` bullets trimmed to stay
+under its 60-line pin.

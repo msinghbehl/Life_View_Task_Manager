@@ -3,7 +3,7 @@ import '../ui/layout.css';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChangeSetActions, usePendingChangeSet } from '../../hooks/useChangeSets';
-import type { PendingChangeSet } from '../../lib/changeSetsApi';
+import type { ChangeSetLine, PendingChangeSet } from '../../lib/changeSetsApi';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ChangeSetLineRow } from './ChangeSetLineRow';
@@ -51,6 +51,16 @@ function Review({ changeSet }: { changeSet: PendingChangeSet }) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const selected = changeSet.lines.filter((line) => line.selected).length;
   const error = select.error ?? requestApproval.error ?? discard.error;
+  const rows = (lines: ChangeSetLine[]) =>
+    lines.map((line) => (
+      <ChangeSetLineRow
+        key={line.position}
+        line={line}
+        busy={select.isPending}
+        onToggle={(next) => select.mutate({ position: line.position, selected: next })}
+      />
+    ));
+  const history = changeSet.lines.filter((line) => line.rewrites_history);
 
   return (
     <section className="section panel cs-review" aria-labelledby="cs-summary">
@@ -58,16 +68,14 @@ function Review({ changeSet }: { changeSet: PendingChangeSet }) {
       <p className="cs-review__count" data-testid="cs-count">
         <span className="num">{selected}</span> of <span className="num">{changeSet.lines.length}</span> lines selected
       </p>
-      <ul className="cs-review__lines">
-        {changeSet.lines.map((line) => (
-          <ChangeSetLineRow
-            key={line.position}
-            line={line}
-            busy={select.isPending}
-            onToggle={(next) => select.mutate({ position: line.position, selected: next })}
-          />
-        ))}
-      </ul>
+      <ul className="cs-review__lines">{rows(changeSet.lines.filter((line) => !line.rewrites_history))}</ul>
+      {history.length > 0 && (
+        <section className="cs-history" aria-labelledby="cs-history-heading" data-testid="cs-history">
+          <h3 id="cs-history-heading" className="cs-history__heading">Rewrites history</h3>
+          <p className="cs-history__note">These change days already closed — streaks, Best and coaching notes move.</p>
+          <ul className="cs-review__lines">{rows(history)}</ul>
+        </section>
+      )}
       {error && <p className="cs-review__error" role="alert">{error.message}</p>}
       <footer className="cs-review__footer">
         <Button

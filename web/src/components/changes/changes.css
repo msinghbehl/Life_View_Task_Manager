@@ -185,6 +185,30 @@
   overflow-wrap: anywhere;
 }
 
+/* Rewrites history (ticket 171; LVTM-0042): Corrections and Backfills sit
+ * apart, after the lines that only move the future, behind an accent rule. */
+.cs-history {
+  margin: 6px 0 4px;
+  padding: 10px 0 0 12px;
+  border-left: 2px solid var(--accent);
+}
+
+.cs-history__heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.cs-history__note {
+  margin: 4px 0 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+
 /* Remembered: the live Standing facts (ticket 169), collapsed, read-only. */
 .cs-remembered__summary {
   padding: 12px 0;
