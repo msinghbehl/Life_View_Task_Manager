@@ -30,7 +30,8 @@ from core.training.slot_rules import SlotConflict, refuse_emptying_card
 from core.training.slots import _UNSET, _Unset, _validate_position
 
 _MAX_SESSION_ID_SQL = "(SELECT COALESCE(MAX(id), 0) FROM session)"
-_PRESCRIPTION = ("exercise_id", "min_lo", "min_hi", "zone")
+# The seed rule: an edit of any of these re-seeds past every Session now.
+RESEEDS = ("exercise_id", "min_lo", "min_hi", "zone")
 
 
 def _is_int(value: object) -> bool:
@@ -159,7 +160,7 @@ def edit_cardio_slot(
     _validate_range(resulting["min_lo"], resulting["min_hi"], resulting["zone"])
     _validate_extras(resulting["increment"], resulting["notes"])
     assignments = [f"{key} = ?" for key in changes]
-    if any(key in changes for key in _PRESCRIPTION):
+    if any(key in changes for key in RESEEDS):
         assignments.append("seeded_after_session_id = " + _MAX_SESSION_ID_SQL)
     conn.execute(
         f"UPDATE cardio_slot SET {', '.join(assignments)} WHERE id = ?",

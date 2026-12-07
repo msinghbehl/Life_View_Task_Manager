@@ -34,6 +34,8 @@ def _describe(spec: Field, hint: Any) -> dict[str, Any]:
     }
     parse = spec.metadata["parse"]
     hint = _without_none(hint)
+    if "refused" in spec.metadata:
+        return {**described, "type": "any", "refused": spec.metadata["refused"]}
     if parse is parsers.id_or_ref:
         refers_to = spec.metadata["entity"] or f"the kind named by {spec.metadata['entity_from']!r}"
         return {**described, "type": "integer", "reference": True, "refers_to": refers_to,

@@ -21,6 +21,7 @@ from core.change_sets.fields import (
 from core.change_sets.history_payloads import (
     AllowanceCorrect, EntryBackfill, EntryVoid, HabitCorrect, HabitDay, ReadingBackfill,
 )
+from core.change_sets.cardio_payloads import CARDIO_PAYLOADS
 from core.change_sets.program_payloads import PROGRAM_PAYLOADS
 from core.change_sets.system_payloads import SYSTEM_PAYLOADS
 from core.economy.xp_rates import EconomyEntityKind
@@ -63,6 +64,11 @@ class LineKind(StrEnum):
     SLOT_EDIT = "slot_edit"
     SLOT_RETIRE = "slot_retire"
     SLOT_REORDER = "slot_reorder"
+    CARDIO_EXERCISE_ADD = "cardio_exercise_add"
+    CARDIO_SLOT_CREATE = "cardio_slot_create"
+    CARDIO_SLOT_EDIT = "cardio_slot_edit"
+    CARDIO_SLOT_RETIRE = "cardio_slot_retire"
+    CARDIO_SLOT_REORDER = "cardio_slot_reorder"
     AREA_CREATE = "area_create"
     AREA_RENAME = "area_rename"
     AREA_MERGE = "area_merge"
@@ -82,13 +88,15 @@ HISTORY_KINDS: frozenset[LineKind] = frozenset({
     LineKind.READING_BACKFILL, LineKind.HABIT_CORRECT, LineKind.ALLOWANCE_CORRECT,
 })
 PROGRAM_KINDS: frozenset[LineKind] = frozenset(LineKind(kind) for kind in PROGRAM_PAYLOADS)
+CARDIO_KINDS: frozenset[LineKind] = frozenset(LineKind(kind) for kind in CARDIO_PAYLOADS)
 
-# The reason sources a kind accepts. A Program is built by interview (172 D3):
-# a Standing fact may inform it, but the choice is the user's, in the chat.
+# The reason sources a kind accepts. A Program, its cardio included (179 D4),
+# is built by interview (172 D3): a Standing fact may inform it, but the
+# choice is the user's, in the chat.
 _SOURCE_RULES: tuple[tuple[frozenset[LineKind], frozenset[str], str], ...] = (
     (HISTORY_KINDS, frozenset({ReasonSource.CHAT}),
      "a history line needs your own words: reason_source must be 'chat'"),
-    (PROGRAM_KINDS, frozenset({ReasonSource.CHAT, ReasonSource.LOG}),
+    (PROGRAM_KINDS | CARDIO_KINDS, frozenset({ReasonSource.CHAT, ReasonSource.LOG}),
      "a Program line is your choice: reason_source must be 'chat' or 'log'"),
 )
 
@@ -102,7 +110,7 @@ def source_problem(kind: LineKind, reason_source: str) -> str | None:
 
 # What each `*_create` kind makes, in the entity vocabulary `LinkedKind` and
 # `EconomyEntityKind` share ("goal", "habit", "allowance", "task"), plus
-# "standing_fact", "program", "card", "slot" and "area".
+# "standing_fact", "program", "card", "slot", "area", "exercise" and "cardio_slot".
 CREATES: Mapping[LineKind, str] = {
     LineKind.GOAL_CREATE: "goal",
     LineKind.HABIT_CREATE: "habit",
@@ -113,6 +121,8 @@ CREATES: Mapping[LineKind, str] = {
     LineKind.CARD_CREATE: "card",
     LineKind.SLOT_CREATE: "slot",
     LineKind.AREA_CREATE: "area",
+    LineKind.CARDIO_EXERCISE_ADD: "exercise",
+    LineKind.CARDIO_SLOT_CREATE: "cardio_slot",
 }
 
 
@@ -239,7 +249,7 @@ PAYLOADS: Mapping[LineKind, type] = {
     LineKind.READING_BACKFILL: ReadingBackfill,
     LineKind.HABIT_CORRECT: HabitCorrect,
     LineKind.ALLOWANCE_CORRECT: AllowanceCorrect,
-    **{LineKind(kind): cls for kind, cls in {**PROGRAM_PAYLOADS, **SYSTEM_PAYLOADS}.items()},
+    **{LineKind(kind): cls for kind, cls in {**PROGRAM_PAYLOADS, **SYSTEM_PAYLOADS, **CARDIO_PAYLOADS}.items()},
 }
 
 

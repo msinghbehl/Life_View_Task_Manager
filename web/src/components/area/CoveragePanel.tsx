@@ -1,6 +1,6 @@
 import './coverage-panel.css';
 import { useState } from 'react';
-import type { CoverageWindow } from '../../lib/coverageTypes';
+import type { CoverageCardio, CoverageWindow } from '../../lib/coverageTypes';
 import { useCoverage, useSwapSuggestion, useTrainingPrograms } from '../../hooks/useTraining';
 import { Figures } from '../training/Figures';
 
@@ -13,6 +13,15 @@ const STATUS_LABEL: Record<string, string> = {
   above_mav: 'ABOVE MAV',
   unbanded: 'SUPPORT',
 };
+
+/** The Cardio row in minutes, from the band's current numbers (ticket 179
+ * D7): MV/MEV/MAV are set counts, and mean nothing for minutes. */
+function cardioLabel({ status, band }: CoverageCardio): string {
+  if (status === 'below_mv') return `below ${band.mv} min`;
+  if (status === 'maintaining') return `below ${band.mev} min`;
+  if (status === 'above_mav') return `above ${band.mav} min`;
+  return 'in band';
+}
 
 /** `weekly_sets` renders to one decimal place -- a secondary-muscle
  * contribution is routinely a `.5`, and truncating it to an integer
@@ -145,7 +154,7 @@ export function CoveragePanel({ areaId }: CoveragePanelProps) {
                 <span className="num coverage-panel__ago">{formatAgo(data.cardio.days_since)}</span>
               </span>
               <span className="row-badge coverage-panel__badge" data-status={data.cardio.status}>
-                {STATUS_LABEL[data.cardio.status]}
+                {cardioLabel(data.cardio)}
               </span>
               <span className="num coverage-panel__sets">{formatMinutes(data.cardio.weekly_minutes)}</span>
             </li>

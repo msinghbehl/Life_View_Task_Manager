@@ -47,6 +47,8 @@ export interface CoverageScenario {
    * all -- the panel must render nothing (LVTM-0017). */
   programs?: unknown[] | null;
   swapItems?: { id: number; slug: string; name: string; equipment: string | null }[];
+  /** Overrides the Cardio row in both windows (ticket 179 D7). */
+  cardio?: Record<string, unknown>;
 }
 
 export async function mockCoverage(page: Page, scenario: CoverageScenario = {}) {
@@ -74,6 +76,7 @@ export async function mockCoverage(page: Page, scenario: CoverageScenario = {}) 
           band: { mv: 150, mev: 150, mav: 300 },
           source: 'WHO 2020: 150–300 min moderate a week; vigorous counts double',
           days_since: 1,
+          ...scenario.cardio,
         },
       },
     });

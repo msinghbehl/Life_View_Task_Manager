@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from core.change_sets.apply import apply_line, resolve
+from core.change_sets.cardio_impacts import CARDIO_IMPACTS
 from core.change_sets.history_impacts import HISTORY_IMPACTS
 from core.change_sets.impacts import IMPACTS
 from core.change_sets.lines import ParsedLine
@@ -21,7 +22,7 @@ from core.change_sets.program_impacts import PROGRAM_IMPACTS
 from core.change_sets.system_impacts import SYSTEM_IMPACTS
 from core.sources import Source
 
-_IMPACTS = {**IMPACTS, **HISTORY_IMPACTS, **PROGRAM_IMPACTS, **SYSTEM_IMPACTS}
+_IMPACTS = {**IMPACTS, **HISTORY_IMPACTS, **PROGRAM_IMPACTS, **SYSTEM_IMPACTS, **CARDIO_IMPACTS}
 
 
 @dataclass(frozen=True)
