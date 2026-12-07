@@ -12,8 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MCP_SERVER = ROOT / "mcp_server"
 CLOSED_PORT_URL = "http://127.0.0.1:9"
-FIVE = {"get_life_view_context", "get_line_kinds", "propose_change_set",
-        "get_pending_change_set", "discard_pending_change_set"}
+SIX = {"get_life_view_context", "get_line_kinds", "propose_change_set",
+       "get_pending_change_set", "discard_pending_change_set", "search_exercises"}
 
 
 def _run(messages: list[dict | str], api_url: str = CLOSED_PORT_URL) -> subprocess.CompletedProcess:
@@ -54,7 +54,7 @@ def test_an_unknown_protocol_version_gets_the_latest():
     assert _responses([unknown])[1]["result"]["protocolVersion"] == "2025-06-18"
 
 
-def test_a_session_lists_exactly_five_tools_and_stdout_is_only_json_rpc():
+def test_a_session_lists_exactly_six_tools_and_stdout_is_only_json_rpc():
     responses = _responses([
         INITIALIZE,
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -66,7 +66,7 @@ def test_a_session_lists_exactly_five_tools_and_stdout_is_only_json_rpc():
     ])
     assert sorted(responses) == [1, 2, 3, 4, 5, 6]
     tools = responses[2]["result"]["tools"]
-    assert {tool["name"] for tool in tools} == FIVE
+    assert {tool["name"] for tool in tools} == SIX
     assert all(tool["inputSchema"]["type"] == "object" and tool["description"] for tool in tools)
     assert responses[3]["result"] == {}
     assert responses[4]["error"]["code"] == -32601

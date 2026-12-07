@@ -16,6 +16,7 @@ from core import allowance_log, habit_log
 from core.allowances import bound_versions_for
 from core.change_sets.fields import WEIGHTS
 from core.change_sets.lines import HISTORY_KINDS
+from core.change_sets.program_context import equipment_view, programs_view
 from core.change_sets.requests import has_live_request
 from core.change_sets.store import ChangeSet, StoredLine, get_change_set, pending_change_set
 from core.economy.xp_rates import EconomyEntityKind, entity_weight_as_of
@@ -206,4 +207,6 @@ def agent_context(conn: sqlite3.Connection, today: date) -> dict[str, Any]:
         "pending_change_set": pending_view(conn, pending) if pending is not None else None,
         "applied_change_sets": _applied_sets(conn),
         "reshapes": [reshape.view() for reshape in open_reshapes(conn, today)],
+        "programs": programs_view(conn, today),
+        "equipment": equipment_view(conn),
     }

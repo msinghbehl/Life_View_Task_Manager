@@ -16,9 +16,12 @@ from typing import Any
 
 from core.allowances import AllowancePeriod, Direction
 from core.change_sets.fields import (
-    Id, boolean, integer, integer_list, iso_date, one_of, optional, ref, required, text,
-    weekday_list, weight_word,
+    Id, boolean, integer, iso_date, one_of, optional, ref, required, text, weekday_list, weight_word,
 )
+from core.change_sets.history_payloads import (
+    AllowanceCorrect, EntryBackfill, EntryVoid, HabitCorrect, HabitDay, ReadingBackfill,
+)
+from core.change_sets.program_payloads import PROGRAM_PAYLOADS
 from core.economy.xp_rates import EconomyEntityKind
 from core.goal_progress import LinkedKind
 from core.goals import GoalKind, MeasureKind
@@ -48,20 +51,17 @@ class LineKind(StrEnum):
     READING_BACKFILL = "reading_backfill"
     HABIT_CORRECT = "habit_correct"
     ALLOWANCE_CORRECT = "allowance_correct"
-
-
-# Lines that move closed periods (171 D2; LVTM-0042 "History may be rewritten
-# only on your word"): each must cite the user's own words.
-HISTORY_KINDS: frozenset[LineKind] = frozenset({
-    LineKind.HABIT_BACKFILL, LineKind.HABIT_VOID, LineKind.ENTRY_BACKFILL, LineKind.ENTRY_VOID,
-    LineKind.READING_BACKFILL, LineKind.HABIT_CORRECT, LineKind.ALLOWANCE_CORRECT,
-})
-
-
-def history_source_problem(kind: LineKind, reason_source: str) -> str | None:
-    if kind in HISTORY_KINDS and reason_source != ReasonSource.CHAT:
-        return "a history line needs your own words: reason_source must be 'chat'"
-    return None
+    PROGRAM_CREATE = "program_create"
+    PROGRAM_EDIT = "program_edit"
+    PROGRAM_RETIRE = "program_retire"
+    CARD_CREATE = "card_create"
+    CARD_EDIT = "card_edit"
+    CARD_RETIRE = "card_retire"
+    CARD_REORDER = "card_reorder"
+    SLOT_CREATE = "slot_create"
+    SLOT_EDIT = "slot_edit"
+    SLOT_RETIRE = "slot_retire"
+    SLOT_REORDER = "slot_reorder"
 
 
 class ReasonSource(StrEnum):
@@ -70,15 +70,43 @@ class ReasonSource(StrEnum):
     STANDING_FACT = "standing_fact"
 
 
+# Lines that move closed periods (171 D2; LVTM-0042 "History may be rewritten
+# only on your word"): each must cite the user's own words.
+HISTORY_KINDS: frozenset[LineKind] = frozenset({
+    LineKind.HABIT_BACKFILL, LineKind.HABIT_VOID, LineKind.ENTRY_BACKFILL, LineKind.ENTRY_VOID,
+    LineKind.READING_BACKFILL, LineKind.HABIT_CORRECT, LineKind.ALLOWANCE_CORRECT,
+})
+PROGRAM_KINDS: frozenset[LineKind] = frozenset(LineKind(kind) for kind in PROGRAM_PAYLOADS)
+
+# The reason sources a kind accepts. A Program is built by interview (172 D3):
+# a Standing fact may inform it, but the choice is the user's, in the chat.
+_SOURCE_RULES: tuple[tuple[frozenset[LineKind], frozenset[str], str], ...] = (
+    (HISTORY_KINDS, frozenset({ReasonSource.CHAT}),
+     "a history line needs your own words: reason_source must be 'chat'"),
+    (PROGRAM_KINDS, frozenset({ReasonSource.CHAT, ReasonSource.LOG}),
+     "a Program line is your choice: reason_source must be 'chat' or 'log'"),
+)
+
+
+def source_problem(kind: LineKind, reason_source: str) -> str | None:
+    for kinds, allowed, message in _SOURCE_RULES:
+        if kind in kinds and reason_source not in allowed:
+            return message
+    return None
+
+
 # What each `*_create` kind makes, in the entity vocabulary `LinkedKind` and
 # `EconomyEntityKind` share ("goal", "habit", "allowance", "task"), plus
-# "standing_fact".
+# "standing_fact", "program", "card" and "slot".
 CREATES: Mapping[LineKind, str] = {
     LineKind.GOAL_CREATE: "goal",
     LineKind.HABIT_CREATE: "habit",
     LineKind.ALLOWANCE_CREATE: "allowance",
     LineKind.TASK_CREATE: "task",
     LineKind.STANDING_FACT_ADD: "standing_fact",
+    LineKind.PROGRAM_CREATE: "program",
+    LineKind.CARD_CREATE: "card",
+    LineKind.SLOT_CREATE: "slot",
 }
 
 
@@ -183,51 +211,6 @@ class StandingFactRetire:
     fact_id: Id = ref(entity="standing_fact")
 
 
-@dataclass(frozen=True)
-class HabitDay:
-    """A Completion, by the Habit and the day it is for."""
-
-    habit_id: int = required(integer)
-    completed_on: date = required(iso_date)
-
-
-@dataclass(frozen=True)
-class EntryBackfill:
-    allowance_ids: tuple[int, ...] = required(integer_list)
-    amount: int = required(integer)
-    unit: Unit = required(one_of(Unit))
-    occurred_on: date = required(iso_date)
-    note: str | None = optional(text)
-
-
-@dataclass(frozen=True)
-class EntryVoid:
-    entry_id: int = required(integer)
-
-
-@dataclass(frozen=True)
-class ReadingBackfill:
-    goal_id: int = required(integer)
-    amount: int = required(integer)
-    occurred_on: date = required(iso_date)
-    note: str | None = optional(text)
-
-
-@dataclass(frozen=True)
-class HabitCorrect:
-    habit_id: int = required(integer)
-    version_id: int = required(integer)
-    weekdays: tuple[int, ...] | None = optional(weekday_list)
-    n_per_week: int | None = optional(integer)
-
-
-@dataclass(frozen=True)
-class AllowanceCorrect:
-    allowance_id: int = required(integer)
-    version_id: int = required(integer)
-    amount: int = required(integer)
-
-
 PAYLOADS: Mapping[LineKind, type] = {
     LineKind.GOAL_CREATE: GoalCreate,
     LineKind.GOAL_EDIT: GoalEdit,
@@ -250,6 +233,7 @@ PAYLOADS: Mapping[LineKind, type] = {
     LineKind.READING_BACKFILL: ReadingBackfill,
     LineKind.HABIT_CORRECT: HabitCorrect,
     LineKind.ALLOWANCE_CORRECT: AllowanceCorrect,
+    **{LineKind(kind): cls for kind, cls in PROGRAM_PAYLOADS.items()},
 }
 
 
@@ -269,6 +253,8 @@ def parse_line(kind: str, payload: Any) -> tuple[LineKind, Any]:
         raise ValueError(f"unknown kind {kind!r}") from None
     if not isinstance(payload, dict):
         raise ValueError(f"payload must be an object, got {payload!r}")
+    if "load" in payload:
+        raise ValueError("field 'load': loads come from the training log, never a Change set")
     cls = PAYLOADS[line_kind]
     declared = {f.name: f for f in fields(cls)}
     unknown = sorted(set(payload) - set(declared))

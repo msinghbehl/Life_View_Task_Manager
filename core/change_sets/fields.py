@@ -92,3 +92,8 @@ def ref(*, entity: str = "", entity_from: str = "") -> Any:
     names the sibling field whose enum value does."""
     return required(id_or_ref, entity=entity, entity_from=entity_from)
 
+
+
+def optional_ref(*, entity: str) -> Any:
+    """An optional id field that may also be a `{"line": N}` reference."""
+    return field(default=None, metadata={"parse": id_or_ref, "entity": entity, "entity_from": ""})

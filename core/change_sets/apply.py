@@ -18,6 +18,7 @@ from core import (
 )
 from core.change_sets.fields import LineRef
 from core.change_sets import backfill_days
+from core.change_sets.program_apply import PROGRAM_WRITERS
 from core.change_sets.lines import (
     AllowanceArchive, AllowanceCorrect, AllowanceCreate, AllowanceSupersede, EntryBackfill,
     EntryVoid, GoalCreate, GoalEdit, GoalLink, HabitArchive, HabitCorrect, HabitCreate, HabitDay,
@@ -180,6 +181,7 @@ _WRITERS: Mapping[LineKind, Writer] = {
     LineKind.READING_BACKFILL: _reading_backfill,
     LineKind.HABIT_CORRECT: _habit_correct,
     LineKind.ALLOWANCE_CORRECT: _allowance_correct,
+    **PROGRAM_WRITERS,
 }
 
 

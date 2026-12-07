@@ -32,10 +32,10 @@ def _task_line(body: str) -> dict:
             "reason": "you said so", "reason_source": "chat"}
 
 
-def test_the_tool_list_is_exactly_five_and_none_approves():
+def test_the_tool_list_is_exactly_six_and_none_approves():
     assert sorted(tool["name"] for tool in TOOLS) == sorted([
         "get_life_view_context", "get_line_kinds", "propose_change_set",
-        "get_pending_change_set", "discard_pending_change_set",
+        "get_pending_change_set", "discard_pending_change_set", "search_exercises",
     ])
     assert all(tool["inputSchema"]["type"] == "object" for tool in TOOLS)
 
