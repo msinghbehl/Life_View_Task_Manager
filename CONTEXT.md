@@ -411,6 +411,13 @@ equipment class, its cues and its demo images. Consulted when a Card slot is
 filled and when form is shown, never dereferenced by a fold. Seeded from
 `free-exercise-db` (public domain, 876 rows) by a deterministic script, exactly
 as `food` is.
+
+Every Exercise has a stored **kind**, `strength` or `cardio` — stored, not
+derived, because nothing in the data marks a row you added. Strength is the
+curated dataset only. Cardio is the dataset's 14 cardio rows **plus any you
+add** (a name and an equipment class — "Outdoor run", "Swim"), since the
+dataset lacks the commonest. A cardio Exercise's muscles are never read:
+the dataset tags all 14 `quadriceps`, rowing included.
 _Avoid_: movement, lift, workout (for a single exercise)
 
 **Program**:
@@ -441,6 +448,38 @@ One logged effort: reps at a load, against a Slot of an open Session. Load is a
 scaled integer under LVTM-0007 — 22.5 lb is `225`.
 _Avoid_: rep, lift, attempt
 
+**Bout**:
+One logged piece of cardio against a cardio Slot — a **duration** (required),
+a **distance** (optional: a Stairmaster or a rope has none), the **Zone**
+it was mostly done in, and optionally an average heart rate. A cardio Slot
+prescribes a duration range and a Zone, never sets × reps × load. Intervals
+are one Bout logged at the Zone of their hard efforts, their structure
+written in the Slot's notes, not modelled. Typed in from the watch; an Apple
+Health import is a later ticket.
+
+A cardio Slot progresses by **double progression on duration**, folded from
+its Bouts as **LVTM-0033** folds loads: a Bout that reached the top of the
+range **at or below** the prescribed Zone opens the next Session's range one
+**increment** higher (default +5 min, overridable per Slot); a Bout above
+the Zone holds. An interval Slot's increment is 0 — it holds until re-shaped.
+
+A Bout may also stand **alone**, with no Session — a Saturday run, a hike.
+It counts toward cardio **Coverage** and is judged for **Gains**, but has no
+Slot, so no prescription and no progression, and it never moves the ring. It
+**never completes the gym Habit**: a ten-minute walk must not keep a gym
+streak alive; a cardio streak is its own Habit.
+Not a
+**Set**: a run is not "1 set of 1,800 seconds", and no strength fold reads a
+Bout.
+_Avoid_: set (for cardio), workout, session (that is the whole visit), cardio set
+
+**Zone**:
+A heart-rate zone, 1–5, **as your watch reports it** — a self-report off the
+watch, trusted the way **RIR** is. Life View never computes one from a heart
+rate: the watch derives zones from a resting heart rate it keeps updating,
+and a second derivation here would disagree with it about what Zone 2 was.
+_Avoid_: intensity (unqualified), effort (that is **RIR**'s word), HR zone
+
 **RIR**:
 Reps in Reserve — how many more you could have done, recorded once per Exercise
 on its last set, as `0` / `1-2` / `3+`. The term the progression fold reads to
@@ -448,7 +487,9 @@ size a jump.
 _Avoid_: RPE, effort, intensity
 
 **Completeness**:
-Logged Sets ÷ prescribed Sets for a Session, capped at 1. Not a stored number
+Logged Sets ÷ prescribed Sets for a Session, capped at 1. A cardio Slot is
+**one unit**, earned as `min(1, minutes ÷ the range's bottom)` — a 10-minute
+ride on a 20–30 Slot earns ½, and minutes past the bottom earn nothing more. Not a stored number
 and not a score — a **multiplier on the Gym Habit's price** (LVTM-0034). It is
 `1` wherever there is no prescription and `0` for a gym day whose Session was
 never opened.
@@ -458,6 +499,10 @@ _Avoid_: session score, adherence, compliance
 Weekly Sets per muscle group, folded from the Set log, shown against that
 muscle's **band**. Secondary muscles count 0.5 by declaration, never by
 measurement. It audits your Program; it never writes one (LVTM-0035).
+Cardio is **one more row**: weekly **minutes** folded from the Bout log, Zones
+4–5 counting **double** (vigorous) and Zones 1–3 once, against a seeded,
+editable band of **150–300** with its source (the WHO adult guideline) printed
+beside it. No per-Zone bands — nobody publishes a defensible split.
 _Avoid_: balance score, volume score
 
 **Block**:
@@ -472,7 +517,11 @@ that is **at least as heavy**, has **3+ reps**, and is **estimated stronger**
 (estimated 1-rep max). So the heavier the jump, the more reps you may lose:
 against 100 × 10, 105 × 9, 110 × 7 and 120 × 4 are Gains and 105 × 8 is not.
 A lighter set never counts. Bodyweight moves compare reps and holds compare
-seconds, with no estimate. Judged per exercise across Sessions and Cards,
+seconds, with no estimate. A cardio **Bout** is a Gain over its bar (the best
+Bout on that Exercise in 3 weeks) if it was **at or below the bar's Zone**, **at
+least as long**, and either **longer** or — both carrying a distance —
+**farther**: the Zone plays the weight, pace plays the estimate. A harder
+Zone or a shorter Bout never counts. Judged per exercise across Sessions and Cards,
 from the logged sets alone. The bar is always a real set you can name; a bad
 day cannot lower it, and a peak older than 3 weeks (say, from before a
 break) expires. Deliberately not a moving average: that needs an estimate
@@ -480,15 +529,16 @@ to average and counts one step up as several Gains. The estimate only judges
 a Gain; it never decides the next prescription (**LVTM-0033**). The user's standard of
 progressive overload is *a Gain on every exercise every 2 weeks*; a month's
 strength **Checkpoint** is met when no exercise went a 2-week window without
-one.
+one. That standard and the Checkpoint read **strength** exercises only.
 _Avoid_: PR, improvement, progress (progress is the Goal bar)
 
 **Stall**:
 A Slot whose last two finished Sessions each brought **no Gain**. Counted in
 Sessions, never in weeks, so a missed gym week cannot fake a Stall. More reps
 at the same weight is a Gain, so it is not a Stall (decided 2026-11-14,
-replacing "load held twice"). Reported, and a deload
-candidate once more than one Slot is stalled at once. Costs no XP — structure
+replacing "load held twice"). Reported for strength and cardio Slots alike; a deload
+candidate once more than one **strength** Slot is stalled at once (a deload
+lowers a load, and a cardio Slot has none). Costs no XP — structure
 punishes, the economy rewards (LVTM-0014).
 _Avoid_: plateau, failure, regression
 

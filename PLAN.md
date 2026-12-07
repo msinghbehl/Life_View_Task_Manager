@@ -6,7 +6,8 @@ Grilled to a resolved design: [165](updates/backlog/165-the-goal-shaping-agent.m
 (9 slices), decisions in [LVTM-0042](docs/adr/0042-the-agent-proposes-only-the-app-applies.md),
 terms **Change set** / **Re-shape** / **Standing fact** in `CONTEXT.md`.
 Prerequisite for its cardio lines only: [164](updates/backlog/164-design-cardio-is-part-of-training.md)
-(design, needs its own grilling). Not yet ordered against the backlog.
+(design resolved the same day: [LVTM-0043](docs/adr/0043-cardio-is-a-bout-folded-like-a-set.md),
+terms **Bout** / **Zone**, 5 slices). Neither is ordered against the backlog yet.
 
 ## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
 
