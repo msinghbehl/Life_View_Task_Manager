@@ -43,7 +43,7 @@ class Candidate:
     `notifications_sent` key 14 D7 assigns this candidate type.
     """
 
-    kind: str  # "backfill_habit" | "backfill_allowance" | "review" | "overdue_goal"
+    kind: str  # "backfill_habit" | "backfill_allowance" | "review" | "reshape" | "overdue_goal"
     tier: Tier
     entity_table: str  # "habit" | "allowance" | "goal"
     entity_id: int

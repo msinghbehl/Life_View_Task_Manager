@@ -27,6 +27,7 @@ from core.change_sets.store import (
     ChangeSet, ChangeSetRefused, ProposedLine, discard_change_set, get_change_set,
     pending_change_set, propose_change_set, set_line_selected,
 )
+from core.reshapes import open_reshapes
 
 router = APIRouter(prefix="/change-sets", tags=["change-sets"])
 
@@ -71,6 +72,14 @@ def kinds_route() -> dict[str, Any]:
 def standing_facts_route(conn: sqlite3.Connection = Depends(get_conn)) -> list[dict[str, Any]]:
     """The live Standing facts, read-only: retiring one is a Change set line."""
     return standing_facts_view(conn)
+
+
+@router.get("/reshapes")
+def reshapes_route(
+    conn: sqlite3.Connection = Depends(get_conn), today: date = Depends(get_today)
+) -> list[dict[str, Any]]:
+    """Every open Re-shape, pushed or not: the Inbox shows what is open."""
+    return [reshape.view() for reshape in open_reshapes(conn, today)]
 
 
 @router.post("", status_code=201, response_model=None)

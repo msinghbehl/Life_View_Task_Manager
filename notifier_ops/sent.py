@@ -26,6 +26,7 @@ The full `kind` vocabulary this phase writes, and what each guards:
 | `backfill_allowance` | the Allowance id    | the closed period's date  | asked once, ever (14 D7) |
 | `review`             | the Goal id         | the review window's start | once per review cycle |
 | `overdue_goal`       | the Goal id         | the Goal's `target_date`  | once per target date -- an Extend re-earns it |
+| `reshape`            | the Goal id         | the lifecycle event's day | asked once per event (ticket 170) |
 
 `period_start` is always an ISO date string -- an opaque, caller-defined
 key this module has no opinion on beyond "a string", exactly like

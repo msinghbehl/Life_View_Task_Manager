@@ -205,6 +205,17 @@ def _backfill(conn: sqlite3.Connection, answer: CheckinAnswer, today: date) -> s
     )
 
 
+def _reshape(conn: sqlite3.Connection, answer: CheckinAnswer, today: date) -> str:
+    """⚠️ Writes nothing either way (ticket 170 D2). The agent runs in your
+    own chat client, so the answer can only point you there."""
+    goal = get_goal_or_raise(conn, answer.entity_id)
+    if answer.argument == "ask":
+        return f'Open your Life View agent and say: re-shape around "{goal["name"]}".'
+    if answer.argument == "later":
+        return "OK — it stays in your Inbox for 14 days."
+    return f"⚠️ I don't know how to answer {answer.argument!r} for a Re-shape."
+
+
 _HANDLERS = {
     "last_call_habit": _last_call_habit,
     "last_call_allowance": _last_call_allowance,
@@ -212,4 +223,5 @@ _HANDLERS = {
     "backfill_allowance": _backfill,
     "review": _needs_more_than_a_tap,
     "overdue_goal": _overdue_goal,
+    "reshape": _reshape,
 }

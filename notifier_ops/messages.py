@@ -118,6 +118,7 @@ def question_keyboard(
       happen).
     - `review` -> Progress / Set a date / Abandon.
     - `overdue_goal` -> Achieved / Extend / Missed.
+    - `reshape` -> Ask my agent / Later (ticket 170).
 
     Callback data is namespaced
     `checkin:<kind>:<entity_table>:<entity_id>:<period_start>:<argument>`
@@ -147,6 +148,8 @@ def question_keyboard(
         "missed": "❌ Missed",
         "done": "✅ Done now",
         "skip": "⏭ Skip tonight",
+        "ask": "💬 Ask my agent",
+        "later": "⏳ Later",
     }
     keyboard = Keyboard(
         buttons=tuple(
@@ -182,6 +185,8 @@ def _arguments_for(kind: str) -> tuple[str, ...]:
         return ("progress", "date", "abandon")
     if kind == "overdue_goal":
         return ("achieved", "extend", "missed")
+    if kind == "reshape":
+        return ("ask", "later")
     if kind in ("last_call_habit", "last_call_allowance"):
         return ("done", "skip")
     raise ValueError(f"unknown question kind {kind!r}")  # pragma: no cover - defensive

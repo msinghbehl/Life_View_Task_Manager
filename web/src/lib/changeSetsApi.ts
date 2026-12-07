@@ -37,9 +37,19 @@ export interface PendingChangeSet {
   approval_requested: boolean;
 }
 
+/** A Goal lifecycle event nobody has asked the agent about yet (ticket 170). */
+export interface Reshape {
+  goal_id: number;
+  goal_name: string;
+  event: 'created' | 'achieved' | 'missed' | 'extended';
+  event_date: string;
+  question: string;
+}
+
 export const changeSetsApi = {
   pending: () => api.get<PendingChangeSet | null>('/change-sets/pending'),
   standingFacts: () => api.get<StandingFact[]>('/change-sets/standing-facts'),
+  reshapes: () => api.get<Reshape[]>('/change-sets/reshapes'),
   select: (setId: number, position: number, selected: boolean) =>
     api.put<PendingChangeSet>(`/change-sets/${setId}/lines/${position}/selected`, { selected }),
   requestApproval: (setId: number) =>

@@ -11,6 +11,11 @@ export function useStandingFacts() {
   return useQuery({ queryKey: ['change-sets', 'standing-facts'], queryFn: changeSetsApi.standingFacts });
 }
 
+/** Open Re-shapes, pushed or not (ticket 170). */
+export function useReshapes() {
+  return useQuery({ queryKey: ['change-sets', 'reshapes'], queryFn: changeSetsApi.reshapes });
+}
+
 /** Each write re-reads the pending set through `lib/queryClient.ts`, which
  * refreshes every query after every write. */
 export function useChangeSetActions(setId: number) {
