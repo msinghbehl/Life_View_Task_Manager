@@ -624,7 +624,7 @@ The single screen for everything **awaiting your answer** — the
 **Unclassified** and **Unsorted** capture queues, drained Unclassified
 first, *and* the Check-in questions that lost the cap-of-three cut: an
 un-repaired **Backfill**, an **Overdue** Goal, a due **Review**
-(**LVTM-0023**). It is where the Check-in's `+N more →` lands, and the only
+(**LVTM-0023**), a **Re-shape**. It is where the Check-in's `+N more →` lands, and the only
 home an un-repaired period has — **Today** is fixed at `window=today`
 (**LVTM-0018**), so last night's closed period cannot render there.
 
@@ -822,6 +822,75 @@ operations naming an existing id wait for a confirming tap, and a
 _Avoid_: command, intent, action (for the whole set — `action` means
 specifically the id-naming kind)
 
+**Change set**:
+A list of configuration **Operations** — create, **Supersede**, **Archive**
+— proposed together to re-shape your commitments around what you now want,
+and written **only** when you approve it. Approval is of the whole set, with
+any single line deselectable first; nothing in it lands on the model's
+say-so (**LVTM-0029**, widened from one creation to a set). The agent that
+drafts one can only store it pending; only a Life View screen applies it
+(**LVTM-0042**). Each line names
+its permanent fields in full, as a lone `create` prompt does, and a
+**reason** that quotes either a folded number from your own log or something
+you said in the conversation that produced it, or a **Standing fact** — never outside knowledge
+presented as fact (that may only be asked as a question). A line that ends a
+**Streak** (a refused edit done as archive-and-recreate) says so.
+**Correction** and **Backfill** lines sit apart, under *rewrites history*:
+they move closed periods, and everything else only moves the future. Such a
+line's reason is always your own statement; the agent may *spot* a suspect
+record in the log, but it asks about it, and the line is drafted only once
+you answer — a suspect value cannot tell a typo from a change of mind, so the
+log alone never justifies one.
+A Change set may re-structure a **Program** — its **Cards**, **Slots**,
+exercises, set counts and rep ranges, or a whole new Program — but **never a
+load**: the weight and reps you open at stay the **LVTM-0033** fold, and a new
+exercise starts in calibration as it always has. The agent may read every
+Session and comment on loads; a comment is prose, not a line. A new Program is built by **interview**,
+not by general knowledge: the agent may *offer* exercises as a question
+("Romanian Deadlift or Good Mornings?"), and the line's reason is your
+choice.
+Lines may also re-file or merge **Areas**, re-price `xp_rates` and change
+push settings. Every line carries an **impact**: the app dry-runs it
+through the real folds and prints what moves — a **Streak** ended, a **Best**
+moved, history re-filed, XP re-priced across *every* commitment the rate
+touches, a Program's **Coverage**. The impact is computed, never written by
+the model; if any line's dry run fails, the whole set is refused back to the
+agent and never reaches you.
+Only **one** Change set is pending at a time; drafting another supersedes it.
+Every dry run is **re-run at approval**: a failure refuses the set, and a
+changed impact re-renders the screen with the change marked and asks again —
+you approve impacts as they are now, never as they were when drafted.
+The final approval is a ✅ tap in Telegram, never a web button: you review
+and deselect on the web screen, but approval has **no HTTP route**, so
+nothing on the tailnet — no agent with a shell — can approve for you
+(**LVTM-0042**).
+An applied set is never rolled back: backing out is a **new** Change set of
+the inverse lines, with its own impacts and its own ✅ — an archived Habit
+returns as a new Habit with a fresh **Streak**, never un-archived in place,
+because the weeks lived under the set really happened.
+_Avoid_: plan (a **Card** is the plan), proposal, batch, diff
+
+**Standing fact**:
+Something true about you that the goal-shaping agent should carry between
+conversations — a preference, a constraint, an injury, a budget ("prefers the
+bike to running"). Kept with the date you said it and the quote it came from,
+and cited that way in any later reason, so its age is always visible. Only a
+**Change set** line adds or retires one: the model's reading of a passing
+remark never becomes a fact about you without your ✅.
+_Avoid_: preference, memory, profile, note (that is a captured **Note**)
+
+**Re-shape**:
+The question a Goal's lifecycle event queues — a Goal created, achieved,
+missed or extended anywhere other than the agent's own conversation —
+asking whether to draft a **Change set** for what served it. Fired by
+code on the event, never timed by the model (TIQ-0003); it reaches you only
+as a **Check-in** question ranked by **Stake** or an **Inbox** item, never
+as a push of its own (**LVTM-0015**: the push kinds do not grow).
+It carries no draft: the agent runs in your own chat client, which the app
+cannot open, so the question tells you to go ask and the drafting starts
+there.
+_Avoid_: suggestion, nudge, rebalance
+
 **Receipt**:
 The reply confirming a write, which always states the resulting figure —
 logging $12 answers *"how much is left"* in the same breath. Not a read
@@ -929,8 +998,8 @@ content. Carries at most **three** answerable questions — ranked by **Stake**
 and a **Motivation** quote. On the 1st the quote is replaced by the monthly
 **coaching note**, in full.
 
-Exactly three things are questions: a **Backfill**, an **Overdue** Goal, and
-a due **Review**. Everything else is a fact line, a **Receipt**, or belongs
+Exactly four things are questions: a **Backfill**, an **Overdue** Goal, a
+due **Review**, and a **Re-shape**. Everything else is a fact line, a **Receipt**, or belongs
 to the **Last Call** — a question about the *present* is noise at 08:00.
 ⚠️ Delivered as **paired bubbles**, not one message: a silent context bubble,
 then each question in its own bubble with its own unambiguous keyboard

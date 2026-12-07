@@ -1,5 +1,13 @@
 # PLAN
 
+## ⏩ Designed 2026-12-06, unstarted: the goal-shaping agent
+
+Grilled to a resolved design: [165](updates/backlog/165-the-goal-shaping-agent.md)
+(9 slices), decisions in [LVTM-0042](docs/adr/0042-the-agent-proposes-only-the-app-applies.md),
+terms **Change set** / **Re-shape** / **Standing fact** in `CONTEXT.md`.
+Prerequisite for its cardio lines only: [164](updates/backlog/164-design-cardio-is-part-of-training.md)
+(design, needs its own grilling). Not yet ordered against the backlog.
+
 ## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
 
 **Now:** live app at `b3efe1f` (all of 147); `main` at `c571835` (+159,

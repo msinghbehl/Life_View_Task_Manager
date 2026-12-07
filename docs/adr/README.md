@@ -59,6 +59,7 @@ Two kinds of decision are indexed here:
 
 | [LVTM-0040](./0040-every-record-is-the-truth-of-the-log.md) | **Every record is the truth of the log; nothing derived is stored**: a Best (Habit or Allowance) and the Level are folds of the log as it stands now, an open period included, so a late Entry, a void or a Correction moves them whichever way the truth goes. ⚠️ Supersedes LVTM-0027, amends LVTM-0025 and LVTM-0012. The Level still never falls from a *loss*. The three old columns stay, dead | [125](../../updates/shipped/125-design-a-late-entry-lowers-a-shown-peak.md) |
 | [LVTM-0041](./0041-a-level-goal-reads-its-weekly-average.md) | **A level Goal reads its weekly average, never one Reading**: Readings stay daily; `current` is the last completed Pacific Mon–Sun week's mean (this week so far shown beside it, never judged), a due date is judged on the last completed week ending on or before it, and pace is read at that week's Sunday. ⚠️ Amends LVTM-0011 | [162](../../updates/shipped/162-a-level-goal-reads-its-weekly-average.md) |
+| [LVTM-0042](./0042-the-agent-proposes-only-the-app-applies.md) | **The agent proposes; only the app applies**: a Claude-desktop agent over an MCP thin client drafts a whole Change set (reasons cite the log, your words or a Standing fact; impacts dry-run by Python; refused whole on any failure; re-run at approval); approval is a Telegram ✅ with no HTTP route; loads stay the fold. ⚠️ Widens LVTM-0029, amends LVTM-0035 | [165](../../updates/backlog/165-the-goal-shaping-agent.md) |
 
 ## Inherited from Task_IQ
 

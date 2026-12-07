@@ -1,5 +1,7 @@
 # LVTM-0035 — The volume band audits the Program; it never generates it
 
+> ⚠️ **Amended 2026-12-06 by [LVTM-0042](./0042-the-agent-proposes-only-the-app-applies.md):** the goal-shaping agent may build a new Program or edit one — by interview, every exercise your choice, behind the Change set gate with its Coverage shown as an impact. Nothing generates a Program unasked, and the band still audits rather than solves.
+
 Decided 2026-09-27 in
 [110 — Coverage, audited](../../updates/backlog/110-coverage-audited.md).
 Answers the user's *"ensure that all parts of my body get proper attention"* and
