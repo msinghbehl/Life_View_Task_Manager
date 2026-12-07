@@ -7,6 +7,7 @@ import type { PendingChangeSet } from '../../lib/changeSetsApi';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ChangeSetLineRow } from './ChangeSetLineRow';
+import { RememberedFacts } from './RememberedFacts';
 
 /**
  * `/changes`: review the one pending Change set (ticket 167, LVTM-0042).
@@ -39,6 +40,7 @@ export function ChangeSetReview() {
             body="When the agent proposes a Change set, it waits here until you look."
           />
         )}
+        <RememberedFacts />
       </div>
     </main>
   );

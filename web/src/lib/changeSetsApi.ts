@@ -8,6 +8,15 @@ import { api } from './apiClient';
 
 export type ReasonSource = 'log' | 'chat' | 'standing_fact';
 
+/** A Standing fact (ticket 169): kept with the quote and the date it came
+ * from, so its age shows wherever it is cited. */
+export interface StandingFact {
+  id: number;
+  statement: string;
+  quote: string;
+  said_on: string;
+}
+
 export interface ChangeSetLine {
   position: number;
   kind: string;
@@ -15,6 +24,8 @@ export interface ChangeSetLine {
   reason_source: ReasonSource;
   selected: boolean;
   shown_impact: string;
+  /** The Standing fact a `standing_fact` reason cites, else `null`. */
+  cited_fact: StandingFact | null;
 }
 
 export interface PendingChangeSet {
@@ -28,6 +39,7 @@ export interface PendingChangeSet {
 
 export const changeSetsApi = {
   pending: () => api.get<PendingChangeSet | null>('/change-sets/pending'),
+  standingFacts: () => api.get<StandingFact[]>('/change-sets/standing-facts'),
   select: (setId: number, position: number, selected: boolean) =>
     api.put<PendingChangeSet>(`/change-sets/${setId}/lines/${position}/selected`, { selected }),
   requestApproval: (setId: number) =>

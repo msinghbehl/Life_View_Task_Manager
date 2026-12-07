@@ -12,9 +12,10 @@ from datetime import date
 
 from core.change_sets.apply import apply_line
 from core.change_sets.dry_run import DryRunFailure, dry_run
-from core.change_sets.lines import references
+from core.change_sets.references import references
 from core.change_sets.store import NOW, StoredLine, get_pending_or_raise
 from core.sources import Source
+from core.standing_facts import is_live
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,14 @@ def _missing_dependency(lines: tuple[StoredLine, ...]) -> Refused | None:
     return None
 
 
+def _cites_retired_fact(conn: sqlite3.Connection, lines: tuple[StoredLine, ...]) -> Refused | None:
+    """A selected line whose cited Standing fact was retired since it was proposed (169 D4)."""
+    for line in lines:
+        if line.selected and line.reason_fact_id is not None and not is_live(conn, line.reason_fact_id):
+            return Refused(line.position, f"line {line.position} cites a retired fact")
+    return None
+
+
 def _apply_live(
     conn: sqlite3.Connection, set_id: int, selected: list[StoredLine], today: date, source: Source
 ) -> Applied | PartiallyApplied:
@@ -61,7 +70,7 @@ def _apply_live(
     applied: list[int] = []
     for line in selected:
         try:
-            created = apply_line(conn, line.parsed, refs, today, source)
+            created = apply_line(conn, line.parsed, refs, today, source, line_id=line.id)
         except Exception as exc:  # reported as partial, never hidden or retried
             conn.rollback()
             conn.execute(
@@ -89,9 +98,9 @@ def approve_change_set(
     """Apply the selected lines of pending set `set_id`, written as `source`.
     Raises `ValueError` if the set is not pending."""
     change_set = get_pending_or_raise(conn, set_id)
-    missing = _missing_dependency(change_set.lines)
-    if missing is not None:
-        return missing
+    refused = _missing_dependency(change_set.lines) or _cites_retired_fact(conn, change_set.lines)
+    if refused is not None:
+        return refused
 
     selected = [line for line in change_set.lines if line.selected]
     if not selected:

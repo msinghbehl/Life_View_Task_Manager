@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockApi } from './fixtures';
-import { PENDING_SET, serveChangeSet } from './changeSetFixtures';
+import { PENDING_SET, STANDING_FACTS, serveChangeSet } from './changeSetFixtures';
 
 test('/changes lists every line with its impact, kind and reason source', async ({ page }) => {
   await mockApi(page);
@@ -14,6 +14,43 @@ test('/changes lists every line with its impact, kind and reason source', async 
   await expect(first).toContainText('your log');
   await expect(page.getByTestId('cs-line-2')).toContainText('you said');
   await expect(page.getByTestId('cs-line-3')).toContainText('standing fact');
+});
+
+test('a line citing a Standing fact shows its date and the quote beneath the reason', async ({ page }) => {
+  await mockApi(page);
+  await serveChangeSet(page);
+  await page.goto('/changes');
+  const cited = page.getByTestId('cs-line-3');
+  await expect(cited).toContainText('standing fact · Nov 12');
+  await expect(cited.locator('blockquote')).toHaveText('“mine renews every ten years, the next one is 2027”');
+  await expect(page.getByTestId('cs-line-2').locator('blockquote')).toHaveCount(0);
+});
+
+test('Remembered lists the live facts, collapsed and read-only', async ({ page }) => {
+  await mockApi(page);
+  await serveChangeSet(page);
+  await page.goto('/changes');
+  const remembered = page.getByTestId('cs-remembered');
+  await expect(remembered).not.toHaveAttribute('open');
+  await expect(page.getByText(STANDING_FACTS[0].statement)).toBeHidden();
+  await remembered.getByText('Remembered').click();
+  for (const fact of STANDING_FACTS) {
+    await expect(remembered).toContainText(fact.statement);
+    await expect(remembered).toContainText(`“${fact.quote}”`);
+  }
+  await expect(remembered).toContainText('you said, Oct 2');
+  await expect(remembered.getByRole('button')).toHaveCount(0);
+});
+
+test('Remembered shows with nothing pending, and is absent with no facts', async ({ page }) => {
+  await mockApi(page, { standingFacts: STANDING_FACTS });
+  await page.goto('/changes');
+  await expect(page.getByText('Nothing awaiting review.')).toBeVisible();
+  await expect(page.getByTestId('cs-remembered')).toBeVisible();
+  await mockApi(page);
+  await page.reload();
+  await expect(page.getByText('Nothing awaiting review.')).toBeVisible();
+  await expect(page.getByTestId('cs-remembered')).toHaveCount(0);
 });
 
 test('deselecting a line dims it, keeps it, and updates the count', async ({ page }) => {

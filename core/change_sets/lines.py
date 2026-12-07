@@ -7,7 +7,7 @@ stated once. An id field may be a `LineRef` to an earlier `*_create` line.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import MISSING, dataclass, field, fields
 from datetime import date
 from enum import Enum, StrEnum
@@ -34,6 +34,8 @@ class LineKind(StrEnum):
     ALLOWANCE_ARCHIVE = "allowance_archive"
     TASK_CREATE = "task_create"
     WEIGHT_SET = "weight_set"
+    STANDING_FACT_ADD = "standing_fact_add"
+    STANDING_FACT_RETIRE = "standing_fact_retire"
 
 
 class ReasonSource(StrEnum):
@@ -43,12 +45,14 @@ class ReasonSource(StrEnum):
 
 
 # What each `*_create` kind makes, in the entity vocabulary `LinkedKind` and
-# `EconomyEntityKind` share ("goal", "habit", "allowance", "task").
+# `EconomyEntityKind` share ("goal", "habit", "allowance", "task"), plus
+# "standing_fact".
 CREATES: Mapping[LineKind, str] = {
     LineKind.GOAL_CREATE: "goal",
     LineKind.HABIT_CREATE: "habit",
     LineKind.ALLOWANCE_CREATE: "allowance",
     LineKind.TASK_CREATE: "task",
+    LineKind.STANDING_FACT_ADD: "standing_fact",
 }
 
 WEIGHTS: Mapping[str, int] = {"light": 1, "standard": 2, "heavy": 3}
@@ -217,6 +221,20 @@ class WeightSet:
     weight: int = _required(_weight)
 
 
+@dataclass(frozen=True)
+class StandingFactAdd:
+    """`statement` in the agent's words; `quote` the user's, verbatim."""
+
+    statement: str = _required(_text)
+    quote: str = _required(_text)
+    said_on: date = _required(_date)
+
+
+@dataclass(frozen=True)
+class StandingFactRetire:
+    fact_id: Id = _ref(entity="standing_fact")
+
+
 PAYLOADS: Mapping[LineKind, type] = {
     LineKind.GOAL_CREATE: GoalCreate,
     LineKind.GOAL_EDIT: GoalEdit,
@@ -230,6 +248,8 @@ PAYLOADS: Mapping[LineKind, type] = {
     LineKind.ALLOWANCE_ARCHIVE: AllowanceArchive,
     LineKind.TASK_CREATE: TaskCreate,
     LineKind.WEIGHT_SET: WeightSet,
+    LineKind.STANDING_FACT_ADD: StandingFactAdd,
+    LineKind.STANDING_FACT_RETIRE: StandingFactRetire,
 }
 
 
@@ -266,27 +286,3 @@ def parse_line(kind: str, payload: Any) -> tuple[LineKind, Any]:
         except (ValueError, TypeError) as exc:
             raise ValueError(f"field {name!r}: {exc}") from None
     return line_kind, cls(**values)
-
-
-def references(payload: Any) -> Iterable[tuple[str, LineRef, str]]:
-    """Each `(field, ref, entity it must name)` in a payload."""
-    for spec in fields(payload):
-        value = getattr(payload, spec.name)
-        if isinstance(value, LineRef):
-            entity = spec.metadata["entity"] or getattr(payload, spec.metadata["entity_from"]).value
-            yield spec.name, value, entity
-
-
-def reference_problem(lines: Iterable[ParsedLine]) -> tuple[int, str] | None:
-    """The first line whose reference is not to an earlier `*_create` line
-    making the entity the field needs, as `(position, message)`."""
-    kinds = {}
-    for line in lines:
-        for name, ref, entity in references(line.payload):
-            target = kinds.get(ref.line)
-            if ref.line >= line.position or CREATES.get(target) != entity:
-                return line.position, (
-                    f"field {name!r}: line {ref.line} is not an earlier {entity}_create line"
-                )
-        kinds[line.position] = line.kind
-    return None

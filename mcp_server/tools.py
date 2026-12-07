@@ -20,7 +20,12 @@ _LINE_SCHEMA = {
         "kind": {"type": "string", "description": "A kind from get_line_kinds."},
         "payload": {"type": "object", "description": "That kind's fields, as get_line_kinds lists them."},
         "reason": {"type": "string", "description": "Quotes a figure from the context, or the user's words."},
-        "reason_source": {"type": "string", "enum": ["log", "chat"]},
+        "reason_source": {"type": "string", "enum": ["log", "chat", "standing_fact"]},
+        "reason_fact_id": {
+            "type": "integer",
+            "description": "The id of the live Standing fact the reason cites. Required with "
+                           "reason_source standing_fact, forbidden with any other.",
+        },
     },
     "required": ["kind", "payload", "reason", "reason_source"],
 }
@@ -29,7 +34,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "get_life_view_context",
         "description": "Areas, Goals, Habits and Allowances with their streaks, Bests and last 8 "
-                       "closed periods, open Tasks, the pending Change set and recently applied ones.",
+                       "closed periods, open Tasks, Standing facts, the pending Change set and "
+                       "recently applied ones.",
         "inputSchema": _NO_ARGS,
     },
     {

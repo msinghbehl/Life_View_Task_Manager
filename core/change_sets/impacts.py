@@ -21,6 +21,7 @@ from core.economy.xp_rates import entity_weight_as_of
 from core.goals import GoalKind, get_goal_or_raise
 from core.habits import ScheduleKind, get_habit_or_raise, schedule_versions_for
 from core.items import get_item_or_raise
+from core.standing_facts import get_fact
 from core.units import Unit
 from core.versions import next_day_boundary
 
@@ -193,6 +194,18 @@ def _weight_set(conn: sqlite3.Connection, p: Any, today: date) -> Render:
     return render
 
 
+def _standing_fact_add(conn: sqlite3.Connection, p: Any, today: date) -> Render:
+    def render(copy: sqlite3.Connection, fact_id: int | None) -> str:
+        fact = get_fact(copy, fact_id)
+        return f'Remember: "{fact.statement}" — you said ({fact.said_on}): "{fact.quote}".'
+    return render
+
+
+def _standing_fact_retire(conn: sqlite3.Connection, p: Any, today: date) -> Render:
+    fact = get_fact(conn, p.fact_id)
+    return lambda copy, _: f'Forget: "{fact.statement}" (remembered since {fact.said_on}).'
+
+
 IMPACTS: Mapping[LineKind, Callable[[sqlite3.Connection, Any, date], Render]] = {
     LineKind.GOAL_CREATE: _goal_create,
     LineKind.GOAL_EDIT: _goal_edit,
@@ -206,4 +219,6 @@ IMPACTS: Mapping[LineKind, Callable[[sqlite3.Connection, Any, date], Render]] = 
     LineKind.ALLOWANCE_ARCHIVE: _allowance_archive,
     LineKind.TASK_CREATE: _task_create,
     LineKind.WEIGHT_SET: _weight_set,
+    LineKind.STANDING_FACT_ADD: _standing_fact_add,
+    LineKind.STANDING_FACT_RETIRE: _standing_fact_retire,
 }

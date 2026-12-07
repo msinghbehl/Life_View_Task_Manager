@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from api_routes.deps import get_conn, get_today
-from core.change_sets.context import agent_context, pending_view
+from core.change_sets.context import agent_context, pending_view, standing_facts_view
 from core.change_sets.kinds import line_kinds
 from core.change_sets.requests import request_approval
 from core.change_sets.store import (
@@ -40,6 +40,7 @@ class ProposedLineBody(BaseModel):
     payload: dict[str, Any]
     reason: str
     reason_source: str
+    reason_fact_id: int | None = None
 
 
 class ProposeBody(BaseModel):
@@ -66,12 +67,21 @@ def kinds_route() -> dict[str, Any]:
     return line_kinds()
 
 
+@router.get("/standing-facts")
+def standing_facts_route(conn: sqlite3.Connection = Depends(get_conn)) -> list[dict[str, Any]]:
+    """The live Standing facts, read-only: retiring one is a Change set line."""
+    return standing_facts_view(conn)
+
+
 @router.post("", status_code=201, response_model=None)
 def propose_route(
     body: ProposeBody, conn: sqlite3.Connection = Depends(get_conn), today: date = Depends(get_today)
 ) -> dict[str, Any] | JSONResponse:
     """A proposal (166 D6), never an approval: it stores the set pending."""
-    lines = [ProposedLine(line.kind, line.payload, line.reason, line.reason_source) for line in body.lines]
+    lines = [
+        ProposedLine(line.kind, line.payload, line.reason, line.reason_source, line.reason_fact_id)
+        for line in body.lines
+    ]
     try:
         set_id = propose_change_set(conn, body.summary, lines, today)
     except ChangeSetRefused as exc:
