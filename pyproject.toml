@@ -27,7 +27,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["core*", "api_routes*", "bot_ops*", "notifier_ops*"]
+include = ["core*", "api_routes*", "bot_ops*", "notifier_ops*", "mcp_server*"]
 
 [tool.ruff.lint]
 # ⚠️ Until 2026-11-01 this section did not exist, so ruff ran its defaults
