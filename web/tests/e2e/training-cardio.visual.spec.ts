@@ -68,6 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
         await mockTraining(page, {
           openSessionId: 501,
           cardio: cardioMock(LOGGED),
+          finishCardioGains: [{ exercise_id: 150, name: 'Stationary Bike', duration_s: 2100, distance_m: 9000, zone: 2 }],
           finishCardio: [
             { exercise_id: 150, exercise_name: 'Stationary Bike', status: 'progress', interval: false, min_lo: 30, min_hi: 40, zone: 2 },
             { exercise_id: 151, exercise_name: 'Rowing Machine', status: 'above_zone', interval: false, min_lo: 20, min_hi: 30, zone: 2 },
@@ -80,7 +81,25 @@ for (const theme of ['light', 'dark'] as const) {
         await finish.click();
         await finish.click();
         await expect(page.locator('.session-cardio')).toHaveCount(2);
+        await expect(page.locator('.session-cardio-gain')).toHaveCount(1);
         await expect(page).toHaveScreenshot(`cardio-finish-receipt-${theme}-${size.name}.png`, { fullPage: true });
+      });
+
+      test('recent cardio with a gain', async ({ page }) => {
+        await mockTraining(page, {
+          cardio: cardioMock({
+            bouts: [
+              { ...LOGGED.bouts[1], id: 7102, performed_on: '2026-11-08', duration_s: 1500, gain: true },
+              LOGGED.bouts[1],
+            ],
+          }),
+        });
+        await page.goto('/train?program_id=1');
+        await setTheme(page, theme);
+        await page.reload();
+        const recent = page.locator('.cardio-standalone');
+        await expect(recent.locator('.cardio-recent__gain')).toHaveCount(1);
+        await expect(recent).toHaveScreenshot(`cardio-recent-gain-${theme}-${size.name}.png`);
       });
 
       test('standalone sheet', async ({ page }) => {

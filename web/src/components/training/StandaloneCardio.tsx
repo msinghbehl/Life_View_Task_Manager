@@ -11,7 +11,8 @@ import { StandaloneBoutSheet } from './StandaloneBoutSheet';
 /**
  * `/train`'s Log cardio entry and its Recent cardio list (ticket 176 D5):
  * secondary, below the Session controls. Each recent Bout opens the same
- * correct / remove sheet a Session's Bout does.
+ * correct / remove sheet a Session's Bout does. A Bout that was a Gain says so
+ * on its row: a standalone Bout has no finish receipt (ticket 178 D1).
  */
 export function StandaloneCardio() {
   const [logging, setLogging] = useState(false);
@@ -42,6 +43,7 @@ export function StandaloneCardio() {
                 <span className="cardio-recent__line num">
                   {formatWeekdayDate(bout.performed_on)} · {boutLine(bout)}
                 </span>
+                {bout.gain && <span className="cardio-recent__gain">Gain: your best of the last 3 weeks</span>}
               </button>
             </li>
           ))}

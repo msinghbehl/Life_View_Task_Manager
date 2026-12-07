@@ -6,7 +6,9 @@
 // holds both bout rows in seconds and metres with the picked Zone, and the standalone
 // Bout moves no habit_completion. Ticket 177: a second Bout of 36:00 in Zone 2 reaches the
 // top of 25-35 min, Finish's receipt says so, and once the ring comes back to Card A the
-// preview and the frozen prescribed_bout both open at 30-40 min.
+// preview and the frozen prescribed_bout both open at 30-40 min. Ticket 178: a standalone
+// 30 min Outdoor Run yesterday is the bar, so the 36 min Bout is a Gain on the receipt (the
+// 32:05 one, in Zone 3, is not), and the standalone Bout itself, with no bar, has no Gain note.
 //
 //   node .claude/skills/verify-lifeview/journeys/train-cardio.mjs
 //   LV_SCHEME=dark LV_DEVICE='iPhone SE' node .claude/skills/verify-lifeview/journeys/train-cardio.mjs
@@ -90,6 +92,17 @@ await journey(`train-cardio-${device.replace(/\s/g, '')}-${scheme}`, async ({ pa
   expectSame(db('SELECT * FROM habit_completion ORDER BY id'), habitsBefore, 'habit_completion after the standalone bout');
   await step('standalone-logged');
 
+  await page.getByRole('button', { name: 'Log cardio' }).click();
+  d = dialogOf(page);
+  await d.getByLabel('Search exercises').fill('outdoor run');
+  await d.getByRole('list', { name: 'Exercises' }).getByRole('button', { name: /^Outdoor Run/ }).click();
+  await d.getByLabel('Date').fill(pacific(1));
+  await d.getByLabel('Minutes').fill('30');
+  await Promise.all([posted(page, '/bouts', 'POST'), d.getByRole('button', { name: 'Log bout' }).click()]);
+  const runRow = page.getByRole('list', { name: 'Recent cardio' }).getByRole('listitem').filter({ hasText: 'Outdoor Run' });
+  await expect(runRow).toContainText('30 min · Zone 2');
+  await expect(runRow.locator('.cardio-recent__gain')).toHaveCount(0);
+
   await run.getByRole('button', { name: 'Log Outdoor Run' }).click();
   d = dialogOf(page);
   await d.getByLabel('Minutes').fill('36');
@@ -99,6 +112,7 @@ await journey(`train-cardio-${device.replace(/\s/g, '')}-${scheme}`, async ({ pa
   await finish.click();
   await Promise.all([posted(page, `/sessions/${session.id}/finish`, 'POST'), finish.click()]);
   await expect(page.locator('.session-cardio')).toHaveText('Outdoor Run: top reached in Zone 2 — next 30–40 min');
+  await expect(page.locator('.session-cardio-gain')).toHaveText('Gain: Outdoor Run 36 min · Zone 2');
   await step('cardio-receipt');
 
   for (let n = 0; n < 2; n += 1) {

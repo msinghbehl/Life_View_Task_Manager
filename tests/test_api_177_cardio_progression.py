@@ -68,10 +68,12 @@ def test_a_strength_only_session_has_no_cardio_lines(conn, client_factory):
     create_slot(conn, card, _exercise(conn, "squat", "strength"), 3, 8, 12, 1350)
     session = open_session(conn, program, TODAY, source=Source.SCRIPT)
     response = client_factory(today=TODAY).post(f"/sessions/{session}/finish")
-    assert response.json() == {"ok": True, "gains": [], "cardio": []}
+    assert response.json() == {"ok": True, "gains": [], "cardio": [], "cardio_gains": []}
 
 
-def test_the_preview_shows_the_progressed_range_and_the_editor_the_slots_own(gym):
+def test_the_preview_and_the_editor_both_show_the_progressed_range(gym):
+    """Ticket 178 (carried from 177): the Card editor shows a cardio Slot at
+    the range the next Session opens at, as it does a strength Slot."""
     log_bout(gym["conn"], gym["session"], gym["prescribed"], 35 * 60, 2, source=Source.WEB)
     _finish(gym)
     preview = gym["client"].get(f"/sessions/today?program_id={gym['program']}").json()
@@ -79,4 +81,4 @@ def test_the_preview_shows_the_progressed_range_and_the_editor_the_slots_own(gym
     assert (slot["id"], slot["min_lo"], slot["min_hi"], slot["zone"]) == (gym["slot"], 30, 40, 2)
     editor = gym["client"].get(f"/programs/{gym['program']}/next").json()
     [own] = editor["cards"][0]["cardio_slots"]
-    assert (own["min_lo"], own["min_hi"]) == (25, 35)
+    assert (own["id"], own["min_lo"], own["min_hi"], own["zone"]) == (gym["slot"], 30, 40, 2)

@@ -61,7 +61,7 @@ from core.training.programs import get_program_or_raise
 WINDOW_DAYS: dict[str, int] = {"7d": 7, "30d": 30}
 
 
-def _window_range(today: date, window: str) -> tuple[date, date]:
+def window_range(today: date, window: str) -> tuple[date, date]:
     """`(since, until)` inclusive on both ends -- `until` is always
     `today`. Raises for anything off `WINDOW_DAYS`'s two legal values,
     the same "refuse, don't guess" treatment `core.training.exercises.
@@ -106,7 +106,7 @@ def logged_coverage(
     nothing here is ever hidden, only left unbanded.
     """
     get_program_or_raise(conn, program_id)
-    since, until = _window_range(today, window)
+    since, until = window_range(today, window)
 
     totals: dict[str, Fraction] = {muscle: Fraction(0) for muscle in BANDED_MUSCLES}
     rows = conn.execute(
@@ -168,39 +168,34 @@ def get_band(muscle: str) -> dict[str, int]:
     return {"mv": MV, "mev": MEV, "mav": MAV, **_band_overrides.get(muscle, {})}
 
 
-def _validate_band_value(label: str, value: int) -> None:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"{label} must be a non-negative int, got {value!r}")
+def merged_band(
+    current: dict[str, int], *, mv: int | None, mev: int | None, mav: int | None, what: str
+) -> dict[str, int]:
+    """`current` with the given landmarks replaced. ⚠️ **Refuses a write that
+    would change nothing** (CLAUDE.md: "a write that changes nothing must
+    never answer ok") -- at least one of `mv`/`mev`/`mav` must be supplied.
+    Each must be a non-negative int, and the result must still satisfy
+    `mv <= mev <= mav`, checked against the value this edit would leave in
+    place for any field left unspecified, never just the field(s) passed."""
+    if mv is None and mev is None and mav is None:
+        raise ValueError("a band edit requires at least one of mv/mev/mav")
+    given = {"mv": mv, "mev": mev, "mav": mav}
+    for label, value in given.items():
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+            raise ValueError(f"{label} must be a non-negative int, got {value!r}")
+    updated = {label: current[label] if value is None else value for label, value in given.items()}
+    if not (updated["mv"] <= updated["mev"] <= updated["mav"]):
+        raise ValueError(f"band must satisfy mv <= mev <= mav, got {updated} for {what!r}")
+    return updated
 
 
 def set_band(
     muscle: str, *, mv: int | None = None, mev: int | None = None, mav: int | None = None
 ) -> None:
-    """Edit one or more of `muscle`'s band landmarks. ⚠️ **Refuses a write
-    that would change nothing** (CLAUDE.md: "a write that changes nothing
-    must never answer ok") -- at least one of `mv`/`mev`/`mav` must be
-    supplied. The resulting band must still satisfy `mv <= mev <= mav`,
-    checked against the value this edit would leave in place for any
-    field left unspecified, never just the field(s) actually passed."""
+    """Edit one or more of `muscle`'s band landmarks, as `merged_band` allows."""
     if muscle not in BANDED_MUSCLES:
         raise ValueError(f"{muscle!r} is not a banded muscle: {sorted(BANDED_MUSCLES)}")
-    if mv is None and mev is None and mav is None:
-        raise ValueError("set_band requires at least one of mv/mev/mav")
-    for label, value in (("mv", mv), ("mev", mev), ("mav", mav)):
-        if value is not None:
-            _validate_band_value(label, value)
-
-    current = get_band(muscle)
-    updated = {
-        "mv": mv if mv is not None else current["mv"],
-        "mev": mev if mev is not None else current["mev"],
-        "mav": mav if mav is not None else current["mav"],
-    }
-    if not (updated["mv"] <= updated["mev"] <= updated["mav"]):
-        raise ValueError(
-            f"band must satisfy mv <= mev <= mav, got {updated} for {muscle!r}"
-        )
-    _band_overrides[muscle] = updated
+    _band_overrides[muscle] = merged_band(get_band(muscle), mv=mv, mev=mev, mav=mav, what=muscle)
 
 
 def reset_band(muscle: str | None = None) -> None:
@@ -214,21 +209,25 @@ def reset_band(muscle: str | None = None) -> None:
         _band_overrides.pop(muscle, None)
 
 
-def _classify(muscle: str, weekly_sets: Fraction) -> str:
-    """One of `"below_mv"` / `"maintaining"` / `"in_band"` / `"above_mav"`
-    for a banded muscle, `"unbanded"` for everything else -- the four
-    states this ticket's own fold defines (the MEV-is-a-target
-    correction over 112a's three-state `core.training.coverage.audit_program`)."""
-    if muscle not in BANDED_MUSCLES:
-        return "unbanded"
-    band = get_band(muscle)
-    if weekly_sets < band["mv"]:
+def band_status(band: dict[str, int], value: Fraction) -> str:
+    """`"below_mv"` / `"maintaining"` / `"in_band"` / `"above_mav"` against `band`."""
+    if value < band["mv"]:
         return "below_mv"
-    if weekly_sets < band["mev"]:
+    if value < band["mev"]:
         return "maintaining"
-    if weekly_sets <= band["mav"]:
+    if value <= band["mav"]:
         return "in_band"
     return "above_mav"
+
+
+def _classify(muscle: str, weekly_sets: Fraction) -> str:
+    """One of `band_status`'s four states for a banded muscle, `"unbanded"`
+    for everything else -- the four states this ticket's own fold defines
+    (the MEV-is-a-target correction over 112a's three-state
+    `core.training.coverage.audit_program`)."""
+    if muscle not in BANDED_MUSCLES:
+        return "unbanded"
+    return band_status(get_band(muscle), weekly_sets)
 
 
 def audit_coverage(

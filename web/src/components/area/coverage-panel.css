@@ -85,6 +85,14 @@
   font-size: 13.5px;
 }
 
+/* Cardio is minutes, not sets (ticket 178 D3): wider than a sets figure, and
+   never split from its unit. */
+.coverage-panel__cardio .coverage-panel__sets {
+  width: auto;
+  min-width: 42px;
+  white-space: nowrap;
+}
+
 .coverage-panel__swap-toggle {
   flex: none;
   appearance: none;

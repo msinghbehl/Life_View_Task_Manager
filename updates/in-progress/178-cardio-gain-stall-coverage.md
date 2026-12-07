@@ -1,7 +1,7 @@
 # 178 — Cardio folds II: Gain, Stall, the cardio Coverage row
 
-Status: ready-for-agent (after 177 merges)
-Batch: cardio, slice 3b of [164](164-design-cardio-is-part-of-training.md).
+Status: ready-for-agent
+Batch: cardio, slice 3b of [164](../backlog/164-design-cardio-is-part-of-training.md).
 Decisions: [LVTM-0043](../../docs/adr/0043-cardio-is-a-bout-folded-like-a-set.md),
 [LVTM-0039](../../docs/adr/0039-a-gain-beats-the-three-week-best.md),
 [LVTM-0035](../../docs/adr/0035-the-volume-band-audits-the-program-it-never-generates-it.md).
@@ -83,3 +83,27 @@ Change set lines (179); per-Zone bands (refused, LVTM-0043).
 - The Card editor's `/programs/{id}/next` shows a cardio Slot's own range
   while strength Slots show progressed values. Show the progressed range
   (`next_cardio_prescription`) there too.
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `dcfabab`.** Implementer's
+`verify-all` PASS 54 steps (`.verify-runs/verify-all-2026-12-07T20-13-52Z.txt`;
+pytest 5290 passed / 19 skipped, Playwright 1548, `tests/formal` 15 incl. G1).
+An earlier run failed once on `area-page-redesign [iPhone SE dark]` (console
+422s from `/areas/abc` firing `area_id=NaN` widget requests, a known
+intermittent journey failure that predates this ticket; filed as 180).
+Re-verified by hand: mutant "Zone 4–5 counts ×1" (2 red), restored;
+`deload_candidate` does not read cardio. Coverage snapshot read.
+
+Departures accepted: logged cardio over 30d is a true weekly figure (×7/30);
+`audit_cardio` is its own function, not a key of `audit_program`; cardio stalls
+get their own Block Review line, labelled "never a deload reason"; the Zone digit
+was already mono (proved by advance width) and every receipt figure now goes
+through one `Figures` component; snapshots regenerated as listed; the bar
+excludes open Sessions.
+
+**Follow-ups:** the Cardio row's class reads "BELOW MV", muscle-volume jargon
+that means nothing for minutes. Say "below 150 min" / "in band" / "above 300
+min" (→ 179). The 30d strength `weekly_sets` reads a raw 30-day total beside
+cardio's true weekly figure; whether strength should be weekly too is a
+strength-fold change, left for the user.

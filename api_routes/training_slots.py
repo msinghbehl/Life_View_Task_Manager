@@ -49,7 +49,7 @@ from pydantic import BaseModel, ConfigDict
 from api_routes.deps import get_conn
 from api_routes.training_cardio_slots import router as cardio_slots_router
 from core.training.bodyweight import is_bodyweight
-from core.training.bout_reads import card_cardio_slots
+from core.training.bout_reads import previewed_cardio_slots
 from core.training.exercises import get_exercise_or_raise, is_timed
 from core.training.prescription import next_prescription
 from core.training.programs import get_card_or_raise, get_program_or_raise, live_cards_for_program
@@ -120,7 +120,7 @@ def program_next_route(
                 }
                 for slot in live_slots_for_card(conn, card["id"])
             ],
-            "cardio_slots": card_cardio_slots(conn, card["id"]),
+            "cardio_slots": previewed_cardio_slots(conn, card["id"]),
         }
         for card in live_cards_for_program(conn, program_id)
     ]

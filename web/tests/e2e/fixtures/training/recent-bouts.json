@@ -11,6 +11,7 @@
     "avg_hr": 138,
     "source": "web",
     "voided_at": null,
-    "exercise_name": "Stationary Bike"
+    "exercise_name": "Stationary Bike",
+    "gain": false
   }
 ]

@@ -1,6 +1,6 @@
 ---
 name: formal-verify-progression
-description: Property-checks the gym progression fold (tickets 129, 139, 140, 144), the code that decides the weight the next Session opens at, and the Gain that a Stall reads (ticket 147a), over Hypothesis-generated training logs replayed through the real core.training writes. Use when a change touches progression.py, gain.py, progression_e1rm.py's epley_strength, progression_reads.py, progression_rule.py, calibration.py, bodyweight.py, prescription.py, log_set/backfill_set/void_set/correct_set, finish_session/open_session, or Completeness, or the cardio folds (cardio_progression.py, cardio_completeness.py).
+description: Property-checks the gym progression fold (tickets 129, 139, 140, 144), the code that decides the weight the next Session opens at, and the Gain that a Stall reads (ticket 147a), over Hypothesis-generated training logs replayed through the real core.training writes. Use when a change touches progression.py, gain.py, progression_e1rm.py's epley_strength, progression_reads.py, progression_rule.py, calibration.py, bodyweight.py, prescription.py, log_set/backfill_set/void_set/correct_set, finish_session/open_session, or Completeness, or the cardio folds (cardio_progression.py, cardio_completeness.py, cardio_gain.py).
 ---
 
 # Formal check: the progression fold's promises
@@ -75,12 +75,13 @@ It also runs inside `scripts/check.sh`'s pytest step. Needs `hypothesis==6.140.2
 | C4 | A qualifying Bout moves the range by the increment, 5 when unset. | A NULL increment read as 0, so nothing ever progresses. |
 | C5 | Completeness is an exact Fraction in [0, 1]. | A gym day priced above full. |
 | C6 | On `progression_log`'s strength-only logs, Completeness equals `min(1, logged_sets / prescribed_sets)`. | 177's cardio terms leaking into a strength day. |
+| G1 | Every live Bout `cardio_gain.is_gain_bout` calls a Gain has a bar (`bar_before`) and beats it: at or below its Zone, at least as long, and longer or farther (ticket 178). Bouts at or above the prescribed Zone carry a distance. | A Gain with nothing to beat, or one that did not beat it. |
 
 ```bash
 .venv/bin/python -m pytest tests/formal/test_cardio_properties.py -q        # ~12s
 ```
 
-Proven able to fail (2026-12-07), each by exact edit then restored: C1/C2 caught the top test ignoring the Zone and the freeze writing the Slot's own values; C4 caught a NULL increment read as 0; C6 caught the strength formula's denominator off by one. Not covered: a standalone Bout (never read by these folds; guarded by example in `tests/test_177_cardio_completeness.py`), `correct_bout`, `backfill_bout`, hand edits that re-seed, and more than one cardio Slot or Card.
+Proven able to fail (2026-12-07), each by exact edit then restored: C1/C2 caught the top test ignoring the Zone and the freeze writing the Slot's own values; C4 caught a NULL increment read as 0; C6 caught the strength formula's denominator off by one; G1 (ticket 178) caught `is_cardio_gain` answering True with no bar. Not covered: a standalone Bout (never read by these folds; guarded by example in `tests/test_177_cardio_completeness.py`), `correct_bout`, `backfill_bout`, hand edits that re-seed, and more than one cardio Slot or Card.
 
 ## Not covered
 
