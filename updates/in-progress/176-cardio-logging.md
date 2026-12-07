@@ -116,3 +116,23 @@ Gate: `scripts/verify-all` green; cite the `.verify-runs/` file.
 Folds: next range, Gain, Stall, Coverage, Completeness (slice 3). Change set
 lines (slice 4). Apple Health (slice 5). Bot capture of Bouts. A km setting.
 Interleaving cardio among strength Slots.
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `19486af`.** Implementer's
+`verify-all` PASS 54 steps, `train-cardio` on both devices
+(`.verify-runs/verify-all-2026-12-07T15-31-32Z.txt`; its check step ran
+pytest 5200 passed / 19 skipped and Playwright 1507 passed). Re-verified:
+mutant "Session detail omits Bouts" re-run by hand (3 red), restored.
+Snapshots read: open Session with a cardio block (light 390), Bout sheet
+(dark 320).
+
+Departures accepted: routes follow the codebase's unprefixed paths; `bouts`
+joins Session detail at the route, not in core `session_detail` (it feeds
+Completeness); routers included via existing routers (api.py pin); the UI
+hides Remove on a Card's last strength Slot; card-editor snapshots
+regenerated; a Card's count includes cardio Slots.
+
+**Follow-up, carried into slice 3 (177):** a standalone Bout row reads
+"Sat, Nov 7 · 20:00 · …", where `20:00` reads as a clock time. Say
+"20 min" (or `20:00 min`) wherever a duration follows a date.
