@@ -15,7 +15,7 @@ surface; migration `0046_change_set.sql` — append-only once shipped). Slice 2 
 (migration `0047`). Slice 3 = [168](updates/in-progress/168-the-mcp-server.md) ✅ accepted at `e41a2d5`
 (`python -m mcp_server`, five tools, none approves). Specs drafted: 169 Standing facts,
 170 Re-shape, 171 history lines, 172 Program lines, 173 system lines (uncommitted drafts in
-`updates/backlog/`). **169 ✅ accepted 2026-12-07 at `894924d`. Next: 170 → 173, then 164's slices + slice 9.**
+`updates/backlog/`). **169 ✅ `894924d`, 170 ✅ `62a7bec`. Next: 171 → 173, then 164's slices + slice 9.**
 Still needs the user: `deploy.sh ship` and adding `python -m mcp_server` to Claude desktop's config.
 
 ## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
