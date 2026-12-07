@@ -16,9 +16,11 @@ from core.change_sets.apply import apply_line, resolve
 from core.change_sets.history_impacts import HISTORY_IMPACTS
 from core.change_sets.impacts import IMPACTS
 from core.change_sets.lines import ParsedLine
+from core.change_sets.program_coverage import CoverageImpacts
+from core.change_sets.program_impacts import PROGRAM_IMPACTS
 from core.sources import Source
 
-_IMPACTS = {**IMPACTS, **HISTORY_IMPACTS}
+_IMPACTS = {**IMPACTS, **HISTORY_IMPACTS, **PROGRAM_IMPACTS}
 
 
 @dataclass(frozen=True)
@@ -45,16 +47,22 @@ def dry_run(conn: sqlite3.Connection, lines: Sequence[ParsedLine], today: date) 
         copy.execute("PRAGMA foreign_keys = ON")
         refs: dict[int, int] = {}
         impacts: dict[int, str] = {}
+        coverage = CoverageImpacts(today)
         for line in sorted(lines, key=lambda line: line.position):
             try:
-                render = _IMPACTS[line.kind](copy, resolve(line.payload, refs), today)
+                payload = resolve(line.payload, refs)
+                render = _IMPACTS[line.kind](copy, payload, today)
+                coverage.before(copy, line.kind, payload)
                 # The source only reaches `item.source` on the throwaway copy.
                 created = apply_line(copy, line, refs, today, Source.SCRIPT, line_id=None)
                 impacts[line.position] = render(copy, created)
+                coverage.after(copy, line.kind, payload, created, line.position)
             except Exception as exc:  # any failure refuses the set, whatever raised it
                 return DryRunFailure(line.position, str(exc) or type(exc).__name__)
             if created is not None:
                 refs[line.position] = created
+        for position, text in coverage.texts(copy).items():
+            impacts[position] += "\n" + text
         return DryRunPassed(impacts)
     finally:
         copy.close()

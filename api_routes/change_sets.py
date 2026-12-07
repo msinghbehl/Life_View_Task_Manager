@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from api_routes.deps import get_conn, get_today
 from core.change_sets.context import agent_context, pending_view, standing_facts_view
 from core.change_sets.kinds import line_kinds
+from core.change_sets.program_context import search_exercises
 from core.change_sets.requests import request_approval
 from core.change_sets.store import (
     ChangeSet, ChangeSetRefused, ProposedLine, discard_change_set, get_change_set,
@@ -66,6 +67,12 @@ def context_route(
 @router.get("/kinds")
 def kinds_route() -> dict[str, Any]:
     return line_kinds()
+
+
+@router.get("/exercises")
+def exercises_route(q: str, conn: sqlite3.Connection = Depends(get_conn)) -> list[dict[str, Any]]:
+    """Exercises for a Program line, best match first (ticket 172 D4)."""
+    return search_exercises(conn, q)
 
 
 @router.get("/standing-facts")

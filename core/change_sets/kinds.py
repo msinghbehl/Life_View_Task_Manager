@@ -13,7 +13,6 @@ from enum import Enum
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
 from core.change_sets import fields as parsers
-from core.change_sets import lines
 from core.change_sets.fields import WEIGHTS
 from core.change_sets.lines import PAYLOADS, LineKind
 
@@ -57,6 +56,6 @@ def line_kinds() -> dict[str, dict[str, Any]]:
     described = {}
     for kind in LineKind:
         cls = PAYLOADS[kind]
-        hints = get_type_hints(cls, vars(lines))
+        hints = get_type_hints(cls)
         described[kind.value] = {"fields": [_describe(spec, hints[spec.name]) for spec in fields(cls)]}
     return described

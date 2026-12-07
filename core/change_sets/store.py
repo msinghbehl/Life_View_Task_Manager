@@ -15,7 +15,7 @@ from typing import Any
 
 from core.change_sets.dry_run import DryRunFailure, dry_run
 from core.change_sets.lines import (
-    LineKind, ParsedLine, ReasonSource, history_source_problem, parse_line,
+    LineKind, ParsedLine, ReasonSource, source_problem, parse_line,
 )
 from core.change_sets.references import reference_problem
 from core.standing_facts import is_live
@@ -109,7 +109,7 @@ def _parse_proposed(conn: sqlite3.Connection, lines: list[ProposedLine]) -> list
             kind, payload = parse_line(line.kind, line.payload)
         except ValueError as exc:
             raise ChangeSetRefused(position, str(exc)) from None
-        problem = history_source_problem(kind, line.reason_source)
+        problem = source_problem(kind, line.reason_source)
         if problem is not None:
             raise ChangeSetRefused(position, problem)
         parsed.append(ParsedLine(position, kind, payload))

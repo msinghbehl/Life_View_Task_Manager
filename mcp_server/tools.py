@@ -1,8 +1,8 @@
-"""The agent's five tools, each one HTTP call to Life View (ticket 168 D6, D8).
+"""The agent's six tools, each one HTTP call to Life View (ticket 168 D6, D8).
 
 ⚠️ None approves, deselects or asks for approval (LVTM-0042): the person
 does that on the review screen and in Telegram. `tests/test_168_mcp_tools.py`
-pins the list at exactly these five.
+pins the list at exactly these six.
 """
 from __future__ import annotations
 
@@ -35,7 +35,8 @@ TOOLS: list[dict[str, Any]] = [
         "name": "get_life_view_context",
         "description": "Areas, Goals, Habits and Allowances with their streaks, Bests and last 8 "
                        "closed periods, their versions and last 30 days of records, open Tasks, "
-                       "Standing facts, the pending Change set and recently applied ones.",
+                       "Standing facts, the pending Change set and recently applied ones, each "
+                       "Program with its Cards, Slots and Coverage, and the equipment inventory.",
         "inputSchema": _NO_ARGS,
     },
     {
@@ -70,6 +71,16 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["change_set_id"],
         },
     },
+    {
+        "name": "search_exercises",
+        "description": "Exercises whose name matches q, best first: id, name, equipment, primary "
+                       "muscles, and whether the user marked it unavailable.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"q": {"type": "string", "description": "Words of an exercise name."}},
+            "required": ["q"],
+        },
+    },
 ]
 
 
@@ -100,6 +111,7 @@ class Tools:
             "propose_change_set": self._propose,
             "get_pending_change_set": lambda _: self._read("/change-sets/pending"),
             "discard_pending_change_set": self._discard,
+            "search_exercises": self._search,
         }
 
     def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -133,6 +145,13 @@ class Tools:
             f"Proposed Change set {body['id']}, pending the user's review.", *lines,
             f"Review and approve at {self._web_url}/changes, then tap ✅ in Telegram.",
         ]))
+
+    def _search(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        q = arguments.get("q")
+        if not isinstance(q, str) or not q.strip():
+            return _result("q must be the words of an exercise name", error=True)
+        response = self._client.get("/change-sets/exercises", params={"q": q})
+        return _json(response.json()) if response.is_success else self._failed(response)
 
     def _discard(self, arguments: dict[str, Any]) -> dict[str, Any]:
         set_id = arguments.get("change_set_id")
