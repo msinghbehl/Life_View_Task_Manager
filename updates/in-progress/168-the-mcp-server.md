@@ -110,3 +110,19 @@ Gate: `scripts/verify-all` green.
 Installing the server into Claude desktop's config (the orchestrator asks the
 user first); Standing facts (slice 4); Re-shape (5); history, Program and
 system lines (6–8).
+
+## Comments
+
+**2026-12-06 — accepted by the orchestrator at `e41a2d5`.** Implementer's
+`verify-all` PASS 52 rows (`.verify-runs/verify-all-2026-12-07T06-32-00Z.txt`);
+a real stdio smoke against a scratch instance (initialize, tools/list, context,
+one accepted and one refused proposal; the scratch DB held one pending set and
+no applied rows). Re-verified: full pytest `4946 passed, 19 skipped`, ruff
+clean; the no-database mutant re-run by hand (2 red), restored green;
+`instructions.md` read.
+
+Departures accepted: `discard_pending_change_set` takes the set id (never
+discards a set the agent did not see); whole-set refusals read "The set
+refused: …"; the tool schema offers `reason_source` `log`/`chat` until 169
+adds `standing_fact`; the pending view moved into core as `pending_view` so
+the screen and the context read the same thing.
