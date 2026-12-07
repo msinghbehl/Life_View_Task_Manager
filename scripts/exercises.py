@@ -15,10 +15,10 @@ shaped like the vendored `data/exercises.json` (yuhonas/free-exercise-db)
 and validates every row against the fixed muscle/equipment/force/mechanic/
 level enums before writing anything -- see `core/training/exercises_import.py`.
 
-⚠️ **Only `category == 'strength'` rows are imported.** LVTM-0035 keeps
-stretching/plyometrics/powerlifting/olympic-weightlifting/strongman/cardio
-rows away from a Slot; the importer skips them silently rather than
-rejecting the file.
+⚠️ **Only `strength` and `cardio` rows are imported**, as that `kind`
+(ticket 175). LVTM-0035 keeps stretching/plyometrics/powerlifting/olympic-
+weightlifting/strongman rows away from a Slot; the importer skips them
+silently rather than rejecting the file. `list` shows strength only.
 
 ⚠️ **Re-running `import` is idempotent** -- a row already stored with
 identical data produces zero writes, not just the same final count (see
@@ -64,7 +64,7 @@ def cmd_import(conn, args) -> None:  # type: ignore[no-untyped-def]
     print(
         f"  {summary.added} added, {summary.updated} updated, "
         f"{summary.unchanged} unchanged, {summary.skipped} skipped "
-        "(non-strength category)"
+        "(not strength or cardio)"
     )
 
 

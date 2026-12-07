@@ -24,6 +24,7 @@ from core.training.session_correction import correct_set
 from core.training.session_log import log_set, session_detail
 from core.training.sessions import finish_session, open_session
 from core.training.slots import create_slot
+from tests.old_schema_seed import seed_session
 
 _ESTABLISHED = date(2020, 1, 1)
 _DAY = date(2026, 3, 2)
@@ -146,8 +147,7 @@ class TestMigration0043:
         """A DB at 0042 holding every effort, a correction chain, a write
         instant and a sequence ahead of `max(id)`, then migrated to 0043."""
         db = _at_0042(tmp_path)
-        program_id, _ = _program(db)
-        session_id, ps_id = _session(db, program_id)
+        session_id, ps_id = seed_session(db)
         wrong = _insert(db, session_id, ps_id, 1, 1, voided="2026-03-02T10:00:00.000Z")
         _insert(db, session_id, ps_id, 1, 1, replaces=wrong, at="2026-03-02T10:01:00.000Z")
         for set_no, rir in [(2, 0), (3, 3), (4, None)]:

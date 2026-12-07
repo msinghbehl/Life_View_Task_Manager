@@ -5,16 +5,13 @@ import in shape, seeded from the vendored `data/exercises.json` instead.
 Natural key: the dataset's own `id` (a stable string, e.g. `"3_4_Sit-Up"`),
 stored as `exercise.slug`.
 
-⚠️ Idempotent means **zero writes on a re-run with unchanged data**, not
-merely "the same row count comes back". `exercise_muscle` has no natural
-key of its own (it is a plain join row), so naively deleting and
-re-inserting a still-identical (exercise, muscle, role) set on every
-import would burn through new AUTOINCREMENT ids each time — the row count
-would look right while `sqlite_sequence` quietly climbed. This module
-diffs against what's already stored and only touches `exercise_muscle`
-when the set actually changed.
+⚠️ Idempotent means **zero writes on a re-run with unchanged data**.
+`exercise_muscle` has no natural key, so deleting and re-inserting an
+identical set every import would quietly climb `sqlite_sequence`. This
+module diffs against what's stored and only touches `exercise_muscle` when
+the set actually changed.
 
-⚠️ Validate-before-write, not write-then-rollback-on-error: every strength
+⚠️ Validate-before-write, not write-then-rollback-on-error: every imported
 row is normalized and checked against the fixed enums (`core.training.exercises`)
 before a single `INSERT`/`UPDATE` is issued. An off-list value raises
 `ValueError` and the whole import writes nothing — the `except` clause's
@@ -34,10 +31,10 @@ absent rows alone (CLAUDE.md: "Never hard-delete"). It also never writes
 .delete_exercise`) that reappears in a later import stays deleted, because
 nothing here ever reads or clears that column.
 
-Only `category == 'strength'` rows are considered (LVTM-0035); every other
-row is dropped before validation ever sees it, silently — a
-`'stretching'`/`'plyometrics'`/... row is not malformed, it is simply out
-of scope for a Slot.
+Only `strength` and `cardio` rows are imported, as that `kind` (LVTM-0035,
+ticket 175). Every other row is dropped silently before validation: a
+stretching or plyometrics row is not malformed, just out of scope. A cardio
+row's muscles are stored as the dataset gives them and never read.
 
 ⚠️ **A muscle listed as both primary and secondary stores only as primary**
 (migration `0029_training_exercise_fixes.sql`'s header, decision 2, 3 of
@@ -54,7 +51,8 @@ from dataclasses import dataclass
 
 from core.training.exercises import EQUIPMENT, FORCES, LEVELS, MECHANICS, MUSCLES
 
-STRENGTH_CATEGORY = "strength"
+# Dataset `category` -> stored `exercise.kind`; any other category is skipped.
+KIND_BY_CATEGORY = {"strength": "strength", "cardio": "cardio"}
 
 
 @dataclass(frozen=True)
@@ -76,6 +74,7 @@ class _NormalizedRow:
     cues_json: str
     images_json: str
     muscles: frozenset[tuple[str, str]]  # (muscle, role)
+    kind: str
 
 
 def _require_enum(value: str | None, allowed: frozenset[str], field: str, slug: str) -> None:
@@ -141,7 +140,7 @@ def _normalize_muscles(raw: dict, slug: str) -> frozenset[tuple[str, str]]:
 
 
 def _normalize_row(raw: dict) -> _NormalizedRow:
-    """Validate one strength row and translate it into the shape the DB
+    """Validate one imported row and translate it into the shape the DB
     stores. Raises `ValueError` on any off-list enum value or missing
     required field — never writes anything itself."""
     slug = (raw.get("id") or "").strip()
@@ -172,6 +171,7 @@ def _normalize_row(raw: dict) -> _NormalizedRow:
         cues_json=json.dumps(_normalize_string_list(raw, "instructions", slug)),
         images_json=json.dumps(_normalize_string_list(raw, "images", slug)),
         muscles=_normalize_muscles(raw, slug),
+        kind=KIND_BY_CATEGORY[raw["category"]],
     )
 
 
@@ -221,11 +221,11 @@ def _upsert_row(conn: sqlite3.Connection, row: _NormalizedRow) -> str:
     if existing is None:
         cursor = conn.execute(
             "INSERT INTO exercise "
-            "(slug, name, force, mechanic, equipment, level, cues_json, images_json) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "(slug, name, force, mechanic, equipment, level, cues_json, images_json, kind) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                row.slug, row.name, row.force, row.mechanic,
-                row.equipment, row.level, row.cues_json, row.images_json,
+                row.slug, row.name, row.force, row.mechanic, row.equipment,
+                row.level, row.cues_json, row.images_json, row.kind,
             ),
         )
         exercise_id = cursor.lastrowid
@@ -243,14 +243,15 @@ def _upsert_row(conn: sqlite3.Connection, row: _NormalizedRow) -> str:
         or existing["level"] != row.level
         or existing["cues_json"] != row.cues_json
         or existing["images_json"] != row.images_json
+        or existing["kind"] != row.kind
     )
     if scalars_changed:
         conn.execute(
             "UPDATE exercise SET name = ?, force = ?, mechanic = ?, equipment = ?, "
-            "level = ?, cues_json = ?, images_json = ? WHERE id = ?",
+            "level = ?, cues_json = ?, images_json = ?, kind = ? WHERE id = ?",
             (
-                row.name, row.force, row.mechanic, row.equipment,
-                row.level, row.cues_json, row.images_json, exercise_id,
+                row.name, row.force, row.mechanic, row.equipment, row.level,
+                row.cues_json, row.images_json, row.kind, exercise_id,
             ),
         )
 
@@ -263,20 +264,20 @@ def _upsert_row(conn: sqlite3.Connection, row: _NormalizedRow) -> str:
 
 def import_exercises(conn: sqlite3.Connection, rows: list[dict]) -> ImportSummary:
     """Upsert `rows` (parsed straight from `data/exercises.json`'s top-level
-    list) into the Exercise library, filtered to `category == 'strength'`.
+    list) into the Exercise library, filtered to strength and cardio rows.
 
     Idempotent by `slug`. Raises `ValueError` and writes nothing at all if
-    any strength row carries an off-list `muscle`, `equipment`, `force`,
+    any imported row carries an off-list `muscle`, `equipment`, `force`,
     `mechanic` or `level`, is missing its `slug`/`name`/`level`, carries a
     non-list `instructions`/`images`, or if two rows in the batch share a
     slug — every row is validated (and the whole batch checked for
     duplicate slugs) before the first write is issued."""
-    strength_rows = [r for r in rows if r.get("category") == STRENGTH_CATEGORY]
-    skipped = len(rows) - len(strength_rows)
+    kept = [r for r in rows if r.get("category") in KIND_BY_CATEGORY]
+    skipped = len(rows) - len(kept)
 
     # Validate the entire batch up front. Nothing below this line touches
     # the database, so a `ValueError` raised here leaves it untouched.
-    normalized = [_normalize_row(r) for r in strength_rows]
+    normalized = [_normalize_row(r) for r in kept]
     _reject_duplicate_slugs(normalized)
 
     added = updated = unchanged = 0

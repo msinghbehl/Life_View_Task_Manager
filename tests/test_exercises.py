@@ -67,11 +67,13 @@ def _minimal_strength_row(**overrides) -> dict:
 # Ticket test 8: category filter
 # ---------------------------------------------------------------------------
 class TestCategoryFilter:
-    def test_only_strength_rows_land(self, conn: sqlite3.Connection, dataset: list[dict]):
+    def test_only_strength_and_cardio_rows_land(
+        self, conn: sqlite3.Connection, dataset: list[dict]
+    ):
         summary = import_exercises(conn, dataset)
         assert isinstance(summary, ImportSummary)
-        assert summary.added == 584
-        assert _row_count(conn, "exercise") == 584
+        assert summary.added == 598  # 584 strength + 14 cardio (ticket 175)
+        assert _row_count(conn, "exercise") == 598
 
     def test_a_known_stretching_exercise_is_absent(
         self, conn: sqlite3.Connection, dataset: list[dict]
@@ -97,7 +99,7 @@ class TestImportIsIdempotent:
         summary_2 = import_exercises(conn, dataset)
 
         assert summary_2.added == 0
-        assert summary_2.unchanged == 584
+        assert summary_2.unchanged == 598
         assert _row_count(conn, "exercise") == exercise_count_1
         assert _row_count(conn, "exercise_muscle") == muscle_count_1
         assert _sqlite_sequence(conn, "exercise") == exercise_seq_1

@@ -29,6 +29,7 @@ from datetime import date
 
 from core.training.programs import get_live_program_or_raise
 from core.repair_hooks import on_backfill, on_correction
+from core.training.cardio_slots import freeze_cardio_slots
 from core.training.prescription import next_prescription
 from core.training.ring import next_card
 from core.training.slots import _validate_prescription, live_slots_for_card
@@ -160,6 +161,8 @@ def open_session(
                 prescription["load"],
             ),
         )
+    # Ticket 175 D6: the Card's cardio Slots freeze onto `prescribed_bout`.
+    freeze_cardio_slots(conn, session_id, card["id"])
     conn.commit()
     return session_id
 

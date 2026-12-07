@@ -48,7 +48,7 @@ import sqlite3
 from datetime import date
 
 from core.repair_hooks import on_correction
-from core.training.exercises import get_exercise_or_raise
+from core.training.exercises import get_exercise_or_raise, require_kind
 from core.training.session_log import _get_prescribed_set_or_raise, _require_live_session
 from core.training.slots import edit_slot
 
@@ -113,6 +113,7 @@ def swap_exercise(
     exercise = get_exercise_or_raise(conn, exercise_id)
     if exercise["deleted_at"] is not None:
         raise ValueError(f"{exercise['name']} is retired -- pick another exercise")
+    require_kind(exercise, "strength")
     if exercise_id == old_exercise_id:
         raise ValueError(f"this set is already {exercise['name']}")
     slot = _for_good_slot(conn, session["card_id"], old_exercise_id, exercise) if for_good else None

@@ -42,7 +42,7 @@ already shipped — [144](../shipped/144-bodyweight-is-a-load-not-an-unknown.md)
 
 ## Slices (each its own ticket when started)
 
-1. **Schema + kind** — `exercise.kind`, import the 14 cardio rows, user-added
+1. **Schema + kind** ([175](../in-progress/175-cardio-schema.md)) — `exercise.kind`, import the 14 cardio rows, user-added
    cardio Exercises, cardio Slots (duration range, Zone, increment), `bout`
    table (Session-bound or standalone), void/correct like a Set.
 2. **Logging** — the Bout sheet in a Session and standalone; finished-Session

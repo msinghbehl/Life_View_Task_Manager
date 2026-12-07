@@ -21,6 +21,7 @@ so these are the source of truth a test failure would point back to.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 
 MUSCLES = frozenset({
@@ -40,6 +41,8 @@ FORCES = frozenset({"push", "pull", "static"})
 MECHANICS = frozenset({"compound", "isolation"})
 
 LEVELS = frozenset({"beginner", "intermediate", "expert"})
+
+KINDS = frozenset({"strength", "cardio"})
 
 
 def is_timed(row: sqlite3.Row) -> bool:
@@ -67,8 +70,44 @@ def get_exercise_by_slug(conn: sqlite3.Connection, slug: str) -> sqlite3.Row | N
     return conn.execute("SELECT * FROM exercise WHERE slug = ?", (slug,)).fetchone()
 
 
+def require_kind(exercise: sqlite3.Row, kind: str) -> None:
+    """Refuse an Exercise of the other kind (ticket 175): strength goes in a
+    `slot`, cardio in a `cardio_slot` or a Bout, never the other way."""
+    if exercise["kind"] != kind:
+        raise ValueError(
+            f"{exercise['name']} is {exercise['kind']}; it goes in a {exercise['kind']} Slot"
+        )
+
+
+def add_cardio_exercise(conn: sqlite3.Connection, name: str, equipment: str | None) -> int:
+    """Add a cardio Exercise the dataset lacks (ticket 175 D3, LVTM-0043).
+    There is no user-added strength (LVTM-0035)."""
+    name = name.strip()
+    words = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not words:
+        raise ValueError(f"exercise name {name!r} has no letters or digits")
+    if equipment is not None and equipment not in EQUIPMENT:
+        raise ValueError(f"equipment {equipment!r} is not one of {sorted(EQUIPMENT)}")
+    slug = f"user-{words}"
+    if get_exercise_by_slug(conn, slug) is not None:
+        raise ValueError(f"an exercise with slug {slug!r} already exists")
+    exercise_id = conn.execute(
+        "INSERT INTO exercise (slug, name, equipment, level, cues_json, images_json, kind, "
+        "added_by) VALUES (?, ?, ?, 'beginner', '[]', '[]', 'cardio', 'user')",
+        (slug, name, equipment),
+    ).lastrowid
+    if exercise_id is None:
+        raise RuntimeError("INSERT into exercise did not produce a row id")
+    conn.commit()
+    return exercise_id
+
+
 def list_live_exercises(
-    conn: sqlite3.Connection, *, muscle: str | None = None, equipment: str | None = None
+    conn: sqlite3.Connection,
+    *,
+    muscle: str | None = None,
+    equipment: str | None = None,
+    kind: str | None = "strength",
 ) -> list[sqlite3.Row]:
     """Live (not soft-deleted) exercises, optionally filtered.
 
@@ -80,7 +119,12 @@ def list_live_exercises(
     An off-list `muscle`/`equipment` is refused with `ValueError` rather
     than silently returning `[]` — `muscle="chets"` and a correct-but-empty
     result would otherwise print identically as "(nothing here yet)",
-    which teaches nothing about the typo."""
+    which teaches nothing about the typo.
+
+    `kind` defaults to strength (ticket 175 D4), so every picker stays
+    strength-only until it opts in; `None` lists both kinds."""
+    if kind is not None and kind not in KINDS:
+        raise ValueError(f"kind {kind!r} is not one of {sorted(KINDS)}")
     if muscle is not None and muscle not in MUSCLES:
         raise ValueError(f"muscle {muscle!r} is not one of {sorted(MUSCLES)}")
     if equipment is not None and equipment not in EQUIPMENT:
@@ -100,6 +144,10 @@ def list_live_exercises(
     if equipment is not None:
         conditions.append("exercise_live.equipment = ?")
         params.append(equipment)
+
+    if kind is not None:
+        conditions.append("exercise_live.kind = ?")
+        params.append(kind)
 
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
