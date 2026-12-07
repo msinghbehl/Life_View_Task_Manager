@@ -94,3 +94,21 @@ Gate: `scripts/verify-all` green; cite the `.verify-runs/` file.
 
 Apple Health import (164 slice 5). Interleaving cardio among strength Slots.
 The 30-day strength weekly-figure question (178 Comments).
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `a4256b7`.** Implementer's
+`verify-all` PASS 54 steps on the final tree, first run
+(`.verify-runs/verify-all-2026-12-07T20-41-44Z.txt`; pytest 5311 passed / 19
+skipped, Playwright 1551). Re-verified by hand: mutant "cardio kinds drop out
+of `_SOURCE_RULES`" (5 red), restored; `instructions.md` 59 lines. Coverage
+snapshot read: the Cardio row reads "below 150 min".
+
+Departures accepted: impact punctuation; a cardio-only move shows just the
+Cardio line; an increment edit reports the next range it moves; `exercise_id`
+and `cardio_slot_id` accept `{"line": N}` references; a no-op cardio reorder
+is refused (stricter than 172's `slot_reorder`); "maintaining" reads
+`below {mev} min` under an overridden band; context band is `{lo, hi}`.
+
+This closes 165's slices 1–9 and 164's slices 1–4 (slice 5, Apple Health,
+stays its own later design).
