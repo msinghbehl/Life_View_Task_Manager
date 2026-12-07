@@ -93,7 +93,14 @@ def ref(*, entity: str = "", entity_from: str = "") -> Any:
     return required(id_or_ref, entity=entity, entity_from=entity_from)
 
 
-
 def optional_ref(*, entity: str) -> Any:
     """An optional id field that may also be a `{"line": N}` reference."""
     return field(default=None, metadata={"parse": id_or_ref, "entity": entity, "entity_from": ""})
+
+
+def refused(why: str) -> Any:
+    """A field declared only so its refusal can speak: any value, of any type,
+    is refused with `why` (CLAUDE.md: a refused field is typed `Any`)."""
+    def parse(value: Any) -> Any:
+        raise ValueError(why)
+    return field(default=None, metadata={"parse": parse, "refused": why})

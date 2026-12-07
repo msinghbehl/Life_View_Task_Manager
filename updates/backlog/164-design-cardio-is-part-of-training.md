@@ -49,7 +49,7 @@ already shipped — [144](../shipped/144-bodyweight-is-a-load-not-an-unknown.md)
    and next-Session preview wording.
 3. **Folds** ([177](../in-progress/177-cardio-progression-and-completeness.md) + [178](../in-progress/178-cardio-gain-stall-coverage.md)) — next range, Gain, Stall, cardio Coverage row, Completeness unit;
    property checks extending `formal-verify-progression`.
-4. **Agent lines** — cardio Slots and Exercises as Change set lines (165).
+4. **Agent lines** ([179](../in-progress/179-cardio-lines.md)) — cardio Slots and Exercises as Change set lines (165).
 5. **Apple Health import** — later; own design.
 
 ## Still open

@@ -36,7 +36,8 @@ TOOLS: list[dict[str, Any]] = [
         "description": "Areas, Goals, Habits and Allowances with their streaks, Bests and last 8 "
                        "closed periods, their versions and last 30 days of records, open Tasks, "
                        "Standing facts, the pending Change set and recently applied ones, each "
-                       "Program with its Cards, Slots and Coverage, and the equipment inventory.",
+                       "Program with its Cards, Slots, cardio Slots, Coverage and cardio minutes, "
+                       "and the equipment inventory.",
         "inputSchema": _NO_ARGS,
     },
     {
@@ -73,11 +74,15 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "search_exercises",
-        "description": "Exercises whose name matches q, best first: id, name, equipment, primary "
-                       "muscles, and whether the user marked it unavailable.",
+        "description": "Exercises of one kind whose name matches q, best first: id, name, "
+                       "equipment, primary muscles, and whether the user marked it unavailable.",
         "inputSchema": {
             "type": "object",
-            "properties": {"q": {"type": "string", "description": "Words of an exercise name."}},
+            "properties": {
+                "q": {"type": "string", "description": "Words of an exercise name."},
+                "kind": {"type": "string", "enum": ["strength", "cardio"],
+                         "description": "strength (the default) or cardio."},
+            },
             "required": ["q"],
         },
     },
@@ -150,7 +155,8 @@ class Tools:
         q = arguments.get("q")
         if not isinstance(q, str) or not q.strip():
             return _result("q must be the words of an exercise name", error=True)
-        response = self._client.get("/change-sets/exercises", params={"q": q})
+        params = {"q": q, **({"kind": arguments["kind"]} if "kind" in arguments else {})}
+        response = self._client.get("/change-sets/exercises", params=params)
         return _json(response.json()) if response.is_success else self._failed(response)
 
     def _discard(self, arguments: dict[str, Any]) -> dict[str, Any]:

@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -70,9 +70,12 @@ def kinds_route() -> dict[str, Any]:
 
 
 @router.get("/exercises")
-def exercises_route(q: str, conn: sqlite3.Connection = Depends(get_conn)) -> list[dict[str, Any]]:
-    """Exercises for a Program line, best match first (ticket 172 D4)."""
-    return search_exercises(conn, q)
+def exercises_route(
+    q: str, kind: Literal["strength", "cardio"] = "strength", conn: sqlite3.Connection = Depends(get_conn),
+) -> list[dict[str, Any]]:
+    """Exercises for a Program line, best match first (ticket 172 D4), of one
+    kind, strength by default (179 D5)."""
+    return search_exercises(conn, q, kind)
 
 
 @router.get("/standing-facts")

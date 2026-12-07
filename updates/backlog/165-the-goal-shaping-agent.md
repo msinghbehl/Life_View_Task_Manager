@@ -57,7 +57,7 @@ to fewer days, archive or re-weight to make room, and you approve.
    equipment / availability impacts; never a load.
 8. **System lines** — Areas, `xp_rates` (impact across every commitment the
    rate touches), push settings.
-9. **Cardio lines** — after 164 ships.
+9. **Cardio lines** — [179](../in-progress/179-cardio-lines.md).
 
 ## Open, for slice specs
 

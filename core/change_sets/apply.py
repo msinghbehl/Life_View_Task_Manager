@@ -18,6 +18,7 @@ from core import (
 )
 from core.change_sets.fields import LineRef
 from core.change_sets import backfill_days
+from core.change_sets.cardio_apply import CARDIO_WRITERS
 from core.change_sets.program_apply import PROGRAM_WRITERS
 from core.change_sets.system_apply import SYSTEM_WRITERS
 from core.change_sets.lines import (
@@ -184,6 +185,7 @@ _WRITERS: Mapping[LineKind, Writer] = {
     LineKind.ALLOWANCE_CORRECT: _allowance_correct,
     **PROGRAM_WRITERS,
     **SYSTEM_WRITERS,
+    **CARDIO_WRITERS,
 }
 
 

@@ -20,7 +20,8 @@ export interface CoverageItem {
 }
 
 /** The one cardio row (ticket 178 D3): weekly minutes, Zones 4-5 counted
- * twice, against WHO 2020's band, classified in the muscles' words. */
+ * twice, against WHO 2020's band. `status` uses the muscles' keys, but the
+ * row says them in minutes (179 D7). */
 export interface CoverageCardio {
   weekly_minutes: number;
   status: 'below_mv' | 'maintaining' | 'in_band' | 'above_mav';

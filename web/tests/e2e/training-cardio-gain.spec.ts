@@ -79,7 +79,7 @@ test('Coverage shows one Cardio row in whole minutes, after the muscles, with it
   const cardio = rows.last();
   await expect(cardio.locator('.row-name')).toHaveText('Cardio');
   await expect(cardio.locator('.coverage-panel__sets')).toHaveText('96 min');
-  await expect(cardio.locator('.coverage-panel__badge')).toHaveText('BELOW MV');
+  await expect(cardio.locator('.coverage-panel__badge')).toHaveText('below 150 min');
   await expect(cardio.locator('.coverage-panel__ago')).toHaveText('1d ago');
   await expect(page.locator('.coverage-panel').getByText(/WHO 2020/)).toHaveText(
     'Cardio band: WHO 2020: 150–300 min moderate a week; vigorous counts double',
@@ -87,6 +87,19 @@ test('Coverage shows one Cardio row in whole minutes, after the muscles, with it
 
   await page.getByRole('radio', { name: '30d' }).click();
   await expect(cardio.locator('.coverage-panel__sets')).toHaveText('162 min');
-  await expect(cardio.locator('.coverage-panel__badge')).toHaveText('IN BAND');
+  await expect(cardio.locator('.coverage-panel__badge')).toHaveText('in band');
   await expect(rows.filter({ hasText: 'Cardio' })).toHaveCount(1);
+  await expect(rows.first().locator('.coverage-panel__badge')).toHaveText('BELOW MV');
+});
+
+test('the Cardio row reads the band in minutes, from its current numbers, in the mono face', async ({ page }) => {
+  await mockApi(page);
+  await mockCoverage(page, {
+    cardio: { weekly_minutes: 310, status: 'above_mav', band: { mv: 120, mev: 120, mav: 240 } },
+  });
+  await page.goto('/areas/1');
+  const badge = page.locator('.coverage-panel__cardio .coverage-panel__badge');
+  await expect(badge).toHaveText('above 240 min');
+  await expect(badge).not.toContainText(/MV|MEV|MAV/i);
+  expect(await fontOf(badge)).toContain('JetBrains Mono');
 });
