@@ -80,6 +80,8 @@ export interface MockScenario {
   checkpoints?: Record<number, unknown>;
   /** `GET /countdown` (ticket 147c); `null`, no Countdown, by default. */
   countdown?: unknown;
+  /** `GET /change-sets/pending` (ticket 167); `null`, nothing pending, by default. */
+  changeSet?: unknown;
 }
 
 const DEFAULT_GAUGE_ITEM = {
@@ -246,6 +248,7 @@ export async function mockApi(page: Page, scenario: MockScenario = {}) {
   );
 
   await page.route('**/unclassified*', (route) => route.fulfill({ json: scenario.unclassified ?? [] }));
+  await page.route('**/change-sets/pending', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(scenario.changeSet ?? null) }));
   // ⚠️ A URL predicate, not `**/countdown*`: that glob also matches Vite's
   // own module requests for `countdown.css` and `CountdownBlock.tsx`.
   await page.route((url) => url.pathname === '/countdown', (route) =>

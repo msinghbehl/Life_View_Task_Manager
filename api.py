@@ -9,10 +9,8 @@ only over Tailscale; see `docs/adr/0005-single-vps-sqlite-tailscale.md`.
 This process serves the JSON API and, once `web/dist` has been built
 (`npm run build` in `web/`), the built static frontend from that same
 process on the same origin -- see `_serve_frontend_or_reraise` below. The
-mount is guarded on `web/dist` existing so this module still imports
-cleanly (and this file's own pytest suite still passes) before any
-frontend build has ever run, e.g. in a fresh checkout or CI job that
-never runs `npm`.
+mount is guarded on `web/dist` existing, so this module imports (and its
+tests pass) in a fresh checkout or a CI job that never runs `npm`.
 
 The bot (`bot.py`, phase 8) never calls this API over HTTP -- it writes
 through the same `core/` package directly, per this project's own
@@ -35,6 +33,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api_routes.areas import router as areas_router
 from api_routes.backfill import router as backfill_router
+from api_routes.change_sets import router as change_sets_router
 from api_routes.coaching import router as coaching_router
 from api_routes.deps import run_startup_migrations
 from api_routes.economy import router as economy_router
@@ -133,6 +132,7 @@ app.include_router(edit_router)
 app.include_router(backfill_router)
 app.include_router(motivation_router)
 app.include_router(inbox_router)
+app.include_router(change_sets_router)
 app.include_router(items_router)
 app.include_router(days_router)
 app.include_router(coaching_router)

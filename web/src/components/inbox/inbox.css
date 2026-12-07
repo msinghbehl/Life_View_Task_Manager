@@ -2,3 +2,13 @@
  * drained state and `.rows`/`.eyebrow` (layout.css) for its two queues —
  * no bespoke row styling, so a queue here looks like a queue everywhere
  * else in the app. Nothing area-specific lives in this file today. */
+
+/* The pending Change set's row (ticket 167) wraps: its summary is the agent's
+ * one-line title and must be read whole before "Review →". */
+.cs-inbox__summary {
+  white-space: normal;
+}
+
+.cs-inbox__review {
+  text-decoration: none;
+}

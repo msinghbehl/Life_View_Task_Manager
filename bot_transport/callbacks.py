@@ -18,6 +18,7 @@ from bot_ops.receipts import PendingConfirmation
 from bot_ops.task_buttons import answer_task_button
 from bot_transport import state
 from bot_transport.messages import handle_message
+from core.change_sets.requests import ACTIONS, answer_request
 from core.model_caller import ModelCaller
 from core.periods import today_pacific
 from notifier_ops.answers import CloseGoalProposal, answer_checkin, parse_checkin_callback
@@ -41,6 +42,10 @@ def handle_callback_query(conn: Any, telegram: TelegramClient, callback: dict[st
         return
     if data.startswith(("reminder_done:", "reminder_snooze:")):
         _handle_reminder_callback(conn, telegram, callback, data, chat_id, today)
+        return
+    # Ticket 167: a Change set's ✅/✗, answered from the database alone.
+    if data.startswith("cs:"):
+        _handle_change_set_callback(conn, telegram, callback, data, chat_id, today)
         return
     # Ticket 74: stateless Task buttons, answered from the DB alone.
     task_reply = answer_task_button(conn, data, today)
@@ -129,6 +134,21 @@ def _handle_reminder_callback(
         # A refusal must be words: `run_forever` swallows exceptions, so
         # a raise here would be delivered as silence.
         telegram.send_message(chat_id, f"⚠️ {humanize_refusal(conn, str(exc))}")
+    telegram.answer_callback_query(callback["id"], "Got it.")
+
+
+def _handle_change_set_callback(
+    conn: Any, telegram: TelegramClient, callback: dict[str, Any],
+    data: str, chat_id: int, today: date,
+) -> None:
+    """`cs:approve:<request_id>` / `cs:discard:<request_id>` on an approval
+    request (`bot_ops.change_set_approval`). The rules live in
+    `core.change_sets.requests`; this function is transport only."""
+    _, action, raw_id = data.split(":", 2) if data.count(":") == 2 else ("", "", "")
+    if action not in ACTIONS or not raw_id.isdigit():
+        telegram.answer_callback_query(callback["id"], "That button is malformed.")
+        return
+    telegram.send_message(chat_id, answer_request(conn, int(raw_id), action, today))
     telegram.answer_callback_query(callback["id"], "Got it.")
 
 
