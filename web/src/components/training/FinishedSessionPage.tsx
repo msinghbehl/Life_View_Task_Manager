@@ -12,6 +12,7 @@ import { rangeText } from '../../lib/timedHold';
 import { useSessionDetail } from '../../hooks/useSetEdits';
 import type { LoggedSet, SessionExerciseDetail, SessionRow } from '../../lib/trainingApi';
 import { AddSetSheet } from './AddSetSheet';
+import { CardioBlock } from './CardioBlock';
 import { EditSetSheet } from './EditSetSheet';
 import { SetChips } from './SetChips';
 import { SwapExerciseTool } from './SwapExerciseTool';
@@ -160,6 +161,9 @@ export function FinishedSessionPage() {
                   session={data.session}
                   finishedAt={data.session.finished_at as string}
                 />
+              ))}
+              {data.bouts.map((block) => (
+                <CardioBlock key={`bout-${block.prescribed_bout.id}`} block={block} sessionId={data.session.id} finished />
               ))}
             </ul>
           </>

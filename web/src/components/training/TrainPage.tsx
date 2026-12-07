@@ -8,6 +8,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { SessionPreview } from './SessionPreview';
 import { OpenSession } from './OpenSession';
 import { SessionFinished } from './SessionFinished';
+import { StandaloneCardio } from './StandaloneCardio';
 import type { FinishGain } from '../../lib/trainingApi';
 import { useOpenSession, useTodaySession, useTrainingPrograms } from '../../hooks/useTraining';
 
@@ -115,6 +116,7 @@ export function TrainPage() {
             programId={program.id}
             cardName={today.card.name}
             slots={today.slots}
+            cardioSlots={today.cardio_slots}
             pending={openSession.isPending}
             error={openSession.isError}
             onStart={() => openSession.mutate()}
@@ -125,6 +127,7 @@ export function TrainPage() {
             Edit cards
           </Link>
         )}
+        {program && !finishedSummary && <StandaloneCardio />}
       </div>
     </main>
   );

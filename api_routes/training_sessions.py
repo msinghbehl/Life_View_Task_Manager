@@ -36,9 +36,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict
 
 from api_routes.deps import get_conn, get_today
+from api_routes.training_bouts import router as bouts_router
 from api_routes.training_sets import router as sets_router
 from api_routes.training_slots import _previewed_slot_summary
 from core.training.bodyweight import is_bodyweight
+from core.training.bout_reads import card_cardio_slots, session_bouts
 from core.training.exercises import get_exercise_or_raise, is_timed
 from core.training.gain import finished_gains
 from core.training.programs import get_program_or_raise
@@ -51,6 +53,7 @@ from core.sources import Source
 
 router = APIRouter(tags=["training-sessions"])
 router.include_router(sets_router)
+router.include_router(bouts_router)
 
 
 class OpenSessionRequest(BaseModel):
@@ -106,6 +109,7 @@ def _session_detail_json(conn: sqlite3.Connection, detail: dict[str, object]) ->
         ],
         "prescribed_sets": detail["prescribed_sets"],
         "logged_sets": detail["logged_sets"],
+        "bouts": session_bouts(conn, detail["session"]["id"]),  # type: ignore[index]
     }
 
 
@@ -148,6 +152,7 @@ def get_today_session_route(
         "status": "preview",
         "card": {"id": card["id"], "name": card["name"], "position": card["position"]},
         "slots": [_previewed_slot_summary(conn, program_id, slot) for slot in slots],
+        "cardio_slots": card_cardio_slots(conn, card["id"]),
     }
 
 

@@ -4,6 +4,8 @@ import { formatWeekdayDate } from '../../lib/dates';
 import { useExerciseDetail } from '../../hooks/useTraining';
 import { useLastFinishedSession } from '../../hooks/useSetEdits';
 import type { PreviewSlot } from '../../lib/trainingApi';
+import type { CardioSlot } from '../../lib/cardioApi';
+import { prescriptionLine } from '../../lib/boutEntry';
 import { previewLine } from './targetLine';
 
 function PreviewSlotRow({ slot }: { slot: PreviewSlot }) {
@@ -22,6 +24,8 @@ interface SessionPreviewProps {
   programId: number;
   cardName: string;
   slots: PreviewSlot[];
+  /** Listed after the strength Slots, in D3's wording (176 D6). */
+  cardioSlots: CardioSlot[];
   pending: boolean;
   error: boolean;
   onStart: () => void;
@@ -38,6 +42,7 @@ export function SessionPreview({
   programId,
   cardName,
   slots,
+  cardioSlots,
   pending,
   error,
   onStart,
@@ -52,6 +57,12 @@ export function SessionPreview({
       <ul className="rows">
         {slots.map((slot) => (
           <PreviewSlotRow key={slot.id} slot={slot} />
+        ))}
+        {cardioSlots.map((slot) => (
+          <li key={`cardio-${slot.id}`}>
+            <span className="row-name">{slot.exercise_name}</span>
+            <span className="row-age num">{prescriptionLine(slot)}</span>
+          </li>
         ))}
       </ul>
       {error && <p className="row-error">Couldn't start the session — try again.</p>}

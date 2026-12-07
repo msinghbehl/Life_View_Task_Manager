@@ -1,7 +1,7 @@
 import './swap-sheet.css';
 import { useDeferredValue, useId } from 'react';
 import { useExerciseSearch } from '../../hooks/useSlotSwap';
-import type { ExerciseSummary } from '../../lib/slotSwapApi';
+import type { ExerciseKind, ExerciseSummary } from '../../lib/slotSwapApi';
 
 interface ExercisePickerProps {
   /** The search text. Held by the sheet, so stepping Back keeps it. */
@@ -10,15 +10,17 @@ interface ExercisePickerProps {
   /** Exercises not to offer: what the Card already does, what the gym lacks. */
   hidden: ReadonlySet<number>;
   onPick: (exercise: ExerciseSummary) => void;
+  /** Which catalogue: strength (the default) or cardio (ticket 176). */
+  kind?: ExerciseKind;
 }
 
 /**
  * The searchable exercise catalogue (ticket 154's ranked `GET /exercises?q=`),
  * shared by the Swap sheet (150, 152) and the Card editor (153).
  */
-export function ExercisePicker({ query, onQueryChange, hidden, onPick }: ExercisePickerProps) {
+export function ExercisePicker({ query, onQueryChange, hidden, onPick, kind = 'strength' }: ExercisePickerProps) {
   const inputId = useId();
-  const search = useExerciseSearch(useDeferredValue(query.trim()));
+  const search = useExerciseSearch(useDeferredValue(query.trim()), kind);
   const results = (search.data?.items ?? []).filter((e) => !hidden.has(e.id));
   const unshown = (search.data?.total ?? 0) - (search.data?.items.length ?? 0);
 

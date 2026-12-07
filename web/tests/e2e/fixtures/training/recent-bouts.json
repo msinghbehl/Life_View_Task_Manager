@@ -1,0 +1,16 @@
+[
+  {
+    "id": 7101,
+    "session_id": null,
+    "prescribed_bout_id": null,
+    "exercise_id": 150,
+    "performed_on": "2026-11-09",
+    "duration_s": 1800,
+    "distance_m": 5000,
+    "zone": 2,
+    "avg_hr": 138,
+    "source": "web",
+    "voided_at": null,
+    "exercise_name": "Stationary Bike"
+  }
+]

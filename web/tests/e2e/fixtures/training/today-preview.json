@@ -1,6 +1,10 @@
 {
   "status": "preview",
-  "card": { "id": 1, "name": "Push day", "position": 0 },
+  "card": {
+    "id": 1,
+    "name": "Push day",
+    "position": 0
+  },
   "slots": [
     {
       "id": 11,
@@ -15,6 +19,21 @@
       "deleted": false,
       "bodyweight": false,
       "timed": false
+    }
+  ],
+  "cardio_slots": [
+    {
+      "id": 15,
+      "card_id": 1,
+      "exercise_id": 150,
+      "exercise_name": "Stationary Bike",
+      "position": 0,
+      "min_lo": 25,
+      "min_hi": 35,
+      "zone": 2,
+      "increment": 5,
+      "notes": "Easy spin",
+      "deleted": false
     }
   ]
 }

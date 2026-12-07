@@ -50,6 +50,7 @@ def _exercise_summary(row: sqlite3.Row) -> dict[str, object]:
 def list_exercises_route(
     muscle: str | None = Query(default=None),
     equipment: str | None = Query(default=None),
+    kind: str = Query(default="strength"),
     q: str | None = Query(default=None),
     limit: int = Query(default=_DEFAULT_LIMIT, ge=1, le=_MAX_LIMIT),
     offset: int = Query(default=0, ge=0),
@@ -59,9 +60,10 @@ def list_exercises_route(
     ticket 154), applied after `core`'s own muscle/equipment filtering. It
     also orders the list best match first, so `total`, `limit` and `offset`
     all count over the ranked list. A `q` with no usable word filters
-    nothing."""
+    nothing. `kind` defaults to strength (ticket 175 D4); the cardio
+    picker asks for `kind=cardio` (176 D2)."""
     try:
-        rows = list_live_exercises(conn, muscle=muscle, equipment=equipment)
+        rows = list_live_exercises(conn, muscle=muscle, equipment=equipment, kind=kind)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

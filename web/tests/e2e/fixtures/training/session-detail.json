@@ -39,11 +39,47 @@
         }
       ],
       "warmups": [
-        { "load": 650, "reps": 8 },
-        { "load": 1000, "reps": 4 }
+        {
+          "load": 650,
+          "reps": 8
+        },
+        {
+          "load": 1000,
+          "reps": 4
+        }
       ]
     }
   ],
   "prescribed_sets": 3,
-  "logged_sets": 1
+  "logged_sets": 1,
+  "bouts": [
+    {
+      "prescribed_bout": {
+        "id": 2011,
+        "session_id": 501,
+        "exercise_id": 150,
+        "position": 0,
+        "min_lo": 25,
+        "min_hi": 35,
+        "zone": 2,
+        "notes": "Easy spin",
+        "exercise_name": "Stationary Bike"
+      },
+      "bouts": [
+        {
+          "id": 7001,
+          "session_id": 501,
+          "prescribed_bout_id": 2011,
+          "exercise_id": 150,
+          "performed_on": "2026-11-09",
+          "duration_s": 1925,
+          "distance_m": 5400,
+          "zone": 2,
+          "avg_hr": 141,
+          "source": "web",
+          "voided_at": null
+        }
+      ]
+    }
+  ]
 }

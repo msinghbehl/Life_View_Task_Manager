@@ -25,6 +25,7 @@ const ONE_PIXEL_PNG = Buffer.from(
 
 async function mockOpenInfoSheet(page: Page) {
   await page.route('**/programs', (route) => route.fulfill({ json: [PROGRAM] }));
+  await page.route(/\/bouts\?since=/, (route) => route.fulfill({ json: [] }));
   await page.route('**/sessions/today*', (route) =>
     route.fulfill({
       json: {
@@ -34,6 +35,7 @@ async function mockOpenInfoSheet(page: Page) {
           exercises: [{ prescribed_set: PRESCRIBED_SET, logged_sets: [], warmups: [] }],
           prescribed_sets: PRESCRIBED_SET.target_sets,
           logged_sets: 0,
+          bouts: [],
         },
       },
     }),
