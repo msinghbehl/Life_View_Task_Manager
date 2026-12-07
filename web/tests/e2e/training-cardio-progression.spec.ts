@@ -78,3 +78,30 @@ test("a Card's last strength exercise can go when the Card has cardio, and its l
   await expect(d.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
   await expect(d.getByText('Full Body C needs at least one exercise, so this one stays.')).toBeVisible();
 });
+
+test.describe('the open bar of a cardio-only Session counts Bouts', () => {
+  const ROWER = { ...BIKE, id: 16, exercise_id: 151, exercise_name: 'Rowing Machine', position: 1 };
+
+  test('one cardio Slot: 0 of 1 bout, then 1 of 1 once logged', async ({ page }) => {
+    await mockTraining(page, { openSessionId: 501, slots: [], cardio: cardioMock({ slots: [BIKE] }) });
+    await page.goto('/train?program_id=1');
+    const bar = page.locator('.training-bar__count');
+    await expect(bar).toHaveText('0 of 1 bout');
+    await page.getByRole('button', { name: 'Log Stationary Bike' }).click();
+    await page.getByRole('dialog').getByLabel('Minutes').fill('30');
+    await page.getByRole('dialog').getByRole('button', { name: 'Log bout' }).click();
+    await expect(bar).toHaveText('1 of 1 bout');
+  });
+
+  test('two cardio Slots read in the plural', async ({ page }) => {
+    await mockTraining(page, { openSessionId: 501, slots: [], cardio: cardioMock({ slots: [BIKE, ROWER] }) });
+    await page.goto('/train?program_id=1');
+    await expect(page.locator('.training-bar__count')).toHaveText('0 of 2 bouts');
+  });
+
+  test('a Session with sets still counts sets', async ({ page }) => {
+    await mockTraining(page, { openSessionId: 501, cardio: cardioMock({ slots: [BIKE] }) });
+    await page.goto('/train?program_id=1');
+    await expect(page.locator('.training-bar__count')).toHaveText('0 of 6 sets');
+  });
+});

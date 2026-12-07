@@ -91,6 +91,16 @@ class TestTheCardioUnit:
         log_bout(conn, session, pb, 10 * 60, 2, source=Source.WEB)
         assert _grade(conn, habit) == Fraction(5, 8)
 
+    def test_extra_sets_never_buy_a_missed_cardio_unit(self, conn, linked):
+        habit, program, card, bike = linked
+        create_slot(conn, card, _exercise(conn, "bench", "strength"), 3, 8, 12, 1350)
+        create_cardio_slot(conn, card, bike, 20, 30, 2)
+        session, _ = _open(conn, program)
+        ps = session_detail(conn, session)["exercises"][0]["prescribed_set"]["id"]
+        for _ in range(4):
+            log_set(conn, session, ps, 10, 1350, source=Source.WEB)
+        assert _grade(conn, habit) == Fraction(3, 4)
+
     def test_an_unlogged_cardio_slot_is_a_missing_unit(self, conn, linked):
         habit, program, card, bike = linked
         create_slot(conn, card, _exercise(conn, "bench", "strength"), 1, 8, 12, 1350)
