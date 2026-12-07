@@ -16,12 +16,13 @@ from typing import Any
 
 from core.allowances import AllowancePeriod, Direction
 from core.change_sets.fields import (
-    Id, boolean, integer, iso_date, one_of, optional, ref, required, text, weekday_list, weight_word,
+    Id, boolean, integer, iso_date, one_of, optional, optional_ref, ref, required, text, weekday_list, weight_word,
 )
 from core.change_sets.history_payloads import (
     AllowanceCorrect, EntryBackfill, EntryVoid, HabitCorrect, HabitDay, ReadingBackfill,
 )
 from core.change_sets.program_payloads import PROGRAM_PAYLOADS
+from core.change_sets.system_payloads import SYSTEM_PAYLOADS
 from core.economy.xp_rates import EconomyEntityKind
 from core.goal_progress import LinkedKind
 from core.goals import GoalKind, MeasureKind
@@ -62,6 +63,10 @@ class LineKind(StrEnum):
     SLOT_EDIT = "slot_edit"
     SLOT_RETIRE = "slot_retire"
     SLOT_REORDER = "slot_reorder"
+    AREA_CREATE = "area_create"
+    AREA_RENAME = "area_rename"
+    AREA_MERGE = "area_merge"
+    XP_RATE_SET = "xp_rate_set"
 
 
 class ReasonSource(StrEnum):
@@ -97,7 +102,7 @@ def source_problem(kind: LineKind, reason_source: str) -> str | None:
 
 # What each `*_create` kind makes, in the entity vocabulary `LinkedKind` and
 # `EconomyEntityKind` share ("goal", "habit", "allowance", "task"), plus
-# "standing_fact", "program", "card" and "slot".
+# "standing_fact", "program", "card", "slot" and "area".
 CREATES: Mapping[LineKind, str] = {
     LineKind.GOAL_CREATE: "goal",
     LineKind.HABIT_CREATE: "habit",
@@ -107,12 +112,13 @@ CREATES: Mapping[LineKind, str] = {
     LineKind.PROGRAM_CREATE: "program",
     LineKind.CARD_CREATE: "card",
     LineKind.SLOT_CREATE: "slot",
+    LineKind.AREA_CREATE: "area",
 }
 
 
 @dataclass(frozen=True)
 class GoalCreate:
-    area_id: int = required(integer)
+    area_id: Id = ref(entity="area")
     name: str = required(text)
     kind: GoalKind = required(one_of(GoalKind))
     target_date: date | None = optional(iso_date)
@@ -127,7 +133,7 @@ class GoalCreate:
 class GoalEdit:
     goal_id: Id = ref(entity="goal")
     name: str | None = optional(text)
-    area_id: int | None = optional(integer)
+    area_id: Id | None = optional_ref(entity="area")
     start_value: int | None = optional(integer)
     target_value: int | None = optional(integer)
     review_cadence_days: int | None = optional(integer)
@@ -143,7 +149,7 @@ class GoalLink:
 
 @dataclass(frozen=True)
 class HabitCreate:
-    area_id: int = required(integer)
+    area_id: Id = ref(entity="area")
     name: str = required(text)
     schedule_kind: ScheduleKind = required(one_of(ScheduleKind))
     weekdays: tuple[int, ...] | None = optional(weekday_list)
@@ -164,7 +170,7 @@ class HabitArchive:
 
 @dataclass(frozen=True)
 class AllowanceCreate:
-    area_id: int = required(integer)
+    area_id: Id = ref(entity="area")
     name: str = required(text)
     direction: Direction = required(one_of(Direction))
     period: AllowancePeriod = required(one_of(AllowancePeriod))
@@ -185,7 +191,7 @@ class AllowanceArchive:
 
 @dataclass(frozen=True)
 class TaskCreate:
-    area_id: int = required(integer)
+    area_id: Id = ref(entity="area")
     body: str = required(text)
     due_date: date | None = optional(iso_date)
 
@@ -233,7 +239,7 @@ PAYLOADS: Mapping[LineKind, type] = {
     LineKind.READING_BACKFILL: ReadingBackfill,
     LineKind.HABIT_CORRECT: HabitCorrect,
     LineKind.ALLOWANCE_CORRECT: AllowanceCorrect,
-    **{LineKind(kind): cls for kind, cls in PROGRAM_PAYLOADS.items()},
+    **{LineKind(kind): cls for kind, cls in {**PROGRAM_PAYLOADS, **SYSTEM_PAYLOADS}.items()},
 }
 
 
