@@ -41,7 +41,7 @@ test('the receipt says each cardio verdict in one line', async ({ page }) => {
     'Assault Bike: interval, holds at 20 min',
     'Elliptical: held at 25–35 min',
   ]);
-  await expect(lines.first().locator('.session-gain__figure')).toHaveText(['2', '30–40 min']);
+  await expect(lines.first().locator('.num')).toHaveText(['2', '30–40 min']);
 });
 
 test('a strength-only receipt has no cardio line', async ({ page }) => {

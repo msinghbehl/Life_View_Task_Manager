@@ -42,6 +42,7 @@ from core.training.block_review_diff import build_program_diff
 from core.training.block_review_gate import assess_data_gate, refusal_message
 from core.coaching_note import store_coaching_note
 from core.model_caller import ModelCaller
+from core.training.cardio_gain import program_cardio_stalls
 from core.training.progression import deload_candidate
 from core.training.block import (
     block_should_end,
@@ -136,6 +137,11 @@ def _build_prompt(
         else 0
     )
     stalled = deload_candidate(conn, program_id)
+    cardio_stalled = program_cardio_stalls(conn, program_id)
+    cardio_line = (
+        f"Cardio with no Gain in its last two Sessions (never a deload reason): "
+        f"{', '.join(cardio_stalled)}. " if cardio_stalled else ""
+    )
     progress_lines = (
         "; ".join(f"{entry['exercise_name']}: {entry['summary']}" for entry in diff)
         or "every lift is where the Program says"
@@ -154,6 +160,7 @@ def _build_prompt(
         "logged number were complete, and never recommend eating less because of it -- "
         "actual intake is at least this high, usually higher. "
         f"Deload candidate (more than one Slot stalled this Block): {stalled}. "
+        f"{cardio_line}"
         "Where each lift stands now against the Program's written values, already decided "
         "by a fold -- narrate "
         f"them, never re-decide or contradict them: {progress_lines}."

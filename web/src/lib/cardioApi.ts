@@ -77,6 +77,17 @@ export interface CardioVerdict {
 
 export interface StandaloneBout extends Bout {
   exercise_name: string;
+  /** It beat the best Bout of the 3 weeks before it (ticket 178 D1). */
+  gain: boolean;
+}
+
+/** One Exercise's best cardio Gain on the finish receipt (ticket 178 D1). */
+export interface CardioGain {
+  exercise_id: number;
+  name: string;
+  duration_s: number;
+  distance_m: number | null;
+  zone: Zone;
 }
 
 /** The four measures a log, a backfill or a correction sends. */

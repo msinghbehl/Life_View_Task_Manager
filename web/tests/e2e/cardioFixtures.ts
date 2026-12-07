@@ -22,7 +22,7 @@ export const CARDIO_CATALOGUE = [
   { id: 151, name: 'Rowing Machine', equipment: 'machine' },
 ];
 
-type StoredBout = typeof BOUT_BASE & { exercise_name: string };
+type StoredBout = typeof BOUT_BASE & { exercise_name: string; gain?: boolean };
 
 export interface CardioCalls {
   logs: Record<string, unknown>[];
@@ -47,7 +47,7 @@ export function cardioMock(scenario: CardioScenario = {}) {
   const bouts: StoredBout[] = (scenario.bouts ?? []).map((b) => ({ ...BOUT_BASE, exercise_name: 'Stationary Bike', ...b }));
   const calls: CardioCalls = { logs: [], backfills: [], standalone: [], corrections: [], voids: [] };
   const live = () => bouts.filter((b) => b.voided_at == null);
-  const strip = ({ exercise_name: _, ...bout }: StoredBout) => bout;
+  const strip = ({ exercise_name: _, gain: __, ...bout }: StoredBout) => bout;
 
   function blocks(sessionId: number | null) {
     return slots.map((slot) => ({

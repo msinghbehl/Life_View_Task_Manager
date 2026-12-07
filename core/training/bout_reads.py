@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from core.training.cardio_gain import is_gain_bout
 from core.training.cardio_progression import next_cardio_prescription
 from core.training.cardio_slots import live_cardio_slots_for_card
 
@@ -64,10 +65,14 @@ def session_bouts(conn: sqlite3.Connection, session_id: int) -> list[dict[str, o
 
 
 def standalone_bouts_since(conn: sqlite3.Connection, since: date) -> list[dict[str, object]]:
-    """Live standalone Bouts on or after `since`, newest first."""
+    """Live standalone Bouts on or after `since`, newest first, each saying
+    whether it was a cardio Gain (ticket 178 D1: the standalone receipt)."""
     rows = conn.execute(
         f"SELECT {_BOUT_COLUMNS} FROM bout_live WHERE session_id IS NULL AND performed_on >= ? "
         "ORDER BY performed_on DESC, id DESC",
         (since.isoformat(),),
     ).fetchall()
-    return [{**dict(row), "exercise_name": _name(conn, row["exercise_id"])} for row in rows]
+    return [
+        {**dict(row), "exercise_name": _name(conn, row["exercise_id"]), "gain": is_gain_bout(conn, row)}
+        for row in rows
+    ]

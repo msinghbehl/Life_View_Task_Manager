@@ -19,6 +19,17 @@ export interface CoverageItem {
   days_since: number | null;
 }
 
+/** The one cardio row (ticket 178 D3): weekly minutes, Zones 4-5 counted
+ * twice, against WHO 2020's band, classified in the muscles' words. */
+export interface CoverageCardio {
+  weekly_minutes: number;
+  status: 'below_mv' | 'maintaining' | 'in_band' | 'above_mav';
+  band: { mv: number; mev: number; mav: number };
+  /** Where the band comes from, printed beside it. */
+  source: string;
+  days_since: number | null;
+}
+
 export type CoverageWindow = '7d' | '30d';
 
 export interface CoverageResponse {
@@ -29,4 +40,5 @@ export interface CoverageResponse {
   secondary_weight: number;
   secondary_weight_note: string;
   items: CoverageItem[];
+  cardio: CoverageCardio;
 }

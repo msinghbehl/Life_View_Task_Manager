@@ -2,8 +2,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState } from '../ui/EmptyState';
 import { formatAmountNoSuffix } from '../../lib/units';
 import { formatHold } from '../../lib/timedHold';
-import { cardioVerdictLine } from '../../lib/boutEntry';
-import type { CardioVerdict } from '../../lib/cardioApi';
+import { boutLine, cardioVerdictLine } from '../../lib/boutEntry';
+import type { CardioGain, CardioVerdict } from '../../lib/cardioApi';
+import { Figures } from './Figures';
 import type { FinishGain } from '../../lib/trainingApi';
 
 interface SessionFinishedProps {
@@ -15,6 +16,8 @@ interface SessionFinishedProps {
   gains: FinishGain[];
   /** Each cardio Slot's verdict and next range, from the same response (ticket 177 D5). */
   cardio: CardioVerdict[];
+  /** The cardio Gains, one per Exercise (ticket 178 D1). */
+  cardioGains: CardioGain[];
 }
 
 /** `80 × 6`, bodyweight `× 12`, a hold `45 s` -- the figures the set chips use. */
@@ -33,7 +36,7 @@ function gainFigure({ load, reps, timed }: FinishGain): string {
  * LVTM-0032), which would otherwise yank this summary off the screen
  * mid-read and silently start showing tomorrow's workout instead.
  */
-export function SessionFinished({ logged, total, sessionId, gains, cardio }: SessionFinishedProps) {
+export function SessionFinished({ logged, total, sessionId, gains, cardio, cardioGains }: SessionFinishedProps) {
   const navigate = useNavigate();
   return (
     <>
@@ -50,11 +53,15 @@ export function SessionFinished({ logged, total, sessionId, gains, cardio }: Ses
                 <span className="session-gain__figure">{gainFigure(gain)}</span>
               </span>
             ))}
+            {cardioGains.map((gain) => (
+              <span className="session-gain session-cardio-gain" key={`cardio-gain-${gain.exercise_id}`}>
+                {`Gain: ${gain.name} `}
+                <Figures text={boutLine({ ...gain, avg_hr: null })} />
+              </span>
+            ))}
             {cardio.map((verdict) => (
               <span className="session-gain session-cardio" key={`cardio-${verdict.exercise_id}`}>
-                {cardioVerdictLine(verdict)
-                  .split(/(\d[\d–:]*(?: min)?)/)
-                  .map((part, i) => (i % 2 ? <span className="session-gain__figure" key={i}>{part}</span> : part))}
+                <Figures text={cardioVerdictLine(verdict)} />
               </span>
             ))}
           </>

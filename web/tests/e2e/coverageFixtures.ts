@@ -68,6 +68,13 @@ export async function mockCoverage(page: Page, scenario: CoverageScenario = {}) 
         secondary_weight: 0.5,
         secondary_weight_note: SECONDARY_WEIGHT_NOTE,
         items: coverageItems(factor),
+        cardio: {
+          weekly_minutes: window === '30d' ? 162.4 : 95.5,
+          status: window === '30d' ? 'in_band' : 'below_mv',
+          band: { mv: 150, mev: 150, mav: 300 },
+          source: 'WHO 2020: 150–300 min moderate a week; vigorous counts double',
+          days_since: 1,
+        },
       },
     });
   });

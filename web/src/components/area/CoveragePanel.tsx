@@ -2,6 +2,7 @@ import './coverage-panel.css';
 import { useState } from 'react';
 import type { CoverageWindow } from '../../lib/coverageTypes';
 import { useCoverage, useSwapSuggestion, useTrainingPrograms } from '../../hooks/useTraining';
+import { Figures } from '../training/Figures';
 
 const WINDOWS: CoverageWindow[] = ['7d', '30d'];
 
@@ -25,6 +26,11 @@ export function formatAgo(days: number | null): string {
 
 function formatSets(value: number): string {
   return value.toFixed(1);
+}
+
+/** Exact on the server; whole minutes on screen (ticket 178 D3). */
+function formatMinutes(value: number): string {
+  return `${Math.round(value)} min`;
 }
 
 interface SwapOffersProps {
@@ -133,8 +139,21 @@ export function CoveragePanel({ areaId }: CoveragePanelProps) {
                 )}
               </li>
             ))}
+            <li data-status={data.cardio.status} className="coverage-panel__cardio">
+              <span className="coverage-panel__who">
+                <span className="row-name">Cardio</span>
+                <span className="num coverage-panel__ago">{formatAgo(data.cardio.days_since)}</span>
+              </span>
+              <span className="row-badge coverage-panel__badge" data-status={data.cardio.status}>
+                {STATUS_LABEL[data.cardio.status]}
+              </span>
+              <span className="num coverage-panel__sets">{formatMinutes(data.cardio.weekly_minutes)}</span>
+            </li>
           </ul>
           <p className="section-hint coverage-panel__note">{data.secondary_weight_note}</p>
+          <p className="section-hint coverage-panel__note">
+            Cardio band: <Figures text={data.cardio.source} />
+          </p>
         </>
       )}
     </section>

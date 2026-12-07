@@ -31,6 +31,7 @@ from fractions import Fraction
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_routes.deps import get_conn, get_today
+from core.training.cardio_coverage import audit_logged_cardio, days_since_cardio
 from core.training.coverage import BANDED_MUSCLES
 from core.training.coverage_logged import WINDOW_DAYS, audit_coverage, days_since, suggest_swap
 from core.training.programs import get_program_or_raise
@@ -85,12 +86,18 @@ def get_coverage_route(
         }
         for muscle, info in sorted(audit.items())
     ]
+    cardio = audit_logged_cardio(conn, program_id, window=window, today=today)
     return {
         "program_id": program_id,
         "window": window,
         "secondary_weight": 0.5,
         "secondary_weight_note": _SECONDARY_WEIGHT_NOTE,
         "items": items,
+        "cardio": {
+            **cardio,
+            "weekly_minutes": _num(cardio["weekly_minutes"]),
+            "days_since": days_since_cardio(conn, program_id, today=today),
+        },
     }
 
 

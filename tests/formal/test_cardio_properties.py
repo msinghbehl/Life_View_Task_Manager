@@ -10,6 +10,8 @@ replayed through the real `core.training` writes.
 - C5. Completeness stays in `[0, 1]`, an exact Fraction.
 - C6. A strength-only Session's Completeness equals the formula before 177,
       `min(1, logged_sets / prescribed_sets)` (replays `progression_log`'s logs).
+- G1. A cardio Gain never stands without a bar, and always beats it: at or
+      below its Zone, at least as long, and longer or farther (ticket 178).
 
 "Qualifying" is stated here from the log, not read from the code: a live Bout
 against the Session's frozen `prescribed_bout` lasting `min_hi` minutes at or
@@ -20,6 +22,7 @@ Skill: .claude/skills/formal-verify-progression/SKILL.md
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
@@ -31,6 +34,7 @@ from core.db import connect, run_migrations
 from core.habits import ScheduleKind, create_habit
 from core.sources import Source
 from core.training.bouts import log_bout, void_bout
+from core.training.cardio_gain import bar_before, is_gain_bout
 from core.training.cardio_progression import next_cardio_prescription
 from core.training.cardio_slots import create_cardio_slot
 from core.training.completeness import habit_day_completeness
@@ -121,7 +125,9 @@ class Played:
     judged: bool
 
 
-def _replay(history: CardioHistory) -> tuple[list[Played], list[Fraction], list[str]]:
+def _replay(
+    history: CardioHistory, inspect: Callable[..., None] | None = None
+) -> tuple[list[Played], list[Fraction], list[str]]:
     conn = connect(":memory:")
     run_migrations(conn)
     try:
@@ -179,6 +185,8 @@ def _replay(history: CardioHistory) -> tuple[list[Played], list[Fraction], list[
             story.append("; ".join(line) + f" -> next {after}")
             played.append(Played(day, frozen, before, after, qualifying,
                                  spec.finished and not spec.voided))
+        if inspect is not None:
+            inspect(conn, story)
         return played, grades, story
     finally:
         conn.close()
@@ -243,3 +251,23 @@ def test_c6_a_strength_only_session_grades_as_before_177(history: History) -> No
             assert graded == before_177, f"{graded} != {before_177}\n  {lifter.story()}"
     finally:
         lifter.close()
+
+
+def _beats(row, bar) -> bool:
+    farther = row["distance_m"] is not None and bar.distance_m is not None and row["distance_m"] > bar.distance_m
+    return (row["zone"] <= bar.zone and row["duration_s"] >= bar.duration_s
+            and (row["duration_s"] > bar.duration_s or farther))
+
+
+def _every_gain_has_a_bar_it_beats(conn, story) -> None:
+    for row in conn.execute("SELECT * FROM bout_live ORDER BY id").fetchall():
+        bar = bar_before(conn, row["exercise_id"], date.fromisoformat(row["performed_on"]))
+        if is_gain_bout(conn, row):
+            assert bar is not None, f"bout {row['id']} is a Gain with no bar\n  " + "\n  ".join(story)
+            assert _beats(row, bar), f"bout {row['id']} is a Gain over {bar}\n  " + "\n  ".join(story)
+
+
+@given(cardio_histories)
+@CHECK
+def test_g1_a_cardio_gain_never_stands_without_a_bar(history) -> None:
+    _replay(history, _every_gain_has_a_bar_it_beats)
