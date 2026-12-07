@@ -12,7 +12,9 @@ terms **Bout** / **Zone**, 5 slices). Neither is ordered against the backlog yet
 **165 slice 1 = [166](updates/in-progress/166-change-set-core.md) ✅ accepted
 2026-12-06 at `2e36c4b`** on `claude/life-view-ai-agent-1b8b5e` (core only, no
 surface; migration `0046_change_set.sql` — append-only once shipped). Slice 2 = [167](updates/in-progress/167-review-and-approve.md) ✅ accepted at `b7072b2`
-(migration `0047`). Next: slice 3, [168](updates/backlog/168-the-mcp-server.md), the MCP server.
+(migration `0047`). Slice 3 = [168](updates/in-progress/168-the-mcp-server.md) ✅ accepted at `e41a2d5`
+(`python -m mcp_server`, five tools, none approves). Specs drafted: 169 Standing facts,
+170 Re-shape, 171 history lines. Next: 169.
 
 ## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
 

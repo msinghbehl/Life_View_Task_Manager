@@ -1,4 +1,5 @@
-"""The review screen's routes for a pending Change set (ticket 167 D5).
+"""The review screen's routes for a pending Change set (ticket 167 D5), and
+the agent's read, kinds and propose routes its MCP server calls (ticket 168).
 
 ⚠️ **No route here approves, and none may** (LVTM-0042). This API has no
 authentication, and an agent with a shell can call any route it serves. So
@@ -11,13 +12,20 @@ from __future__ import annotations
 
 import sqlite3
 
+from datetime import date
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from api_routes.deps import get_conn
-from core.change_sets.requests import has_live_request, request_approval
+from api_routes.deps import get_conn, get_today
+from core.change_sets.context import agent_context, pending_view
+from core.change_sets.kinds import line_kinds
+from core.change_sets.requests import request_approval
 from core.change_sets.store import (
-    ChangeSet, discard_change_set, get_change_set, pending_change_set, set_line_selected,
+    ChangeSet, ChangeSetRefused, ProposedLine, discard_change_set, get_change_set,
+    pending_change_set, propose_change_set, set_line_selected,
 )
 
 router = APIRouter(prefix="/change-sets", tags=["change-sets"])
@@ -27,24 +35,16 @@ class SelectedBody(BaseModel):
     selected: bool
 
 
-def _view(conn: sqlite3.Connection, change_set: ChangeSet) -> dict[str, object]:
-    return {
-        "id": change_set.id,
-        "summary": change_set.summary,
-        "created_at": change_set.created_at,
-        "lines": [
-            {
-                "position": line.position,
-                "kind": line.kind.value,
-                "reason": line.reason,
-                "reason_source": line.reason_source.value,
-                "selected": line.selected,
-                "shown_impact": line.shown_impact,
-            }
-            for line in change_set.lines
-        ],
-        "approval_requested": has_live_request(conn, change_set),
-    }
+class ProposedLineBody(BaseModel):
+    kind: str
+    payload: dict[str, Any]
+    reason: str
+    reason_source: str
+
+
+class ProposeBody(BaseModel):
+    summary: str
+    lines: list[ProposedLineBody]
 
 
 def _existing(conn: sqlite3.Connection, set_id: int) -> ChangeSet:
@@ -54,10 +54,36 @@ def _existing(conn: sqlite3.Connection, set_id: int) -> ChangeSet:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.get("/context")
+def context_route(
+    conn: sqlite3.Connection = Depends(get_conn), today: date = Depends(get_today)
+) -> dict[str, Any]:
+    return agent_context(conn, today)
+
+
+@router.get("/kinds")
+def kinds_route() -> dict[str, Any]:
+    return line_kinds()
+
+
+@router.post("", status_code=201, response_model=None)
+def propose_route(
+    body: ProposeBody, conn: sqlite3.Connection = Depends(get_conn), today: date = Depends(get_today)
+) -> dict[str, Any] | JSONResponse:
+    """A proposal (166 D6), never an approval: it stores the set pending."""
+    lines = [ProposedLine(line.kind, line.payload, line.reason, line.reason_source) for line in body.lines]
+    try:
+        set_id = propose_change_set(conn, body.summary, lines, today)
+    except ChangeSetRefused as exc:
+        return JSONResponse(status_code=422, content={"position": exc.position, "message": exc.message})
+    shown = get_change_set(conn, set_id).lines
+    return {"id": set_id, "lines": [{"position": line.position, "shown_impact": line.shown_impact} for line in shown]}
+
+
 @router.get("/pending")
 def pending_route(conn: sqlite3.Connection = Depends(get_conn)) -> dict[str, object] | None:
     change_set = pending_change_set(conn)
-    return _view(conn, change_set) if change_set is not None else None
+    return pending_view(conn, change_set) if change_set is not None else None
 
 
 @router.put("/{set_id}/lines/{position}/selected")
@@ -71,7 +97,7 @@ def select_line_route(
         set_line_selected(conn, set_id, position, body.selected)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _view(conn, get_change_set(conn, set_id))
+    return pending_view(conn, get_change_set(conn, set_id))
 
 
 @router.post("/{set_id}/approval-request", status_code=202)
