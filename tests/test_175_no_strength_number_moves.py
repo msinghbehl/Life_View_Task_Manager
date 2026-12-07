@@ -2,13 +2,18 @@
 
 Two databases replay the same strength history. The second also carries
 cardio Slots, a Session's Bouts and a standalone Bout. Every strength read
-must come out equal: `audit_program` Coverage, logged Coverage,
-`next_prescription` for every Slot, the Gym Habit's Completeness and the
-economy's `growth`."""
+must come out equal: `audit_program` Coverage, logged Coverage and
+`next_prescription` for every Slot.
+
+Ticket 177 D6: Completeness, and so the economy's `growth`, now grades a
+cardio Slot as one unit, so the cardio replay is meant to move them. On the
+strength-only replay every day's Completeness must still equal the formula
+it had before 177, `min(1, logged_sets / prescribed_sets)`."""
 from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
+from fractions import Fraction
 
 from core.db import connect, run_migrations
 from core.economy.fold import growth
@@ -97,11 +102,36 @@ def _snapshot(conn: sqlite3.Connection, program: int, habit: int) -> dict:
     }
 
 
+_STRENGTH = ("audit", "logged", "next")
+
+
 def test_cardio_moves_no_strength_number():
     plain, program, habit = _replay(with_cardio=False)
     cardio, program_c, habit_c = _replay(with_cardio=True)
     assert cardio.execute("SELECT COUNT(*) FROM bout_live").fetchone()[0] == 14
     before = _snapshot(plain, program, habit)
-    assert before["growth"] != 0
+    after = _snapshot(cardio, program_c, habit_c)
     assert any(v["weekly_sets"] for v in before["audit"].values())
-    assert _snapshot(cardio, program_c, habit_c) == before
+    assert {k: after[k] for k in _STRENGTH} == {k: before[k] for k in _STRENGTH}
+    assert after["completeness"] != before["completeness"]
+
+
+def _pre_177_completeness(conn: sqlite3.Connection, program: int, day: date) -> Fraction:
+    """Ticket 109's formula as it stood before 177, read straight off the log."""
+    row = conn.execute(
+        "SELECT id FROM session_live WHERE program_id = ? AND occurred_on = ?",
+        (program, day.isoformat()),
+    ).fetchone()
+    if row is None:
+        return Fraction(0)
+    detail = session_detail(conn, row["id"])
+    return min(Fraction(1), Fraction(detail["logged_sets"], detail["prescribed_sets"]))
+
+
+def test_a_strength_only_history_grades_as_it_did_before_177():
+    plain, program, habit = _replay(with_cardio=False)
+    days = [START + timedelta(days=d) for d in range(21)]
+    graded = _snapshot(plain, program, habit)["completeness"]
+    assert graded == [_pre_177_completeness(plain, program, d) for d in days]
+    assert _snapshot(plain, program, habit)["growth"] != 0
+    assert len({g for g in graded if 0 < g < 1}) > 0

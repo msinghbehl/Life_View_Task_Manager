@@ -53,7 +53,7 @@ test.describe('an open Session', () => {
     expect(cardio.calls.logs).toEqual([
       { prescribed_bout_id: prescribedIdFor(15), duration_s: 1925, zone: 3, distance_m: 5407, avg_hr: 141 },
     ]);
-    await expect(page.getByRole('button', { name: 'Edit bout 32:05 · 3.36 mi · Zone 3 · 141 bpm' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit bout 32:05 min · 3.36 mi · Zone 3 · 141 bpm' })).toBeVisible();
   });
 
   test('distance and heart rate are optional; a zero duration is refused before it is sent', async ({ page }) => {
@@ -103,7 +103,7 @@ test.describe('a finished Session', () => {
     expect(cardio.calls.corrections).toEqual([
       { id: 7001, body: { duration_s: 1800, zone: 2, distance_m: null, avg_hr: 141 } },
     ]);
-    await expect(page.getByRole('button', { name: 'Edit bout 30:00 · Zone 2 · 141 bpm' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit bout 30 min · Zone 2 · 141 bpm' })).toBeVisible();
   });
 
   test('Save stays off until something changes', async ({ page }) => {
@@ -158,7 +158,7 @@ test.describe('standalone cardio', () => {
     const recent = page.getByRole('list', { name: 'Recent cardio' });
     await expect(recent.getByRole('button')).toHaveCount(1);
     await expect(recent).toContainText('Rowing Machine');
-    await expect(recent).toContainText('20:00 · 2.50 mi · Zone 4');
+    await expect(recent).toContainText(/\w{3}, \w{3} \d{1,2} · 20 min · 2\.50 mi · Zone 4/);
   });
 
   test('a past date is sent as picked', async ({ page }) => {

@@ -4,7 +4,9 @@
 // prescribed_bout -> the Bout sheet logs 32:05, Zone 3 (not the prescribed 2), 3.36 mi,
 // 141 bpm -> Log cardio logs a standalone Rowing, Stationary Bout two days ago. The DB
 // holds both bout rows in seconds and metres with the picked Zone, and the standalone
-// Bout moves no habit_completion.
+// Bout moves no habit_completion. Ticket 177: a second Bout of 36:00 in Zone 2 reaches the
+// top of 25-35 min, Finish's receipt says so, and once the ring comes back to Card A the
+// preview and the frozen prescribed_bout both open at 30-40 min.
 //
 //   node .claude/skills/verify-lifeview/journeys/train-cardio.mjs
 //   LV_SCHEME=dark LV_DEVICE='iPhone SE' node .claude/skills/verify-lifeview/journeys/train-cardio.mjs
@@ -57,7 +59,7 @@ await journey(`train-cardio-${device.replace(/\s/g, '')}-${scheme}`, async ({ pa
   await d.getByLabel('Avg HR (bpm)').fill('141');
   await step('bout-sheet');
   await Promise.all([posted(page, '/bouts', 'POST'), d.getByRole('button', { name: 'Log bout' }).click()]);
-  await expect(run.getByRole('button', { name: 'Edit bout 32:05 · 3.36 mi · Zone 3 · 141 bpm' })).toBeVisible();
+  await expect(run.getByRole('button', { name: 'Edit bout 32:05 min · 3.36 mi · Zone 3 · 141 bpm' })).toBeVisible();
   const [session] = db('SELECT id, occurred_on FROM session WHERE finished_at IS NULL');
   expectSame(
     db(`SELECT b.session_id, b.exercise_id, b.performed_on, b.duration_s, b.distance_m, b.zone, b.avg_hr, b.source, p.zone AS prescribed_zone
@@ -78,7 +80,7 @@ await journey(`train-cardio-${device.replace(/\s/g, '')}-${scheme}`, async ({ pa
   await d.getByLabel('Distance (mi)').fill('2.5');
   await step('standalone-sheet');
   await Promise.all([posted(page, '/bouts', 'POST'), d.getByRole('button', { name: 'Log bout' }).click()]);
-  await expect(page.getByRole('list', { name: 'Recent cardio' })).toContainText('20:00 · 2.50 mi · Zone 2');
+  await expect(page.getByRole('list', { name: 'Recent cardio' })).toContainText('20 min · 2.50 mi · Zone 2');
   expectSame(
     db(`SELECT b.session_id, b.prescribed_bout_id, e.name, b.performed_on, b.duration_s, b.distance_m, b.zone, b.avg_hr
         FROM bout b JOIN exercise e ON e.id = b.exercise_id WHERE b.session_id IS NULL`),
@@ -87,4 +89,34 @@ await journey(`train-cardio-${device.replace(/\s/g, '')}-${scheme}`, async ({ pa
   );
   expectSame(db('SELECT * FROM habit_completion ORDER BY id'), habitsBefore, 'habit_completion after the standalone bout');
   await step('standalone-logged');
+
+  await run.getByRole('button', { name: 'Log Outdoor Run' }).click();
+  d = dialogOf(page);
+  await d.getByLabel('Minutes').fill('36');
+  await Promise.all([posted(page, '/bouts', 'POST'), d.getByRole('button', { name: 'Log bout' }).click()]);
+  await expect(run.getByRole('button', { name: 'Edit bout 36 min · Zone 2' })).toBeVisible();
+  const finish = page.getByRole('button', { name: /^Finish/ });
+  await finish.click();
+  await Promise.all([posted(page, `/sessions/${session.id}/finish`, 'POST'), finish.click()]);
+  await expect(page.locator('.session-cardio')).toHaveText('Outdoor Run: top reached in Zone 2 — next 30–40 min');
+  await step('cardio-receipt');
+
+  for (let n = 0; n < 2; n += 1) {
+    seed('training.py', '--date', session.occurred_on, 'open');
+    seed('training.py', '--date', session.occurred_on, 'finish', String(db('SELECT max(id) AS id FROM session')[0].id));
+  }
+  await page.goto('/train?program_id=1');
+  const next = page.getByRole('region', { name: 'Next up' });
+  await expect(next.locator('.training-preview__card')).toHaveText('Full Body A');
+  await expect(next.getByRole('listitem').last()).toHaveText('Outdoor RunZone 2 · 30–40 min');
+  await step('preview-progressed');
+  await openSession(page);
+  expectSame(
+    db(`SELECT p.min_lo, p.min_hi, p.zone FROM prescribed_bout p JOIN session s ON s.id = p.session_id
+        WHERE s.finished_at IS NULL AND s.deleted_at IS NULL`),
+    [{ min_lo: 30, min_hi: 40, zone: 2 }],
+    'next prescribed_bout',
+  );
+  await expect(run.locator('.training-exercise__target')).toHaveText('Zone 2 · 30–40 min');
+  await step('next-session-progressed');
 }, { device, colorScheme: scheme });

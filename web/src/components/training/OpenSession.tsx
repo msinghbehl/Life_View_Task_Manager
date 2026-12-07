@@ -22,6 +22,13 @@ interface OpenSessionProps {
   onFinished: (response: FinishResponse) => void;
 }
 
+/** `3 of 6 sets`; a cardio-only Session counts its Bouts instead (ticket 177). */
+function barCount({ logged_sets, prescribed_sets, bouts }: SessionDetail): string {
+  if (prescribed_sets > 0 || bouts.length === 0) return `${logged_sets} of ${prescribed_sets} sets`;
+  const done = bouts.filter((block) => block.bouts.length > 0).length;
+  return `${done} of ${bouts.length} ${bouts.length === 1 ? 'bout' : 'bouts'}`;
+}
+
 /**
  * The open Session itself: one `ExerciseBlock` per frozen
  * `prescribed_set`, never truncated (LVTM-0021 — an unlogged prescribed
@@ -61,9 +68,7 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
   return (
     <>
       <div className="training-bar">
-        <span className="training-bar__count num">
-          {detail.logged_sets} of {detail.prescribed_sets} sets
-        </span>
+        <span className="training-bar__count num">{barCount(detail)}</span>
         <RestTimer
           status={rest.status}
           remainingSeconds={rest.remainingSeconds}

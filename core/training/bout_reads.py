@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from core.training.cardio_progression import next_cardio_prescription
 from core.training.cardio_slots import live_cardio_slots_for_card
 
 _BOUT_COLUMNS = (
@@ -32,6 +33,16 @@ def card_cardio_slots(conn: sqlite3.Connection, card_id: int) -> list[dict[str, 
             "increment": row["increment"], "notes": row["notes"], "deleted": False,
         }
         for row in live_cardio_slots_for_card(conn, card_id)
+    ]
+
+
+def previewed_cardio_slots(conn: sqlite3.Connection, card_id: int) -> list[dict[str, object]]:
+    """`card_cardio_slots` at the range the next Session freezes (ticket 177
+    D5), so what the preview shows is what `open_session` writes."""
+    by_id = {row["id"]: row for row in live_cardio_slots_for_card(conn, card_id)}
+    return [
+        {**slot, **next_cardio_prescription(conn, by_id[slot["id"]])}
+        for slot in card_cardio_slots(conn, card_id)
     ]
 
 

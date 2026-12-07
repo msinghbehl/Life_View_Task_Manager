@@ -37,11 +37,13 @@ def refuse_second_live_slot(
 
 
 def refuse_emptying_card(conn: sqlite3.Connection, card_id: int) -> None:
-    """Refuse removing a Slot when it is the Card's last live strength one.
-    Cardio Slots do not count (ticket 175): `open_session` refuses a Card
-    with no strength Slot, so a cardio-only Card would jam the ring."""
+    """Refuse removing a Slot, strength or cardio, when it is the Card's last
+    live one. A cardio-only Card is not empty (ticket 177 D4): Completeness
+    grades its cardio Slots, and `open_session` opens it."""
     live = conn.execute(
-        "SELECT COUNT(*) FROM slot_live WHERE card_id = ?", (card_id,)
+        "SELECT (SELECT COUNT(*) FROM slot_live WHERE card_id = ?) "
+        "+ (SELECT COUNT(*) FROM cardio_slot_live WHERE card_id = ?)",
+        (card_id, card_id),
     ).fetchone()[0]
     if live <= 1:
         raise SlotConflict(f"card {card_id} has no other live slot -- it is the last one")

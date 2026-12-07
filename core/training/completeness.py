@@ -14,6 +14,13 @@ Completeness(habit_id, day)
                                            the Program was ACTIVE that day
 ```
 
+Ticket 177 (LVTM-0043): a Session with cardio adds one unit per frozen
+`prescribed_bout`, so it grades `(min(logged_sets, prescribed_sets) + bout
+units) / (prescribed_sets + prescribed Bouts)`, each Bout unit capped at 1
+(`core.training.cardio_completeness`). Both caps hold: extra sets never buy a
+missed ride, and a long ride never buys missed sets. A Session with no `prescribed_bout`
+takes the strength branch unchanged, so it grades exactly as before.
+
 ⚠️ **Reads `prescribed_set` via `core.training.session_log.session_detail` only**
 -- never `session -> card -> slot`. That join is exactly what LVTM-0032's
 freeze forbids: editing a mutable Card/Slot must never rewrite what a
@@ -54,6 +61,7 @@ from datetime import date
 from fractions import Fraction
 from typing import Iterable
 
+from core.training.cardio_completeness import session_cardio_units
 from core.training.program_active import resolve_active_as_of
 from core.training.session_log import session_detail
 
@@ -153,6 +161,9 @@ def habit_day_completeness(conn: sqlite3.Connection, habit_id: int, day: date) -
     detail = session_detail(conn, int(session_row["id"]))
     prescribed = int(detail["prescribed_sets"])
     logged = int(detail["logged_sets"])
+    bouts, bout_units = session_cardio_units(conn, int(session_row["id"]))
+    if bouts:
+        return min(Fraction(1), (min(logged, prescribed) + bout_units) / (prescribed + bouts))
     if prescribed <= 0:  # pragma: no cover - open_session refuses an empty card
         return Fraction(1)
     return min(Fraction(1), Fraction(logged, prescribed))

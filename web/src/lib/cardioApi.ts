@@ -62,6 +62,19 @@ export interface SessionCardioBlock {
   bouts: Bout[];
 }
 
+/** One cardio line of the finish receipt (ticket 177 D5): the verdict on the
+ * Session just finished, and the range the next one opens at. */
+export interface CardioVerdict {
+  exercise_id: number;
+  exercise_name: string;
+  status: 'progress' | 'hold' | 'above_zone' | 'no_bout';
+  /** An increment of 0: the range never grows. */
+  interval: boolean;
+  min_lo: number;
+  min_hi: number;
+  zone: Zone;
+}
+
 export interface StandaloneBout extends Bout {
   exercise_name: string;
 }

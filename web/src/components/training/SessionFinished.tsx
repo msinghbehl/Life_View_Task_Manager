@@ -2,6 +2,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState } from '../ui/EmptyState';
 import { formatAmountNoSuffix } from '../../lib/units';
 import { formatHold } from '../../lib/timedHold';
+import { cardioVerdictLine } from '../../lib/boutEntry';
+import type { CardioVerdict } from '../../lib/cardioApi';
 import type { FinishGain } from '../../lib/trainingApi';
 
 interface SessionFinishedProps {
@@ -11,6 +13,8 @@ interface SessionFinishedProps {
   sessionId: number;
   /** The Gains the finish response itself carried (ticket 158 D1). */
   gains: FinishGain[];
+  /** Each cardio Slot's verdict and next range, from the same response (ticket 177 D5). */
+  cardio: CardioVerdict[];
 }
 
 /** `80 × 6`, bodyweight `× 12`, a hold `45 s` -- the figures the set chips use. */
@@ -29,7 +33,7 @@ function gainFigure({ load, reps, timed }: FinishGain): string {
  * LVTM-0032), which would otherwise yank this summary off the screen
  * mid-read and silently start showing tomorrow's workout instead.
  */
-export function SessionFinished({ logged, total, sessionId, gains }: SessionFinishedProps) {
+export function SessionFinished({ logged, total, sessionId, gains, cardio }: SessionFinishedProps) {
   const navigate = useNavigate();
   return (
     <>
@@ -39,11 +43,18 @@ export function SessionFinished({ logged, total, sessionId, gains }: SessionFini
         title="Session logged"
         body={
           <>
-            {`${logged} of ${total} sets recorded.`}
+            {total > 0 && `${logged} of ${total} sets recorded.`}
             {gains.map((gain) => (
               <span className="session-gain" key={gain.exercise_id}>
                 {`Gain: ${gain.name} `}
                 <span className="session-gain__figure">{gainFigure(gain)}</span>
+              </span>
+            ))}
+            {cardio.map((verdict) => (
+              <span className="session-gain session-cardio" key={`cardio-${verdict.exercise_id}`}>
+                {cardioVerdictLine(verdict)
+                  .split(/(\d[\d–:]*(?: min)?)/)
+                  .map((part, i) => (i % 2 ? <span className="session-gain__figure" key={i}>{part}</span> : part))}
               </span>
             ))}
           </>

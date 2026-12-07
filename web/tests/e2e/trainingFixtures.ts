@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { FinishGain } from '../../src/lib/trainingApi';
+import type { CardioVerdict } from '../../src/lib/cardioApi';
 import { cardioMock, type CardioMock } from './cardioFixtures';
 import exerciseBase from './fixtures/training/exercise-detail.json' with { type: 'json' };
 import sessionBase from './fixtures/training/session-detail.json' with { type: 'json' };
@@ -163,6 +164,8 @@ export interface TrainingScenario {
   finishStatus?: number;
   /** The `gains` the finish response carries (ticket 158); default none. */
   finishGains?: FinishGain[];
+  /** The cardio verdicts the finish response carries (ticket 177); default none. */
+  finishCardio?: CardioVerdict[];
   /** The open Session is already finished when the page loads (the
    * `/train/sessions/:id` review screen). Needs `openSessionId`. */
   startFinished?: boolean;
@@ -363,7 +366,7 @@ export async function mockTraining(
       return route.fulfill({ status: scenario.finishStatus, body: 'rejected' });
     }
     finished = true;
-    return route.fulfill({ json: { ok: true, gains: scenario.finishGains ?? [] } });
+    return route.fulfill({ json: { ok: true, gains: scenario.finishGains ?? [], cardio: scenario.finishCardio ?? [] } });
   });
 
   // `/train/sessions/501` is also a page URL, so answer the fetch and let the

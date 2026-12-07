@@ -40,7 +40,8 @@ from api_routes.training_bouts import router as bouts_router
 from api_routes.training_sets import router as sets_router
 from api_routes.training_slots import _previewed_slot_summary
 from core.training.bodyweight import is_bodyweight
-from core.training.bout_reads import card_cardio_slots, session_bouts
+from core.training.cardio_progression import session_cardio_verdicts
+from core.training.bout_reads import previewed_cardio_slots, session_bouts
 from core.training.exercises import get_exercise_or_raise, is_timed
 from core.training.gain import finished_gains
 from core.training.programs import get_program_or_raise
@@ -152,7 +153,7 @@ def get_today_session_route(
         "status": "preview",
         "card": {"id": card["id"], "name": card["name"], "position": card["position"]},
         "slots": [_previewed_slot_summary(conn, program_id, slot) for slot in slots],
-        "cardio_slots": card_cardio_slots(conn, card["id"]),
+        "cardio_slots": previewed_cardio_slots(conn, card["id"]),
     }
 
 
@@ -257,7 +258,11 @@ def finish_session_route(
         finish_session(conn, session_id, today=today)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True, "gains": finished_gains(conn, session_id)}
+    return {
+        "ok": True,
+        "gains": finished_gains(conn, session_id),
+        "cardio": session_cardio_verdicts(conn, session_id),
+    }
 
 
 @router.delete("/sessions/{session_id}", status_code=204)

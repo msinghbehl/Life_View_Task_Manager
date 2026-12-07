@@ -1,6 +1,6 @@
 ---
 name: formal-verify-progression
-description: Property-checks the gym progression fold (tickets 129, 139, 140, 144), the code that decides the weight the next Session opens at, and the Gain that a Stall reads (ticket 147a), over Hypothesis-generated training logs replayed through the real core.training writes. Use when a change touches progression.py, gain.py, progression_e1rm.py's epley_strength, progression_reads.py, progression_rule.py, calibration.py, bodyweight.py, prescription.py, log_set/backfill_set/void_set/correct_set, finish_session/open_session, or Completeness.
+description: Property-checks the gym progression fold (tickets 129, 139, 140, 144), the code that decides the weight the next Session opens at, and the Gain that a Stall reads (ticket 147a), over Hypothesis-generated training logs replayed through the real core.training writes. Use when a change touches progression.py, gain.py, progression_e1rm.py's epley_strength, progression_reads.py, progression_rule.py, calibration.py, bodyweight.py, prescription.py, log_set/backfill_set/void_set/correct_set, finish_session/open_session, or Completeness, or the cardio folds (cardio_progression.py, cardio_completeness.py).
 ---
 
 # Formal check: the progression fold's promises
@@ -63,6 +63,24 @@ It also runs inside `scripts/check.sh`'s pytest step. Needs `hypothesis==6.140.2
   - P4 alone caught `min(efforts)` → `efforts[-1]`, where the stated effort followed the last set logged.
   - P5 alone caught `backfill_set` passing `rir=None` to `append_set` (the progression verdict's effort differed) and passing `max(reps - 1, 0)` (2026-11-12). Neither the other four properties nor the shape of a straight log can see a Backfill, so P5 is the only property on this path.
   - 2026-11-14 (ticket 147a), each by exact edit to `core/training/gain.py`, then written back: P7 alone among the properties caught dropping the 3-rep floor (`lift.reps >= 0`). P6 caught allowing a lighter set (`lift.load >= 0`), taking the bar from the previous Session instead of the 21-day best, counting voided sets (P3 also fails), and excluding open Sessions from the bar, which is the only mutant P8 also caught. None of P6–P8 can see a Session being its own bar (it removes Gains, never adds one), a changed window length, the tie order, the stricter floor, or the next-Gain numbers; `tests/test_147a_gain.py` and `tests/test_147a_stall.py` guard those by example.
+
+## Cardio (ticket 177)
+
+`tests/formal/test_cardio_properties.py` replays generated Bout logs through `create_cardio_slot`, `open_session`, `log_set`, `log_bout`, `void_bout`, `finish_session` and `void_session`. One Card with one cardio Slot (min_lo 10, 20 or 25; span 0, 5 or 10; Zone 2-4; increment none, 0 or 3), half the time with a 3-set strength Slot. 1-6 Sessions, 1-5 days apart, each with 0-3 Bouts whose length is set from the Session's own frozen range (half the bottom, the bottom, one second short of the top, the top, past it) at the prescribed Zone or one either side. A Bout is voided 1 in 4, a Session is left open 1 in 4 and voided 1 in 8. "Qualifying" is computed by the test from the log.
+
+| | Property | Harm if broken |
+| --- | --- | --- |
+| C1/C2 | The range a Session freezes is the one the fold said; the next range never falls, keeps its Zone, and moves only after a finished, live Session with a qualifying Bout. | A range that drops, or grows on a ride above the Zone. |
+| C3 | An increment of 0 never moves. | An interval Slot that keeps growing. |
+| C4 | A qualifying Bout moves the range by the increment, 5 when unset. | A NULL increment read as 0, so nothing ever progresses. |
+| C5 | Completeness is an exact Fraction in [0, 1]. | A gym day priced above full. |
+| C6 | On `progression_log`'s strength-only logs, Completeness equals `min(1, logged_sets / prescribed_sets)`. | 177's cardio terms leaking into a strength day. |
+
+```bash
+.venv/bin/python -m pytest tests/formal/test_cardio_properties.py -q        # ~12s
+```
+
+Proven able to fail (2026-12-07), each by exact edit then restored: C1/C2 caught the top test ignoring the Zone and the freeze writing the Slot's own values; C4 caught a NULL increment read as 0; C6 caught the strength formula's denominator off by one. Not covered: a standalone Bout (never read by these folds; guarded by example in `tests/test_177_cardio_completeness.py`), `correct_bout`, `backfill_bout`, hand edits that re-seed, and more than one cardio Slot or Card.
 
 ## Not covered
 
