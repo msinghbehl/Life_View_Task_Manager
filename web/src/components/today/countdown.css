@@ -1,0 +1,204 @@
+/* The Countdown block (ticket 147c D6, LVTM-0036). The days-left figure is
+ * the largest number on Today. The level is a word and a token, never a
+ * glow: --good on pace, amber at risk, --bad only for a real miss. The rows
+ * it absorbs keep their own look, so ticking Gym here feels like ticking it
+ * below. Nothing here has a fixed height (LVTM-0021). */
+
+/* Doubled so it outranks `.panel`'s own border and padding. */
+.panel.countdown {
+  --level: var(--good);
+  padding: 14px 16px 10px;
+  border-top: 3px solid var(--level);
+}
+
+.countdown[data-level='at_risk'] {
+  --level: var(--accent);
+}
+
+.countdown[data-level='missed'] {
+  --level: var(--bad);
+}
+
+.countdown__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.countdown__goal {
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.countdown__goal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.countdown__goal a::after {
+  content: '›';
+  margin-left: 6px;
+  color: var(--ink3);
+  font-weight: 500;
+}
+
+.countdown__goal a:hover,
+.countdown__goal a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.countdown__goal small .num {
+  white-space: nowrap;
+}
+
+.countdown__goal small {
+  display: block;
+  margin-top: -6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+.countdown__level {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--level) 35%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--level);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.countdown__level::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.countdown__days {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 4px 0 2px;
+}
+
+.countdown__n {
+  font-size: clamp(60px, 19vw, 76px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  color: var(--ink);
+}
+
+.countdown__days-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.countdown__line,
+.countdown__gains {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-faint);
+}
+
+.countdown__label {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.countdown__figure {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.countdown__sub {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+.countdown__part {
+  margin-top: 6px;
+  border-top: 1px solid var(--rule-faint);
+}
+
+.countdown__part .rows {
+  margin: 0;
+  padding: 0;
+}
+
+.countdown__week,
+.countdown__yesterday {
+  margin: -4px 0 10px;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+.countdown__week[data-missed='yes'],
+.countdown__yesterday[data-verdict='breach'] {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.countdown__lifts {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.countdown__lift {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  font-size: 13.5px;
+}
+
+.countdown__lift-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.countdown__lift-due {
+  color: var(--ink2);
+  white-space: nowrap;
+}
+
+.countdown__lift-due[data-missed='yes'] {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.countdown__lift-next {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--ink2);
+}

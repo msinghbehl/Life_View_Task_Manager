@@ -1,0 +1,120 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  color-scheme: light dark;
+}
+
+/* The document is what scrolls (`.page__scroll` never overflows), so the
+   browser's own scrolling must know what covers it: the floating tab bar
+   below 900px (a sidebar above, so nothing there), and `/train`'s sticky
+   bar at the top (158 D4b). */
+@media (max-width: 899.98px) {
+  html {
+    scroll-padding-bottom: var(--tabbar-clearance);
+  }
+}
+
+html:has(.training-bar) {
+  scroll-padding-top: var(--training-bar-height);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+/* The ambient ground (LVTM-0036), painted once on a fixed layer rather
+ * than with `background-attachment: fixed`, which iOS Safari ignores.
+ * Panels over it are translucent but NOT blurred: the ground is smooth
+ * gradients, so a per-panel `backdrop-filter` would cost scroll frames
+ * for no visible difference. Blur is reserved for chrome that real
+ * content scrolls under (the tab bar, sheets). */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ground);
+  pointer-events: none;
+}
+
+#root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+/* Every figure — amounts, ages, streak counts, percentages, `since`
+   dates — renders in the mono face with tabular numerals so gauge rows
+   stay column-aligned (LVTM-0028). A number in the text face is a bug. */
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Focus is always visible — keyboard nav through Today/create form is a
+   required test seam. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

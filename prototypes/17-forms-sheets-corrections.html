@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forms, sheets &amp; the correction affordance</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<!--
+  PROTOTYPE — throwaway. Ticket 17 (Forms, sheets & the correction
+  affordance), wayfinder:prototype, child of the Life View Task Manager map.
+
+  Question: mock the three surfaces where the user WRITES configuration
+  rather than reads a fold — the deep-linked create-Habit/create-Goal form,
+  the LogEntry sheet, and the supersede-vs-correct affordance with its
+  version-history strip. All three inherit LVTM-0028 (Sodium instrument,
+  light-first) settled by ticket 06 — this file does NOT re-litigate the
+  visual language, it only draws these three new surfaces in it.
+
+  Surface 1 (the create form) and Surface 3 (supersede vs correct) each get
+  three structurally different variants, switchable via ?v1= / ?v3=, because
+  the ticket names a real unresolved tension for both. Surface 2 (the
+  LogEntry sheet) gets one confident design — its shape is already pinned
+  down by 10 D7/D8, so a variant contest there would be manufacturing a
+  choice rather than surfacing one.
+
+  Delete or fold the winning variants into the real component kit once
+  decided. Not production code — no backend, no persistence, hardcoded
+  example content (a "Gym" Habit, a "Discretionary" Cap, a "Read 12 books"
+  Goal).
+-->
+
+<style>
+/* ============================================================
+   HARNESS CHROME — neutral, deliberately different from the
+   Sodium palette so it never contaminates the design under test.
+   ============================================================ */
+:root{
+  --c-bg:#eceef1; --c-panel:#ffffff; --c-ink:#14181d; --c-ink2:#535d6b;
+  --c-rule:#d3d8de; --c-accent:#1f4bd8; --c-shadow:rgba(18,24,33,.16);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--c-bg); color:var(--c-ink);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased; padding-bottom:104px;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 0}
+.masthead{padding-bottom:14px}
+.masthead h1{font-size:clamp(1.15rem,.9rem+1vw,1.5rem);margin:0 0 6px;letter-spacing:-.02em}
+.masthead p{margin:0;color:var(--c-ink2);font-size:.82rem;line-height:1.55;max-width:70ch}
+.masthead code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+
+.tabs{
+  position:sticky; top:0; z-index:40; background:var(--c-bg);
+  padding:12px 0; border-bottom:1px solid var(--c-rule);
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+}
+.tabs .seg{display:flex;gap:2px;background:var(--c-panel);border:1px solid var(--c-rule);border-radius:9px;padding:2px}
+.tabs button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink2);
+  font:inherit;font-size:.8rem;font-weight:500;padding:7px 12px;border-radius:7px;cursor:pointer;
+  white-space:nowrap;
+}
+.tabs button:hover{color:var(--c-ink)}
+.tabs button[aria-pressed="true"]{background:var(--c-accent);color:#fff}
+.tabs button:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:24px 0 40px;align-items:start}
+@media (max-width:940px){ .stage{grid-template-columns:1fr} }
+.deviceCol{display:flex;justify-content:center}
+.device{
+  width:390px;max-width:100%;border-radius:34px;overflow:hidden;
+  border:1px solid var(--c-rule); box-shadow:0 18px 50px var(--c-shadow);
+  background:#000;
+}
+@media (max-width:460px){ .device{border-radius:0;border-left:0;border-right:0;box-shadow:none} }
+
+.notes{background:var(--c-panel);border:1px solid var(--c-rule);border-radius:14px;padding:16px 16px 18px;position:sticky;top:74px}
+.notes h2{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--c-ink2);margin:0 0 10px}
+.notes h3{font-size:.92rem;margin:16px 0 5px;letter-spacing:-.01em}
+.notes h3:first-of-type{margin-top:0}
+.notes p{margin:0 0 8px;font-size:.79rem;line-height:1.55;color:var(--c-ink2)}
+.notes strong{color:var(--c-ink);font-weight:600}
+.notes .tag{
+  display:inline-block;font-size:.66rem;font-weight:600;letter-spacing:.04em;
+  padding:2px 7px;border-radius:5px;background:var(--c-rule);color:var(--c-ink);margin:0 4px 4px 0;
+}
+
+/* the floating variant switcher — visually distinct from the design under test */
+.switcher{
+  position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60;
+  display:flex; align-items:stretch; gap:0; background:var(--c-panel);
+  border:1px solid var(--c-rule); border-radius:999px; box-shadow:0 8px 28px var(--c-shadow);
+  overflow:hidden; max-width:calc(100vw - 24px);
+}
+.switcher button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink);
+  font:inherit;font-size:1rem;padding:0 16px;cursor:pointer;line-height:1;
+}
+.switcher button:hover{background:var(--c-rule)}
+.switcher button:focus-visible{outline:2px solid var(--c-accent);outline-offset:-3px}
+.switcher .cur{
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  padding:8px 10px;min-width:0;text-align:center;
+}
+.switcher .cur b{font-size:.83rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.switcher .cur span{font-size:.66rem;color:var(--c-ink2);letter-spacing:.05em}
+.switcher.hidden{display:none}
+
+/* ============================================================
+   THE PHONE SURFACE — fixed Sodium instrument (light) tokens.
+   LVTM-0028: near-neutral ground, one sodium-amber signal,
+   Archivo for text, IBM Plex Mono for every figure.
+   ============================================================ */
+.phone{
+  --fBody:"Archivo",system-ui,sans-serif;
+  --fNum:"IBM Plex Mono",ui-monospace,monospace;
+  --bg:#F7F7F8; --bg2:#FFFFFF; --ink:#15171A; --ink2:#5A616A; --ink3:#666D76;
+  --rule:#D2D7DD; --ruleFaint:#E9ECEF; --accent:#A85F00; --track:#DCE0E5;
+  --fill:#A85F00; --good:#12805A; --bad:#C41F2C; --zoneBg:#FDF1EF; --zoneRule:#F0D4D0;
+  height:800px; overflow-y:auto; overflow-x:hidden;
+  background:var(--bg); color:var(--ink);
+  font-family:var(--fBody); font-size:15px; line-height:1.45;
+  -webkit-font-smoothing:antialiased; scrollbar-width:thin;
+  display:flex; flex-direction:column; position:relative;
+}
+.phone *{box-sizing:border-box}
+.num{font-family:var(--fNum);font-variant-numeric:tabular-nums}
+
+.statusbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 20px 4px;font-family:var(--fNum);font-size:12px;color:var(--ink);flex:none;
+}
+.statusbar .dots{display:flex;gap:3px;align-items:center}
+.statusbar .dots i{width:3px;height:8px;background:var(--ink);border-radius:1px;display:inline-block}
+
+.header{
+  display:flex;align-items:center;gap:10px;padding:6px 16px 14px;flex:none;
+  border-bottom:1px solid var(--ruleFaint);
+}
+.header .back{color:var(--ink2);font-size:20px;line-height:1;background:none;border:0;padding:4px;cursor:pointer}
+.header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:-.01em;flex:1}
+.header .sub{font-size:11px;color:var(--ink3)}
+
+.scroll{flex:1;overflow-y:auto;padding-bottom:24px}
+.cold{padding-top:22px} /* no header at all — arriving cold from chat */
+
+.section{padding:18px 16px}
+.section + .section{border-top:1px solid var(--ruleFaint)}
+.eyebrow{
+  font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);
+  margin:0 0 10px;font-weight:600;
+}
+
+.field{margin-bottom:16px}
+.field label{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:6px;font-weight:500}
+.field input[type=text], .field input[type=number], .field input[type=date], .field select, .field textarea{
+  width:100%;border:1px solid var(--rule);background:var(--bg2);border-radius:8px;
+  padding:11px 12px;font:inherit;font-size:15px;color:var(--ink);
+}
+.field input:focus, .field select:focus, .field textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+.field .hint{font-size:11.5px;color:var(--ink3);margin-top:5px;line-height:1.4}
+.field .num-input{font-family:var(--fNum)}
+
+.seg2{display:flex;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
+.seg2 button{
+  flex:1;appearance:none;border:0;background:var(--bg2);color:var(--ink2);
+  font:inherit;font-size:13.5px;font-weight:500;padding:10px 6px;cursor:pointer;
+}
+.seg2 button + button{border-left:1px solid var(--rule)}
+.seg2 button[aria-pressed="true"]{background:var(--accent);color:#fff}
+
+.chiprow{display:flex;flex-wrap:wrap;gap:7px}
+.chip{
+  appearance:none;border:1px solid var(--rule);background:var(--bg2);color:var(--ink);
+  font:inherit;font-size:13px;font-weight:500;padding:8px 13px;border-radius:999px;cursor:pointer;
+}
+.chip[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chip.mini{font-size:12px;padding:6px 11px}
+
+.locked-card{
+  border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:10px;
+  padding:14px 14px 4px;background:var(--bg2);
+}
+.locked-card .lk-head{
+  display:flex;align-items:center;gap:6px;margin-bottom:2px;
+  font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--accent);
+}
+.locked-card .lk-sub{font-size:11.5px;color:var(--ink3);margin:0 0 12px;line-height:1.45}
+
+.inline-lock{
+  display:inline-flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.04em;
+  color:var(--accent);background:var(--zoneBg);border:1px solid var(--zoneRule);
+  padding:2px 7px;border-radius:5px;font-weight:700;text-transform:uppercase;margin-left:6px;
+}
+
+.cta-bar{
+  position:sticky;bottom:0;background:var(--bg2);border-top:1px solid var(--rule);
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));flex:none;
+}
+.btn{
+  display:block;width:100%;text-align:center;appearance:none;border:0;border-radius:10px;
+  font:inherit;font-size:15px;font-weight:600;padding:14px;cursor:pointer;
+}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-ghost{background:transparent;color:var(--ink2);font-weight:500;font-size:13px;padding:10px}
+.btn-quiet{background:transparent;color:var(--ink3);font-weight:500;font-size:12.5px;text-decoration:underline;padding:8px;text-underline-offset:2px}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-secondary{background:transparent;border:1px solid var(--rule);color:var(--ink2);font-weight:500;font-size:13px;padding:10px;margin-top:8px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+
+/* --- gauge row (Today) --- */
+.gauge-row{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--ruleFaint)}
+.gauge-row .g-name{width:98px;flex:none;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gauge-row .g-bar{flex:1;height:8px;border-radius:99px;background:var(--track);overflow:hidden}
+.gauge-row .g-bar i{display:block;height:100%;background:var(--fill);border-radius:99px}
+.gauge-row .g-num{width:60px;flex:none;text-align:right;font-size:13px;color:var(--ink2)}
+.gauge-row .g-add{
+  flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--rule);background:var(--bg2);
+  color:var(--accent);font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.gauge-row .g-add:active{background:var(--accent);color:#fff}
+
+.tabbar{
+  display:flex;justify-content:space-around;padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--ruleFaint);background:var(--bg2);flex:none;
+}
+.tabbar span{font-size:11.5px;color:var(--ink3)}
+.tabbar span.on{color:var(--accent);font-weight:600}
+
+/* --- streak / area page today cell --- */
+.streak-strip{display:flex;gap:5px;padding:14px 16px}
+.mk{width:26px;height:26px;border-radius:99px;border:1.5px solid var(--rule);position:relative;flex:none}
+.mk[data-s="none"]{border-color:transparent}
+.mk[data-s="none"]::after{content:"";position:absolute;left:2px;right:2px;bottom:0;height:2px;border-radius:99px;background:var(--rule)}
+.mk[data-s="solid"]{background:var(--fill);border-color:var(--fill)}
+.mk[data-s="half"]{background:linear-gradient(90deg,var(--fill) 50%,transparent 50%)}
+.mk.today{border-color:var(--accent);border-style:dashed;cursor:pointer}
+.mk.today::before{content:"";position:absolute;inset:-4px;border-radius:99px;border:1px dashed var(--accent);opacity:.5}
+
+/* --- bottom sheet --- */
+.sheet-backdrop{
+  position:absolute;inset:0;background:rgba(21,23,26,.38);opacity:0;pointer-events:none;
+  transition:opacity .2s ease;z-index:20;
+}
+.sheet{
+  position:absolute;left:0;right:0;bottom:0;background:var(--bg2);border-radius:18px 18px 0 0;
+  box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(100%);transition:transform .25s ease;
+  z-index:21;max-height:88%;display:flex;flex-direction:column;
+}
+.sheet-open .sheet-backdrop{opacity:1;pointer-events:auto}
+.sheet-open .sheet{transform:translateY(0)}
+.sheet .grabber{width:36px;height:4px;background:var(--rule);border-radius:99px;margin:9px auto 4px}
+.sheet-head{padding:6px 18px 14px;border-bottom:1px solid var(--ruleFaint)}
+.sheet-head h2{margin:0 0 3px;font-size:16px;font-weight:600}
+.sheet-head .remaining{font-size:12.5px;color:var(--ink2)}
+.sheet-head .remaining b{color:var(--ink);font-family:var(--fNum)}
+.sheet-body{padding:16px 18px 6px;overflow-y:auto}
+.sheet-foot{padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--ruleFaint)}
+.date-chips{display:flex;gap:7px;margin-bottom:8px;flex-wrap:wrap}
+
+/* --- surface 3: bound row + version history --- */
+.bound-row{padding:16px;border-bottom:1px solid var(--ruleFaint)}
+.bound-row .b-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+.bound-row .b-name{font-size:14px;font-weight:600}
+.bound-row .b-val{font-family:var(--fNum);font-size:15px;color:var(--ink)}
+.bound-row .b-meta{font-size:11.5px;color:var(--ink3)}
+
+.vh-strip{border-top:1px solid var(--ruleFaint)}
+.vh-head{padding:14px 16px 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:700}
+.vh-row{
+  display:flex;align-items:center;gap:10px;padding:11px 16px;border-top:1px solid var(--ruleFaint);
+}
+.vh-row .vh-when{width:100px;flex:none;font-size:12px;color:var(--ink2)}
+.vh-row .vh-amt{flex:1;font-family:var(--fNum);font-size:14px}
+.vh-row .vh-current{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--good);font-weight:700;margin-left:6px}
+.vh-row .vh-fix{
+  flex:none;background:none;border:0;color:var(--ink3);font:inherit;font-size:11.5px;
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:4px;
+}
+.vh-row .vh-fix:hover{color:var(--ink)}
+
+.confirm-box{margin:14px 16px;border-radius:10px;padding:14px;border:1px solid var(--rule);background:var(--bg2)}
+.confirm-box.supersede{border-left:3px solid var(--accent)}
+.confirm-box.correct{border:1px solid var(--zoneRule);background:var(--zoneBg)}
+.confirm-box.backfill{border-left:3px solid var(--good)}
+.confirm-box h3{margin:0 0 6px;font-size:13.5px}
+.confirm-box p{margin:0 0 10px;font-size:12.5px;color:var(--ink2);line-height:1.5}
+.confirm-box .diff{font-family:var(--fNum);font-size:13px;margin:0 0 10px}
+.confirm-box .diff .arrow{color:var(--ink3);margin:0 6px}
+.hidden{display:none !important}
+
+
+/* the two-stage reveal used by surface-1 variant B */
+.stage2{max-height:0;overflow:hidden;transition:max-height .28s ease}
+.stage2.open{max-height:900px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="masthead">
+    <h1>Forms, sheets &amp; the correction affordance</h1>
+    <p>Ticket 17. Three configuration-writing surfaces, all inheriting <strong>LVTM-0028 — Sodium instrument, light-first</strong> (settled by ticket 06 — not re-litigated here). Surfaces 1 and 3 carry a genuine structural tension named by the ticket and get three variants each; surface 2 is drawn once. <code>?surface=1|2|3</code>, <code>?v1=</code>/<code>?v3=a|b|c</code>.</p>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="seg" role="tablist" aria-label="Surface">
+      <button data-surface="1" aria-pressed="true">1 · Create form</button>
+      <button data-surface="2" aria-pressed="false">2 · LogEntry sheet</button>
+      <button data-surface="3" aria-pressed="false">3 · Supersede vs. correct</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="deviceCol">
+      <div class="device"><div class="phone" id="phone"></div></div>
+    </div>
+    <aside class="notes" id="notes"></aside>
+  </div>
+</div>
+
+<div class="switcher" id="switcher">
+  <button id="prevBtn" aria-label="Previous variant">‹</button>
+  <div class="cur"><b id="curLabel">A</b><span id="curSub">variant</span></div>
+  <button id="nextBtn" aria-label="Next variant">›</button>
+</div>
+
+<script>
+const state = { surface: '1', v1: 'a', v3: 'a' };
+
+const V1_META = {
+  a: { name: 'Inline friction', desc: 'One continuous scroll. Every irreversible field carries a small amber "locked after creating" tag right at the point of choice. No staging, no extra step — the friction is distributed, not concentrated.' },
+  b: { name: 'Staged reveal', desc: 'Screen opens asking only for what is reversible — name, type, Area. Tapping Continue slides open a second stage framed "Set once — these can\'t change later." Nothing irreversible is visible until you\'ve committed to continuing.' },
+  c: { name: 'Segregated card — WINNER', desc: 'Everything stays on one screen, but the irreversible fields live inside one bordered, accent-edged card with its own header, visually cut out from the everyday-editable fields (name, notes) around it. Resolves the ticket as built, no changes.' },
+};
+const V3_META = {
+  a: { name: 'Weighted buttons', desc: 'The live bound shows a large primary Save ("takes effect tomorrow") and a small, quiet text link into the version-history strip. Correcting is reachable but visually whispers; superseding is the only loud affordance.' },
+  b: { name: 'History-only correct', desc: 'The main edit surface never mentions correction at all — only supersede exists there. Correcting exists exclusively inside the version-history strip, one tap per past row, in a distinctly non-accent, warning-toned box.' },
+  c: { name: 'Two named actions, de-weighted — WINNER', desc: 'Change (from tomorrow) is the full primary button; Fix a past entry is a real, always-visible, explicitly-labeled button directly beneath it, but outlined and smaller — never hidden behind a link, never equal weight. Resolves the ticket: discoverable without failing LVTM-0025\'s "quieter" requirement. (An earlier draft made both buttons equal weight on purpose, as a wrong answer to react to — rejected 2026-08-30.)' },
+};
+
+function qs(sel, root=document){ return root.querySelector(sel); }
+function qsa(sel, root=document){ return [...root.querySelectorAll(sel)]; }
+
+function readParams(){
+  const p = new URLSearchParams(location.search);
+  if (p.get('surface')) state.surface = p.get('surface');
+  if (p.get('v1')) state.v1 = p.get('v1');
+  if (p.get('v3')) state.v3 = p.get('v3');
+}
+function writeParams(){
+  const p = new URLSearchParams();
+  p.set('surface', state.surface);
+  if (state.surface === '1') p.set('v1', state.v1);
+  if (state.surface === '3') p.set('v3', state.v3);
+  history.replaceState(null, '', '?' + p.toString());
+}
+
+function setSurface(s){
+  state.surface = s;
+  qsa('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.surface === s)));
+  render();
+  writeParams();
+}
+function cycleVariant(dir){
+  const order = ['a','b','c'];
+  if (state.surface === '1'){
+    let i = (order.indexOf(state.v1) + dir + 3) % 3;
+    state.v1 = order[i];
+  } else if (state.surface === '3'){
+    let i = (order.indexOf(state.v3) + dir + 3) % 3;
+    state.v3 = order[i];
+  }
+  render();
+  writeParams();
+}
+
+/* ================= SURFACE 1 — create form ================= */
+function renderSurface1(){
+  const v = state.v1;
+  const phone = qs('#phone');
+
+  const habitFields = `
+    <div class="field">
+      <label>Area</label>
+      <select><option>Fitness</option><option>Financial</option><option>Work</option><option>Career</option><option>Personal</option><option>Leisure</option></select>
+    </div>`;
+
+  const irreversibleFields = (tagStyle) => `
+    <div class="field">
+      <label>Direction${tagStyle==='inline' ? '<span class="inline-lock">locked</span>' : ''}</label>
+      <div class="seg2">
+        <button aria-pressed="false">Cap — stay under</button>
+        <button aria-pressed="true">Floor — reach it</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Schedule${tagStyle==='inline' ? '<span class="inline-lock">locked</span>' : ''}</label>
+      <div class="seg2">
+        <button aria-pressed="true">Weekday set</button>
+        <button aria-pressed="false">N per week</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Which days</label>
+      <div class="chiprow">
+        ${['M','T','W','T','F','S','S'].map((d,i)=>`<button class="chip" aria-pressed="${i<5?'true':'false'}">${d}</button>`).join('')}
+      </div>
+      <p class="hint">Weekend rest days are exempt — the streak is judged against this set, not every day.</p>
+    </div>
+    <div class="field">
+      <label>Period${tagStyle==='inline' ? '<span class="inline-lock">locked</span>' : ''}</label>
+      <div class="seg2">
+        <button aria-pressed="true">Day</button>
+        <button aria-pressed="false">Week</button>
+        <button aria-pressed="false">Month</button>
+      </div>
+      <p class="hint">Direction, schedule and period can never change after creating — archive and start a new one instead.</p>
+    </div>`;
+
+  let body = '';
+  if (v === 'a'){
+    body = `
+      <div class="scroll cold">
+        <div class="section">
+          <p class="eyebrow">New Habit · from Telegram</p>
+          <div class="field"><label>Name</label><input type="text" value="Gym"></div>
+          ${habitFields}
+        </div>
+        <div class="section">
+          ${irreversibleFields('inline')}
+        </div>
+        <div class="section">
+          <div class="field"><label>Notes <span style="color:var(--ink3);font-weight:400">(optional)</span></label><textarea rows="2" placeholder="Anything worth remembering"></textarea></div>
+        </div>
+      </div>
+      <div class="cta-bar">
+        <button class="btn btn-primary">Create Habit</button>
+      </div>`;
+  } else if (v === 'b'){
+    body = `
+      <div class="scroll cold">
+        <div class="section">
+          <p class="eyebrow">New Habit · from Telegram</p>
+          <div class="field"><label>Name</label><input type="text" value="Gym"></div>
+          ${habitFields}
+        </div>
+        <div class="section" id="s1b-stage1">
+          <button class="btn btn-primary" id="s1b-continue">Continue</button>
+        </div>
+        <div class="stage2" id="s1b-stage2">
+          <div class="section">
+            <p class="eyebrow" style="color:var(--accent)">Set once — these can't change later</p>
+            ${irreversibleFields('none')}
+          </div>
+          <div class="section">
+            <div class="field"><label>Notes <span style="color:var(--ink3);font-weight:400">(optional)</span></label><textarea rows="2" placeholder="Anything worth remembering"></textarea></div>
+          </div>
+        </div>
+      </div>
+      <div class="cta-bar" id="s1b-footer" style="display:none">
+        <button class="btn btn-primary">Create Habit</button>
+      </div>`;
+  } else {
+    body = `
+      <div class="scroll cold">
+        <div class="section">
+          <p class="eyebrow">New Habit · from Telegram</p>
+          <div class="field"><label>Name</label><input type="text" value="Gym"></div>
+          ${habitFields}
+        </div>
+        <div class="section">
+          <div class="locked-card">
+            <div class="lk-head">🔒 Set once</div>
+            <p class="lk-sub">Direction, schedule and period can never change after creating.</p>
+            ${irreversibleFields('none')}
+          </div>
+        </div>
+        <div class="section">
+          <div class="field"><label>Notes <span style="color:var(--ink3);font-weight:400">(optional)</span></label><textarea rows="2" placeholder="Anything worth remembering"></textarea></div>
+        </div>
+      </div>
+      <div class="cta-bar">
+        <button class="btn btn-primary">Create Habit</button>
+      </div>`;
+  }
+
+  phone.innerHTML = `
+    <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+    ${body}
+  `;
+
+  if (v === 'b'){
+    qs('#s1b-continue').addEventListener('click', () => {
+      qs('#s1b-stage2').classList.add('open');
+      qs('#s1b-stage1').style.display = 'none';
+      qs('#s1b-footer').style.display = 'block';
+    });
+  }
+  // segmented control click toggling (visual only)
+  qsa('.seg2').forEach(seg => seg.addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    qsa('button', seg).forEach(b => b.setAttribute('aria-pressed','false'));
+    btn.setAttribute('aria-pressed','true');
+  }));
+  qsa('.chiprow').forEach(row => row.addEventListener('click', e => {
+    const btn = e.target.closest('.chip'); if (!btn) return;
+    btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
+  }));
+
+  const meta = V1_META[v];
+  qs('#notes').innerHTML = notesShell('Surface 1 — Deep-linked create form', `
+    <h3>${meta.name}</h3>
+    <p>${meta.desc}</p>
+    <h3>The constraint</h3>
+    <p>Arrives cold from <code>promote 7 habit</code> in Telegram — no nav, no back stack, thumb-reachable. <strong>Direction, schedule and period are the only place they're ever set</strong> (15 — archive-and-recreate is the only fix afterward), which argues for more friction than anywhere else in the app, directly against the one-screen goal.</p>
+    <h3>Where the friction goes</h3>
+    <p><span class="tag">A</span> distributed, at the point of choice · <span class="tag">B</span> concentrated, gated behind a step · <span class="tag">C</span> segregated, visually cut out but still on one screen.</p>
+  `);
+}
+
+/* ================= SURFACE 2 — LogEntry sheet ================= */
+function renderSurface2(){
+  const phone = qs('#phone');
+  phone.innerHTML = `
+    <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="header"><h1>Today</h1></div>
+    <div class="scroll">
+      <div class="gauge-row">
+        <span class="g-name">Discretionary</span>
+        <span class="g-bar"><i style="width:54%"></i></span>
+        <span class="g-num num">$27 / $50</span>
+        <button class="g-add" id="openFromGauge" aria-label="Log an entry against Discretionary">+</button>
+      </div>
+      <div class="gauge-row">
+        <span class="g-name">Calories</span>
+        <span class="g-bar"><i style="width:71%"></i></span>
+        <span class="g-num num">1,560 / 2,200</span>
+        <button class="g-add">+</button>
+      </div>
+      <div class="section">
+        <p class="eyebrow">Fitness · Gym streak</p>
+        <div class="streak-strip">
+          <div class="mk" data-s="solid"></div><div class="mk" data-s="solid"></div><div class="mk" data-s="none"></div>
+          <div class="mk" data-s="solid"></div><div class="mk" data-s="solid"></div><div class="mk" data-s="solid"></div>
+          <div class="mk today" data-s="none" id="openFromCell" title="Log today"></div>
+        </div>
+        <p class="hint" style="padding:0 16px">Today's cell is the only live element on this page — tap it to log.</p>
+      </div>
+    </div>
+    <div class="tabbar"><span class="on">Today</span><span>Growth</span><span>Areas</span></div>
+
+    <div class="sheet-backdrop" id="backdrop"></div>
+    <div class="sheet" id="sheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h2>Log an entry</h2>
+        <div class="remaining">Discretionary remaining: <b class="num" id="remainPreview">$23.00</b></div>
+      </div>
+      <div class="sheet-body">
+        <div class="field">
+          <label>Amount</label>
+          <input type="number" class="num-input" id="amountInput" placeholder="0.00" value="12.00">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <div class="date-chips">
+            <button class="chip mini" aria-pressed="true">Today</button>
+            <button class="chip mini" aria-pressed="false">Yesterday</button>
+            <button class="chip mini" aria-pressed="false">Pick a date…</button>
+          </div>
+          <p class="hint">Backdating is routine — there's no cutoff. Late logging should always feel safe.</p>
+        </div>
+        <div class="field">
+          <label>Allowances <span style="color:var(--ink3);font-weight:400">(counts fully against each)</span></label>
+          <div class="chiprow">
+            <button class="chip" aria-pressed="true">Discretionary</button>
+            <button class="chip" aria-pressed="true">Takeaways</button>
+            <button class="chip" aria-pressed="false">Frivolous</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Note <span style="color:var(--ink3);font-weight:400">(optional)</span></label>
+          <input type="text" placeholder="Lunch">
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn btn-primary">Save entry</button>
+      </div>
+    </div>
+  `;
+
+  const open = () => phone.classList.add('sheet-open');
+  const close = () => phone.classList.remove('sheet-open');
+  qsa('.g-add').forEach(btn => btn.addEventListener('click', open));
+  qs('#openFromCell').addEventListener('click', open);
+  qs('#backdrop').addEventListener('click', close);
+
+  qsa('.date-chips').forEach(row => row.addEventListener('click', e => {
+    const btn = e.target.closest('.chip'); if (!btn) return;
+    qsa('.chip', row).forEach(b => b.setAttribute('aria-pressed','false'));
+    btn.setAttribute('aria-pressed','true');
+  }));
+  qs('.sheet-body .chiprow').addEventListener('click', e => {
+    const btn = e.target.closest('.chip'); if (!btn) return;
+    btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
+  });
+  qs('#amountInput').addEventListener('input', e => {
+    const spent = parseFloat(e.target.value || '0');
+    const remain = Math.max(0, 50 - 27 - (isNaN(spent) ? 0 : spent - 12));
+    qs('#remainPreview').textContent = '$' + remain.toFixed(2);
+  });
+
+  qs('#notes').innerHTML = notesShell('Surface 2 — The LogEntry sheet', `
+    <h3>One design</h3>
+    <p>10 D7/D8 already pin the shape: amount, unit, date (backdatable, no stated cutoff), an optional note, and a many-to-many Allowance selection where one Entry counts fully against every Allowance it names.</p>
+    <h3>Two entry points, one sheet</h3>
+    <p>The <strong>+</strong> beside a Today gauge, and the <strong>today cell</strong> on an Area page's streak (11 D8 — "the only legitimately live thing on a review page"). Both raise the same sheet; the cell version shows Remaining inside the sheet since the page itself carries no gauge.</p>
+    <h3>Multi-select as chips, not checkboxes</h3>
+    <p>Toggle chips stay thumb-reachable inside a sheet's fixed height, and read at a glance as "this entry hits these" rather than a scrolling list.</p>
+    <p>Try it: tap the <b>+</b> or the dashed <b>today</b> cell, change the amount, toggle an Allowance chip.</p>
+  `);
+}
+
+/* ================= SURFACE 3 — supersede vs correct ================= */
+function renderSurface3(){
+  const v = state.v3;
+  const phone = qs('#phone');
+
+  const versionRows = (fixLabel) => `
+    <div class="vh-strip">
+      <div class="vh-head">Version history</div>
+      <div class="vh-row">
+        <span class="vh-when">1 Jul – 30 Jul</span>
+        <span class="vh-amt num">$2,400 <span class="vh-current">— superseded</span></span>
+        <button class="vh-fix" data-row="1">${fixLabel}</button>
+      </div>
+      <div class="vh-row">
+        <span class="vh-when">from 31 Jul</span>
+        <span class="vh-amt num">$2,100 <span class="vh-current">current</span></span>
+        <button class="vh-fix" data-row="0" disabled style="opacity:.3;text-decoration:none;cursor:default">—</button>
+      </div>
+    </div>`;
+
+  let head, body;
+  if (v === 'a'){
+    body = `
+      <div class="bound-row">
+        <div class="b-top"><span class="b-name">Discretionary · Cap</span><span class="b-val num">$2,100 / month</span></div>
+        <div class="b-meta">Effective from 31 Jul</div>
+      </div>
+      <div class="section">
+        <div class="field"><label>New amount</label><input type="number" class="num-input" value="1900"></div>
+        <button class="btn btn-primary" id="doSupersede">Save — takes effect tomorrow, 31 Aug</button>
+        <div style="text-align:center;margin-top:6px">
+          <button class="btn btn-quiet" id="toHistory">Editing history instead? →</button>
+        </div>
+      </div>
+      <div id="confirmSlot"></div>
+      ${versionRows('Correct this')}
+    `;
+  } else if (v === 'b'){
+    body = `
+      <div class="bound-row">
+        <div class="b-top"><span class="b-name">Discretionary · Cap</span><span class="b-val num">$2,100 / month</span></div>
+        <div class="b-meta">Effective from 31 Jul</div>
+      </div>
+      <div class="section">
+        <div class="field"><label>New amount</label><input type="number" class="num-input" value="1900"></div>
+        <p class="hint" style="margin-bottom:10px">Always takes effect tomorrow, 31 Aug. There's no other kind of edit here.</p>
+        <button class="btn btn-primary" id="doSupersede">Save</button>
+      </div>
+      <div id="confirmSlot"></div>
+      ${versionRows('Correct this')}
+      <p class="hint" style="padding:12px 16px 0">Fixing a past row only ever happens from here.</p>
+    `;
+  } else {
+    body = `
+      <div class="bound-row">
+        <div class="b-top"><span class="b-name">Discretionary · Cap</span><span class="b-val num">$2,100 / month</span></div>
+        <div class="b-meta">Effective from 31 Jul</div>
+      </div>
+      <div class="section">
+        <div class="field"><label>New amount</label><input type="number" class="num-input" value="1900"></div>
+        <button class="btn btn-primary" id="doSupersede">Change (from tomorrow)</button>
+        <button class="btn btn-secondary" id="toHistoryEqual">Fix a past entry</button>
+      </div>
+      <div id="confirmSlot"></div>
+      ${versionRows('Select')}
+    `;
+  }
+
+  const backfillSection = `
+    <div class="section" style="border-top:1px solid var(--rule)">
+      <p class="eyebrow">Missed logging a day?</p>
+      <button class="btn btn-ghost" style="border:1px solid var(--rule);border-radius:10px" id="doBackfill">Log Tuesday's forgotten gym visit</button>
+    </div>
+    <div id="backfillSlot"></div>
+  `;
+
+  phone.innerHTML = `
+    <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="header"><button class="back">‹</button><h1>Discretionary</h1></div>
+    <div class="scroll">
+      ${body}
+      ${backfillSection}
+    </div>
+  `;
+
+  const supersedeConfirm = `
+    <div class="confirm-box supersede">
+      <h3>Takes effect tomorrow, 31 Aug</h3>
+      <p>29–30 Aug are judged against $2,100. From 31 Aug the bound is $1,900. Nothing already closed changes.</p>
+      <div class="diff"><span class="num">$2,100</span><span class="arrow">→</span><span class="num">$1,900</span></div>
+      <button class="btn btn-primary">Confirm</button>
+    </div>`;
+  const correctConfirm = `
+    <div class="confirm-box correct">
+      <h3>This was wrong, not incomplete</h3>
+      <p>1–30 Jul is re-judged against the corrected amount. Best streak may <strong>fall</strong> — a correction is the one thing allowed to lower it.</p>
+      <div class="field"><label>Corrected amount</label><input type="number" class="num-input" value="2500"></div>
+      <button class="btn btn-dark">Yes — this was wrong</button>
+    </div>`;
+  const backfillConfirm = `
+    <div class="confirm-box backfill">
+      <h3>No penalty for logging late</h3>
+      <p>Tuesday re-folds as if you'd logged it then. Your streak is completed, never reduced, by adding a missed entry.</p>
+      <button class="btn btn-primary">Add Tuesday</button>
+    </div>`;
+
+  const slot = qs('#confirmSlot');
+  const bfSlot = qs('#backfillSlot');
+  const supersedeBtn = qs('#doSupersede');
+  if (supersedeBtn) supersedeBtn.addEventListener('click', () => { slot.innerHTML = supersedeConfirm; });
+  const historyBtn = qs('#toHistory') || qs('#toHistoryEqual');
+  if (historyBtn) historyBtn.addEventListener('click', () => { qs('.vh-strip').scrollIntoView({behavior:'smooth', block:'center'}); });
+  qsa('.vh-fix').forEach(b => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    slot.innerHTML = correctConfirm;
+    slot.scrollIntoView({behavior:'smooth', block:'center'});
+  }));
+  qs('#doBackfill').addEventListener('click', () => { bfSlot.innerHTML = backfillConfirm; });
+
+  const meta = V3_META[v];
+  qs('#notes').innerHTML = notesShell('Surface 3 — Supersede vs. correct', `
+    <h3>${meta.name}</h3>
+    <p>${meta.desc}</p>
+    <h3>The rule (LVTM-0025)</h3>
+    <p>Exactly two acts can move a closed verdict: <strong>supersede</strong> ("it changes going forward," appends at the next boundary) and <strong>correct</strong> ("it was wrong," edits history in place — best streak may fall). The app must <strong>never infer</strong> which one is meant.</p>
+    <h3>Try it</h3>
+    <p>Edit the amount and save (supersede). Then tap <b>${v==='c' ? 'Select' : 'Correct this'}</b> on the past row (correct). Then log the backfill at the bottom — its confirmation never implies a cost.</p>
+    <h3>A deliberate colour choice</h3>
+    <p>The correction button is <strong>never accent-coloured</strong> — accent means "your own forward progress" (LVTM-0028), and a history rewrite is the opposite of that.</p>
+  `);
+}
+
+function notesShell(title, body){
+  return `<h2>${title}</h2>${body}`;
+}
+
+function render(){
+  const switcher = qs('#switcher');
+  if (state.surface === '1'){
+    switcher.classList.remove('hidden');
+    qs('#curLabel').textContent = state.v1.toUpperCase();
+    qs('#curSub').textContent = V1_META[state.v1].name;
+    renderSurface1();
+  } else if (state.surface === '2'){
+    switcher.classList.add('hidden');
+    renderSurface2();
+  } else {
+    switcher.classList.remove('hidden');
+    qs('#curLabel').textContent = state.v3.toUpperCase();
+    qs('#curSub').textContent = V3_META[state.v3].name;
+    renderSurface3();
+  }
+}
+
+qsa('#tabs button').forEach(b => b.addEventListener('click', () => setSurface(b.dataset.surface)));
+qs('#prevBtn').addEventListener('click', () => cycleVariant(-1));
+qs('#nextBtn').addEventListener('click', () => cycleVariant(1));
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+  if (e.key === 'ArrowLeft') cycleVariant(-1);
+  if (e.key === 'ArrowRight') cycleVariant(1);
+});
+
+readParams();
+qsa('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.surface === state.surface)));
+render();
+</script>
+</body>
+</html>

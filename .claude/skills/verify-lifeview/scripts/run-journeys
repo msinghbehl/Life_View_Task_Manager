@@ -1,0 +1,53 @@
+#!/bin/bash
+# Run journeys, each on its OWN fresh instance, and print one PASS/FAIL line per
+# journey report with its evidence directory.
+#
+#   run-journeys tick-habit train-info-sheet
+#   run-journeys "LV_DEVICE='Desktop Chrome' LV_SCHEME=dark dusk-shell-growth"
+#
+# Each argument is `[VAR=value ...] <journey name>` (no `.mjs`). An instance is
+# `up` before it and `down` after it, failures included, so a Train journey that
+# needs an empty gym (`train-*`) never meets another one's sessions. Exit is
+# non-zero if any journey FAILed. The raw log of each run lands next to the
+# evidence, in .verify-runs/logs/, and survives `down`.
+#
+# LV_VERIFY_INSTANCE / LV_VERIFY_PORT pass straight through to lv-verify, so several
+# run-journeys can run at once as long as each has its own (scripts/verify-all does
+# that). The instance name is part of the log's name: two instances starting the same
+# journey in the same second must not share a log.
+set -uo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/../../../.." && pwd)"
+LOGS="$REPO/.verify-runs/logs"
+mkdir -p "$LOGS"
+status=0
+
+cleanup() { "$HERE/lv-verify" down >/dev/null 2>&1; }
+trap cleanup EXIT
+
+for spec in "$@"; do
+  name="${spec##* }"
+  envs=""
+  [ "$spec" != "$name" ] && envs="${spec% *}"
+  log="$LOGS/$(date -u +%Y-%m-%dT%H-%M-%SZ)-$name${LV_VERIFY_INSTANCE:+-$LV_VERIFY_INSTANCE}-$$.log"
+  if ! "$HERE/lv-verify" up >"$log" 2>&1; then
+    echo "FAIL  $name  (instance did not come up; see $log)"
+    status=1
+    cleanup
+    continue
+  fi
+  eval "$("$HERE/lv-verify" env)"
+  (cd "$REPO" && eval "$envs node '.claude/skills/verify-lifeview/journeys/$name.mjs'" 2>&1 | tee -a "$log" >/dev/null)
+  cleanup
+  rows="$(awk '/^journey: /{j=$2} /^result: /{r=$2} /^evidence: /{print r"  "j"  "$2}' "$log")"
+  if [ -z "$rows" ]; then
+    echo "FAIL  $name  (no report; see $log)"
+    status=1
+  else
+    echo "$rows"
+    echo "$rows" | grep -q '^FAIL' && status=1
+    awk '/^problems/{p=1;next} /^$/{p=0} p && !/^  none$/{sub(/ \(step .*$/,""); print "      " $0} /^error: /{print "      " $0}' "$log" | sort -u
+  fi
+done
+exit $status

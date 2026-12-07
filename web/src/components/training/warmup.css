@@ -1,0 +1,12 @@
+/* The warm-up ramp line under a heavy exercise's target (ticket 131).
+ * Display only: nothing here is tappable. Figures use `.num` (tabular
+ * numerals, --font-num); the colour is the secondary ink, never a state. */
+.training-warmup {
+  margin: -6px 0 12px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.training-warmup__label {
+  margin-right: 6px;
+}

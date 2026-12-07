@@ -1,0 +1,61 @@
+/* The Swap exercise sheet (ticket 150): a searchable catalogue list, then a
+ * confirm step that states every permanent effect. Tokens only (LVTM-0036). */
+.swap-sheet__results {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: min(46vh, 360px);
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+}
+
+.swap-sheet__results li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.swap-sheet__result {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.swap-sheet__result:hover,
+.swap-sheet__result:focus-visible {
+  color: var(--accent-strong);
+  background: color-mix(in oklch, var(--accent) 10%, var(--bg2));
+}
+
+.swap-sheet__result-meta {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+
+.swap-sheet__scope {
+  margin: 0 0 14px;
+}
+
+.swap-sheet__effect {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+/* The text-labelled tool beside ⓘ and ⊘: the same 32px chrome, wider. */
+.training-exercise__tool--text {
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+}

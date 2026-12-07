@@ -22,7 +22,7 @@ superseded / reopened / still live), so you do not need to leave this repo to
 know where a constraint stands. Task_IQ's contributed vocabulary is already
 inlined in this repo's `CONTEXT.md`.
 
-Only [08 — Migration](../../updates/backlog/08-migration-phased-cutover-plan.md)
+Only [08 — Migration](../../updates/shipped/08-migration-phased-cutover-plan.md)
 genuinely needs to read `../Task_IQ` — it needs the live Sheet's shape and the
 bot's current code. Everything else that mentions Task_IQ is provenance.
 

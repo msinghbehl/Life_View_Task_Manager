@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Rendered by scripts/deploy.sh into ~/Library/LaunchAgents. Edit this
+     template, never the installed copy. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.lifeview.backup</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@APP@/.venv/bin/python</string>
+        <string>@APP@/scripts/backup.py</string>
+        <string>snapshot</string>
+        <string>@DATA@/lifeview.db</string>
+        <string>@BACKUPS@</string>
+        <string>--tier</string>
+        <string>daily</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>3</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>@LOGS@/backup.log</string>
+    <key>StandardErrorPath</key>
+    <string>@LOGS@/backup.error.log</string>
+</dict>
+</plist>

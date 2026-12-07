@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty states & the app shell — the four failure states, day one, the shell, offline sizing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<!--
+  PROTOTYPE — throwaway. Ticket 21 (Empty states & the app shell),
+  wayfinder:prototype, child of the Life View Task Manager map. Last
+  ticket on the map — every other surface had to exist before this one's
+  states could be drawn.
+
+  Four sub-questions, each its own surface: (1) the four empty/failure
+  states — must be visibly different from each other, everywhere they
+  appear, and two of the four (broken, unreachable) were never drawn at
+  all; (2) day one, where every Area is empty, checked against a
+  partly-populated page; (3) the app shell — manifest, icon, chrome-free
+  Add to Home Screen launch, no login screen; (4) sizing the offline
+  service-worker cache now that every surface exists to size it against.
+
+  All four inherit LVTM-0028 (Sodium instrument, light-first) unmodified;
+  this file does not re-litigate the visual language.
+
+  Surface 1 carries the ticket's real, undrawn tension — how far the
+  restrained one-accent palette stretches to cover two failure states
+  that must read differently from each other and from a plain empty
+  page — and gets three variants. Surfaces 2-4 apply the winning
+  encoding and other already-settled shapes (05 D8, 11 D10), so each
+  gets one confident design, checked at states instead.
+
+  Not production code — no backend, no persistence, hardcoded example
+  content.
+-->
+
+<style>
+/* ============================================================
+   HARNESS CHROME — neutral, deliberately different from the
+   Sodium palette so it never contaminates the design under test.
+   ============================================================ */
+:root{
+  --c-bg:#eceef1; --c-panel:#ffffff; --c-ink:#14181d; --c-ink2:#535d6b;
+  --c-rule:#d3d8de; --c-accent:#1f4bd8; --c-shadow:rgba(18,24,33,.16);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--c-bg); color:var(--c-ink);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased; padding-bottom:104px;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 0}
+.masthead{padding-bottom:14px}
+.masthead h1{font-size:clamp(1.15rem,.9rem+1vw,1.5rem);margin:0 0 6px;letter-spacing:-.02em}
+.masthead p{margin:0;color:var(--c-ink2);font-size:.82rem;line-height:1.55;max-width:74ch}
+.masthead code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+
+.tabs{
+  position:sticky; top:0; z-index:40; background:var(--c-bg);
+  padding:12px 0; border-bottom:1px solid var(--c-rule);
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+}
+.tabs .seg{display:flex;gap:2px;background:var(--c-panel);border:1px solid var(--c-rule);border-radius:9px;padding:2px}
+.tabs button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink2);
+  font:inherit;font-size:.8rem;font-weight:500;padding:7px 12px;border-radius:7px;cursor:pointer;
+  white-space:nowrap;
+}
+.tabs button:hover{color:var(--c-ink)}
+.tabs button[aria-pressed="true"]{background:var(--c-accent);color:#fff}
+.tabs button:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:24px 0 40px;align-items:start}
+@media (max-width:940px){ .stage{grid-template-columns:1fr} }
+.deviceCol{display:flex;justify-content:center}
+.device{
+  width:390px;max-width:100%;border-radius:34px;overflow:hidden;
+  border:1px solid var(--c-rule); box-shadow:0 18px 50px var(--c-shadow);
+  background:#000; position:relative;
+}
+@media (max-width:460px){ .device{border-radius:0;border-left:0;border-right:0;box-shadow:none} }
+
+.notes{background:var(--c-panel);border:1px solid var(--c-rule);border-radius:14px;padding:16px 16px 18px;position:sticky;top:74px}
+.notes h2{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--c-ink2);margin:0 0 10px}
+.notes h3{font-size:.92rem;margin:16px 0 5px;letter-spacing:-.01em}
+.notes h3:first-of-type{margin-top:0}
+.notes p{margin:0 0 8px;font-size:.79rem;line-height:1.55;color:var(--c-ink2)}
+.notes strong{color:var(--c-ink);font-weight:600}
+.notes .tag{
+  display:inline-block;font-size:.66rem;font-weight:600;letter-spacing:.04em;
+  padding:2px 7px;border-radius:5px;background:var(--c-rule);color:var(--c-ink);margin:0 4px 4px 0;
+}
+
+/* the floating variant/state switcher — visually distinct from the design under test */
+.switcher{
+  position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60;
+  display:flex; align-items:stretch; gap:0; background:var(--c-panel);
+  border:1px solid var(--c-rule); border-radius:999px; box-shadow:0 8px 28px var(--c-shadow);
+  overflow:hidden; max-width:calc(100vw - 24px);
+}
+.switcher button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink);
+  font:inherit;font-size:1rem;padding:0 16px;cursor:pointer;line-height:1;
+}
+.switcher button:hover{background:var(--c-rule)}
+.switcher button:focus-visible{outline:2px solid var(--c-accent);outline-offset:-3px}
+.switcher .cur{
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  padding:8px 10px;min-width:0;text-align:center;
+}
+.switcher .cur b{font-size:.83rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.switcher .cur span{font-size:.66rem;color:var(--c-ink2);letter-spacing:.05em}
+
+/* ============================================================
+   THE PHONE SURFACE — fixed Sodium instrument (light) tokens.
+   LVTM-0028: near-neutral ground, one sodium-amber signal,
+   Archivo for text, IBM Plex Mono for every figure.
+   ============================================================ */
+.phone{
+  --fBody:"Archivo",system-ui,sans-serif;
+  --fNum:"IBM Plex Mono",ui-monospace,monospace;
+  --bg:#F7F7F8; --bg2:#FFFFFF; --ink:#15171A; --ink2:#5A616A; --ink3:#666D76;
+  --rule:#D2D7DD; --ruleFaint:#E9ECEF; --accent:#A85F00; --track:#DCE0E5;
+  --fill:#A85F00; --good:#12805A; --bad:#C41F2C; --zoneBg:#FDF1EF; --zoneRule:#F0D4D0;
+  --goodBg:#EAF6F0; --goodRule:#CDE9DD;
+  height:800px; overflow-y:auto; overflow-x:hidden;
+  background:var(--bg); color:var(--ink);
+  font-family:var(--fBody); font-size:15px; line-height:1.45;
+  -webkit-font-smoothing:antialiased; scrollbar-width:thin;
+  display:flex; flex-direction:column; position:relative;
+}
+.phone *{box-sizing:border-box}
+.num{font-family:var(--fNum);font-variant-numeric:tabular-nums}
+
+.statusbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 20px 4px;font-family:var(--fNum);font-size:12px;color:var(--ink);flex:none;
+}
+.statusbar .dots{display:flex;gap:3px;align-items:center}
+.statusbar .dots i{width:3px;height:8px;background:var(--ink);border-radius:1px;display:inline-block}
+.statusbar.standalone{background:var(--bg2);border-bottom:1px solid var(--ruleFaint)}
+
+.header{
+  display:flex;align-items:center;gap:10px;padding:6px 16px 14px;flex:none;
+  border-bottom:1px solid var(--ruleFaint);
+}
+.header .back{color:var(--ink2);font-size:20px;line-height:1;background:none;border:0;padding:4px;cursor:pointer}
+.header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:-.01em;flex:1}
+.header .sub{font-size:11px;color:var(--ink3)}
+
+.scroll{flex:1;overflow-y:auto;padding-bottom:24px}
+
+.section{padding:16px 16px 4px}
+.section + .section{border-top:1px solid var(--ruleFaint);padding-top:16px}
+.eyebrow{
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);
+  margin:0 0 3px;font-weight:700;
+}
+.eyebrow .n{font-family:var(--fNum);color:var(--ink2);font-weight:600;letter-spacing:0;text-transform:none}
+.section-hint{font-size:11.5px;color:var(--ink3);margin:0 0 10px;line-height:1.4}
+
+.btn{
+  display:block;text-align:center;appearance:none;border:0;border-radius:10px;
+  font:inherit;font-size:15px;font-weight:600;padding:14px;cursor:pointer;
+}
+.btn-primary{background:var(--accent);color:#fff;flex:1}
+.btn-good{background:var(--good);color:#fff;flex:1}
+.btn-ghost{background:transparent;color:var(--ink2);font-weight:500;font-size:14px;padding:14px;border:1px solid var(--rule);border-radius:10px;flex:1}
+.btn-quiet{background:transparent;color:var(--ink3);font-weight:500;font-size:12.5px;text-decoration:underline;padding:8px;text-underline-offset:2px;border:0;cursor:pointer;font-family:inherit}
+.btn-sm{appearance:none;border:1px solid var(--rule);background:var(--bg2);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;padding:8px 16px;border-radius:8px;cursor:pointer}
+.tabbar{
+  display:flex;justify-content:space-around;padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--ruleFaint);background:var(--bg2);flex:none;
+}
+.tabbar span{font-size:11.5px;color:var(--ink3)}
+.tabbar span.on{color:var(--accent);font-weight:600}
+
+/* ---------- shared: empty / failure state card ---------- */
+.estate{margin:12px 16px;border-radius:13px;padding:18px 16px;text-align:center}
+.estate.plain{background:transparent;padding:20px 4px}
+.estate.zone-neutral{background:var(--bg2);border:1px solid var(--rule)}
+.estate.zone-good{background:var(--goodBg);border:1px solid var(--goodRule)}
+.estate.zone-bad{background:var(--zoneBg);border:1px solid var(--zoneRule)}
+.estate .glyph{
+  width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  margin:0 auto 10px;font-family:var(--fNum);font-size:15px;font-weight:600;
+}
+.estate.plain .glyph{background:var(--track);color:var(--ink3)}
+.estate.zone-neutral .glyph{background:var(--track);color:var(--ink2);border:1px solid var(--rule)}
+.estate.zone-good .glyph{background:var(--good);color:#fff}
+.estate.zone-bad .glyph{background:var(--bad);color:#fff}
+.estate.iconOnly .glyph{background:transparent;border:1.5px solid currentColor;color:var(--ink3)}
+.estate.iconOnly.is-complete .glyph{color:var(--good)}
+.estate.iconOnly.is-broken .glyph,.estate.iconOnly.is-unreachable .glyph{color:var(--ink2)}
+.estate h3{margin:0 0 5px;font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+.estate p{margin:0 auto;font-size:12px;color:var(--ink3);line-height:1.5;max-width:30ch}
+.estate .tsname{font-family:var(--fNum);font-weight:600;color:var(--ink)}
+.estate .action{margin-top:12px;display:inline-block}
+.estate .action.bad{background:var(--bad)}
+.estate-row{padding:8px 16px 2px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-weight:700}
+
+/* ---------- surface 3: day one / partial area page ---------- */
+.areahead{padding:16px 16px 10px}
+.areahead h1{margin:0 0 2px;font-size:19px;font-weight:600}
+.areahead .share{font-size:11.5px;color:var(--ink3)}
+.arow-task{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--ruleFaint)}
+.arow-task:first-child{border-top:0}
+.arow-task .box{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--rule);flex:none}
+.arow-task .name{flex:1;font-size:13.5px}
+.arow-task .due{font-family:var(--fNum);font-size:11px;color:var(--ink3)}
+.sec-empty{padding:12px 16px 4px;font-size:12px;color:var(--ink3);font-style:italic}
+.create-chip{margin:14px 16px 4px;display:flex}
+.create-chip button{flex:1;border:1.5px dashed var(--rule);background:transparent;color:var(--ink2);border-radius:10px;padding:12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+
+/* ---------- surface 4: app shell ---------- */
+.share-sheet{position:absolute;inset:0;background:rgba(21,23,26,.42);display:flex;align-items:flex-end;z-index:5}
+.share-card{width:100%;background:#fff;border-radius:16px 16px 0 0;padding:0 0 calc(10px + env(safe-area-inset-bottom,0px))}
+.share-head{text-align:center;padding:10px 0 12px;border-bottom:1px solid var(--ruleFaint);font-size:12px;color:var(--ink3)}
+.share-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:14px 10px}
+.share-icon{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:10px;color:var(--ink2);padding:4px 0}
+.share-icon i{width:44px;height:44px;border-radius:11px;background:var(--track);display:block}
+.share-list{padding:2px 4px 8px}
+.share-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:10px}
+.share-item.hi{background:#EAF1FF}
+.share-item .sym{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex:none;font-size:15px;background:var(--track)}
+.share-item.hi .sym{background:var(--ink);color:var(--accent);font-weight:700;font-family:var(--fNum)}
+.share-item span{font-size:14px}
+.appicon{width:64px;height:64px;border-radius:16px;background:var(--ink);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;flex:none}
+.appicon svg{width:34px;height:34px}
+.home-wrap{padding:60px 24px 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.home-wrap .lbl{font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.home-bg{position:absolute;inset:0;background:linear-gradient(160deg,#3a3f47,#15171A)}
+.standalone-note{margin:14px 16px 0;padding:11px 13px;border-radius:10px;background:var(--goodBg);border:1px solid var(--goodRule);font-size:11.5px;color:var(--ink2);line-height:1.5}
+.standalone-note b{color:var(--ink)}
+
+/* ---------- surface 5: offline cache scope ---------- */
+.sitemap{margin:10px 16px}
+.sitemap .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--ruleFaint)}
+.sitemap .row:first-child{border-top:0}
+.sitemap .name{flex:1;font-size:13px;font-weight:500}
+.sitemap .badge{font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;padding:3px 8px;border-radius:999px;flex:none}
+.sitemap .badge.cached{background:var(--goodBg);color:var(--good);border:1px solid var(--goodRule)}
+.sitemap .badge.dark{background:var(--track);color:var(--ink3);border:1px solid var(--rule)}
+.offline-card{margin:14px 16px;border-radius:13px;overflow:hidden;border:1px solid var(--rule)}
+.offline-card .oc-head{padding:11px 14px;font-size:12.5px;font-weight:600;background:var(--bg2);border-bottom:1px solid var(--ruleFaint)}
+.offline-card .oc-body{padding:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="masthead">
+    <h1>Empty states & the app shell — the cross-cutting pass, deliberately last</h1>
+    <p>Ticket 21, the map's final ticket — it needed every other surface to exist before its states could be drawn. Four sub-questions, each its own surface, all inheriting <strong>LVTM-0028 — Sodium instrument, light-first</strong> (not re-litigated here). Surface 1 carries the real, undrawn tension — how the restrained one-accent palette covers two never-drawn failure states without breaking <code>--bad</code>'s reservation to breaches — and gets three variants. Surfaces 2-4 apply the winner and other already-settled shapes, so each gets one confident design checked at states instead. <code>?surface=1..5</code>, <code>?opt=</code>.</p>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="seg" role="tablist" aria-label="Surface">
+      <button data-surface="1" aria-pressed="true">1 · Four states</button>
+      <button data-surface="2" aria-pressed="false">2 · In context</button>
+      <button data-surface="3" aria-pressed="false">3 · Day one</button>
+      <button data-surface="4" aria-pressed="false">4 · App shell</button>
+      <button data-surface="5" aria-pressed="false">5 · Offline scope</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="deviceCol">
+      <div class="device"><div class="phone" id="phone"></div></div>
+    </div>
+    <aside class="notes" id="notes"></aside>
+  </div>
+</div>
+
+<div class="switcher" id="switcher">
+  <button id="prevBtn" aria-label="Previous">‹</button>
+  <div class="cur"><b id="curLabel">A</b><span id="curSub">option</span></div>
+  <button id="nextBtn" aria-label="Next">›</button>
+</div>
+
+<script>
+const OPTIONS = {
+  1: { kind:'variant', keys:['iconOnly','tieredBad','sharedZone'] },
+  2: { kind:'state', keys:['areaEmpty','inboxDrained','habitBroken','todayUnreachable'] },
+  3: { kind:'state', keys:['dayOne','partial'] },
+  4: { kind:'state', keys:['preInstall','installed'] },
+  5: { kind:'state', keys:['scopeMap','offlinePreview'] },
+};
+
+const META = {
+  1: {
+    iconOnly: { name: 'Neutral outline glyphs — no bad, no zone tint', desc: 'All four states share one visual grammar: a thin circular outline glyph, no background tint, no colour anywhere except the good glyph on empty-and-complete. Broken and unreachable are told apart only by glyph shape ("!" vs "⊘") and copy. Respects LVTM-0028\'s reservation of --bad to breaches and the alert zone literally — nothing here is either, so nothing here gets it.' },
+    tieredBad: { name: 'Broken borrows --bad; unreachable stays neutral', desc: 'Empty-and-broken gets a filled bad-tinted zone (real failure, gets the alarm treatment); unreachable gets its own neutral zone with a distinct glyph and explicit "Turn on Tailscale" copy — deliberately calmer, since the ticket calls it routine, not a crash. Reads the most differentiated of the three at a glance, but spends --bad outside the domain event LVTM-0028 reserved it for.' },
+    sharedZone: { name: 'Both failure states share one muted zone, told apart by glyph + copy', desc: 'Broken and unreachable both sit in the same muted, low-saturation zone background (the same tone the level-up flash and coaching badge already use) — differentiated from each other by glyph and copy only, never colour. Keeps --bad untouched everywhere in this file, while still giving both failure states more visual weight than the two non-failure states.' },
+  },
+  2: {
+    areaEmpty:       { name: 'Empty-and-correct — Financial, no Habits linked', desc: 'A quiet, undecorated state: no glyph tint, no accent, a plain outline mark and one line of copy. Nothing is wrong here — the page just has nothing to show for this section, and it should read as calm rather than as a smaller version of an error.' },
+    inboxDrained:     { name: 'Empty-and-complete — the drained Inbox, a win', desc: 'Reuses 18 D1\'s already-shipped treatment verbatim: a centred --good mark, distinct from empty-and-correct\'s plain copy so a drained queue never reads as a page that simply has nothing in it.' },
+    habitBroken:      { name: 'Empty-and-broken — Habits section failed to load', desc: 'The winning encoding from Surface 1, applied to a real host: the Habits section of an Area page failing to fetch, with a Fix action that retries the request. Everywhere this can happen (any widget\'s own fetch) gets the identical treatment, never a bespoke one per widget.' },
+    todayUnreachable: { name: 'Unreachable — Today, off Tailscale', desc: 'Names Tailscale explicitly and offers Retry, per the ticket\'s own instruction. Deliberately the calmest of the two failure states — LVTM-0005 makes this routine, not a crash, and the copy points at the one-toggle fix rather than describing an error.' },
+  },
+  3: {
+    dayOne:  { name: 'Day one — every section empty', desc: '11 D10\'s already-settled shape: 05 D8\'s empty-and-correct reason plus exactly one create affordance per section, and — per the ticket\'s warning — no 0% share header, since a share of zero XP has no denominator to be a percentage of.' },
+    partial: { name: 'Partial — 2 of 7 sections populated', desc: 'The harder case the ticket names directly: does a page rendering two populated sections and five empty ones still look designed, or does it read as broken? Checked against 05 D5\'s "populated but mostly omitted" page.' },
+  },
+  4: {
+    preInstall: { name: 'Before install — the Safari share sheet', desc: 'The standard iOS "Add to Home Screen" affordance, with the app\'s own icon and name already resolved from the manifest — nothing custom-built here, just confirming the manifest actually produces a legible entry.' },
+    installed:  { name: 'After install — chrome-free standalone launch', desc: 'Launched from the home-screen icon: no browser chrome, no address bar, no login screen (zero public ports means no auth anywhere in this repo) — straight into Today under the OS status bar.' },
+  },
+  5: {
+    scopeMap:       { name: 'The route list — cached read-only vs. dark without Tailscale', desc: 'Every route in the app, marked by what a read-only service-worker cache buys once Tailscale is off. Sized against browsing only, per the ticket\'s own instruction — writes still require Tailscale regardless of what\'s cached.' },
+    offlinePreview: { name: 'The boundary, drawn live: Today intact, Growth using the unreachable state', desc: 'The same scope decision, shown as it would actually appear: Today renders normally from cache, and tapping through to Growth with Tailscale off renders Surface 1\'s winning unreachable treatment rather than a blank screen or a generic network error.' },
+  },
+};
+
+const state = { surface: '1', opt: { 1:'sharedZone', 2:'areaEmpty', 3:'dayOne', 4:'preInstall', 5:'scopeMap' } };
+
+function qs(sel, root=document){ return root.querySelector(sel); }
+function qsa(sel, root=document){ return [...root.querySelectorAll(sel)]; }
+
+function readParams(){
+  const p = new URLSearchParams(location.search);
+  if (p.get('surface')) state.surface = p.get('surface');
+  if (p.get('opt')) state.opt[state.surface] = p.get('opt');
+}
+function writeParams(){
+  const p = new URLSearchParams();
+  p.set('surface', state.surface);
+  p.set('opt', state.opt[state.surface]);
+  history.replaceState(null, '', '?' + p.toString());
+}
+function setSurface(s){
+  state.surface = s;
+  qsa('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.surface === s)));
+  render();
+  writeParams();
+}
+function cycle(dir){
+  const keys = OPTIONS[state.surface].keys;
+  const cur = state.opt[state.surface];
+  const i = (keys.indexOf(cur) + dir + keys.length) % keys.length;
+  state.opt[state.surface] = keys[i];
+  render();
+  writeParams();
+}
+
+function statusbar(standalone){
+  return `<div class="statusbar${standalone?' standalone':''}"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>`;
+}
+function tabbar(active){
+  const items = ['Today','Growth','Areas'];
+  return `<div class="tabbar">${items.map(i => `<span class="${i===active?'on':''}">${i}</span>`).join('')}</div>`;
+}
+
+/* ================= SURFACE 1 — the four states, encoding contest ================= */
+function estateCard(mode, kind){
+  // kind: correct | complete | broken | unreachable
+  const glyphs = { correct:'–', complete:'✓', broken:'!', unreachable:'⊘' };
+  const titles = {
+    correct: 'Nothing tracked here yet',
+    complete: 'Inbox drained',
+    broken: 'Couldn’t load Habits',
+    unreachable: 'Can’t reach the server',
+  };
+  const bodies = {
+    correct: 'Financial has no Habits linked. That’s expected, not a gap.',
+    complete: 'Everything is sorted — nothing waiting on you right now.',
+    broken: 'Something went wrong loading this section.',
+    unreachable: 'Turn on <span class="tsname">Tailscale</span> to reach the server.',
+  };
+  const actions = { broken:'Fix', unreachable:'Retry' };
+
+  let cls = 'estate ';
+  if (mode === 'iconOnly'){
+    cls += `iconOnly is-${kind}`;
+  } else if (mode === 'tieredBad'){
+    cls += kind === 'complete' ? 'zone-good' : kind === 'broken' ? 'zone-bad' : kind === 'unreachable' ? 'zone-neutral' : 'plain';
+  } else {
+    cls += kind === 'complete' ? 'zone-good' : (kind === 'broken' || kind === 'unreachable') ? 'zone-neutral' : 'plain';
+  }
+  // sharedZone gives both failure states the same neutral zone tint (zone-neutral reads as muted, not --bad)
+  const action = actions[kind] ? `<button class="btn-sm action${mode==='tieredBad' && kind==='broken' ? ' bad' : ''}" style="${mode==='tieredBad' && kind==='broken' ? 'background:var(--bad);color:#fff;border-color:var(--bad)' : ''}">${actions[kind]}</button>` : '';
+
+  return `<div class="${cls}">
+    <div class="glyph">${glyphs[kind]}</div>
+    <h3>${titles[kind]}</h3>
+    <p>${bodies[kind]}</p>
+    ${action}
+  </div>`;
+}
+
+function renderSurface1(){
+  const mode = state.opt['1'];
+  const phone = qs('#phone');
+  const order = ['correct','complete','broken','unreachable'];
+  const labels = { correct:'Empty-and-correct', complete:'Empty-and-complete', broken:'Empty-and-broken', unreachable:'Unreachable' };
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><h1>Four states, side by side</h1></div>
+    <div class="scroll">
+      <div class="section-hint" style="padding:12px 16px 2px">Same encoding, stacked in one list — the test named directly by the ticket: visibly different from each other, not just from a populated page.</div>
+      ${order.map(k => `<div class="estate-row">${labels[k]}</div>${estateCard(mode, k)}`).join('')}
+    </div>
+    ${tabbar('Areas')}`;
+}
+
+/* ================= SURFACE 2 — states in real context ================= */
+function renderSurface2(){
+  const mode = state.opt['2'];
+  const phone = qs('#phone');
+  const encoding = state.opt['1']; // reuse the Surface 1 winner so the two surfaces stay consistent
+
+  let body;
+  if (mode === 'areaEmpty'){
+    body = `
+      <div class="header"><button class="back">‹</button><h1>Financial</h1></div>
+      <div class="scroll">
+        <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Goals</span></div></div>
+        <div class="arow-task"><div class="box"></div><div class="name">Emergency fund — $2,400 / $5,000</div></div>
+        <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Habits</span></div></div>
+        ${estateCard(encoding,'correct')}
+        ${tabbar('Areas')}`;
+  } else if (mode === 'inboxDrained'){
+    body = `
+      <div class="header"><h1>Inbox</h1></div>
+      <div class="scroll">
+        <div class="section-hint" style="padding:10px 16px 0">Unclassified above Unsorted (04 D8) — both queues empty right now.</div>
+        ${estateCard(encoding,'complete')}
+        ${tabbar('')}`;
+  } else if (mode === 'habitBroken'){
+    body = `
+      <div class="header"><button class="back">‹</button><h1>Fitness</h1></div>
+      <div class="scroll">
+        <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Goals</span></div></div>
+        <div class="arow-task"><div class="box"></div><div class="name">Lose weight — 62% to target</div></div>
+        <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Habits</span></div></div>
+        ${estateCard(encoding,'broken')}
+        ${tabbar('Areas')}`;
+  } else {
+    body = `
+      <div class="header"><h1>Today</h1></div>
+      <div class="scroll">
+        <div class="section-hint" style="padding:10px 16px 0">Tailscale is off. Write receipts and /remaining still work over Telegram (04 D7) — this is what the web view shows instead of the live gauges.</div>
+        ${estateCard(encoding,'unreachable')}
+        ${tabbar('Today')}`;
+  }
+
+  phone.innerHTML = `${statusbar()}${body}`;
+}
+
+/* ================= SURFACE 3 — day one vs partial ================= */
+function renderSurface3(){
+  const mode = state.opt['3'];
+  const phone = qs('#phone');
+
+  let body;
+  if (mode === 'dayOne'){
+    body = `
+      <div class="areahead"><h1>Fitness</h1></div>
+      <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Goals</span></div></div>
+      <div class="sec-empty">Nothing tracked here yet.</div>
+      <div class="create-chip"><button>+ Add a Goal</button></div>
+      <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Habits</span></div></div>
+      <div class="sec-empty">Nothing tracked here yet.</div>
+      <div class="create-chip"><button>+ Add a Habit</button></div>
+      <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Tasks</span></div></div>
+      <div class="sec-empty">Nothing tracked here yet.</div>
+      <div class="create-chip"><button>+ Add a Task</button></div>`;
+  } else {
+    body = `
+      <div class="areahead"><h1>Fitness</h1><div class="share">18% of Growth this month</div></div>
+      <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Goals</span></div></div>
+      <div class="arow-task"><div class="box"></div><div class="name">Lose weight — 62% to target</div></div>
+      <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Habits</span></div></div>
+      <div class="arow-task"><div class="box"></div><div class="name">Gym — 12-day streak</div></div>
+      <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Tasks</span></div></div>
+      <div class="sec-empty">Nothing tracked here yet.</div>
+      <div class="create-chip"><button>+ Add a Task</button></div>
+      <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Allowances</span></div></div>
+      <div class="sec-empty">Nothing tracked here yet.</div>
+      <div class="create-chip"><button>+ Add an Allowance</button></div>`;
+  }
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="scroll">${body}</div>
+    ${tabbar('Areas')}`;
+}
+
+/* ================= SURFACE 4 — app shell ================= */
+function renderSurface4(){
+  const mode = state.opt['4'];
+  const phone = qs('#phone');
+
+  const iconSvg = `<svg viewBox="0 0 24 24" fill="none"><path d="M4 16 Q8 8 12 12 Q16 16 20 8" stroke="#A85F00" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="8" r="1.6" fill="#A85F00"/></svg>`;
+
+  if (mode === 'preInstall'){
+    phone.innerHTML = `
+      ${statusbar()}
+      <div class="header"><h1>Today</h1></div>
+      <div class="scroll" style="position:relative">
+        <div class="section-hint" style="padding:16px">Safari's own share sheet, with the manifest's icon and name already resolved — nothing custom-built, just confirmed here.</div>
+      </div>
+      <div class="share-sheet">
+        <div class="share-card">
+          <div class="share-head">Add to Home Screen</div>
+          <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--ruleFaint)">
+            <div class="appicon" style="width:44px;height:44px;border-radius:11px">${iconSvg}</div>
+            <div>
+              <div style="font-size:14px;font-weight:600">Life View</div>
+              <div style="font-size:11px;color:var(--ink3)">life-view.ts.net</div>
+            </div>
+          </div>
+          <div class="share-list">
+            <div class="share-item hi"><div class="sym">+</div><span>Add to Home Screen</span></div>
+            <div class="share-item"><div class="sym">↗</div><span>Share…</span></div>
+          </div>
+        </div>
+      </div>`;
+  } else {
+    phone.innerHTML = `
+      <div class="home-bg"></div>
+      <div class="home-wrap">
+        <div class="appicon">${iconSvg}</div>
+        <div class="lbl">Life View</div>
+      </div>
+      <div style="position:absolute;inset:0;top:120px;background:var(--bg);border-radius:20px 20px 0 0;display:flex;flex-direction:column">
+        ${statusbar(true)}
+        <div class="header"><h1>Today</h1></div>
+        <div class="standalone-note"><b>No browser chrome, no address bar.</b> Launched straight from the icon into Today — and no login screen anywhere, since zero public ports (LVTM-0005) means there's no auth to challenge.</div>
+        <div class="scroll"></div>
+        ${tabbar('Today')}
+      </div>`;
+  }
+}
+
+/* ================= SURFACE 5 — offline cache scope ================= */
+const ROUTES = [
+  { name: 'Today', cached: true },
+  { name: 'App shell chrome (tab bar, nav)', cached: true },
+  { name: '/inbox', cached: false },
+  { name: 'Growth', cached: false },
+  { name: 'Areas — each of the six pages', cached: false },
+  { name: 'Forms & sheets (writes)', cached: false },
+];
+
+function renderSurface5(){
+  const mode = state.opt['5'];
+  const phone = qs('#phone');
+
+  if (mode === 'scopeMap'){
+    phone.innerHTML = `
+      ${statusbar()}
+      <div class="header"><h1>Offline cache scope</h1></div>
+      <div class="scroll">
+        <div class="section-hint" style="padding:14px 16px 0">Sized against browsing only, per the ticket. Writes need Tailscale regardless — a cached page can still be read with it off, never mutated.</div>
+        <div class="sitemap">
+          ${ROUTES.map(r => `<div class="row"><span class="name">${r.name}</span><span class="badge ${r.cached?'cached':'dark'}">${r.cached?'cached read-only':'dark w/o Tailscale'}</span></div>`).join('')}
+        </div>
+        <div class="offline-card">
+          <div class="oc-head">Why the line falls here</div>
+          <div class="oc-body" style="font-size:12px;color:var(--ink3);line-height:1.55">
+            07's Check-in already <em>pushes</em> the day ahead, at-risk streaks, Pace warnings and the monthly coaching note into Telegram — a surface that survives Tailscale being off — and 04 D7 keeps <code>/remaining</code> alive there too. <code>Today</code>'s live gauges are the one thing chat can only answer one question at a time, so caching its last-known render is the one browsing gap actually worth closing. <code>Growth</code> and the six Area pages are named review layers (11 D1, 12) — history, charts, the heatmap — genuinely dark, and reaching them needs a real connection regardless.
+          </div>
+        </div>
+      </div>
+      ${tabbar('Today')}`;
+    return;
+  }
+
+  // offlinePreview
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><h1>Today</h1><span class="sub">cached · Tailscale off</span></div>
+    <div class="scroll">
+      <div class="arow-task"><div class="box"></div><div class="name">Gym — due today</div><div class="due">12-day streak</div></div>
+      <div class="arow-task"><div class="box"></div><div class="name">Ship the deck</div><div class="due">5pm</div></div>
+      <div class="section-hint" style="padding:10px 16px 2px">Last-known render from cache — read-only, no gauge updates until Tailscale reconnects.</div>
+      <div class="section" style="padding-bottom:0"><div class="eyebrow"><span>Growth</span></div></div>
+      ${estateCard(state.opt['1'], 'unreachable')}
+    </div>
+    ${tabbar('Today')}`;
+}
+
+/* ================= notes panel ================= */
+function notesShell(title, body){ return `<h2>${title}</h2>${body}`; }
+
+const SURFACE_TITLE = {
+  1: 'The four states — how far the restrained palette stretches',
+  2: 'The same encoding, applied to real hosts',
+  3: 'Day one vs. partial — does two of seven sections still look designed?',
+  4: 'The app shell — manifest, icon, chrome-free launch, no login',
+  5: 'Sizing the offline cache — the map’s last open fog patch',
+};
+
+function renderNotes(){
+  const s = state.surface, opt = state.opt[s];
+  const m = META[s][opt];
+  const notes = qs('#notes');
+  let extra = '';
+
+  if (s === '1'){
+    extra = `
+      <h3>The rule being tested</h3>
+      <p>LVTM-0028: "<code>--bad</code> is reserved for breaches and the alert zone." Neither empty-and-broken (an app fetch failure) nor unreachable (a network condition) is a breach in the domain sense — so does either get to borrow the colour, or does the reservation hold literally here too?</p>
+      <h3>What must stay true regardless</h3>
+      <p>Unreachable must read as <em>calmer</em> than broken — LVTM-0005 calls it routine, not a crash, and the whole point of naming Tailscale is that it points at its own one-toggle fix rather than describing a failure.</p>`;
+  } else if (s === '2'){
+    extra = `
+      <h3>Why context matters here</h3>
+      <p>06 drew empty-and-correct and empty-and-complete in passing (day-one Leisure, the drained inbox); broken and unreachable were never drawn at all. This surface is the first time all four sit inside a real host rather than a list.</p>
+      <h3>Consistency check</h3>
+      <p>The encoding here is whichever option is selected on Surface 1 — flip Surface 1's variant and this surface updates too, which is the actual test: does the winning encoding still read correctly once it's inside Financial, the Inbox, Fitness and Today rather than stacked in a demo list?</p>`;
+  } else if (s === '3'){
+    extra = `
+      <h3>Why day one isn't an edge case</h3>
+      <p>LVTM-0016: no Task_IQ row is ever imported, so every one of the six Areas is empty the first time anyone opens the app. 11 D10 already fixed the shape — 05 D8's empty reason plus one create affordance per section, no 0% share, since a share of zero XP has no denominator.</p>
+      <h3>The harder test named by the ticket</h3>
+      <p>The partial state is the real question: two populated sections and several empty ones on one page. Checked against 05 D5's "populated but mostly omitted" page — the empty sections use the same quiet, undecorated empty-and-correct treatment as day one, so the page reads as sparse rather than half-broken.</p>`;
+  } else if (s === '4'){
+    extra = `
+      <h3>Why this needed no contest</h3>
+      <p>03 already settled that this is reachable only over Tailscale, so 03 D5's zero-public-ports call means there is nothing to log into — a login screen would be dead code with no security purpose. The only genuine design work is the icon and confirming the manifest actually launches chrome-free.</p>
+      <h3>What the icon is doing</h3>
+      <p>A near-black tile with a single sodium-amber instrument-needle mark — echoing "Sodium instrument" literally rather than reusing a generic gauge or checkmark glyph other habit apps default to.</p>`;
+  } else {
+    extra = `
+      <h3>Why this ticket owns the sizing, not 03 or 05</h3>
+      <p>03 deliberately left this undesigned; 05 D8 only banked a named unreachable state. Both are partial floors, not an answer to "how much is worth caching" — that question only became answerable once every surface existed to weigh against browsing, which is why it graduates here rather than earlier.</p>
+      <h3>What this closes</h3>
+      <p>This is the map's last open fog patch (see "Not yet specified"). Once this is confirmed, [21] has no successor — the destination (a complete, build-ready v1 spec) is reached.</p>`;
+  }
+
+  notes.innerHTML = notesShell(SURFACE_TITLE[s], `
+    <h3>${m.name}</h3>
+    <p>${m.desc}</p>
+    ${extra}
+  `);
+}
+
+/* ================= wiring ================= */
+function render(){
+  if (state.surface === '1') renderSurface1();
+  else if (state.surface === '2') renderSurface2();
+  else if (state.surface === '3') renderSurface3();
+  else if (state.surface === '4') renderSurface4();
+  else renderSurface5();
+
+  const kind = OPTIONS[state.surface].kind;
+  qs('#curLabel').textContent = META[state.surface][state.opt[state.surface]].name;
+  qs('#curSub').textContent = kind;
+  renderNotes();
+}
+
+qsa('#tabs button').forEach(b => b.addEventListener('click', () => setSurface(b.dataset.surface)));
+qs('#prevBtn').addEventListener('click', () => cycle(-1));
+qs('#nextBtn').addEventListener('click', () => cycle(1));
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+
+readParams();
+qsa('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.surface === state.surface)));
+render();
+</script>
+</body>
+</html>

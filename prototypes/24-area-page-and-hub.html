@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Area Page Rethink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<!--
+  PROTOTYPE — throwaway. Area page + Areas hub rethink (2026-11-03).
+  Decisions it exists to make: (1) a Goal block absorbs its chart, progress and
+  linked Habits/Allowances (LVTM-0019) so nothing is listed twice; (2) an
+  Allowance is one row (gauge + 30-day strip); (3) streak strips stop reading
+  as "0000"; (4) hub rows summarise each Area; (5) Mac gets two columns.
+  Numbers mirror the Measured audit's seeded data, computed the way LVTM-0011
+  says (latest reading, start→current, sum = running total). Not production code.
+-->
+<style>
+:root{--bg:#f7f1ea;--surface:rgba(255,255,255,.62);--surface-rule:rgba(255,255,255,.85);--bg2:#fffdfb;--ink:#1d1a22;--ink2:#4f4a58;--ink3:#575160;--rule:rgba(40,30,50,.12);--grid:rgba(40,30,50,.08);--track:rgba(60,40,70,.1);--accent:#8f4600;--accent-strong:#874200;--on-accent:#fff;--fill:#c9690c;--good:#0b6a48;--good-bg:rgba(220,245,233,.75);--bad:#b81d2a;--lift:0 8px 32px rgba(90,50,40,.08);
+  --ground:radial-gradient(120% 60% at 0% 0%,#ffe1c0 0%,transparent 55%),radial-gradient(90% 60% at 100% 10%,#f3dcf0 0%,transparent 60%),radial-gradient(100% 70% at 50% 100%,#e3e9f7 0%,transparent 60%),#f7f1ea}
+:root[data-theme="dark"]{--bg:#0d0b12;--surface:rgba(255,255,255,.055);--surface-rule:rgba(255,255,255,.09);--bg2:#1a1720;--ink:#f1edf5;--ink2:#b2abbd;--ink3:#b0a9bc;--rule:rgba(255,255,255,.1);--grid:rgba(255,255,255,.07);--track:rgba(255,255,255,.09);--accent:#ffad4a;--accent-strong:#ffad4a;--on-accent:#1d1a22;--fill:#ffad4a;--good:#5fd6a0;--good-bg:rgba(60,200,140,.1);--bad:#ff8585;--lift:0 8px 32px rgba(0,0,0,.3);
+  --ground:radial-gradient(110% 55% at 0% 0%,rgba(255,140,40,.2) 0%,transparent 60%),radial-gradient(90% 60% at 100% 15%,rgba(150,90,220,.16) 0%,transparent 60%),radial-gradient(100% 70% at 50% 100%,rgba(60,90,200,.12) 0%,transparent 60%),#0d0b12}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.45 Manrope,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--ground)}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.harness{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--rule);background:var(--bg2);font-size:13px}
+.harness b{font-weight:700;margin-right:4px}
+.hseg{display:inline-flex;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
+.hseg button{border:0;background:none;color:var(--ink2);font:inherit;padding:6px 10px;cursor:pointer}
+.hseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg2)}
+.page{max-width:var(--w);margin:0 auto;padding:22px 16px 60px;container:page/inline-size}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-size:14px;text-decoration:none;margin-bottom:4px}
+h1{font-weight:300;font-size:36px;letter-spacing:-.03em;line-height:1.05}
+.sub{color:var(--ink2);font-size:14px;margin:4px 0 18px}
+.sub b{color:var(--ink);font-weight:600}
+.cols{display:grid;gap:14px}
+.col{display:grid;gap:14px;align-content:start}
+@container page (min-width:820px){.cols{grid-template-columns:1.2fr 1fr}h1{font-size:46px}}
+.panel{background:var(--surface);border:1px solid var(--surface-rule);border-radius:26px;box-shadow:var(--lift);padding:6px 18px 16px}
+.ph{display:flex;align-items:baseline;justify-content:space-between;padding:12px 0 6px}
+.ph h2{font-size:17px;font-weight:700}
+.ph .meta{font-size:13px;color:var(--ink2)}
+
+/* ---- Goal block: progress first, chart second, what serves it third ---- */
+.goal .top{display:flex;align-items:flex-start;gap:14px;padding:12px 0 4px}
+.goal .name{font-size:18px;font-weight:700;flex:1}
+.goal .name small{display:block;font-size:12.5px;color:var(--ink2);font-weight:500;margin-top:2px}
+.pct{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--track);white-space:nowrap}
+.pct.done{background:var(--good-bg);color:var(--good)}
+.now{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 2px}
+.now .v{font-size:34px;font-weight:500;letter-spacing:-.03em}
+.now .d{font-size:14px;font-weight:600}
+.now .d.good{color:var(--good)}
+.now .d small{color:var(--ink2);font-weight:400}
+.prog{height:8px;border-radius:99px;background:var(--track);margin:10px 0 4px;position:relative;overflow:hidden}
+.prog i{position:absolute;inset:0;transform-origin:left;background:var(--fill);border-radius:99px}
+.prog.done i{background:var(--good)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2)}
+.chartbox{margin:14px 0 4px}
+.grain{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--track);float:right;margin-top:-2px}
+.grain button{border:0;background:none;font:600 13px 'JetBrains Mono',monospace;color:var(--ink2);min-width:40px;height:32px;border-radius:99px;cursor:pointer}
+.grain button[aria-pressed="true"]{background:var(--accent-strong);color:var(--on-accent)}
+.chartlbl{font-size:12.5px;color:var(--ink2);padding-top:6px}
+svg.line{width:100%;height:120px;display:block;margin-top:10px;overflow:visible}
+.xl{display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-top:6px}
+.serves{margin-top:12px;border-top:1px solid var(--rule);padding-top:6px}
+.serves h3{font-size:12.5px;font-weight:600;color:var(--ink2);padding:6px 0 2px}
+
+/* ---- Rows shared by goal blocks and the loose lists ---- */
+.row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.row:first-of-type{border-top:0}
+.row .n{font-size:15.5px;font-weight:500}
+.row .n small{display:block;font-size:12.5px;color:var(--ink2);font-weight:400}
+.row .f{text-align:right;font-size:14px;font-weight:600;white-space:nowrap}
+.row .f small{display:block;font-size:12px;color:var(--ink2);font-weight:400}
+.row .wide{grid-column:1/-1;display:flex;align-items:center;gap:10px}
+.gauge{flex:1;height:8px;border-radius:99px;background:var(--track);position:relative;overflow:hidden}
+.gauge i{position:absolute;inset:0;transform-origin:left;background:var(--fill);border-radius:99px}
+/* Streak strip as micro-columns: a full column for met, a stub for missed,
+   flat for paused. A row of columns reads as a chart, never as "0000". */
+.strip{display:flex;align-items:flex-end;gap:2px;height:16px;flex:1;min-width:0}
+.strip i{flex:1;max-width:8px;border-radius:2px;background:var(--fill);height:100%}
+.strip i.miss{height:3px;background:var(--ink3);opacity:.45}
+.strip i.pause{height:3px;background:var(--track);opacity:1}
+.strip i.today{outline:1.5px solid var(--ink);outline-offset:1px}
+.streak{font-size:13px;color:var(--ink2);white-space:nowrap}
+.streak b{color:var(--accent);font-weight:600}
+.add{display:inline-flex;margin-top:10px;border:0;background:var(--track);color:var(--ink2);font:600 14px Manrope,sans-serif;padding:9px 14px;border-radius:99px}
+
+/* heatmap, compact */
+.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:260px;padding:6px 0}
+.heat span{aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.heat .dow{aspect-ratio:auto;font-size:11px;color:var(--ink2);border-radius:0}
+.heat .none::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--ink3)}
+.heat .miss{border:2px solid var(--fill)}
+.heat .part{border:2px solid var(--fill);background:linear-gradient(to top,var(--fill) 50%,transparent 50%)}
+.heat .met{background:var(--fill)}
+
+/* ---- hub ---- */
+.hub a{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--rule);text-decoration:none;color:inherit}
+.hub a:first-of-type{border-top:0}
+.glyph{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--track)}
+.glyph svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hub .t{font-size:16.5px;font-weight:600}
+.hub .s{font-size:13px;color:var(--ink2);margin-top:1px}
+.hub .s b{color:var(--ink);font-weight:600}
+.hub .r{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.week{display:flex;gap:3px}
+.week i{width:7px;height:7px;border-radius:50%;background:var(--fill)}
+.week i.miss{background:none;box-shadow:inset 0 0 0 1.5px var(--fill)}
+.week i.none{background:var(--track)}
+.hub .quiet{font-size:12.5px;color:var(--ink2)}
+.chev{color:var(--ink3);font-size:18px}
+.note{font-size:12.5px;color:var(--ink2);margin-top:12px}
+</style>
+</head>
+<body>
+<div class="harness" role="toolbar" aria-label="Prototype controls">
+  <span><b>Screen</b><span class="hseg" data-k="screen"><button data-v="area">Fitness</button><button data-v="hub">Areas hub</button></span></span>
+  <span><b>Width</b><span class="hseg" data-k="w"><button data-v="420px">iPhone</button><button data-v="1000px">Mac</button></span></span>
+  <span><b>Theme</b><span class="hseg" data-k="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span></span>
+</div>
+<main class="page" id="page"></main>
+<script>
+const S = Object.assign({ screen: 'area', w: innerWidth < 700 ? '420px' : '1000px', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', g1: 'D', g3: 'D' }, Object.fromEntries(new URLSearchParams(location.search)));
+
+// Body weight (level, descending): readings as seeded by the audit. Current = latest (182.1).
+const weight = [['09-08',190.4],['09-11',189.8],['09-14',190.1],['09-17',188.9],['09-20',189.2],['09-23',188.4],['09-25',188.0],['10-08',187.1],['10-11',186.6],['10-14',186.9],['10-17',185.8],['10-20',185.2],['10-23',184.9],['10-26',184.1],['10-29',183.6],['11-01',183.0],['11-03',182.1]];
+// Run time (sum): individual sessions; the chart is the running total.
+const runs = [30,45,20,60,35,40,50,25,45,55,30,40,60,35,50,60,20].map((v, i) => [`10-${String(2 + i).padStart(2, '0')}`, v]);
+
+const doy = (md) => { const [m, d] = md.split('-').map(Number); return (m - 9) * 30.5 + d; };
+function lineSvg(pts, { target, start, cumulative }) {
+  let acc = 0; const series = pts.map(([d, v]) => [doy(d), cumulative ? (acc += v) : v]);
+  const xs = series.map((p) => p[0]), ys = [...series.map((p) => p[1]), target, start];
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const X = (x) => ((x - x0) / (x1 - x0 || 1)) * 300, Y = (y) => 110 - ((y - y0) / (y1 - y0 || 1)) * 100;
+  // Time-spaced x: a 13-day gap draws as a 13-day gap.
+  const d = series.map(([x, y], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(' ');
+  const last = series[series.length - 1];
+  return `<svg class="line" viewBox="0 -6 300 122" preserveAspectRatio="none" aria-hidden="true">
+    <line x1="0" x2="300" y1="${Y(target)}" y2="${Y(target)}" stroke="var(--good)" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+    <path d="${d} L${X(last[0])} 110 L0 110 Z" fill="var(--fill)" opacity=".1"/>
+    <path d="${d}" fill="none" stroke="var(--fill)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+  </svg>`;
+}
+const strip = (s) => `<span class="strip" aria-hidden="true">${s.split('').map((c, i, a) => `<i class="${c === 'x' ? 'miss' : c === 'p' ? 'pause' : ''}${i === a.length - 1 ? ' today' : ''}"></i>`).join('')}</span>`;
+
+function goalWeight() {
+  const cur = 182.1, start = 190.0, target = 175.0, done = start - cur, of = start - target, pct = Math.round((done / of) * 100);
+  return `<section class="panel goal" aria-labelledby="g1">
+    <div class="top"><h2 class="name" id="g1">Body weight<small>Measured · lose to 175.0 lb</small></h2><span class="pct num">${pct}%</span></div>
+    <div class="now"><span class="v num">${cur.toFixed(1)} lb</span><span class="d good num">−${done.toFixed(1)} lb <small>since start</small></span></div>
+    <div class="prog"><i style="transform:scaleX(${done / of})"></i></div>
+    <div class="ends num"><span>190.0 start</span><span>${done.toFixed(1)} of ${of.toFixed(1)} lb</span><span>175.0 target</span></div>
+    <div class="chartbox"><span class="grain" role="group" aria-label="Chart grain">${['D', 'W', 'M'].map((g) => `<button data-g="g1" data-v="${g}" aria-pressed="${S.g1 === g}">${g}</button>`).join('')}</span>
+      <p class="chartlbl">${S.g1 === 'D' ? 'Every weigh-in' : S.g1 === 'W' ? 'Weekly average' : 'Monthly average'} · dashed line is the target</p>
+      ${lineSvg(weight, { target, start })}<div class="xl num"><span>Sep 8</span><span>Oct 1</span><span>Nov 3</span></div></div>
+    <div class="serves"><h3>What serves it</h3>
+      <div class="row"><span class="n">Log weight<small>Mon · Wed · Fri</small></span><span class="streak"><b class="num">5</b> in a row</span>
+        <span class="wide">${strip('mxmmxmmmpmmmmmm')}</span></div>
+      <div class="row"><span class="n">Calories<small>cap · per day</small></span><span class="f num">1,650 left<small>550 of 2,200 logged</small></span>
+        <span class="wide"><span class="gauge"><i style="transform:scaleX(.25)"></i></span></span></div>
+    </div></section>`;
+}
+function goalBench() {
+  return `<section class="panel goal" aria-labelledby="g2">
+    <div class="top"><h2 class="name" id="g2">Bench 225<small>Measured · by Jan 2</small></h2><span class="pct num">63%</span></div>
+    <div class="now"><span class="v num">210.0 lb</span><span class="d good num">+25.0 lb <small>since start</small></span></div>
+    <div class="prog"><i style="transform:scaleX(.625)"></i></div>
+    <div class="ends num"><span>185.0 start</span><span>25.0 of 40.0 lb</span><span>225.0 target</span></div>
+    <div class="serves"><h3>What serves it</h3>
+      <div class="row"><span class="n">Gym<small>3× a week</small></span><span class="streak"><b class="num">1</b> of 3 this week</span><span class="wide">${strip('mmmxmmmxmmmm')}</span></div></div></section>`;
+}
+function goalRun() {
+  return `<section class="panel goal" aria-labelledby="g3">
+    <div class="top"><h2 class="name" id="g3">Run 600 minutes<small>Measured · running total</small></h2><span class="pct done num">✓ 117%</span></div>
+    <div class="now"><span class="v num">700 min</span><span class="d good num">+100 <small>past target</small></span></div>
+    <div class="prog done"><i style="transform:scaleX(1)"></i></div>
+    <div class="ends num"><span>0 start</span><span>700 of 600 min</span><span>600 target</span></div>
+    <div class="chartbox"><p class="chartlbl">Running total · dashed line is the target</p>${lineSvg(runs, { target: 600, start: 0, cumulative: true })}<div class="xl num"><span>Oct 2</span><span>Oct 18</span></div></div></section>`;
+}
+const loose = () => `<section class="panel" aria-labelledby="hab"><div class="ph"><h2 id="hab">Habits</h2><span class="meta">not tied to a goal</span></div>
+    <div class="row"><span class="n">Stretch 10 min<small>daily</small></span><span class="streak"><b class="num">12</b> in a row</span><span class="wide">${strip('xmmmmmmmmmmmmmmm')}</span></div>
+    <button class="add">+ Add a Habit</button></section>
+  <section class="panel" aria-labelledby="alw"><div class="ph"><h2 id="alw">Allowances</h2><span class="meta">not tied to a goal</span></div>
+    <div class="row"><span class="n">Protein<small>floor · per day</small></span><span class="f num">60 g to go<small>80 of 140 g</small></span><span class="wide"><span class="gauge"><i style="transform:scaleX(.57)"></i></span></span></div>
+    <button class="add">+ Add an Allowance</button></section>
+  <section class="panel" aria-labelledby="hm"><div class="ph"><h2 id="hm">Last 30 days</h2><span class="meta">everything in Fitness</span></div>
+    <div class="heat">${'SMTWTFS'.split('').map((d) => `<span class="dow">${d}</span>`).join('')}${'nnppmmpmmpmmmpmpmmxpmmmmpmmmmpm'.split('').map((c) => `<span class="${{ n: 'none', p: 'part', m: 'met', x: 'miss' }[c]}"></span>`).join('')}</div></section>`;
+
+function area() {
+  return `<a class="back" href="#">‹ Areas</a><h1>Fitness</h1>
+    <p class="sub"><b>3 goals</b> · 4 habits · 2 allowances · <b class="num">5</b>-day streak on Log weight</p>
+    <div class="cols"><div class="col">${goalWeight()}${goalBench()}${goalRun()}<button class="add" style="justify-self:start">+ Add a Goal</button></div><div class="col">${loose()}</div></div>
+    <p class="note">Linked items live only inside their Goal (LVTM-0019). Each number is the server's: latest reading for a level goal, the running total for a sum goal, change measured from the start value.</p>`;
+}
+const G = {
+  fit: '<svg viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>',
+  fin: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h3"/></svg>',
+  work: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5h6v2"/></svg>',
+  car: '<svg viewBox="0 0 24 24"><path d="M4 19l6-6 4 4 6-8"/><path d="M15 9h5v5"/></svg>',
+  per: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+  lei: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>',
+};
+const wk = (s) => `<span class="week" aria-hidden="true">${s.split('').map((c) => `<i class="${c === 'x' ? 'miss' : c === 'n' ? 'none' : ''}"></i>`).join('')}</span>`;
+function hub() {
+  const rows = [
+    ['fit', 'Fitness', '<b>3 goals</b> · Body weight 53% · Calories 1,650 left', wk('mmxmmmm'), '5-day streak'],
+    ['fin', 'Financial', '<b>Discretionary</b> $85.80 left this week', wk('mmmmmmm'), 'under cap'],
+    ['work', 'Work', '<b>Ship side project</b> · due in 30 days', wk('mmxxmmn'), '2 tasks due'],
+    ['car', 'Career', 'Nothing tracked yet', wk('nnnnnnn'), ''],
+    ['per', 'Personal', '<b>Read 20 min</b> · 7 in a row', wk('mmmmmmm'), '7-day streak'],
+    ['lei', 'Leisure', 'Nothing tracked yet', wk('nnnnnnn'), ''],
+  ];
+  return `<h1>Areas</h1><p class="sub">Six areas · this week at a glance</p>
+    <div class="cols"><div class="col"><section class="panel hub" aria-label="Areas">${rows.map(([g, t, s, w, q]) => `<a href="#"><span class="glyph">${G[g]}</span><span><div class="t">${t}</div><div class="s num-free">${s}</div></span><span class="r">${w}<span class="quiet">${q}</span></span></a>`).join('')}</section></div>
+    <div class="col"><section class="panel"><div class="ph"><h2>Curation</h2></div><p class="sub" style="margin:0 0 6px">Sweep stale items · motivation library</p></section>
+    <section class="panel"><div class="ph"><h2>Appearance</h2><span class="meta num">Auto</span></div></section></div></div>`;
+}
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  const p = document.getElementById('page'); p.style.setProperty('--w', S.w);
+  p.innerHTML = S.screen === 'hub' ? hub() : area();
+  document.querySelectorAll('.hseg').forEach((g) => g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', S[g.dataset.k] === b.dataset.v)));
+  history.replaceState(null, '', '?' + new URLSearchParams({ screen: S.screen, w: S.w, theme: S.theme }));
+}
+document.addEventListener('click', (e) => {
+  const h = e.target.closest('.hseg button'); if (h) { S[h.parentElement.dataset.k] = h.dataset.v; return render(); }
+  const g = e.target.closest('[data-g]'); if (g) { S[g.dataset.g] = g.dataset.v; render(); }
+});
+render();
+</script>
+</body>
+</html>

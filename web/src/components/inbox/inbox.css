@@ -1,0 +1,4 @@
+/* `/inbox` intentionally reuses `.estate` (empty-state.css) for its
+ * drained state and `.rows`/`.eyebrow` (layout.css) for its two queues —
+ * no bespoke row styling, so a queue here looks like a queue everywhere
+ * else in the app. Nothing area-specific lives in this file today. */

@@ -1,0 +1,21 @@
+-- 0045_goal_countdown.sql
+--
+-- "Count down every morning" (ticket 147c D1; CONTEXT.md "Countdown";
+-- LVTM-0037): a switch on a Goal that makes it eligible for the Countdown,
+-- the block at the top of Today and (147d) the 06:00 push.
+--
+-- A plain column, edited in place. It is configuration, not a fold input:
+-- `mark(day)` never reads it (LVTM-0024's test), so there is no version
+-- side-table. Which Goal counts down is itself a fold
+-- (`core.countdown.countdown_goal`), never stored.
+--
+-- ⚠️ Only a Dated Goal may switch it on. Enforced in `core.goals_edit`, not
+-- here: the refusal must speak in words, and the column defaults off for
+-- every existing row, so nothing already stored can break the rule.
+--
+-- `goal_live` is `SELECT * FROM goal`, which SQLite re-expands on every
+-- read, so the view gains the column with no change of its own.
+--
+-- The migration runner (core/db.py) wraps this file in one atomic
+-- transaction with schema_version bookkeeping.
+ALTER TABLE goal ADD COLUMN countdown INTEGER NOT NULL DEFAULT 0 CHECK (countdown IN (0, 1));

@@ -1,0 +1,113 @@
+#!/bin/bash
+# Playwright, watched (ticket 159 D1 and D4b).
+#
+#   scripts/run-e2e           every project: the acceptance run
+#   scripts/run-e2e --quick   chromium + mobile only, for iterating
+#
+# `mobile` stays in --quick because this app is mobile-first and that project is the only
+# one that renders it at phone width (iPhone 13; it runs just the mobile/today specs).
+# firefox and webkit are what --quick skips.
+#
+# D4b: on 2026-11-15 the Vite dev server (:5173, since ticket 160 gone: every spec runs against the
+# built preview on :4173) died inside Node's V8 mid-run and every
+# later WebKit test timed out at 30 s: 87 failures, all of which passed on a rerun. This
+# is a known runtime bug, not ours (https://github.com/nodejs/node/issues/66870: Buffer.byteLength's
+# V8 fast call aborts on a lazy deopt; V8's own item is https://issues.chromium.org/issues/418936518,
+# still open), so there is nothing to fix here but the damage. This
+# watches Playwright's servers while it runs. When one dies (a fatal line from its own
+# log, a refused connection to it, or a probe that saw it up and then stops answering),
+# it stops Playwright at once (SIGINT: Playwright closes its servers on that, and leaks the :4173
+# preview on SIGTERM), prints ONE `E2E-WEB-SERVER-DIED` line naming the cause, and reruns the same projects once, in full: tests that never ran cannot be told from tests
+# that passed, so `--last-failed` is not safe here. A red run with a live server is a real
+# failure and is not retried.
+#
+#   E2E_PROBE_URLS    servers to probe (default http://localhost:4173/, the built preview)
+#   E2E_PROBE_MISSES  consecutive unanswered probes that mean "dead" (default 4)
+#   E2E_PROBE_TIMEOUT seconds one probe waits (default 5)
+#   E2E_POLL          seconds between checks of the run (default 1)
+set -uo pipefail
+cd "$(dirname "$0")/../web"
+
+ARGS=()
+case "${1:-}" in
+  "") ;;
+  --quick) ARGS=(--project=chromium --project=mobile) ;;
+  *) echo "usage: scripts/run-e2e [--quick]" >&2; exit 2 ;;
+esac
+
+set -m  # each attempt gets its own process group, so one signal reaches npx, node and the servers
+PROBE_URLS="${E2E_PROBE_URLS:-http://localhost:4173/}"
+MISSES="${E2E_PROBE_MISSES:-4}"
+PROBE_TIMEOUT="${E2E_PROBE_TIMEOUT:-5}"
+POLL="${E2E_POLL:-1}"
+SERVER_LINE='^\[WebServer\].*(abort: |Fatal error|FATAL ERROR|# Fatal)'
+REFUSED='(ERR_CONNECTION_REFUSED|ECONNREFUSED).*(localhost|127\.0\.0\.1):4173'
+FINISHED='^ +[0-9]+ (passed|failed|skipped|did not run|flaky)'
+LOG="$(mktemp)"
+trap 'rm -f "$LOG"' EXIT
+
+CAUSE=""
+RC=0
+
+dead_reason() {  # prints why a server looks dead, or nothing
+  local line
+  line="$(grep -m1 -E "$SERVER_LINE" "$LOG")" && { echo "its log says: ${line#\[WebServer\] }"; return; }
+  line="$(grep -m1 -E "$REFUSED" "$LOG")" && { echo "a test was refused: $line"; return; }
+}
+
+attempt() {  # attempt N: one Playwright run under watch; sets RC and CAUSE
+  local pid tailer url n=0 miss seen
+  local -a seen_up=() missed=()
+  : >"$LOG"
+  CAUSE=""
+  (exec npx playwright test ${ARGS[@]+"${ARGS[@]}"}) >"$LOG" 2>&1 &
+  pid=$!
+  tail -n +1 -f "$LOG" 2>/dev/null &
+  tailer=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    CAUSE="$(dead_reason)"
+    if [ -z "$CAUSE" ] && ! grep -qE "$FINISHED" "$LOG"; then
+      n=0
+      for url in $PROBE_URLS; do
+        if curl -s -o /dev/null -m "$PROBE_TIMEOUT" "$url"; then
+          seen_up[$n]=1; missed[$n]=0
+        elif [ "${seen_up[$n]:-0}" = 1 ]; then
+          missed[$n]=$(( ${missed[$n]:-0} + 1 ))
+          [ "${missed[$n]}" -ge "$MISSES" ] && CAUSE="$url answered, then stopped answering ($MISSES probes in a row)"
+        fi
+        n=$((n + 1))
+      done
+    fi
+    [ -n "$CAUSE" ] && { kill -INT -- "-$pid" 2>/dev/null; break; }
+    sleep "$POLL"
+  done
+  for _ in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+  kill -KILL -- "-$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  RC=$?
+  sleep "$POLL"
+  kill "$tailer" 2>/dev/null
+  wait "$tailer" 2>/dev/null
+  [ -n "$CAUSE" ] || { [ "$RC" != 0 ] && CAUSE="$(dead_reason)"; }
+  return 0
+}
+
+attempt 1
+if [ -z "$CAUSE" ]; then exit "$RC"; fi
+
+echo
+echo "E2E-WEB-SERVER-DIED: $CAUSE"
+echo "E2E-WEB-SERVER-DIED: the run was stopped, and the same projects run once more from the start"
+echo
+first="$CAUSE"
+attempt 2
+if [ -n "$CAUSE" ]; then
+  echo
+  echo "E2E-WEB-SERVER-DIED: a web server died again on the retry: $CAUSE"
+  exit 1
+fi
+if [ "$RC" = 0 ]; then
+  echo
+  echo "E2E-WEB-SERVER-DIED: the retry passed (first attempt: $first)"
+fi
+exit "$RC"

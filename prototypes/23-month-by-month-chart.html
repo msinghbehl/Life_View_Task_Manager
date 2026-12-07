@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Month by Month</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<!--
+  PROTOTYPE — throwaway. Growth's "Month by month" as a scrollable bar chart (2026-11-03).
+  Question: how should Earned & lost be drawn (stacked vs diverging), and does a
+  sideways-scrolling month strip read well on the phone and the Mac?
+  Data is synthetic (real history starts Sep 2026). Not production code.
+  Chart colours validated with the dataviz skill's validate_palette.js:
+  light #c9690c/#b81d2a, dark #cf801e/#d9437f — all six checks pass.
+-->
+<style>
+:root{
+  --bg:#f7f1ea;--surface:rgba(255,255,255,.62);--surface-rule:rgba(255,255,255,.85);--bg2:#fffdfb;
+  --ink:#1d1a22;--ink2:#4f4a58;--ink3:#575160;--rule:rgba(40,30,50,.12);--grid:rgba(40,30,50,.08);--track:rgba(60,40,70,.1);
+  --accent:#8f4600;--accent-strong:#874200;--on-accent:#fff;--bad:#b81d2a;
+  --earned:#c9690c;--lost:#b81d2a;--lift:0 8px 32px rgba(90,50,40,.08);
+  --ground:radial-gradient(120% 60% at 0% 0%,#ffe1c0 0%,transparent 55%),radial-gradient(90% 60% at 100% 10%,#f3dcf0 0%,transparent 60%),radial-gradient(100% 70% at 50% 100%,#e3e9f7 0%,transparent 60%),#f7f1ea;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d0b12;--surface:rgba(255,255,255,.055);--surface-rule:rgba(255,255,255,.09);--bg2:#1a1720;
+  --ink:#f1edf5;--ink2:#b2abbd;--ink3:#b0a9bc;--rule:rgba(255,255,255,.1);--grid:rgba(255,255,255,.07);--track:rgba(255,255,255,.09);
+  --accent:#ffad4a;--accent-strong:#ffad4a;--on-accent:#1d1a22;--bad:#ff8585;
+  --earned:#cf801e;--lost:#d9437f;--lift:0 8px 32px rgba(0,0,0,.3);
+  --ground:radial-gradient(110% 55% at 0% 0%,rgba(255,140,40,.2) 0%,transparent 60%),radial-gradient(90% 60% at 100% 15%,rgba(150,90,220,.16) 0%,transparent 60%),radial-gradient(100% 70% at 50% 100%,rgba(60,90,200,.12) 0%,transparent 60%),#0d0b12}}
+:root[data-theme="dark"]{
+  --bg:#0d0b12;--surface:rgba(255,255,255,.055);--surface-rule:rgba(255,255,255,.09);--bg2:#1a1720;
+  --ink:#f1edf5;--ink2:#b2abbd;--ink3:#b0a9bc;--rule:rgba(255,255,255,.1);--grid:rgba(255,255,255,.07);--track:rgba(255,255,255,.09);
+  --accent:#ffad4a;--accent-strong:#ffad4a;--on-accent:#1d1a22;--bad:#ff8585;
+  --earned:#cf801e;--lost:#d9437f;--lift:0 8px 32px rgba(0,0,0,.3);
+  --ground:radial-gradient(110% 55% at 0% 0%,rgba(255,140,40,.2) 0%,transparent 60%),radial-gradient(90% 60% at 100% 15%,rgba(150,90,220,.16) 0%,transparent 60%),radial-gradient(100% 70% at 50% 100%,rgba(60,90,200,.12) 0%,transparent 60%),#0d0b12}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.45 Manrope,system-ui,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--ground)}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.harness{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--rule);background:var(--bg2);font-size:13px}
+.harness b{font-weight:700;margin-right:4px}
+.hseg{display:inline-flex;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
+.hseg button{border:0;background:none;color:var(--ink2);font:inherit;padding:6px 10px;cursor:pointer}
+.hseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg2)}
+.page{max-width:var(--w,420px);margin:0 auto;padding:22px 16px 60px;transition:max-width .3s}
+.eyebrow{font-size:13px;color:var(--ink2)}
+h1{font-weight:300;font-size:34px;letter-spacing:-.03em;margin:2px 0 18px}
+.panel{background:var(--surface);border:1px solid var(--surface-rule);border-radius:26px;box-shadow:var(--lift);padding:6px 16px 16px}
+.head{display:flex;align-items:baseline;justify-content:space-between;padding:12px 0 10px}
+.head h2{font-size:17px;font-weight:700}
+.head .meta{font-size:13px;color:var(--ink2)}
+
+/* view switch: pill track with one sliding thumb (same idiom as WindowPicker) */
+.views{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:99px;background:var(--track);margin-bottom:14px}
+.views button{position:relative;z-index:1;border:0;background:none;font:600 13px Manrope,sans-serif;color:var(--ink2);padding:8px 4px;border-radius:99px;cursor:pointer;transition:color .2s}
+.views button[aria-checked="true"]{color:var(--on-accent)}
+.views .thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:99px;background:var(--accent-strong);transform:translateX(calc(var(--i)*100%));transition:transform .38s cubic-bezier(.34,1.4,.64,1)}
+
+.years{display:flex;gap:6px;margin:0 0 8px}
+.years button{border:1px solid var(--rule);background:none;color:var(--ink2);font:500 12px 'JetBrains Mono',monospace;padding:4px 10px;border-radius:99px;cursor:pointer}
+.years button.on{color:var(--ink);border-color:var(--ink2)}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--ink2);margin:0 0 6px;min-height:18px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+.chart{display:grid;grid-template-columns:40px 1fr;position:relative}
+.axis{position:relative;height:var(--h)}
+.axis span{position:absolute;right:6px;transform:translateY(-50%);font-size:11px;color:var(--ink3)}
+.scroller{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 4px),transparent)}
+.scroller::-webkit-scrollbar{display:none}
+.plot{position:relative;display:flex;width:max-content;min-width:100%;height:calc(var(--h) + 40px);padding:0 4px}
+.grid{position:absolute;left:0;right:0;height:1px;background:var(--grid)}
+.grid.zero{background:var(--rule)}
+.slot{position:relative;flex:none;width:var(--slot,46px);height:var(--h);scroll-snap-align:center;border:0;background:none;padding:0;cursor:pointer;border-radius:10px}
+.slot:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.slot.sel::before{content:"";position:absolute;inset:-6px 3px -32px;border-radius:12px;background:var(--track)}
+.bar{position:absolute;left:50%;width:18px;margin-left:-9px;transition:height .5s cubic-bezier(.16,1,.3,1),bottom .5s cubic-bezier(.16,1,.3,1),top .5s cubic-bezier(.16,1,.3,1)}
+.bar.earned{background:var(--earned)}
+.bar.lost{background:var(--lost)}
+.bar.up{border-radius:4px 4px 0 0}
+.bar.down{border-radius:0 0 4px 4px}
+.bar.partial{background-image:repeating-linear-gradient(135deg,transparent 0 4px,rgba(255,255,255,.35) 4px 6px)}
+.mlabel{position:absolute;top:calc(100% + 8px);left:0;right:0;text-align:center;font-size:11.5px;color:var(--ink2)}
+.ylabel{position:absolute;top:calc(100% + 23px);left:0;font:600 10.5px 'JetBrains Mono',monospace;color:var(--ink3);white-space:nowrap;padding-left:6px}
+.slot.sel .mlabel{color:var(--ink);font-weight:700}
+
+.detail{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}
+.detail h3{font-size:16px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
+.detail h3 small{font-weight:500;font-size:12.5px;color:var(--ink2)}
+.figs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 6px}
+.figs>div{background:var(--track);border-radius:14px;padding:9px 11px}
+.figs .k{font-size:12px;color:var(--ink2);font-weight:600}
+.figs .v{font-size:19px;font-weight:600}
+.figs .net .v{color:var(--accent)}
+.figs .net.neg .v{color:var(--bad)}
+.figs .lost .v{color:var(--bad)}
+.areas{list-style:none;padding:0}
+.areas li{display:grid;grid-template-columns:1fr 52px 52px 68px;gap:6px;padding:7px 0;border-top:1px solid var(--rule);font-size:14px;align-items:baseline}
+.areas li:first-child{border-top:0}
+.areas li.hd{font-size:11.5px;color:var(--ink2);font-weight:600}
+.areas .num{text-align:right;font-size:13.5px}
+.areas .n{color:var(--accent);font-weight:600}
+.areas .m{color:var(--ink2)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.note{font-size:12.5px;color:var(--ink2);margin-top:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="harness" role="toolbar" aria-label="Prototype controls">
+  <span><b>Earned &amp; lost as</b><span class="hseg" data-k="mode"><button data-v="stacked">Stacked</button><button data-v="diverging">Diverging</button></span></span>
+  <span><b>Width</b><span class="hseg" data-k="w"><button data-v="420px">iPhone</button><button data-v="760px">Mac column</button></span></span>
+  <span><b>Theme</b><span class="hseg" data-k="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span></span>
+</div>
+<main class="page">
+  <p class="eyebrow">since Oct 4</p>
+  <h1>Growth</h1>
+  <section class="panel" aria-labelledby="mbm">
+    <div class="head"><h2 id="mbm">Month by month</h2><span class="meta">tap a month</span></div>
+    <div class="views" role="radiogroup" aria-label="Chart view"><span class="thumb"></span>
+      <button role="radio" data-view="growth">Growth</button><button role="radio" data-view="both">Earned &amp; lost</button><button role="radio" data-view="lost">Lost</button>
+    </div>
+    <div class="years" id="years"></div>
+    <div class="legend" id="legend"></div>
+    <div class="chart" style="--h:170px">
+      <div class="axis" id="axis" aria-hidden="true"></div>
+      <div class="scroller" id="scroller"><div class="plot" id="plot"></div></div>
+    </div>
+    <div class="detail" id="detail" aria-live="polite"></div>
+    <table class="sr" id="table"></table>
+  </section>
+  <p class="note">Each bar is its own month's window. Nothing is summed across months (LVTM-0012).</p>
+</main>
+<script>
+const AREAS = ['Fitness', 'Personal', 'Work', 'Financial'];
+const MONTHS = [];
+// Synthetic history Jun 2025 → Nov 2026; one month (Feb 2026) loses more than it earns.
+const seed = [[310,20,60],[420,0,40],[380,55,90],[460,30,70],[510,0,35],[300,140,120],[520,25,50],[180,240,160],[430,60,80],[560,10,40],[610,35,30],[540,0,45],[470,80,95],[590,20,40],[640,45,30],[700,0,25],[541,43,142],[67,5,10]];
+seed.forEach(([earned, lost, forgone], i) => {
+  const d = new Date(2025, 5 + i, 1);
+  const split = (x) => { const w = [0.52, 0.2, 0.18, 0.1]; const r = w.map((p) => Math.round(x * p)); r[0] += x - r.reduce((a, b) => a + b, 0); return r; };
+  const e = split(earned), l = split(lost), f = split(forgone);
+  MONTHS.push({ date: d, key: d.toISOString().slice(0, 7), earned, lost, forgone, net: earned - lost, partial: i === seed.length - 1,
+    areas: AREAS.map((a, j) => ({ label: a, net: e[j] - l[j], lost: l[j], forgone: f[j] })) });
+});
+const S = { view: 'both', mode: 'diverging', sel: MONTHS.length - 1, w: innerWidth < 600 ? '420px' : '420px', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' };
+Object.assign(S, Object.fromEntries(new URLSearchParams(location.search)));
+S.sel = +S.sel;
+
+const fmtM = (d) => d.toLocaleString('en-US', { month: 'short' });
+const fmtMY = (d) => d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+const sign = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString();
+const nice = (v) => { if (v <= 0) return 0; const p = 10 ** Math.floor(Math.log10(v)); return Math.ceil(v / p / (v / p > 5 ? 2 : 1)) * p * (v / p > 5 ? 2 : 1); };
+
+// One y-scale for the whole history, so scrolling never rescales a bar.
+function scale() {
+  const up = MONTHS.map((m) => S.view === 'lost' ? m.lost : S.view === 'growth' ? Math.max(m.net, 0) : m.earned);
+  const down = MONTHS.map((m) => S.view === 'growth' ? Math.max(-m.net, 0) : S.view === 'both' && S.mode === 'diverging' ? m.lost : 0);
+  const top = nice(Math.max(...up)), bot = nice(Math.max(...down));
+  return { top, bot, span: top + bot };
+}
+
+function bars(m, sc, H) {
+  const y = (v) => (v / sc.span) * H, zero = (sc.bot / sc.span) * H;
+  const part = m.partial ? ' partial' : '';
+  if (S.view === 'growth') {
+    return m.net >= 0
+      ? `<span class="bar earned up${part}" style="bottom:${zero}px;height:${y(m.net)}px"></span>`
+      : `<span class="bar lost down${part}" style="top:${H - zero}px;height:${y(-m.net)}px"></span>`;
+  }
+  if (S.view === 'lost') return `<span class="bar lost up${part}" style="bottom:${zero}px;height:${y(m.lost)}px"></span>`;
+  if (S.mode === 'diverging') {
+    return `<span class="bar earned up${part}" style="bottom:${zero}px;height:${y(m.earned)}px"></span>` +
+      (m.lost ? `<span class="bar lost down${part}" style="top:${H - zero}px;height:${y(m.lost)}px"></span>` : '');
+  }
+  // Stacked: what you kept, then what you lost back, on top. Their sum is what you earned.
+  // ⚠️ Breaks when a month loses more than it earned (kept < 0): kept draws as 0 and the
+  // lost segment is clipped to earned. That is the cost of this encoding.
+  const kept = Math.max(m.net, 0), lostShown = m.earned - kept;
+  return `<span class="bar earned${lostShown ? '' : ' up'}${part}" style="bottom:${zero}px;height:${y(kept)}px;${lostShown ? 'border-radius:0' : ''}"></span>` +
+    (lostShown ? `<span class="bar lost up${part}" style="bottom:${zero + y(kept) + 2}px;height:${Math.max(y(lostShown) - 2, 0)}px"></span>` : '');
+}
+
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  document.querySelector('.page').style.setProperty('--w', S.w);
+  document.querySelectorAll('.hseg').forEach((g) => g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', S[g.dataset.k] === b.dataset.v)));
+  const vb = [...document.querySelectorAll('[data-view]')];
+  vb.forEach((b, i) => { b.setAttribute('aria-checked', b.dataset.view === S.view); if (b.dataset.view === S.view) document.querySelector('.views').style.setProperty('--i', i); });
+
+  const legend = { growth: [['earned', 'Net growth'], ['lost', 'Net loss']], both: [['earned', 'Earned'], ['lost', 'Lost']], lost: [] }[S.view];
+  document.getElementById('legend').innerHTML = legend.map(([c, l]) => `<span><i style="background:var(--${c})"></i>${l}</span>`).join('') || '<span>XP lost to broken streaks, per month</span>';
+
+  const H = 170, sc = scale(), zero = (sc.bot / sc.span) * H;
+  const ticks = [sc.top, sc.top / 2, 0, ...(sc.bot ? [-sc.bot] : [])];
+  document.getElementById('axis').innerHTML = ticks.map((t) => `<span class="num" style="top:${H - zero - (t / sc.span) * H}px">${t < 0 ? '−' + (-t) : t}</span>`).join('');
+  const plot = document.getElementById('plot');
+  plot.innerHTML = ticks.map((t) => `<span class="grid ${t === 0 ? 'zero' : ''}" style="top:${H - zero - (t / sc.span) * H}px"></span>`).join('') +
+    MONTHS.map((m, i) => {
+      const first = i === 0 || m.date.getMonth() === 0;
+      const label = `${fmtMY(m.date)}${m.partial ? ', to date' : ''}: net ${sign(m.net)} XP, earned ${m.earned}, lost ${m.lost}`;
+      return `<button class="slot ${i === S.sel ? 'sel' : ''}" data-i="${i}" data-year="${m.date.getFullYear()}" aria-label="${label}" aria-pressed="${i === S.sel}">${bars(m, sc, H)}<span class="mlabel">${fmtM(m.date)}</span>${first ? `<span class="ylabel">${m.date.getFullYear()}</span>` : ''}</button>`;
+    }).join('');
+
+  const years = [...new Set(MONTHS.map((m) => m.date.getFullYear()))];
+  const selYear = MONTHS[S.sel].date.getFullYear();
+  document.getElementById('years').innerHTML = years.map((y) => `<button class="${y === selYear ? 'on' : ''}" data-jump="${y}">${y}</button>`).join('');
+
+  const m = MONTHS[S.sel];
+  document.getElementById('detail').innerHTML = `<h3>${fmtMY(m.date)} <small>${m.partial ? 'to date' : 'full month'}</small></h3>
+    <div class="figs"><div class="net${m.net < 0 ? ' neg' : ''}"><span class="k">Net</span><div class="v num">${sign(m.net)}</div></div><div class="lost"><span class="k">Lost</span><div class="v num">${m.lost ? '−' + m.lost : '0'}</div></div><div><span class="k">Forgone</span><div class="v num">${m.forgone}</div></div></div>
+    <ul class="areas"><li class="hd"><span>Area</span><span class="num">net</span><span class="num">lost</span><span class="num">forgone</span></li>${m.areas.map((a) => `<li><span>${a.label}</span><span class="num n">${sign(a.net)}</span><span class="num m">${a.lost ? '−' + a.lost : 0}</span><span class="num m">${a.forgone}</span></li>`).join('')}</ul>`;
+  document.getElementById('table').innerHTML = `<caption>XP by month</caption><tr><th>Month</th><th>Net</th><th>Earned</th><th>Lost</th><th>Forgone</th></tr>` +
+    MONTHS.map((x) => `<tr><td>${fmtMY(x.date)}</td><td>${x.net}</td><td>${x.earned}</td><td>${x.lost}</td><td>${x.forgone}</td></tr>`).join('');
+  history.replaceState(null, '', '?' + new URLSearchParams({ view: S.view, mode: S.mode, w: S.w, theme: S.theme, sel: S.sel }));
+}
+
+function scrollToSel(behavior = 'smooth') {
+  const el = document.querySelector(`.slot[data-i="${S.sel}"]`), sc = document.getElementById('scroller');
+  sc.scrollTo({ left: el.offsetLeft - sc.clientWidth / 2 + el.offsetWidth / 2, behavior });
+}
+
+document.addEventListener('click', (e) => {
+  const h = e.target.closest('.hseg button'); if (h) { S[h.parentElement.dataset.k] = h.dataset.v; render(); return scrollToSel('auto'); }
+  const v = e.target.closest('[data-view]'); if (v) { S.view = v.dataset.view; return render(); }
+  const s = e.target.closest('.slot'); if (s) { S.sel = +s.dataset.i; render(); return scrollToSel(); }
+  const j = e.target.closest('[data-jump]'); if (j) {
+    const y = +j.dataset.jump, i = MONTHS.findIndex((m) => m.date.getFullYear() === y);
+    S.sel = y === MONTHS[MONTHS.length - 1].date.getFullYear() ? MONTHS.length - 1 : MONTHS.map((m) => m.date.getFullYear()).lastIndexOf(y);
+    if (i >= 0) { render(); scrollToSel(); }
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (!e.target.closest('.slot') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  S.sel = Math.max(0, Math.min(MONTHS.length - 1, S.sel + (e.key === 'ArrowRight' ? 1 : -1)));
+  render(); scrollToSel(); document.querySelector(`.slot[data-i="${S.sel}"]`).focus();
+});
+render(); scrollToSel('auto');
+</script>
+</body>
+</html>

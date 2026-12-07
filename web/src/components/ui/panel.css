@@ -1,0 +1,75 @@
+/* A panel is an unbounded group of rows (LVTM-0036): translucent, lifted,
+   never a fixed-size tile and never blurred (glass without blur). Spacing
+   between panels comes from the parent's `gap`, so the doubled selector
+   cancels `.section + .section`'s margin. */
+.section.panel,
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--surface-rule);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--lift);
+  padding: 6px 16px;
+  margin: 0 var(--gutter);
+}
+
+.section + .section.panel {
+  margin-top: 0;
+}
+
+/* Inside a panel the period heading is a sentence-case title with its
+   count beside it, and the sub-group labels are quiet text (LVTM-0036):
+   the stacked all-caps mono eyebrows read as a spec sheet. */
+.panel > .eyebrow {
+  padding: 12px 0 4px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.panel > .eyebrow .n {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+/* ⚠️ Inside a panel a name wraps instead of truncating: Today truncates
+   nothing (LVTM-0021), and the panel has no fixed height to protect. */
+.panel .row-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* Panels stack with one gap, so no panel carries its own top margin. */
+.panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Pages without a stack wrapper (Inbox, curation, Block review) still get
+   one gap between consecutive panels; inside `.panel-stack` the flex gap
+   already does that, so the margin cancels there. */
+.section.panel + .section.panel {
+  margin-top: 14px;
+}
+
+.panel-stack > .section.panel + .section.panel {
+  margin-top: 0;
+}
+
+/* The panel is already the surface, so an empty/failure state inside one
+   drops its own outer inset. */
+.panel .estate {
+  margin: 6px 0;
+}
+
+/* Routes with a back-header and no hero start their first panel a beat
+   below the header's rule. */
+.header + .page__scroll > .section.panel:first-child {
+  margin-top: 14px;
+}

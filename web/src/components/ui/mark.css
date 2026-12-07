@@ -1,0 +1,102 @@
+/* Shape vocabulary — LVTM-0022/LVTM-0036. Every state is a disc told apart
+ * by SHAPE: dot, ring, half-filled ring, solid, ring with a core, flat
+ * disc. Colour only rides on top, so the heatmap survives greyscale
+ * (heatmap-greyscale.visual.spec.ts keeps six distinct signatures). */
+.mk {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  border: 0;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: default;
+}
+
+.mk--strip {
+  width: 7px;
+  height: 14px;
+}
+
+.mk--cell {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+/* nothing due: a small centred dot, never a ring -- "nothing due" and
+   "required, none met" are different verdicts (LVTM-0022). */
+.mk[data-s='none']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ink3);
+}
+.mk--cell[data-s='none']::after {
+  width: 22%;
+  height: 22%;
+}
+
+/* required, none met: an empty ring */
+.mk[data-s='miss'] {
+  box-shadow: inset 0 0 0 1.5px var(--ink3);
+}
+
+/* partly satisfied: the ring, half filled from the bottom */
+.mk[data-s='part'] {
+  box-shadow: inset 0 0 0 1.5px var(--fill);
+  background: linear-gradient(to top, var(--fill) 50%, transparent 50%);
+}
+
+/* all satisfied: solid */
+.mk[data-s='met'] {
+  background: var(--fill);
+}
+
+/* shielded: a ring with a solid core */
+.mk[data-s='shield'] {
+  box-shadow: inset 0 0 0 1.5px var(--fill);
+}
+.mk[data-s='shield']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--fill);
+}
+.mk--cell[data-s='shield']::after {
+  width: 40%;
+  height: 40%;
+}
+
+/* paused: a flat disc in the track colour, no accent -- a chosen rest is
+   not your own activity, so it never borrows the signal colour. */
+.mk[data-s='pause'] {
+  background: var(--track);
+}
+
+/* ⚠️ An outline, not a border: a border would shrink the disc and make
+   today's cell a different size from its neighbours. */
+.mk--today {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  cursor: pointer;
+}
+
+.mk--today:hover {
+  opacity: 0.85;
+}
+
+.strip {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+  align-items: center;
+}

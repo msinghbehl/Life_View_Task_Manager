@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Curation surfaces — queues, sweep, library</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<!--
+  PROTOTYPE — throwaway. Ticket 18 (Curation surfaces: the queues, the
+  sweep, the library), wayfinder:prototype, child of the Life View Task
+  Manager map.
+
+  Question: mock the surfaces that exist because LVTM-0009 keeps curation
+  on the web — /inbox (two draining queues), the grouped sweep preview
+  (now needing an XP line per LVTM-0026), the Areas hub, and the
+  Motivation library. All four inherit LVTM-0028 (Sodium instrument,
+  light-first) settled by ticket 06 — this file does not re-litigate the
+  visual language, only draws these surfaces in it.
+
+  Two surfaces carry a genuine, ticket-named tension and get three variants
+  each: the sweep's new XP line (how much to show, and where) and the
+  Motivation library's un-previewable clip (LVTM-0009's Telegram file_id
+  problem, which the ticket explicitly asks to be solved deliberately).
+  The other two — the Inbox and the Areas hub — have a shape already
+  settled by 05 D6/D4, so each gets one confident design, shown instead at
+  two data densities (clean vs. heavy day; a brand-new install vs. fifteen
+  Areas and several saved views) to prove the single design holds at both
+  ends.
+
+  Delete or fold the winning variants into the real component kit once
+  decided. Not production code — no backend, no persistence, hardcoded
+  example content.
+-->
+
+<style>
+/* ============================================================
+   HARNESS CHROME — neutral, deliberately different from the
+   Sodium palette so it never contaminates the design under test.
+   ============================================================ */
+:root{
+  --c-bg:#eceef1; --c-panel:#ffffff; --c-ink:#14181d; --c-ink2:#535d6b;
+  --c-rule:#d3d8de; --c-accent:#1f4bd8; --c-shadow:rgba(18,24,33,.16);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--c-bg); color:var(--c-ink);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased; padding-bottom:104px;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 0}
+.masthead{padding-bottom:14px}
+.masthead h1{font-size:clamp(1.15rem,.9rem+1vw,1.5rem);margin:0 0 6px;letter-spacing:-.02em}
+.masthead p{margin:0;color:var(--c-ink2);font-size:.82rem;line-height:1.55;max-width:72ch}
+.masthead code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+
+.tabs{
+  position:sticky; top:0; z-index:40; background:var(--c-bg);
+  padding:12px 0; border-bottom:1px solid var(--c-rule);
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+}
+.tabs .seg{display:flex;gap:2px;background:var(--c-panel);border:1px solid var(--c-rule);border-radius:9px;padding:2px}
+.tabs button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink2);
+  font:inherit;font-size:.8rem;font-weight:500;padding:7px 12px;border-radius:7px;cursor:pointer;
+  white-space:nowrap;
+}
+.tabs button:hover{color:var(--c-ink)}
+.tabs button[aria-pressed="true"]{background:var(--c-accent);color:#fff}
+.tabs button:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:24px 0 40px;align-items:start}
+@media (max-width:940px){ .stage{grid-template-columns:1fr} }
+.deviceCol{display:flex;justify-content:center}
+.device{
+  width:390px;max-width:100%;border-radius:34px;overflow:hidden;
+  border:1px solid var(--c-rule); box-shadow:0 18px 50px var(--c-shadow);
+  background:#000;
+}
+@media (max-width:460px){ .device{border-radius:0;border-left:0;border-right:0;box-shadow:none} }
+
+.notes{background:var(--c-panel);border:1px solid var(--c-rule);border-radius:14px;padding:16px 16px 18px;position:sticky;top:74px}
+.notes h2{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--c-ink2);margin:0 0 10px}
+.notes h3{font-size:.92rem;margin:16px 0 5px;letter-spacing:-.01em}
+.notes h3:first-of-type{margin-top:0}
+.notes p{margin:0 0 8px;font-size:.79rem;line-height:1.55;color:var(--c-ink2)}
+.notes strong{color:var(--c-ink);font-weight:600}
+.notes .tag{
+  display:inline-block;font-size:.66rem;font-weight:600;letter-spacing:.04em;
+  padding:2px 7px;border-radius:5px;background:var(--c-rule);color:var(--c-ink);margin:0 4px 4px 0;
+}
+
+/* the floating variant/state switcher — visually distinct from the design under test */
+.switcher{
+  position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60;
+  display:flex; align-items:stretch; gap:0; background:var(--c-panel);
+  border:1px solid var(--c-rule); border-radius:999px; box-shadow:0 8px 28px var(--c-shadow);
+  overflow:hidden; max-width:calc(100vw - 24px);
+}
+.switcher button{
+  appearance:none;border:0;background:transparent;color:var(--c-ink);
+  font:inherit;font-size:1rem;padding:0 16px;cursor:pointer;line-height:1;
+}
+.switcher button:hover{background:var(--c-rule)}
+.switcher button:focus-visible{outline:2px solid var(--c-accent);outline-offset:-3px}
+.switcher .cur{
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  padding:8px 10px;min-width:0;text-align:center;
+}
+.switcher .cur b{font-size:.83rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.switcher .cur span{font-size:.66rem;color:var(--c-ink2);letter-spacing:.05em}
+
+/* ============================================================
+   THE PHONE SURFACE — fixed Sodium instrument (light) tokens.
+   LVTM-0028: near-neutral ground, one sodium-amber signal,
+   Archivo for text, IBM Plex Mono for every figure.
+   ============================================================ */
+.phone{
+  --fBody:"Archivo",system-ui,sans-serif;
+  --fNum:"IBM Plex Mono",ui-monospace,monospace;
+  --bg:#F7F7F8; --bg2:#FFFFFF; --ink:#15171A; --ink2:#5A616A; --ink3:#666D76;
+  --rule:#D2D7DD; --ruleFaint:#E9ECEF; --accent:#A85F00; --track:#DCE0E5;
+  --fill:#A85F00; --good:#12805A; --bad:#C41F2C; --zoneBg:#FDF1EF; --zoneRule:#F0D4D0;
+  height:800px; overflow-y:auto; overflow-x:hidden;
+  background:var(--bg); color:var(--ink);
+  font-family:var(--fBody); font-size:15px; line-height:1.45;
+  -webkit-font-smoothing:antialiased; scrollbar-width:thin;
+  display:flex; flex-direction:column; position:relative;
+}
+.phone *{box-sizing:border-box}
+.num{font-family:var(--fNum);font-variant-numeric:tabular-nums}
+
+.statusbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 20px 4px;font-family:var(--fNum);font-size:12px;color:var(--ink);flex:none;
+}
+.statusbar .dots{display:flex;gap:3px;align-items:center}
+.statusbar .dots i{width:3px;height:8px;background:var(--ink);border-radius:1px;display:inline-block}
+
+.header{
+  display:flex;align-items:center;gap:10px;padding:6px 16px 14px;flex:none;
+  border-bottom:1px solid var(--ruleFaint);
+}
+.header .back{color:var(--ink2);font-size:20px;line-height:1;background:none;border:0;padding:4px;cursor:pointer}
+.header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:-.01em;flex:1}
+.header .sub{font-size:11px;color:var(--ink3)}
+
+.scroll{flex:1;overflow-y:auto;padding-bottom:24px}
+
+.section{padding:16px 16px 4px}
+.section + .section{border-top:1px solid var(--ruleFaint);padding-top:16px}
+.eyebrow{
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);
+  margin:0 0 3px;font-weight:700;
+}
+.eyebrow .n{font-family:var(--fNum);color:var(--ink2);font-weight:600;letter-spacing:0;text-transform:none}
+.section-hint{font-size:11.5px;color:var(--ink3);margin:0 0 10px;line-height:1.4}
+
+.cta-bar{
+  position:sticky;bottom:0;background:var(--bg2);border-top:1px solid var(--rule);
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));flex:none;
+  display:flex;gap:10px;
+}
+.btn{
+  display:block;text-align:center;appearance:none;border:0;border-radius:10px;
+  font:inherit;font-size:15px;font-weight:600;padding:14px;cursor:pointer;
+}
+.btn-primary{background:var(--accent);color:#fff;flex:1}
+.btn-ghost{background:transparent;color:var(--ink2);font-weight:500;font-size:14px;padding:14px;border:1px solid var(--rule);border-radius:10px}
+.btn-quiet{background:transparent;color:var(--ink3);font-weight:500;font-size:12.5px;text-decoration:underline;padding:8px;text-underline-offset:2px;border:0;cursor:pointer;font-family:inherit}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.tabbar{
+  display:flex;justify-content:space-around;padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--ruleFaint);background:var(--bg2);flex:none;
+}
+.tabbar span{font-size:11.5px;color:var(--ink3)}
+.tabbar span.on{color:var(--accent);font-weight:600}
+
+/* ---------- surface 1: /inbox ---------- */
+.q-row{
+  display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-top:1px solid var(--ruleFaint);
+}
+.q-row:first-of-type{border-top:0}
+.q-icon{
+  flex:none;width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;margin-top:1px;
+}
+.q-icon.unclassified{background:var(--zoneBg);color:var(--accent);border:1px solid var(--zoneRule)}
+.q-icon.unsorted{background:var(--track);color:var(--ink2)}
+.q-body{flex:1;min-width:0}
+.q-text{font-size:13.5px;color:var(--ink);line-height:1.4}
+.q-text.raw{font-style:italic;color:var(--ink2)}
+.q-meta{font-size:11px;color:var(--ink3);margin-top:2px}
+.q-actions{display:flex;gap:14px;margin-top:7px}
+.q-actions button{
+  appearance:none;border:0;background:none;font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:0;
+}
+.q-actions .retry{color:var(--accent)}
+.q-actions .manual{color:var(--ink3);font-weight:500;text-decoration:underline;text-underline-offset:2px}
+.q-arow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.q-arow .chip{
+  appearance:none;border:1px solid var(--rule);background:var(--bg2);color:var(--ink2);
+  font:inherit;font-size:11.5px;font-weight:500;padding:5px 10px;border-radius:999px;cursor:pointer;
+}
+.q-arow .chip:hover{border-color:var(--accent);color:var(--accent)}
+.q-more{font-size:11.5px;color:var(--ink3);padding:12px 0 2px;text-align:center}
+
+.win-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:64px 20px;text-align:center;gap:10px;
+}
+.win-state .chk{
+  width:44px;height:44px;border-radius:50%;background:var(--good);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;
+}
+.win-state h2{margin:0;font-size:16px;font-weight:600}
+.win-state p{margin:0;font-size:12.5px;color:var(--ink3);max-width:26ch;line-height:1.5}
+
+/* ---------- surface 2: sweep preview ---------- */
+.sweep-head{padding:16px 16px 4px}
+.sweep-head h1{margin:0 0 4px;font-size:16px;font-weight:600}
+.sweep-head .count{font-size:12.5px;color:var(--ink2)}
+.sweep-banner{
+  margin:12px 16px 0;padding:10px 12px;border-radius:9px;background:var(--track);
+  font-size:11.5px;color:var(--ink2);line-height:1.5;
+}
+.sweep-total{
+  margin:12px 16px 0;padding:11px 13px;border-radius:9px;border:1px solid var(--zoneRule);background:var(--zoneBg);
+  font-size:12.5px;color:var(--ink);line-height:1.5;
+}
+.sweep-total b{font-family:var(--fNum)}
+.grp{border-top:1px solid var(--ruleFaint)}
+.grp-row{display:flex;align-items:center;gap:10px;padding:13px 16px}
+.grp-check{
+  flex:none;width:20px;height:20px;border-radius:5px;border:1.5px solid var(--rule);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--bg2);
+}
+.grp-check[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-size:12px}
+.grp-main{flex:1;min-width:0}
+.grp-move{font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.grp-move .arrow{color:var(--ink3)}
+.grp-sub{font-size:11.5px;color:var(--ink3);margin-top:2px}
+.grp-sub .xp-inline{font-family:var(--fNum);color:var(--ink2)}
+.grp-count{flex:none;font-family:var(--fNum);font-size:13.5px;color:var(--ink2);text-align:right}
+.grp-xp-standalone{flex:none;font-family:var(--fNum);font-size:12px;color:var(--ink3);text-align:right;margin-right:2px}
+.grp-chev{flex:none;color:var(--ink3);font-size:13px}
+.grp-detail{padding:0 16px 12px 46px;display:none}
+.grp-detail.open{display:block}
+.grp-detail .it{
+  display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:12px;color:var(--ink2);
+  border-top:1px solid var(--ruleFaint);
+}
+.grp-detail .it:first-child{border-top:0}
+.grp-detail .it .xp{font-family:var(--fNum);color:var(--ink3)}
+.undo-bar{
+  position:sticky;bottom:0;background:var(--ink);color:#fff;padding:13px 16px calc(13px + env(safe-area-inset-bottom,0px));
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none;font-size:13px;
+}
+.undo-bar button{
+  appearance:none;border:1px solid rgba(255,255,255,.35);background:none;color:#fff;
+  font:inherit;font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer;
+}
+
+/* ---------- surface 3: areas hub ---------- */
+.hub-row{
+  display:flex;align-items:center;gap:11px;padding:13px 16px;border-top:1px solid var(--ruleFaint);cursor:pointer;
+}
+.hub-row:first-of-type{border-top:0}
+.hub-pin{flex:none;width:14px;text-align:center;color:var(--accent);font-size:11px}
+.hub-name{flex:1;font-size:14.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hub-share{flex:none;font-family:var(--fNum);font-size:12px;color:var(--ink3)}
+.hub-chev{flex:none;color:var(--ink3);font-size:13px;margin-left:2px}
+.hub-view-row{display:flex;flex-direction:column;gap:2px;padding:11px 16px;border-top:1px solid var(--ruleFaint)}
+.hub-view-row:first-of-type{border-top:0}
+.hub-view-name{font-size:14px;font-weight:500}
+.hub-view-query{font-size:11.5px;color:var(--ink3);font-family:var(--fNum)}
+.hub-create{
+  margin:14px 16px 4px;text-align:center;font-size:12.5px;color:var(--accent);font-weight:600;
+  border:1px dashed var(--zoneRule);background:var(--zoneBg);border-radius:10px;padding:11px;cursor:pointer;
+}
+
+/* ---------- surface 4: motivation library ---------- */
+.lib-filters{display:flex;gap:7px;padding:12px 16px 4px;overflow-x:auto}
+.lib-filters .chip{
+  appearance:none;border:1px solid var(--rule);background:var(--bg2);color:var(--ink2);
+  font:inherit;font-size:12px;font-weight:500;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap;
+}
+.lib-filters .chip[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.lib-row{padding:13px 16px;border-top:1px solid var(--ruleFaint)}
+.lib-row:first-of-type{border-top:0}
+.lib-top{display:flex;align-items:center;gap:9px}
+.lib-typeicon{
+  flex:none;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+  font-size:11px;background:var(--track);color:var(--ink2);
+}
+.lib-typeicon.quote{background:var(--zoneBg);color:var(--accent)}
+.lib-text{flex:1;font-size:13.5px;line-height:1.4;min-width:0}
+.lib-text.quote-text{font-style:italic}
+.lib-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.lib-tag{font-size:10.5px;color:var(--ink3);background:var(--track);padding:2px 7px;border-radius:5px}
+.lib-meta{font-size:11px;color:var(--ink3);margin-top:6px}
+.lib-actions{display:flex;gap:16px;margin-top:8px}
+.lib-actions button{
+  appearance:none;border:0;background:none;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;padding:0;color:var(--ink3);
+}
+.lib-actions button.retag{color:var(--accent)}
+
+/* clip variant A — placeholder tile */
+.clip-tile{
+  flex:none;width:52px;height:38px;border-radius:7px;background:var(--track);border:1px solid var(--rule);
+  display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:15px;
+}
+.clip-unavail{font-size:9.5px;color:var(--ink3);margin-top:3px;text-align:center;width:52px}
+
+/* clip variant C — telegram bridge */
+.tg-bridge{
+  margin-top:9px;padding:9px 11px;border-radius:8px;background:var(--bg);border:1px solid var(--ruleFaint);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.tg-bridge span{font-size:11px;color:var(--ink3);line-height:1.4}
+.tg-bridge button{
+  appearance:none;border:1px solid var(--rule);background:var(--bg2);color:var(--ink);
+  font:inherit;font-size:11.5px;font-weight:600;padding:6px 11px;border-radius:7px;cursor:pointer;white-space:nowrap;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="masthead">
+    <h1>Curation surfaces — the queues, the sweep, the library</h1>
+    <p>Ticket 18. Four surfaces that exist because <strong>LVTM-0009</strong> keeps curation on the web, all inheriting <strong>LVTM-0028 — Sodium instrument, light-first</strong> (not re-litigated here). The sweep's new XP line and the library's un-previewable clip each carry a real, ticket-named tension and get three variants; the Inbox and the Areas hub have a shape 05 already settled, so each gets one design shown at two data densities instead. <code>?surface=1|2|3|4</code>, <code>?opt=</code>.</p>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="seg" role="tablist" aria-label="Surface">
+      <button data-surface="1" aria-pressed="true">1 · /inbox</button>
+      <button data-surface="2" aria-pressed="false">2 · Sweep + XP</button>
+      <button data-surface="3" aria-pressed="false">3 · Areas hub</button>
+      <button data-surface="4" aria-pressed="false">4 · Motivation library</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="deviceCol">
+      <div class="device"><div class="phone" id="phone"></div></div>
+    </div>
+    <aside class="notes" id="notes"></aside>
+  </div>
+</div>
+
+<div class="switcher" id="switcher">
+  <button id="prevBtn" aria-label="Previous">‹</button>
+  <div class="cur"><b id="curLabel">A</b><span id="curSub">option</span></div>
+  <button id="nextBtn" aria-label="Next">›</button>
+</div>
+
+<script>
+const OPTIONS = {
+  1: { kind:'state', keys:['clean','heavy','drained'] },
+  2: { kind:'variant', keys:['total','inline','secondary'] },
+  3: { kind:'state', keys:['sparse','dense'] },
+  4: { kind:'variant', keys:['placeholder','metadata','bridge'] },
+};
+
+const META = {
+  1: {
+    clean:   { name: 'A quiet morning', desc: '2 Unclassified, 3 Unsorted. Unclassified sits above Unsorted per 04 D8 — a held row here might be an Entry under-counting a gauge or a Completion that breaks a streak at midnight; Unsorted is only cosmetic. Both read as queues with per-row actions, never as a single badge.' },
+    heavy:   { name: 'A bad March', desc: '2 Unclassified, 60 Unsorted. 12 D14\'s rule carried over verbatim: identical row weight regardless of count — no font-size or colour escalation past a threshold. The list is a normal scroll, not a truncated widget — this page is reached specifically to browse it, unlike the alert zone LVTM-0021 forbids truncating on Today.' },
+    drained: { name: 'Drained — the win', desc: 'Both queues empty. This is 05 D8\'s drained reason and the state you should see most often, so it gets a dedicated centred win treatment in --good, not the same "Nothing here" copy as a genuinely empty-and-correct Area. It must not look like a page that failed to load.' },
+  },
+  2: {
+    total:     { name: 'Header total only', desc: 'Collapsed rows show item counts only, exactly as 05 D7 drew them. One line under the title states the aggregate: "moves 400 XP of history into Reading." Least cluttered, and the batch-undo (D7) is the real safety net regardless — but it hides which single group is actually XP-heavy.' },
+    inline:    { name: 'Inline per group', desc: 'Each row carries both numbers at once — "12 items · 340 XP" — so the blast radius is visible without expanding anything. Most information per glance, but risks two competing numbers on a 390px row, and risks the XP figure reading like a reward rather than a neutral re-attribution.' },
+    secondary: { name: 'Total + secondary line — WINNER', desc: 'Combines the other two: the header keeps the one-line aggregate ("moves 400 XP into Reading") for the at-a-glance number, and each row keeps its own muted secondary line ("carries 340 XP of history to Reading") so the imbalance across groups is visible without expanding anything. Resolves the ticket as built — the inline variant was rejected on its own for making the XP figure compete with the item count on one line, reading closer to a reward than a neutral re-attribution.' },
+  },
+  3: {
+    sparse: { name: 'Day one', desc: 'The six seeded Areas, nothing pinned yet, no saved views. LVTM-0016 makes this the actual first screen every install shows — it must not look unfinished just because the list is short.' },
+    dense:  { name: 'Fifteen Areas, three saved views', desc: 'Proves 05 D4\'s own test: "it can\'t be designed for six." Two Areas pinned float to the top under one eyebrow, the rest list below, saved views get their own section with a one-line query gist each — same layout, no redesign at nine Areas or three views.' },
+  },
+  4: {
+    placeholder: { name: 'Unavailable placeholder tile', desc: 'A fixed-size box reading "Preview unavailable" sits where a thumbnail would go. Least surprising at a glance, but it borrows the visual grammar of a broken image — occupying real space to show that nothing loaded.' },
+    metadata:    { name: 'Metadata-first row, no thumbnail slot', desc: 'No box at all. A clip row is the same height and shape as a quote row — a small type glyph, the caption, tags, the shown-count line. Leans fully into "this is a catalog, not a gallery," never implies a preview could appear. Costs some at-a-glance type distinction.' },
+    bridge:      { name: 'Telegram bridge — WINNER', desc: 'Same metadata row as B, but tapping it offers "Open in Telegram" via the stored message link, turning the missing preview into an explicit one-tap bridge back to the source instead of a dead end. Resolves the ticket: the un-previewable clip stops being a limitation to design around and becomes a deliberate hand-off to the one surface that can actually show it. Needs the message link stored alongside file_id, not just the id — a small addition beyond what 07 D4 specified.' },
+  },
+};
+
+const state = { surface: '1', opt: { 1:'clean', 2:'secondary', 3:'sparse', 4:'bridge' } };
+
+function qs(sel, root=document){ return root.querySelector(sel); }
+function qsa(sel, root=document){ return [...root.querySelectorAll(sel)]; }
+
+function readParams(){
+  const p = new URLSearchParams(location.search);
+  if (p.get('surface')) state.surface = p.get('surface');
+  if (p.get('opt')) state.opt[state.surface] = p.get('opt');
+}
+function writeParams(){
+  const p = new URLSearchParams();
+  p.set('surface', state.surface);
+  p.set('opt', state.opt[state.surface]);
+  history.replaceState(null, '', '?' + p.toString());
+}
+function setSurface(s){
+  state.surface = s;
+  qsa('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.surface === s)));
+  render();
+  writeParams();
+}
+function cycle(dir){
+  const keys = OPTIONS[state.surface].keys;
+  const cur = state.opt[state.surface];
+  const i = (keys.indexOf(cur) + dir + keys.length) % keys.length;
+  state.opt[state.surface] = keys[i];
+  render();
+  writeParams();
+}
+
+function statusbar(){
+  return `<div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>`;
+}
+function tabbar(active){
+  const items = ['Today','Growth','Areas'];
+  return `<div class="tabbar">${items.map(i => `<span class="${i===active?'on':''}">${i}</span>`).join('')}</div>`;
+}
+
+/* ================= SURFACE 1 — /inbox ================= */
+const UNCLASSIFIED_ALL = [
+  { text: 'call the guy about the thing tmrw??', age: '2h ago' },
+  { text: 'need to figure out the insurance form before fri', age: '6h ago' },
+];
+const UNSORTED_ALL = [
+  { icon: 'T', text: 'Refill the humidifier', age: '1d ago' },
+  { icon: 'I', text: 'App idea — batch receipt scanner', age: '2d ago' },
+  { icon: 'T', text: 'Book dentist follow-up', age: '3d ago' },
+];
+const AREA_CHIPS = ['Fitness','Financial','Work','Career','Personal','Leisure'];
+
+function unclassifiedRow(row){
+  return `
+    <div class="q-row">
+      <div class="q-icon unclassified">?</div>
+      <div class="q-body">
+        <div class="q-text raw">"${row.text}"</div>
+        <div class="q-meta">Couldn't classify · captured ${row.age} via Telegram</div>
+        <div class="q-actions">
+          <button class="retry">Retry</button>
+          <button class="manual">Sort manually</button>
+        </div>
+      </div>
+    </div>`;
+}
+function unsortedRow(row){
+  return `
+    <div class="q-row">
+      <div class="q-icon unsorted">${row.icon}</div>
+      <div class="q-body">
+        <div class="q-text">${row.text}</div>
+        <div class="q-meta">${row.age}</div>
+        <div class="q-arow">${AREA_CHIPS.map(a => `<button class="chip">${a}</button>`).join('')}</div>
+      </div>
+    </div>`;
+}
+
+function renderSurface1(){
+  const mode = state.opt['1'];
+  const phone = qs('#phone');
+
+  if (mode === 'drained'){
+    phone.innerHTML = `
+      ${statusbar()}
+      <div class="header"><button class="back">‹</button><h1>Inbox</h1></div>
+      <div class="scroll">
+        <div class="win-state">
+          <div class="chk">✓</div>
+          <h2>Inbox clear</h2>
+          <p>Nothing waiting on you. New captures land here the moment they need a hand.</p>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const uncl = mode === 'heavy' ? UNCLASSIFIED_ALL : UNCLASSIFIED_ALL.slice(0,1);
+  const unsortShown = mode === 'heavy' ? UNSORTED_ALL : UNSORTED_ALL;
+  const unsortTotal = mode === 'heavy' ? 60 : UNSORTED_ALL.length;
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><button class="back">‹</button><h1>Inbox</h1></div>
+    <div class="scroll">
+      <div class="section">
+        <div class="eyebrow"><span>Unclassified</span><span class="n">${uncl.length}</span></div>
+        <p class="section-hint">Couldn't parse — a held row here might be an Entry or a Completion.</p>
+        ${uncl.map(unclassifiedRow).join('')}
+      </div>
+      <div class="section">
+        <div class="eyebrow"><span>Unsorted</span><span class="n">${unsortTotal}</span></div>
+        <p class="section-hint">Known, just not filed to an Area yet.</p>
+        ${unsortShown.map(unsortedRow).join('')}
+        ${mode === 'heavy' ? `<div class="q-more">— 57 more, same shape, ordered oldest first —</div>` : ''}
+      </div>
+    </div>`;
+
+  qsa('.q-arow .chip', phone).forEach(btn => btn.addEventListener('click', (e) => {
+    const row = e.target.closest('.q-row');
+    row.style.transition = 'opacity .2s ease';
+    row.style.opacity = '0';
+    setTimeout(() => row.remove(), 180);
+  }));
+  qsa('.q-actions .retry', phone).forEach(btn => btn.addEventListener('click', (e) => {
+    const row = e.target.closest('.q-row');
+    row.querySelector('.q-text').textContent = 'Retrying…';
+  }));
+}
+
+/* ================= SURFACE 2 — sweep preview ================= */
+const SWEEP_GROUPS = [
+  { from: 'Personal', to: 'Reading', count: 12, xp: 340, items: [
+      { name: 'Finish "Atomic Habits"', xp: 120 }, { name: 'Library hold pickup', xp: 0 },
+      { name: 'Book club notes', xp: 220 },
+    ] },
+  { from: 'Leisure', to: 'Reading', count: 2, xp: 60, items: [
+      { name: 'Kindle backlog', xp: 60 }, { name: 'Audiobook queue', xp: 0 },
+    ] },
+  { from: 'Unsorted', to: 'Reading', count: 1, xp: 0, items: [
+      { name: 'New release list', xp: 0 },
+    ] },
+];
+
+function renderSurface2(){
+  const mode = state.opt['2'];
+  const phone = qs('#phone');
+  const totalItems = SWEEP_GROUPS.reduce((s,g)=>s+g.count,0);
+  const totalXp = SWEEP_GROUPS.reduce((s,g)=>s+g.xp,0);
+
+  const subLine = (g) => {
+    if (mode === 'inline') return '';
+    if (mode === 'total') return '';
+    return `<div class="grp-sub">${g.xp > 0 ? `carries <span class="xp-inline">${g.xp} XP</span> of history to ${g.to}` : 'no earned history to move'}</div>`;
+  };
+  const noun = (n) => n === 1 ? 'item' : 'items';
+  const countCell = (g) => {
+    if (mode === 'inline'){
+      return `<div class="grp-count">${g.count} ${noun(g.count)}<div class="grp-xp-standalone">${g.xp} XP</div></div>`;
+    }
+    return `<div class="grp-count">${g.count} ${noun(g.count)}</div>`;
+  };
+
+  const groupHtml = SWEEP_GROUPS.map((g, i) => `
+    <div class="grp">
+      <div class="grp-row">
+        <div class="grp-check" aria-pressed="true" data-i="${i}">✓</div>
+        <div class="grp-main">
+          <div class="grp-move">${g.from} <span class="arrow">→</span> ${g.to}</div>
+          ${subLine(g)}
+        </div>
+        ${countCell(g)}
+        <div class="grp-chev" data-toggle="${i}">▸</div>
+      </div>
+      <div class="grp-detail" id="detail-${i}">
+        ${g.items.map(it => `<div class="it"><span>${it.name}</span>${mode !== 'total' ? `<span class="xp">${it.xp > 0 ? it.xp + ' XP' : '—'}</span>` : ''}</div>`).join('')}
+      </div>
+    </div>`).join('');
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><button class="back">‹</button><h1>New Area</h1></div>
+    <div class="scroll" id="sweepScroll">
+      <div class="sweep-head">
+        <h1>Sweep into "Reading"</h1>
+        <div class="count">Review ${totalItems} proposed</div>
+      </div>
+      <div class="sweep-banner">This re-files ${totalItems} items and moves their XP history. Applying is undone as one batch, including the XP.</div>
+      ${mode !== 'inline' ? `<div class="sweep-total">This moves <b>${totalXp} XP</b> of history into Reading — mostly from Personal.</div>` : ''}
+      ${groupHtml}
+      <div class="cta-bar" style="position:static;border:0;padding:16px">
+        <button class="btn-ghost" style="flex:1" id="skipBtn">Skip</button>
+        <button class="btn-primary" id="applyBtn">Apply ${totalItems}</button>
+      </div>
+    </div>`;
+
+  qsa('.grp-check', phone).forEach(btn => btn.addEventListener('click', () => {
+    const on = btn.getAttribute('aria-pressed') === 'true';
+    btn.setAttribute('aria-pressed', String(!on));
+    btn.textContent = on ? '' : '✓';
+  }));
+  qsa('[data-toggle]', phone).forEach(el => el.addEventListener('click', () => {
+    const d = qs('#detail-' + el.dataset.toggle, phone);
+    d.classList.toggle('open');
+    el.textContent = d.classList.contains('open') ? '▾' : '▸';
+  }));
+  qs('#applyBtn', phone).addEventListener('click', () => {
+    const scroll = qs('#sweepScroll', phone);
+    scroll.innerHTML = `
+      <div class="win-state">
+        <div class="chk">✓</div>
+        <h2>Applied</h2>
+        <p>${totalItems} items moved to Reading. ${totalXp} XP of history re-attributed.</p>
+      </div>`;
+    const undo = document.createElement('div');
+    undo.className = 'undo-bar';
+    undo.innerHTML = `<span>Moved ${totalItems} items · ${totalXp} XP</span><button id="undoBtn">Undo</button>`;
+    phone.appendChild(undo);
+    qs('#undoBtn').addEventListener('click', () => renderSurface2());
+  });
+}
+
+/* ================= SURFACE 3 — areas hub ================= */
+const HUB_SPARSE = { pinned: [], areas: ['Fitness','Financial','Work','Career','Personal','Leisure'], views: [] };
+const HUB_DENSE = {
+  pinned: [ { name:'Fitness', share:'32%' }, { name:'Work', share:'21%' } ],
+  areas: ['Financial','Career','Personal','Leisure','Reading','Home','Learning'].map(n => ({name:n, share:null})),
+  views: [
+    { name: 'Overdue money', query: 'areas=Financial status=overdue' },
+    { name: 'This week — Work', query: 'areas=Work window=7d' },
+    { name: 'Everything Leisure', query: 'areas=Leisure' },
+  ],
+};
+
+function renderSurface3(){
+  const mode = state.opt['3'];
+  const data = mode === 'dense' ? HUB_DENSE : { pinned: [], areas: HUB_SPARSE.areas.map(n=>({name:n,share:null})), views: [] };
+  const phone = qs('#phone');
+
+  const pinnedHtml = data.pinned.length ? `
+    <div class="section" style="padding-bottom:0">
+      <div class="eyebrow"><span>Pinned</span></div>
+      ${data.pinned.map(a => `
+        <div class="hub-row">
+          <span class="hub-pin">📌</span>
+          <span class="hub-name">${a.name}</span>
+          <span class="hub-share">${a.share || ''}</span>
+          <span class="hub-chev">›</span>
+        </div>`).join('')}
+    </div>` : '';
+
+  const areasHtml = `
+    <div class="section" style="padding-bottom:0">
+      <div class="eyebrow"><span>All areas</span><span class="n">${data.areas.length}</span></div>
+      ${data.areas.map(a => `
+        <div class="hub-row">
+          <span class="hub-pin"></span>
+          <span class="hub-name">${a.name}</span>
+          <span class="hub-share">${a.share || ''}</span>
+          <span class="hub-chev">›</span>
+        </div>`).join('')}
+      <div class="hub-create">+ Add an Area</div>
+    </div>`;
+
+  const viewsHtml = data.views.length ? `
+    <div class="section">
+      <div class="eyebrow"><span>Saved views</span><span class="n">${data.views.length}</span></div>
+      ${data.views.map(v => `
+        <div class="hub-view-row">
+          <div class="hub-view-name">${v.name}</div>
+          <div class="hub-view-query">${v.query}</div>
+        </div>`).join('')}
+    </div>` : `
+    <div class="section">
+      <div class="eyebrow"><span>Saved views</span><span class="n">0</span></div>
+      <p class="section-hint">Ask a question with filters, then "Save as…" — it shows up here.</p>
+    </div>`;
+
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><h1>Areas</h1></div>
+    <div class="scroll">
+      ${pinnedHtml}
+      ${areasHtml}
+      ${viewsHtml}
+    </div>
+    ${tabbar('Areas')}`;
+}
+
+/* ================= SURFACE 4 — motivation library ================= */
+const LIB_ITEMS = [
+  { kind:'quote', text: '"Discipline is choosing between what you want now and what you want most."', tags:['motivation','discipline'], shown: 6, last: 'Aug 27' },
+  { kind:'clip', ctype:'video', caption: 'Gym PR — deadlift day', tags:['fitness','win'], shown: 2, last: 'Aug 12' },
+  { kind:'quote', text: '"You do not rise to the level of your goals, you fall to the level of your systems."', tags:['systems'], shown: 11, last: 'Aug 3' },
+  { kind:'clip', ctype:'voice', caption: 'Voice note — "why I started this"', tags:['origin'], shown: 1, last: 'never' },
+  { kind:'clip', ctype:'photo', caption: 'Before/after — March', tags:['fitness','progress'], shown: 4, last: 'Jul 30' },
+];
+const CTYPE_ICON = { video:'▶', voice:'●', photo:'▨' };
+
+function libRow(item, mode){
+  if (item.kind === 'quote'){
+    return `
+      <div class="lib-row">
+        <div class="lib-top">
+          <div class="lib-typeicon quote">"</div>
+          <div class="lib-text quote-text">${item.text}</div>
+        </div>
+        <div class="lib-tags">${item.tags.map(t=>`<span class="lib-tag">${t}</span>`).join('')}</div>
+        <div class="lib-meta">Shown ${item.shown}× · last ${item.last}</div>
+        <div class="lib-actions"><button class="retag">Re-tag</button><button>Edit</button><button>Retire</button></div>
+      </div>`;
+  }
+
+  const icon = CTYPE_ICON[item.ctype];
+  let media = '';
+  if (mode === 'placeholder'){
+    media = `<div class="clip-tile">${icon}<div></div></div>`;
+  }
+  const topRow = mode === 'placeholder'
+    ? `<div class="lib-top">${media}<div class="lib-text">${item.caption}</div></div>`
+    : `<div class="lib-top"><div class="lib-typeicon">${icon}</div><div class="lib-text">${item.caption}</div></div>`;
+
+  const bridge = mode === 'bridge'
+    ? `<div class="tg-bridge"><span>Preview only available in Telegram</span><button class="tgOpen">Open in Telegram</button></div>`
+    : (mode === 'placeholder' ? `<div class="section-hint" style="margin:6px 0 0">Preview unavailable — stored as a Telegram file, not a file.</div>` : '');
+
+  return `
+    <div class="lib-row">
+      ${topRow}
+      <div class="lib-tags">${item.tags.map(t=>`<span class="lib-tag">${t}</span>`).join('')}</div>
+      <div class="lib-meta">Shown ${item.shown}× · last ${item.last}</div>
+      ${bridge}
+      <div class="lib-actions"><button class="retag">Re-tag</button><button>Edit caption</button><button>Retire</button></div>
+    </div>`;
+}
+
+function renderSurface4(){
+  const mode = state.opt['4'];
+  const phone = qs('#phone');
+  phone.innerHTML = `
+    ${statusbar()}
+    <div class="header"><button class="back">‹</button><h1>Motivation library</h1></div>
+    <div class="lib-filters">
+      <button class="chip" aria-pressed="true">All</button>
+      <button class="chip">Quotes</button>
+      <button class="chip">Clips</button>
+      <button class="chip">Not shown in 30d</button>
+    </div>
+    <div class="scroll">
+      ${LIB_ITEMS.map(i => libRow(i, mode)).join('')}
+    </div>`;
+
+  qsa('.lib-filters .chip', phone).forEach(btn => btn.addEventListener('click', () => {
+    qsa('.lib-filters .chip', phone).forEach(b => b.setAttribute('aria-pressed', 'false'));
+    btn.setAttribute('aria-pressed', 'true');
+  }));
+  qsa('.tgOpen', phone).forEach(btn => btn.addEventListener('click', (e) => {
+    e.target.textContent = 'Opening chat…';
+  }));
+}
+
+/* ================= notes panel ================= */
+function notesShell(title, body){ return `<h2>${title}</h2>${body}`; }
+
+const SURFACE_TITLE = {
+  1: '/inbox — two queues, deliberately outside the view grammar',
+  2: 'The sweep preview — the only operation that overwrites correct data',
+  3: 'The Areas hub',
+  4: 'The Motivation library',
+};
+
+function renderNotes(){
+  const s = state.surface, opt = state.opt[s];
+  const m = META[s][opt];
+  const notes = qs('#notes');
+  let extra = '';
+
+  if (s === '1'){
+    extra = `
+      <h3>Why 04 D8's ranking matters here</h3>
+      <p>Unclassified isn't "worse," it's <strong>ambiguous</strong> — the row might be an Entry making a gauge under-count, or a Completion that would have closed a streak. Unsorted rows already know their type; only the Area is missing, so a tap-to-file chip is enough action.</p>
+      <h3>The chip row is the whole affordance</h3>
+      <p>No modal, no form — tapping an Area chip files the Item immediately. This is 04 D6's "single-item Area correction is not web-exclusive" the other direction: filing from Unsorted needed no chat round-trip either.</p>`;
+  } else if (s === '2'){
+    extra = `
+      <h3>Why this needs an XP line at all</h3>
+      <p>16 D5 established that re-tagging a batch re-attributes the historical XP those items already earned — LVTM-0026 means there's no Ledger row pinning the old attribution. The preview is the only place that blast radius is visible before you commit.</p>
+      <h3>What stays constant across all three</h3>
+      <p>The banner naming the batch-undo, the group-by-source-Area structure, and the "Apply → Undo" round trip (16 D5's real safety) don't change — only how much XP detail rides on the collapsed row does.</p>`;
+  } else if (s === '3'){
+    extra = `
+      <h3>What's <em>not</em> being contested</h3>
+      <p>05 D4 already settled the mechanism: fixed bottom bar, scrolling hub, <code>pinned</code> floats to the top on the entity row (same flag as gauge ordering, one level up). This tab exists to check that shape doesn't visibly strain once it's carrying more than six rows and a few saved views — it doesn't.</p>
+      <h3>Saved views show their query, not just a name</h3>
+      <p>02 D6 and 05 D10: a view is a saved question. Surfacing the query string inline (even abbreviated) is what keeps a hub of ten saved views legible without opening each one.</p>`;
+  } else {
+    extra = `
+      <h3>The actual problem</h3>
+      <p>A clip is a Telegram <code>file_id</code> — there is no local file, so nothing in this list can literally render a thumbnail. All three variants accept that; they differ on what fills the space that isn't a thumbnail.</p>
+      <h3>"Shown recently" is a fold, not a flag</h3>
+      <p>07's rule holds here too: <code>motivation_shown</code> is an append-only log, so "shown 4× · last Aug 27" is computed on read, never a stored <code>seen</code> boolean.</p>`;
+  }
+
+  notes.innerHTML = notesShell(SURFACE_TITLE[s], `
+    <h3>${m.name}</h3>
+    <p>${m.desc}</p>
+    ${extra}
+  `);
+}
+
+/* ================= wiring ================= */
+function render(){
+  if (state.surface === '1') renderSurface1();
+  else if (state.surface === '2') renderSurface2();
+  else if (state.surface === '3') renderSurface3();
+  else renderSurface4();
+
+  const kind = OPTIONS[state.surface].kind;
+  qs('#curLabel').textContent = META[state.surface][state.opt[state.surface]].name;
+  qs('#curSub').textContent = kind;
+  renderNotes();
+}
+
+qsa('#tabs button').forEach(b => b.addEventListener('click', () => setSurface(b.dataset.surface)));
+qs('#prevBtn').addEventListener('click', () => cycle(-1));
+qs('#nextBtn').addEventListener('click', () => cycle(1));
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+
+readParams();
+qsa('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.surface === state.surface)));
+render();
+</script>
+</body>
+</html>

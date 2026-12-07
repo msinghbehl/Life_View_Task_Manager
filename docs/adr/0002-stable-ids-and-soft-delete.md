@@ -38,15 +38,26 @@ conclusion doesn't get drawn.
 
 ## For the next engineer
 
-- **[03 — Backend & data architecture](../../updates/backlog/03-backend-data-architecture.md)
-  must supply the ID mechanism explicitly** — a real sequence per entity, not
-  `max + 1` ported forward out of habit. Carrying the workaround across the
-  migration would be the worst outcome: the cost with none of the reason.
+- **[03 — Backend & data architecture](../../updates/shipped/03-backend-data-architecture.md)
+  supplied the ID mechanism (D7): `INTEGER PRIMARY KEY AUTOINCREMENT`,
+  per entity table.** ⚠️ The keyword is load-bearing. Plain
+  `INTEGER PRIMARY KEY` in SQLite *is* `max(rowid) + 1` — delete the
+  highest-id row and the next insert silently reuses it, which is the exact
+  Task_IQ bug reimplemented by the database. `AUTOINCREMENT` keeps a
+  persistent counter in `sqlite_sequence` and never reuses a value.
+- **Soft-delete is enforced structurally**, also from D7: a nullable
+  `deleted_at` on every table, plus a `_live` view per table that filters
+  it. Reads go through views, writes go to tables — so the filter cannot be
+  forgotten at a call site.
+- **Entries are voidable** (D7). Ticket 10 made them append-only but never
+  said how a typo gets fixed; `$12` logged as `$120` would leave
+  `Remaining` permanently wrong. Voiding sets `deleted_at` and the fold
+  skips the row. **Ledger rows stay untouchable** — economy truth.
 - IDs are namespaced per entity (Item #142, Habit #9, Goal #7). Do not assume a
   single global ID space; do not display a bare number without its entity.
 - Migrated Items must keep their **original Task_IQ IDs** — they are referenced
   by existing Calendar events and by the user's own memory. See
-  [08 — Migration](../../updates/backlog/08-migration-phased-cutover-plan.md).
+  [08 — Migration](../../updates/shipped/08-migration-phased-cutover-plan.md).
 - Soft-delete means every list, view, digest and statistic filters deleted rows
   by default. That filter is easy to forget in a new query; make it the default
   at the data-access layer rather than at each call site.

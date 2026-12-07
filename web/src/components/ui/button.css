@@ -1,0 +1,84 @@
+.btn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 14px;
+  transition:
+    background var(--duration-fast) var(--ease-out-expo),
+    color var(--duration-fast) var(--ease-out-expo);
+}
+
+.btn--primary {
+  background: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.btn--good {
+  background: var(--good-strong);
+  color: var(--on-good);
+}
+
+.btn--dark {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.btn--secondary {
+  background: var(--surface);
+  border: 1px solid var(--surface-rule);
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 13px;
+  padding: 10px;
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--ink2);
+  font-weight: 500;
+  font-size: 14px;
+  padding: 12px;
+  border: 1px solid var(--surface-rule);
+  background: var(--surface);
+}
+
+.btn--quiet {
+  background: transparent;
+  color: var(--ink3);
+  font-weight: 500;
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 8px;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+/* ⚠️ `.btn` is a full-width form button (`display:block; width:100%`).
+   Dropped into a flex row it takes the whole row and collapses its
+   sibling to zero width -- which is exactly what happened in the Inbox:
+   every held message rendered its text into a 0px-wide element with
+   `overflow:hidden`, so the queue showed three Retry buttons and no
+   messages. The row was measured at 446px with the button at 436px and
+   the name at 0.
+
+   Use this for any button that shares a row with content. */
+.btn--inline {
+  display: inline-block;
+  width: auto;
+  flex: none;
+  padding: 8px 14px;
+  font-size: 13px;
+}

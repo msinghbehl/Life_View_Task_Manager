@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Streaks and Shields</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<!--
+  PROTOTYPE — throwaway (2026-11-03). Questions:
+  1. How should a Habit row show its streak + Shields (three variants)?
+  2. Where does per-row Freeze live, without hiding ticket 98's monthly count?
+  3. How do you link a Habit/Allowance to a Goal from the web (LVTM-0009)?
+  Colour: Shields and Freeze are neutral ink — LVTM-0036 allows one signal (amber), and a
+  paused day is flat neutral; the shield and snowflake glyphs carry the meaning.
+  Rules held: Shields earned at 10/25/50/100 (+100s), max 2; a Shield is never
+  a completion; Freeze = a one-day Pause; the freeze count stays visible.
+-->
+<style>
+:root{--bg:#f7f1ea;--surface:rgba(255,255,255,.62);--surface-rule:rgba(255,255,255,.85);--bg2:#fffdfb;--ink:#1d1a22;--ink2:#4f4a58;--ink3:#575160;--rule:rgba(40,30,50,.12);--track:rgba(60,40,70,.1);--accent:#8f4600;--accent-strong:#874200;--on-accent:#fff;--fill:#c9690c;--fill-2:#d16bb0;--good:#0b6a48;--good-bg:rgba(220,245,233,.75);--shield:#4f4a58;--shield-bg:rgba(60,40,70,.07);--frost:#4f4a58;--frost-bg:rgba(60,40,70,.08);--lift:0 8px 32px rgba(90,50,40,.08);--float:0 12px 40px rgba(90,50,40,.18);
+  --ground:radial-gradient(120% 60% at 0% 0%,#ffe1c0 0%,transparent 55%),radial-gradient(90% 60% at 100% 10%,#f3dcf0 0%,transparent 60%),radial-gradient(100% 70% at 50% 100%,#e3e9f7 0%,transparent 60%),#f7f1ea}
+:root[data-theme="dark"]{--bg:#0d0b12;--surface:rgba(255,255,255,.055);--surface-rule:rgba(255,255,255,.09);--bg2:#1a1720;--ink:#f1edf5;--ink2:#b2abbd;--ink3:#b0a9bc;--rule:rgba(255,255,255,.1);--track:rgba(255,255,255,.09);--accent:#ffad4a;--accent-strong:#ffad4a;--on-accent:#1d1a22;--fill:#ffad4a;--good:#5fd6a0;--good-bg:rgba(60,200,140,.1);--shield:#c9c2d4;--shield-bg:rgba(255,255,255,.06);--frost:#b2abbd;--frost-bg:rgba(255,255,255,.07);--lift:0 8px 32px rgba(0,0,0,.3);--float:0 12px 40px rgba(0,0,0,.5);
+  --ground:radial-gradient(110% 55% at 0% 0%,rgba(255,140,40,.2) 0%,transparent 60%),radial-gradient(90% 60% at 100% 15%,rgba(150,90,220,.16) 0%,transparent 60%),radial-gradient(100% 70% at 50% 100%,rgba(60,90,200,.12) 0%,transparent 60%),#0d0b12}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.45 Manrope,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--ground)}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.harness{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--rule);background:var(--bg2);font-size:13px;position:sticky;top:0;z-index:5}
+.harness b{font-weight:700;margin-right:4px}
+.hseg{display:inline-flex;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
+.hseg button{border:0;background:none;color:var(--ink2);font:inherit;padding:6px 10px;cursor:pointer}
+.hseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg2)}
+.blurb{width:100%;color:var(--ink2)}
+.page{max-width:420px;margin:0 auto;padding:22px 16px 80px}
+h1{font-weight:300;font-size:34px;letter-spacing:-.03em}
+.sub{color:var(--ink2);font-size:14px;margin:2px 0 16px}
+.panel{background:var(--surface);border:1px solid var(--surface-rule);border-radius:26px;box-shadow:var(--lift);padding:6px 16px 10px;margin-bottom:14px}
+.ph{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 4px}
+.ph h2{font-size:17px;font-weight:700}
+.ph .meta{font-size:13px;color:var(--ink2)}
+.row{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 0;border-top:1px solid var(--rule);position:relative}
+.row:first-of-type{border-top:0}
+.name{flex:1;min-width:0;font-size:16px;font-weight:500}
+.name small{display:block;font-size:12.5px;color:var(--ink2);font-weight:400}
+.tick{width:30px;height:30px;border-radius:50%;border:2px solid var(--ink3);opacity:.7;background:none;flex:none;display:grid;place-items:center;cursor:pointer;padding:0}
+.tick.on{background:var(--accent-strong);border-color:var(--accent-strong);opacity:1}
+.tick svg{width:16px;height:16px;stroke:var(--on-accent);stroke-width:3;fill:none}
+.row.frozen .tick{border-style:dashed;opacity:.5}
+.row.frozen .name{color:var(--ink2)}
+svg.i{width:15px;height:15px;flex:none}
+.flame{fill:var(--fill)}
+.flame.cold{fill:var(--ink3);opacity:.45}
+.shield-i{fill:var(--shield)}
+
+/* A — streak chip: flame + count, held shields as pips inside the same pill */
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 9px 5px 7px;border-radius:99px;background:var(--track);border:0;color:var(--ink);font:600 13.5px 'JetBrains Mono',monospace;cursor:pointer;white-space:nowrap}
+.chip.hot{background:rgba(201,105,12,.14)}
+.chip .sh{display:inline-flex;gap:2px;margin-left:3px;padding-left:6px;border-left:1px solid var(--rule)}
+.chip.pop{animation:pop .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{50%{transform:scale(1.18)}}
+
+/* B — milestone ring: the arc is progress to the next Shield */
+.ringw{position:relative;width:44px;height:44px;flex:none;border:0;background:none;padding:0;cursor:pointer}
+.ringw svg.r{width:44px;height:44px;transform:rotate(-90deg)}
+.ringw circle{fill:none;stroke-width:3.5;stroke-linecap:round}
+.ringw .t{stroke:var(--track)}
+.ringw .v{stroke:var(--fill)}
+.ringw .n{position:absolute;inset:0;display:grid;place-items:center;font:600 13px 'JetBrains Mono',monospace}
+.ringw .badges{position:absolute;right:-4px;bottom:-3px;display:flex;gap:1px}
+.ringw .badges svg{width:13px;height:13px;filter:drop-shadow(0 0 1.5px var(--bg2))}
+
+/* C — quiet: number only; everything else behind ⋯ */
+.quiet{font:600 14px 'JetBrains Mono',monospace;color:var(--ink2);white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.quiet.hot{color:var(--accent)}
+
+.more{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--ink2);cursor:pointer;flex:none;display:grid;place-items:center}
+.more:hover{background:var(--track)}
+.more svg{width:18px;height:18px;fill:currentColor}
+.freezenote{position:absolute;right:38px;top:6px;font:600 10px 'JetBrains Mono',monospace;color:var(--frost)}
+.restchip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--frost);background:var(--frost-bg);border-radius:99px;padding:4px 9px;white-space:nowrap}
+.restchip svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* sheets */
+.scrim{position:fixed;inset:0;background:rgba(20,16,24,.4);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{width:100%;max-width:440px;background:var(--bg2);border-radius:26px 26px 0 0;box-shadow:var(--float);padding:10px 18px 26px;animation:up .3s cubic-bezier(.16,1,.3,1)}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.grab{width:36px;height:4px;border-radius:99px;background:var(--rule);margin:0 auto 12px}
+.sheet h3{font-size:19px;font-weight:700}
+.sheet .lead{color:var(--ink2);font-size:14px;margin:2px 0 14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.stats>div{background:var(--track);border-radius:14px;padding:10px 12px}
+.stats .k{font-size:12px;color:var(--ink2);font-weight:600}
+.stats .v{font-size:20px;font-weight:600}
+.ms{display:flex;align-items:center;gap:8px;margin:4px 0 14px}
+.ms .bar{flex:1;height:8px;border-radius:99px;background:var(--track);overflow:hidden}
+.ms .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--fill),var(--fill-2));border-radius:99px}
+.explain{font-size:13.5px;color:var(--ink2);background:var(--shield-bg);border-radius:14px;padding:10px 12px;display:flex;gap:10px}
+.explain svg{width:18px;height:18px;flex:none;margin-top:1px}
+.act{display:flex;align-items:center;gap:12px;width:100%;padding:14px 4px;border:0;border-top:1px solid var(--rule);background:none;color:var(--ink);font:600 15.5px Manrope,sans-serif;text-align:left;cursor:pointer}
+.act:first-of-type{border-top:0}
+.act svg{width:20px;height:20px;stroke:var(--frost);fill:none;stroke-width:2;flex:none}
+.act span{flex:1}
+.act small{display:block;color:var(--ink2);font-weight:500;font-size:12.5px}
+.act .cnt{font:600 12px 'JetBrains Mono',monospace;color:var(--frost);background:var(--frost-bg);padding:3px 8px;border-radius:99px}
+.pick{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid var(--rule)}
+.pick:first-of-type{border-top:0}
+.pick input{width:20px;height:20px;accent-color:var(--accent-strong)}
+.pick span{flex:1}
+.pick small{display:block;color:var(--ink2);font-size:12.5px}
+.pick .tag{font-size:12px;color:var(--ink2);background:var(--track);border-radius:99px;padding:2px 8px}
+.btn{display:block;width:100%;margin-top:14px;border:0;border-radius:99px;padding:14px;background:var(--accent-strong);color:var(--on-accent);font:700 15px Manrope,sans-serif;cursor:pointer}
+.link{border:0;background:var(--track);color:var(--ink2);font:600 14px Manrope,sans-serif;padding:9px 14px;border-radius:99px;margin:8px 0 6px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg2);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center;z-index:30;animation:up .3s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="harness" role="toolbar" aria-label="Prototype controls">
+  <span><b>Streak style</b><span class="hseg" data-k="v"><button data-v="a">A · Chip</button><button data-v="b">B · Ring</button><button data-v="c">C · Quiet</button></span></span>
+  <span><b>Theme</b><span class="hseg" data-k="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span></span>
+  <p class="blurb" id="blurb"></p>
+</div>
+<main class="page" id="page"></main>
+<div id="layer"></div>
+<script>
+const BLURB = {
+  a: 'A · Chip — flame + streak count in one pill; held Shields ride inside it as small shield pips. Tap for details. ⋯ holds Freeze.',
+  b: 'B · Ring — the count sits in a ring whose arc fills toward the next Shield milestone; held Shields are badges on the ring. Most game-like.',
+  c: 'C · Quiet — just the number (amber when kept today); Shields, Best and Freeze live behind ⋯. Calmest row.',
+};
+const S = Object.assign({ v: 'a', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }, Object.fromEntries(new URLSearchParams(location.search)));
+const habits = [
+  { id: 1, name: 'Read 20 min', hint: 'daily', streak: 9, best: 31, shields: 1, done: false, frozen: false, frozenMonth: 1 },
+  { id: 2, name: 'Deep work block', hint: 'weekdays', streak: 23, best: 23, shields: 2, done: true, frozen: false, frozenMonth: 0 },
+  { id: 3, name: 'Stretch 10 min', hint: 'daily', streak: 0, best: 12, shields: 0, done: false, frozen: true, frozenMonth: 4 },
+];
+// Shield rule, as core/period_outcomes.py states it — in the build this comes from the server.
+const MILESTONES = [10, 25, 50, 100];
+const nextMilestone = (n) => MILESTONES.find((m) => m > n) ?? (Math.floor(n / 100) + 1) * 100;
+const prevMilestone = (n) => [0, ...MILESTONES].filter((m) => m <= n).pop() ?? Math.floor(n / 100) * 100;
+const FROZEN_LOUD = 3; // ticket 98: above this the count shows on the row itself
+
+const I = {
+  flame: (cold) => `<svg class="i flame${cold ? ' cold' : ''}" viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg>`,
+  shield: (cls = '') => `<svg class="i shield-i ${cls}" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg>`,
+  snow: '<svg viewBox="0 0 24 24"><path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+};
+
+function streakEl(h) {
+  const n = h.streak + (h.done ? 0 : 0);
+  if (S.v === 'a') {
+    return `<button class="chip ${h.done ? 'hot' : ''}" data-detail="${h.id}" aria-label="${n}-day streak, ${h.shields} shields held. Details">${I.flame(!h.done)}<span>${n}</span>${h.shields ? `<span class="sh">${I.shield().repeat(h.shields)}</span>` : ''}</button>`;
+  }
+  if (S.v === 'b') {
+    const lo = prevMilestone(n), hi = nextMilestone(n), f = (n - lo) / (hi - lo), C = 2 * Math.PI * 18;
+    return `<button class="ringw" data-detail="${h.id}" aria-label="${n}-day streak, ${hi - n} to the next shield, ${h.shields} held. Details">
+      <svg class="r" viewBox="0 0 44 44"><circle class="t" cx="22" cy="22" r="18"/><circle class="v" cx="22" cy="22" r="18" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg>
+      <span class="n">${n}</span><span class="badges">${I.shield().repeat(h.shields)}</span></button>`;
+  }
+  return `<span class="quiet ${h.done ? 'hot' : ''}">${n}d</span>`;
+}
+
+function rowEl(h) {
+  const loud = h.frozenMonth > FROZEN_LOUD;
+  return `<div class="row ${h.frozen ? 'frozen' : ''}">
+    <button class="tick ${h.done ? 'on' : ''}" data-tick="${h.id}" aria-pressed="${h.done}" aria-label="Mark &quot;${h.name}&quot; done">${h.done ? I.check : ''}</button>
+    <span class="name">${h.name}<small>${h.hint}</small></span>
+    ${h.frozen ? `<span class="restchip">${I.snow}Resting today</span>` : streakEl(h)}
+    <button class="more" data-more="${h.id}" aria-label="More for ${h.name}">${I.more}</button>
+    ${loud ? `<span class="freezenote" title="Frozen days this month">❄${h.frozenMonth}</span>` : ''}
+  </div>`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  document.getElementById('blurb').textContent = BLURB[S.v];
+  document.querySelectorAll('.hseg').forEach((g) => g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', S[g.dataset.k] === b.dataset.v)));
+  document.getElementById('page').innerHTML = `<h1>Today</h1><p class="sub">Habits only — the rest of Today is unchanged</p>
+    <section class="panel"><div class="ph"><h2>Habits</h2><span class="meta num">${habits.filter((h) => h.done).length}/${habits.length}</span></div>${habits.map(rowEl).join('')}</section>
+    <h1 style="font-size:26px;margin-top:22px">Fitness</h1><p class="sub">Goal block with linking</p>
+    <section class="panel"><div class="ph"><h2>Body weight</h2><span class="meta num">53%</span></div>
+      <p class="sub" style="margin:0">What serves it</p>
+      <div class="row"><span class="name">Log weight<small>Mon · Wed · Fri</small></span>${S.v === 'c' ? '<span class="quiet">5d</span>' : `<span class="chip">${I.flame()}<span>5</span></span>`}</div>
+      <button class="link" data-linksheet="1">+ Link a habit or allowance</button></section>`;
+  history.replaceState(null, '', '?' + new URLSearchParams({ v: S.v, theme: S.theme }));
+}
+
+function sheet(html) { document.getElementById('layer').innerHTML = `<div class="scrim" data-close><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`; }
+function detail(h) {
+  const hi = nextMilestone(h.streak), lo = prevMilestone(h.streak), full = h.shields >= 2;
+  sheet(`<h3>${h.name}</h3><p class="lead">${h.done ? 'Kept today.' : 'Not done yet today — the streak only breaks once today closes.'}</p>
+    <div class="stats"><div><span class="k">Streak</span><div class="v num">${h.streak}</div></div><div><span class="k">Best</span><div class="v num">${h.best}</div></div><div><span class="k">Shields</span><div class="v num">${h.shields}<span style="font-size:13px;color:var(--ink2)">/2</span></div></div></div>
+    <div class="ms">${I.flame()}<span class="bar"><i style="width:${((h.streak - lo) / (hi - lo)) * 100}%"></i></span>${I.shield()}<span class="num" style="font-size:13px">${hi}</span></div>
+    <div class="explain">${I.shield()}<span>${full ? `You hold the maximum two Shields. Reaching ${hi} will not add a third — a streak always stays losable.` : `${hi - h.streak} more ${h.hint === 'daily' ? 'days' : 'periods'} earns a Shield at ${hi}.`} A Shield absorbs one missed day by itself; it holds the streak, it never counts as done.</span></div>`);
+}
+function more(h) {
+  sheet(`<h3>${h.name}</h3><p class="lead">Streak ${h.streak} · Best ${h.best}</p>
+    <button class="act" data-freeze="${h.id}">${I.snow}<span>${h.frozen ? 'Unfreeze today' : 'Freeze today'}<small>${h.frozen ? 'It will be due again today' : 'Not due today; the streak holds, nothing is earned'}</small></span><span class="cnt">${h.frozenMonth} this month</span></button>
+    <button class="act" data-detail="${h.id}">${I.shield()}<span>Streak &amp; Shields<small>Best, next Shield, how Shields work</small></span></button>
+    <button class="act">${I.link.replace('<svg', '<svg style="stroke:var(--ink2)"')}<span>Link to a goal<small>Show this inside the goal it serves</small></span></button>`);
+}
+function linkSheet() {
+  const items = [['Log weight', 'Habit · Mon/Wed/Fri', true], ['Calories', 'Allowance · cap per day', false], ['Gym', 'Habit · 3× a week', false], ['Protein', 'Allowance · floor per day', false], ['Sleep by 11', 'Habit · daily', false, 'Personal']];
+  sheet(`<h3>Link to Body weight</h3><p class="lead">Linked items show inside this goal and nowhere else on the Area page.</p>
+    ${items.map(([n, k, on, other]) => `<label class="pick"><input type="checkbox" ${on ? 'checked' : ''}><span>${n}<small>${k}</small></span>${other ? `<span class="tag">${other}</span>` : ''}</label>`).join('')}
+    <button class="btn" data-close>Save links</button>`);
+}
+function toast(html) { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = html; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+
+document.addEventListener('click', (e) => {
+  const hs = e.target.closest('.hseg button'); if (hs) { S[hs.parentElement.dataset.k] = hs.dataset.v; return render(); }
+  if (e.target.matches('[data-close]')) { document.getElementById('layer').innerHTML = ''; return; }
+  const find = (id) => habits.find((x) => x.id === +id);
+  const d = e.target.closest('[data-detail]'); if (d) return detail(find(d.dataset.detail));
+  const m = e.target.closest('[data-more]'); if (m) return more(find(m.dataset.more));
+  const l = e.target.closest('[data-linksheet]'); if (l) return linkSheet();
+  const f = e.target.closest('[data-freeze]'); if (f) { const h = find(f.dataset.freeze); h.frozen = !h.frozen; if (h.frozen) h.frozenMonth++; else h.frozenMonth--; document.getElementById('layer').innerHTML = ''; render(); return toast(`${I.snow.replace('<svg', '<svg width="16" height="16" style="stroke:currentColor;fill:none;stroke-width:2"')} ${h.frozen ? 'Frozen for today' : 'Due again today'}`); }
+  const t = e.target.closest('[data-tick]'); if (t) {
+    const h = find(t.dataset.tick); if (h.frozen) return;
+    h.done = !h.done; h.streak += h.done ? 1 : -1;
+    const earned = h.done && MILESTONES.includes(h.streak) && h.shields < 2;
+    if (earned) h.shields++;
+    render();
+    if (earned) { document.querySelector(`[data-detail="${h.id}"]`)?.classList.add('pop'); toast(`${I.shield()} Shield earned at ${h.streak}`); }
+  }
+});
+render();
+</script>
+</body>
+</html>

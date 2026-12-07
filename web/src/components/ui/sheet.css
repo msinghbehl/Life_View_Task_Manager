@@ -1,0 +1,54 @@
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(21, 23, 26, 0.42);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  /* ⚠️ Opaque, not glass. A sheet is a form you read: at `--bar-glass`
+     alpha, and even at 94%, Today's rows and the tab bar read straight
+     through the fields and the Cancel button. The scrim behind already
+     separates it from the page, so blur would buy nothing (LVTM-0036). */
+  background: var(--bg2);
+  border: 1px solid var(--surface-rule);
+  border-bottom: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  box-shadow: var(--float);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  animation: sheet-up var(--duration-normal) var(--ease-out-expo);
+}
+
+/* ⚠️ Slide only, never fade. A fade makes the panel see-through for its
+   first 300ms, and the page's cards read straight through the text (ticket
+   141 D8). The scrim already softens the arrival. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+
+.sheet__grabber {
+  width: 36px;
+  height: 4px;
+  background: var(--rule);
+  border-radius: var(--radius-pill);
+  margin: 9px auto 4px;
+  flex: none;
+}

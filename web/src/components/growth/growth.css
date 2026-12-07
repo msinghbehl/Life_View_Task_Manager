@@ -1,0 +1,328 @@
+/* ── Hero: the since date as the eyebrow, a light title ──────────────
+   ⚠️ The `since` stays on the page head and in `.num`: every Growth
+   figure carries it (LVTM-0012). */
+.growth-hero__eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+.growth-hero h1 {
+  margin: 2px 0 0;
+}
+
+.growth-range {
+  margin-bottom: 14px;
+}
+
+/* ── Two unbounded columns on the Mac (LVTM-0021, LVTM-0036) ──────── */
+.growth-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 900px) {
+  .growth-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 14px;
+  }
+}
+
+/* ── The headline figure ───────────────────────────────────────────── */
+.growth-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 10px;
+}
+
+.growth-header__xp {
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+
+.growth-header__unit {
+  font-size: 0.32em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink2);
+}
+
+.growth-header__since {
+  font-size: 12.5px;
+  color: var(--ink3);
+}
+
+@media (min-width: 900px) {
+  .growth-header__xp {
+    font-size: 64px;
+  }
+}
+
+.area-share-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 8px;
+}
+
+.area-share-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.area-share-row__name {
+  flex: 0 0 92px;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.area-share-row__bar {
+  flex: 1;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  overflow: hidden;
+  position: relative;
+}
+
+.area-share-row__bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--fill);
+  border-radius: inherit;
+}
+
+.area-share-row__pct {
+  flex: none;
+  width: 4ch;
+  text-align: right;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+/* Lost/Forgone -- two blocks on one tinted ground, deliberately unlike
+ * each other in tone so they never read as one number doubled (ticket 28
+ * story 13). Only Lost borrows `--bad`: it is realized destruction
+ * (LVTM-0014); Forgone is a counterfactual and stays neutral. */
+.lost-forgone {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 4px 0 10px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--track);
+}
+
+.lost-forgone__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lost-forgone__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.lost-forgone__value {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.lost-forgone__card--lost .lost-forgone__value {
+  color: var(--bad);
+}
+
+.lost-forgone__hint {
+  font-size: 12px;
+  color: var(--ink2);
+  line-height: 1.4;
+}
+
+/* Level -- a marker, never a bar. No track element exists at all. */
+.level-marker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0 14px;
+}
+
+/* A rotated-square gem. ⚠️ Only the backdrop is rotated: turning the
+   element would tilt the numeral with it. */
+.level-marker__glyph {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: var(--on-accent);
+}
+
+.level-marker__glyph::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 9px;
+  background: var(--accent-strong);
+  transform: rotate(45deg);
+}
+
+.level-marker__num {
+  position: relative;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.level-marker__hint {
+  font-size: 13px;
+  color: var(--ink2);
+  line-height: 1.4;
+}
+
+/* Ticket 113: two distinct series (monthly / Block Review), never one
+ * merged current/superseded list -- see CoachingArchive.tsx's own
+ * docstring for the bug this structure replaces. */
+.coaching-archive__series {
+  padding-bottom: 10px;
+}
+
+.coaching-archive__series + .coaching-archive__series {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-faint);
+}
+
+.coaching-archive__series-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  margin: 0 0 8px;
+}
+
+.coaching-archive__note {
+  font-size: 14px;
+  color: var(--ink2);
+  line-height: 1.55;
+  padding: 12px 14px;
+  background: var(--track);
+  border-radius: var(--radius-md);
+}
+
+.coaching-archive__toggle {
+  margin-top: 8px;
+  background: none;
+  border: none;
+  color: var(--ink2);
+  font-size: 12.5px;
+  text-decoration: underline;
+  padding: 4px 0;
+}
+
+
+/* The Forgone breakdown (ticket 76).
+   ⚠️ Deliberately quiet. Forgone is a counterfactual, not a failure the
+   user is being scolded for -- LVTM-0014's "structure punishes, the
+   economy rewards" -- so this reads as an explanation, not an alert, and
+   borrows no `--bad` except for a genuine load failure. */
+.lost-forgone__why {
+  align-self: flex-start;
+  margin-top: 4px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.forgone-detail {
+  margin: 0 0 10px;
+  border-radius: var(--radius-md);
+  background: var(--track);
+  padding: 12px 14px;
+}
+
+.forgone-detail__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.forgone-detail__rows > li + li {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-faint);
+}
+
+.forgone-detail__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.forgone-detail__name {
+  font-weight: 600;
+}
+
+/* The figure is the thing being explained, so it keeps the mono/tabular
+   treatment every other figure in this system has (LVTM-0028). */
+.forgone-detail__xp {
+  flex: none;
+}
+
+.forgone-detail__when {
+  margin: 2px 0 0;
+  color: var(--ink3);
+  font-size: 11px;
+}
+
+.forgone-detail__why {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+/* The mid-period-blend explanation: the one line that turns "why is this
+   here at all?" into an answer, so it is set apart rather than buried in
+   the run of text above it. */
+.forgone-detail__note {
+  margin: 6px 0 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+  color: var(--ink2, var(--ink3));
+  font-size: 11px;
+}
+
+.forgone-detail__foot {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-faint);
+  color: var(--ink3);
+  font-size: 11px;
+}
+
+.forgone-detail__state {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.forgone-detail__state--bad {
+  color: var(--bad);
+}

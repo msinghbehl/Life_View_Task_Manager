@@ -1,0 +1,56 @@
+/* A pill track with one thumb that slides to the chosen window, the same
+   technique as the tab bar (shell.css): `--i` is the selected index. */
+.window-scroll {
+  --n: 4;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  max-width: 360px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.window-scroll__thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--n));
+  border-radius: var(--radius-pill);
+  background: var(--accent-strong);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform 420ms var(--ease-spring);
+}
+
+.window-scroll button {
+  position: relative;
+  z-index: 1;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink2);
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 0;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  transition: color 250ms;
+}
+
+.window-scroll button[aria-checked='true'] {
+  color: var(--on-accent);
+}
+
+.window-scroll button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window-scroll__thumb,
+  .window-scroll button {
+    transition: none;
+  }
+}

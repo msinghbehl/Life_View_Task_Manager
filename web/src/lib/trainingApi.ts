@@ -1,0 +1,292 @@
+/**
+ * Typed wrappers over ticket 107c's training HTTP API
+ * (`api_routes/training_{programs,slots,sessions,exercises}.py`).
+ *
+ * ⚠️ `reps`/`load`/`rir` are sent as plain numbers, never booleans.
+ * `core.training.session_log._validate_reps_and_load`/`progression_rule.validate_rir` guard against
+ * a JSON `true`/`false` laundering through as `1`/`0` -- see those
+ * modules' own docstrings. This file's job is to never construct that
+ * shape in the first place: every call site below takes a typed `number`
+ * parameter, not `boolean | number`.
+ */
+import { api } from './apiClient';
+import type { CoverageResponse, CoverageWindow } from './coverageTypes';
+
+export interface ProgramSummary {
+  id: number;
+  area_id: number;
+  habit_id: number | null;
+  name: string;
+  active: boolean;
+  deleted: boolean;
+}
+
+export interface SlotSummary {
+  id: number;
+  card_id: number;
+  exercise_id: number;
+  position: number;
+  target_sets: number;
+  rep_lo: number;
+  rep_hi: number;
+  /** A scaled integer (LVTM-0007). `0` is unknown until the server says `bodyweight` (ticket 144), never "0 lb". */
+  load: number;
+  /** A scaled integer load-jump override, or `null` for "no override --
+   * fall back to the equipment-class default, or `needs_increment` if
+   * that table doesn't know either" (`core/training/progression_rule.py`'s own
+   * `resolve_increment_kind`). Never guess a value for this client-side;
+   * `null` is a real, displayable state. */
+  increment: number | null;
+  deleted: boolean;
+}
+
+/** A Slot as the today preview serves it, plus whether its load 0 is bodyweight (ticket 144). */
+export interface PreviewSlot extends SlotSummary {
+  bodyweight: boolean;
+  /** A hold (ticket 155): the range is seconds. */
+  timed: boolean;
+}
+
+export interface CardWithSlots {
+  id: number;
+  program_id: number;
+  name: string;
+  position: number;
+  deleted: boolean;
+  slots: SlotSummary[];
+}
+
+/** `GET /programs/{id}`'s shape -- a Program's own summary plus its live
+ * Cards, each with its own live Slots embedded. The one place this app
+ * can resolve "which live Slot id backs this (card_id, exercise_id)
+ * pair" -- `prescribed_set` carries no `slot_id` of its own (frozen off
+ * `(card_id, exercise_id)` at session-open time, `core/training/progression.py`'s
+ * own docstring), so the increment-editing prompt (ticket 112b) reads
+ * this to find the Slot it needs to `PATCH`. */
+export interface ProgramDetail extends ProgramSummary {
+  cards: CardWithSlots[];
+}
+
+export interface PrescribedSet {
+  id: number;
+  session_id: number;
+  exercise_id: number;
+  position: number;
+  target_sets: number;
+  rep_lo: number;
+  rep_hi: number;
+  load: number;
+  /** Load 0 is bodyweight, not unknown (ticket 144): the server's fold, never derived here. */
+  bodyweight: boolean;
+  /** A hold (ticket 155): `reps` and the range are seconds, and no effort is asked. */
+  timed: boolean;
+}
+
+export interface LoggedSet {
+  id: number;
+  session_id: number;
+  prescribed_set_id: number;
+  set_no: number;
+  reps: number;
+  load: number;
+  source: string;
+  voided_at: string | null;
+  /** This set's own effort (tickets 140, 151): 0 failed, 1 (0-1), 2 (1-2), 3 (3+ left), or `null`. */
+  rir: 0 | 1 | 2 | 3 | null;
+  /** The voided set this one corrects, or `null`. */
+  replaces_id: number | null;
+  /** UTC write instant (ticket 149), `null` before migration 0042. */
+  logged_at: string | null;
+}
+
+export interface SessionRow {
+  id: number;
+  program_id: number;
+  card_id: number;
+  occurred_on: string;
+  opened_at: string;
+  finished_at: string | null;
+  source: string;
+  deleted_at: string | null;
+}
+
+export interface SessionExerciseDetail {
+  prescribed_set: PrescribedSet;
+  logged_sets: LoggedSet[];
+  warmups: { load: number; reps: number }[]; // ticket 131, display only
+}
+
+/** One exercise's strongest Gain of the Session just finished (ticket 158 D1). */
+export interface FinishGain {
+  exercise_id: number;
+  name: string;
+  load: number;
+  reps: number;
+  timed: boolean;
+}
+
+export interface FinishResponse {
+  ok: true;
+  gains: FinishGain[];
+}
+
+export interface SessionDetail {
+  session: SessionRow;
+  exercises: SessionExerciseDetail[];
+  /** SUM of `target_sets` across this Session's frozen prescription. */
+  prescribed_sets: number;
+  /** COUNT of live (non-voided) logged sets, across every exercise. */
+  logged_sets: number;
+}
+
+/** `GET /sessions/today`'s own two-shape response -- a `preview` is a
+ * pure read (no Session exists yet), an `open` one already has a frozen
+ * `prescribed_set` per Slot. See `api_routes/training_sessions.py`'s
+ * `get_today_session_route` docstring: this route never writes. */
+export type TodaySessionResponse =
+  | { status: 'open'; session: SessionDetail }
+  | {
+      status: 'preview';
+      card: { id: number; name: string; position: number };
+      slots: PreviewSlot[];
+    };
+
+export interface ExerciseDetail {
+  id: number;
+  slug: string;
+  name: string;
+  force: string | null;
+  mechanic: string | null;
+  equipment: string | null;
+  level: string | null;
+  /** A hold (ticket 155): counted in seconds. */
+  timed: boolean;
+  cues: string[];
+  /** Paths relative to the vendored dataset's own image root -- e.g.
+   * `"3_4_Sit-Up/0.jpg"`, never a full URL. `exerciseImageUrl` below is
+   * the one place that turns one into something an `<img>` can load. */
+  images: string[];
+  demo_url: string | null;
+  muscles: { primary: string[]; secondary: string[] };
+  deleted: boolean;
+}
+
+/** One exercise's slice of `GET /sessions/{id}/progression` (ticket 108/112b).
+ * `needs_increment` renders as a prompt (`core/training/progression_rule.py`);
+ * `calibrating` (ticket 139) settles a weight and never asks for a jump. */
+export interface ExerciseProgression {
+  exercise_id: number;
+  exercise_name: string;
+  prescribed_set_id: number;
+  status: 'hold' | 'progress' | 'needs_increment' | 'calibrating';
+  reason: string;
+  /** End of the two-week calibration window, or null once past it. */
+  calibrating_until: string | null;
+  bodyweight: boolean;
+  increments: number;
+  next_load: number | null;
+  next_rep_lo: number;
+  next_rep_hi: number;
+  next_target_reps: number;
+  basis: { reps: number[]; rir: 0 | 1 | 2 | 3 | null };
+  summary: string;
+  e1rm: number | null;
+  pr_e1rm: number | null;
+}
+
+export interface SessionProgression {
+  session_id: number;
+  exercises: ExerciseProgression[];
+}
+
+/** One of the 12 fixed `exercise.equipment` classes and whether the
+ * apartment-gym inventory (ticket 112a) currently has it (`core.training.equipment`
+ * -- consulted live, never versioned, LVTM-0024's test). */
+export interface EquipmentRow {
+  equipment: string;
+  available: boolean;
+}
+
+/** One exercise the user has flagged "not available at my gym" (ticket
+ * 123, `core.training.exercise_availability`). A live planning aid -- never read by
+ * a closed-period fold, never rewrites a frozen Session. */
+export interface UnavailableExercise {
+  exercise_id: number;
+  name: string;
+  equipment: string | null;
+  /** ISO date the exercise was flagged. */
+  noted_on: string;
+  note: string | null;
+}
+
+/** `GET /exercises/{id}`'s `images` are `yuhonas/free-exercise-db` paths
+ * relative to that repo's own `exercises/` directory (confirmed against a
+ * seeded row's `images_json` -- `data/README.md` undersells this as
+ * "relative path" without saying relative to what). Ticket 111 ships
+ * these unvendored (97 MB of images is not worth carrying for a
+ * single-user app), so the Sheet resolves each path against the same
+ * upstream raw host the dataset itself was fetched from, and nowhere
+ * else -- this is the only call site in the app that constructs an
+ * exercise image URL. */
+const EXERCISE_IMAGE_ROOT = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+
+export function exerciseImageUrl(relativePath: string): string {
+  return `${EXERCISE_IMAGE_ROOT}${relativePath}`;
+}
+
+export interface SwapCandidate {
+  id: number;
+  slug: string;
+  name: string;
+  equipment: string | null;
+}
+
+export interface SwapSuggestionResponse {
+  muscle: string;
+  secondary_weight_note: string;
+  items: SwapCandidate[];
+}
+
+export const trainingApi = {
+  programs: () => api.get<ProgramSummary[]>('/programs'),
+  /** ⚠️ `GET /coverage/{muscle}`'s sibling route is a GET and never
+   * writes (`api_routes/training_coverage.py`'s own docstring, asserted
+   * directly in `tests/test_api_coverage.py`) -- the swap it returns is
+   * an offer, never applied from here (ADR 0035). */
+  coverage: (programId: number, window: CoverageWindow) =>
+    api.get<CoverageResponse>(`/coverage?program_id=${programId}&window=${window}`),
+  suggestSwap: (muscle: string) =>
+    api.get<SwapSuggestionResponse>(`/coverage/swap?muscle=${encodeURIComponent(muscle)}`),
+  /** `GET /programs/{id}`'s own Cards-with-Slots shape (ticket 107c's
+   * existing route) -- fetched here only to resolve a live Slot's id for
+   * a given `(card_id, exercise_id)` pair, since `prescribed_set` carries
+   * no `slot_id` of its own. No new server route for this; see
+   * `ProgramDetail`'s own docstring. */
+  programDetail: (programId: number) => api.get<ProgramDetail>(`/programs/${programId}`),
+  todaySession: (programId: number) =>
+    api.get<TodaySessionResponse>(`/sessions/today?program_id=${programId}`),
+  openSession: (programId: number) =>
+    api.post<{ id: number }>('/sessions', { program_id: programId }),
+  finishSession: (sessionId: number) => api.post<FinishResponse>(`/sessions/${sessionId}/finish`),
+  exercise: (exerciseId: number) => api.get<ExerciseDetail>(`/exercises/${exerciseId}`),
+  sessionProgression: (sessionId: number) =>
+    api.get<SessionProgression>(`/sessions/${sessionId}/progression`),
+  /** The one existing prescription-editing route (`api_routes/training_
+   * slots.py`), reused here for exactly one field: writing a Slot's own
+   * `increment` override once the "what's the smallest jump on this
+   * machine?" prompt (ticket 112b) has an answer. `increment` is already
+   * a scaled int (LVTM-0007) by the time it reaches here -- `parseAmount`
+   * (lib/units.ts) does that conversion at the call site, never this
+   * file. */
+  editSlotIncrement: (slotId: number, increment: number) =>
+    api.patch<{ ok: true }>(`/slots/${slotId}`, { increment }),
+  equipment: () => api.get<EquipmentRow[]>('/equipment'),
+  setEquipmentAvailable: (equipment: string, available: boolean) =>
+    api.patch<EquipmentRow>(`/equipment/${equipment}`, { available }),
+  unavailableExercises: () => api.get<UnavailableExercise[]>('/exercises/unavailable'),
+  setExerciseUnavailable: (exerciseId: number, unavailable: boolean) =>
+    api.patch<{ exercise_id: number; unavailable: boolean }>(
+      `/exercises/${exerciseId}/availability`,
+      { unavailable },
+    ),
+};

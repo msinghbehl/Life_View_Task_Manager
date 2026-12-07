@@ -1,0 +1,63 @@
+.close-goal__open {
+  display: block;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink2);
+  font: 600 14px var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.close-goal__open:hover,
+.close-goal__open:focus-visible {
+  color: var(--ink);
+}
+
+.close-goal__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+
+.close-goal__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.close-goal__choice:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.close-goal__choice input {
+  width: auto;
+  margin-top: 3px;
+}
+
+.close-goal__choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.close-goal__choice small {
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+.close-goal__choice[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -1,0 +1,199 @@
+/*
+ * Design tokens — "Dusk glass", light-first (LVTM-0036, amending LVTM-0028).
+ *
+ * A warm ambient ground (`--ground`, painted once by `body::before` in
+ * global.css) behind translucent grouped panels (`--surface`). Chosen from
+ * prototypes/22-ui-refresh-directions.html, direction C.
+ *
+ * ⚠️ Every text token is solved against the WORST composite it can sit on:
+ * each glow at full strength, bare and under a `--surface` panel. Measured
+ * by flat colour math, every pair clears 5:1, leaving headroom for the
+ * anti-aliasing loss axe-core has caught here before (LVTM-0028 recorded a
+ * 4.89:1 token that measured 3.97:1 on a real page). If you change a glow
+ * or the panel alpha, re-measure every text token. Never derive one theme
+ * from the other: dark is solved again against its own ground.
+ *
+ * Token names are unchanged from Sodium so every consumer re-skins in
+ * place. `--accent` is text-safe; `--fill` is the brighter decorative
+ * amber for bars, rings and heatmap fills, where no text sits on top.
+ *
+ * Two faces only: Manrope for text, JetBrains Mono for every figure, with
+ * tabular numerals (the `.num` utility in global.css).
+ */
+
+:root,
+[data-theme='light'] {
+  --bg: #f7f1ea;
+  --bg2: #fffdfb;
+  --surface: rgba(255, 255, 255, 0.62);
+  --surface-rule: rgba(255, 255, 255, 0.85);
+  --bar-glass: rgba(255, 253, 251, 0.72);
+  --ground:
+    radial-gradient(120% 60% at 0% 0%, #ffe1c0 0%, transparent 55%),
+    radial-gradient(90% 60% at 100% 10%, #f3dcf0 0%, transparent 60%),
+    radial-gradient(100% 70% at 50% 100%, #e3e9f7 0%, transparent 60%), #f7f1ea;
+  --ink: #1d1a22;
+  --ink2: #4f4a58;
+  --ink3: #575160;
+  --rule: rgba(40, 30, 50, 0.12);
+  --rule-faint: rgba(40, 30, 50, 0.07);
+  --accent: #8f4600;
+  --track: rgba(60, 40, 70, 0.1);
+  --fill: #c9690c;
+  --fill-2: #d16bb0;
+  --good: #0b6a48;
+  --good-bg: rgba(220, 245, 233, 0.75);
+  --good-rule: rgba(11, 106, 72, 0.18);
+  --bad: #b81d2a;
+  --bad-bg: rgba(252, 232, 231, 0.8);
+  --bad-rule: rgba(184, 29, 42, 0.22);
+  --zone-bg: rgba(253, 236, 232, 0.8);
+  --zone-rule: rgba(184, 29, 42, 0.16);
+  --chart-fill: rgba(201, 105, 12, 0.14);
+  /* Chart series, validated with the dataviz skill's validate_palette.js
+     (all six checks pass in each mode): light #c9690c / #b81d2a, dark
+     #cf801e / #d9437f. --chart-lost is a chart step, not --bad: --bad is
+     reserved for breaches and the alert zone, and text stays in text tokens. */
+  --chart-earned: #c9690c;
+  --chart-lost: #b81d2a;
+  --shadow: rgba(90, 50, 40, 0.14);
+  --lift: 0 8px 32px rgba(90, 50, 40, 0.08);
+  --float: 0 12px 40px rgba(90, 50, 40, 0.18);
+  --on-accent: #ffffff;
+  --on-good: #ffffff;
+  --on-bad: #ffffff;
+  --accent-strong: #874200;
+  --good-strong: #0b6a48;
+}
+
+[data-theme='dark'] {
+  --bg: #0d0b12;
+  --bg2: #1a1720;
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-rule: rgba(255, 255, 255, 0.09);
+  --bar-glass: rgba(30, 26, 36, 0.66);
+  --ground:
+    radial-gradient(110% 55% at 0% 0%, rgba(255, 140, 40, 0.2) 0%, transparent 60%),
+    radial-gradient(90% 60% at 100% 15%, rgba(150, 90, 220, 0.16) 0%, transparent 60%),
+    radial-gradient(100% 70% at 50% 100%, rgba(60, 90, 200, 0.12) 0%, transparent 60%), #0d0b12;
+  --ink: #f1edf5;
+  --ink2: #b2abbd;
+  --ink3: #b0a9bc;
+  --rule: rgba(255, 255, 255, 0.1);
+  --rule-faint: rgba(255, 255, 255, 0.06);
+  --accent: #ffad4a;
+  --track: rgba(255, 255, 255, 0.09);
+  --fill: #ffad4a;
+  --fill-2: #d16bb0;
+  --good: #5fd6a0;
+  --good-bg: rgba(60, 200, 140, 0.1);
+  --good-rule: rgba(95, 214, 160, 0.22);
+  --bad: #ff8585;
+  --bad-bg: rgba(255, 110, 110, 0.1);
+  --bad-rule: rgba(255, 133, 133, 0.24);
+  --zone-bg: rgba(255, 120, 90, 0.08);
+  --zone-rule: rgba(255, 133, 133, 0.18);
+  --chart-fill: rgba(255, 173, 74, 0.14);
+  /* Chart series, validated with the dataviz skill's validate_palette.js
+     (all six checks pass in each mode): light #c9690c / #b81d2a, dark
+     #cf801e / #d9437f. --chart-lost is a chart step, not --bad: --bad is
+     reserved for breaches and the alert zone, and text stays in text tokens. */
+  --chart-earned: #cf801e;
+  --chart-lost: #d9437f;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --lift: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --float: 0 12px 40px rgba(0, 0, 0, 0.5);
+  /* Dark ground makes the bright accent/good/bad too light to carry white
+   * text, so text on a fill is dark ink here. */
+  --on-accent: #1d1a22;
+  --on-good: #1d1a22;
+  --on-bad: #1d1a22;
+  --accent-strong: #ffad4a;
+  --good-strong: #5fd6a0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0d0b12;
+    --bg2: #1a1720;
+    --surface: rgba(255, 255, 255, 0.055);
+    --surface-rule: rgba(255, 255, 255, 0.09);
+    --bar-glass: rgba(30, 26, 36, 0.66);
+    --ground:
+      radial-gradient(110% 55% at 0% 0%, rgba(255, 140, 40, 0.2) 0%, transparent 60%),
+      radial-gradient(90% 60% at 100% 15%, rgba(150, 90, 220, 0.16) 0%, transparent 60%),
+      radial-gradient(100% 70% at 50% 100%, rgba(60, 90, 200, 0.12) 0%, transparent 60%), #0d0b12;
+    --ink: #f1edf5;
+    --ink2: #b2abbd;
+    --ink3: #b0a9bc;
+    --rule: rgba(255, 255, 255, 0.1);
+    --rule-faint: rgba(255, 255, 255, 0.06);
+    --accent: #ffad4a;
+    --track: rgba(255, 255, 255, 0.09);
+    --fill: #ffad4a;
+    --fill-2: #d16bb0;
+    --good: #5fd6a0;
+    --good-bg: rgba(60, 200, 140, 0.1);
+    --good-rule: rgba(95, 214, 160, 0.22);
+    --bad: #ff8585;
+    --bad-bg: rgba(255, 110, 110, 0.1);
+    --bad-rule: rgba(255, 133, 133, 0.24);
+    --zone-bg: rgba(255, 120, 90, 0.08);
+    --zone-rule: rgba(255, 133, 133, 0.18);
+    --chart-fill: rgba(255, 173, 74, 0.14);
+    /* Chart series, validated with the dataviz skill's validate_palette.js
+       (all six checks pass in each mode): light #c9690c / #b81d2a, dark
+       #cf801e / #d9437f. --chart-lost is a chart step, not --bad: --bad is
+       reserved for breaches and the alert zone, and text stays in text tokens. */
+    --chart-earned: #cf801e;
+    --chart-lost: #d9437f;
+    --shadow: rgba(0, 0, 0, 0.5);
+    --lift: 0 8px 32px rgba(0, 0, 0, 0.3);
+    --float: 0 12px 40px rgba(0, 0, 0, 0.5);
+    --on-accent: #1d1a22;
+    --on-good: #1d1a22;
+    --on-bad: #1d1a22;
+    --accent-strong: #ffad4a;
+    --good-strong: #5fd6a0;
+  }
+}
+
+:root {
+  /* The floating tab bar's footprint: `.app-shell` pads by it so the last
+     row clears the bar, and `html` scroll-padding tells the browser's own
+     scrolling (focus, scrollIntoView, anchors) about it (158 D4b). */
+  --tabbar-clearance: calc(96px + env(safe-area-inset-bottom, 0px));
+  /* `/train`'s sticky bar at its tallest: 84px at 320 with the rest timer wrapped. */
+  --training-bar-height: 88px;
+
+  /* Type */
+  --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-num: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Heatmap / mark geometry (LVTM-0022: 7 cols, width-capped ~236px) */
+  --heatmap-max-width: 236px;
+  --heatmap-cell-gap: 5px;
+
+  /* Row rhythm — 12 D8: gauges are rows, never tiles */
+  --row-min-height: 33px;
+  --row-pad-y: 8px;
+  --sec-gap: 22px;
+
+  /* Radii */
+  --radius-pill: 99px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-panel: 26px;
+
+  /* Desktop shell (LVTM-0036): a sidebar and a capped content width */
+  --sidebar-width: 232px;
+  --content-max: 1100px;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}

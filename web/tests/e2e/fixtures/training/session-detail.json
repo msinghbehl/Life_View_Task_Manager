@@ -1,0 +1,49 @@
+{
+  "session": {
+    "id": 501,
+    "program_id": 1,
+    "card_id": 1,
+    "occurred_on": "2026-11-09",
+    "opened_at": "2026-11-09T18:00:00.000Z",
+    "finished_at": null,
+    "source": "web",
+    "deleted_at": null
+  },
+  "exercises": [
+    {
+      "prescribed_set": {
+        "id": 1011,
+        "session_id": 501,
+        "exercise_id": 101,
+        "position": 0,
+        "target_sets": 3,
+        "rep_lo": 8,
+        "rep_hi": 10,
+        "load": 1350,
+        "bodyweight": false,
+        "timed": false
+      },
+      "logged_sets": [
+        {
+          "id": 9001,
+          "session_id": 501,
+          "prescribed_set_id": 1011,
+          "set_no": 1,
+          "reps": 8,
+          "load": 1350,
+          "source": "web",
+          "voided_at": null,
+          "rir": 1,
+          "replaces_id": null,
+          "logged_at": "2026-11-09T18:30:00.000Z"
+        }
+      ],
+      "warmups": [
+        { "load": 650, "reps": 8 },
+        { "load": 1000, "reps": 4 }
+      ]
+    }
+  ],
+  "prescribed_sets": 3,
+  "logged_sets": 1
+}

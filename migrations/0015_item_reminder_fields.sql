@@ -1,0 +1,45 @@
+-- 0015_item_reminder_fields.sql
+--
+-- Additive-only widening of `item` (phase 9, ticket 30) -- two nullable
+-- columns, neither touching `core/items.py`'s Python module at all (see
+-- `notifier_ops/reminder.py`'s own docstring for why every read/write of
+-- these two columns goes through plain SQL in that module instead of a
+-- new `core.items` function).
+--
+-- ⚠️ **`due_time` did not exist anywhere in this schema before this
+-- migration**, which the ticket that requested this phase did not
+-- anticipate -- it named only `reminder_lead_minutes` as a column that
+-- might need adding. `item.due_date` (0002_items.sql) is a bare date
+-- with no time-of-day at all, so "a Task that has a date *and* a time"
+-- (CONTEXT.md "Reminder") was previously **unrepresentable** in this
+-- database. Without it the Reminder push -- this phase's own reason for
+-- existing, and load-bearing since 03 D9 dropped Calendar (CONTEXT.md:
+-- "it no longer *shares* the job of surfacing a timed Task, it is the
+-- only thing doing it") -- would have nothing to fire on. Adding it is
+-- judged the smaller, safer gap to close than leaving the Reminder
+-- permanently unbuildable; it is additive, nullable, and read by no
+-- existing fold (`core.heatmap`, `core.economy_*`, `core.items`) so
+-- nothing already shipped changes behaviour.
+--
+-- `due_time` -- `HH:MM` (24-hour, zero-padded), nullable. NULL means
+-- "dated but timeless", which the day-ahead Check-in line already
+-- covers (CONTEXT.md: "a dated Task with no time gets nothing"). Kept a
+-- plain TEXT column, not folded into `due_date` as a combined
+-- datetime, because every existing reader of `due_date`
+-- (`core.items.list_open_loop`, `core.heatmap`, `core.economy_goal_task_units`)
+-- already parses it as a bare `date.fromisoformat` — changing its shape
+-- would be a breaking edit to phase 2/5 files this phase may not touch.
+--
+-- `reminder_lead_minutes` -- the ticket's own named column: a per-Task
+-- override of the 30-minute default lead (CONTEXT.md "Reminder"; web-UI
+-- settable per LVTM-0009 -- configuration is the web's job, not chat's).
+-- NULL means "use the notifier's own default", so a Task never needs
+-- this set to be reminded.
+--
+-- No BEGIN/COMMIT here: the migration runner (core/db.py) wraps this
+-- file's statements together with its own schema_version bookkeeping in
+-- one atomic transaction, so applying a migration and recording it can
+-- never be split by a crash.
+
+ALTER TABLE item ADD COLUMN due_time TEXT;
+ALTER TABLE item ADD COLUMN reminder_lead_minutes INTEGER;

@@ -1,0 +1,74 @@
+[project]
+name = "life-view-task-manager"
+version = "0.1.0"
+description = "Personal single-user task/habit/goal hub — core package, HTTP API and Telegram bot (phase 8: the bot's classifier and operations)."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    # bot.py's own long-poll loop (Telegram Bot API) and OpenRouter calls --
+    # a real runtime dependency of the bot entrypoint, not test-only, which
+    # is why it has moved up from `[project.optional-dependencies].dev`
+    # (phase 6 only ever needed it as `TestClient`'s own transport).
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# git-filter-repo: the offsite copy's rewrite (scripts/offsite.sh, ticket 157).
+# Only deploy.sh ship and its tests use it; api.py and bot.py never do.
+dev = ["pytest>=8.0", "hypothesis==6.140.2", "ruff==0.15.9", "git-filter-repo==2.47.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["core*", "api_routes*", "bot_ops*", "notifier_ops*"]
+
+[tool.ruff.lint]
+# ⚠️ Until 2026-11-01 this section did not exist, so ruff ran its defaults
+# only: the DTZ ignores below and every `# noqa: DTZ...` in the code
+# silenced a rule nothing ever selected. Tickets 42 and 56 were both a date
+# read in the wrong zone; DTZ is what makes that a lint error here.
+# T20 enforces CLAUDE.md's "no print() in runtime code" (scripts/ prints
+# its CLI output on purpose).
+select = ["E4", "E7", "E9", "F", "DTZ", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI's dependency-injection idiom is `param: T = Depends(fn)` /
+# `param: T = Query(...)` -- a function call in an argument default that
+# bugbear's B008 exists to warn about in the general case, but that
+# FastAPI's own docs prescribe verbatim: the call is never actually
+# re-evaluated per invocation the way a mutable-default bug would be,
+# FastAPI inspects the call at route-registration time instead. Scoped to
+# the HTTP layer only -- `core/` and `tests/` carry no such calls and stay
+# covered by the rule.
+"api.py" = ["B008"]
+"api_routes/**/*.py" = ["B008"]
+
+# `notifier_ops.reminder`'s own docstring explains the choice: a
+# Reminder's due-datetime is deliberately naive throughout
+# `notifier_ops` (single-VPS, single-timezone deployment -- LVTM-0005 --
+# so no DST/cross-timezone comparison ever arises), matching every `now`
+# these tests construct to exercise it. Scoped to the test files that
+# actually build one of these naive datetimes; every other test file
+# stays covered by the rule.
+"tests/test_notifier_schedule.py" = ["DTZ001"]
+"tests/test_notifier_reminder.py" = ["DTZ001"]
+"tests/test_notifier_nightly.py" = ["DTZ001"]
+"tests/test_notifier_nightly_block_review.py" = ["DTZ001"]
+"tests/test_147d_countdown_push.py" = ["DTZ001"]
+# Feeds `today_pacific` a naive instant on purpose: the test is that a
+# naive datetime is read as UTC, not as the host's zone.
+"tests/test_tickets_42_44.py" = ["DTZ001"]
+"scripts/**/*.py" = ["T20"]
+# The notifier's clock is deliberately naive host-local time (see
+# `notifier_ops.reminder`), so its one `datetime.now()` lives here, in
+# reviewed config, not as an inline noqa. Every other clock read in
+# runtime code is `core.periods.today_pacific()` -- tests/test_clock_reads.py.
+"bot.py" = ["DTZ005"]
+"notifier_ops/reminder.py" = ["DTZ001"]

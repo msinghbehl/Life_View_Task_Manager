@@ -1,0 +1,400 @@
+/* The two `/train` Sheets -- the number pad and the ⓘ form panel
+ * (ticket 107d). Split out of `training.css` purely for the <300-line
+ * convention; the seam is real, though: these style content rendered
+ * inside the shared `ui/Sheet` overlay, while `training.css` styles the
+ * page itself.
+ *
+ * ⚠️ Every figure here is `.num` -- IBM Plex Mono, tabular numerals
+ * (LVTM-0028). A number in the text face is a bug, because the pad's
+ * digits must not shift as the reps readout changes.
+ */
+/* ── Number pad sheet ─────────────────────────────────────────────── */
+.training-numpad__title {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 2px;
+}
+
+.training-numpad__target {
+  font-size: 12px;
+  color: var(--ink3);
+  margin: 0 0 16px;
+}
+
+.training-numpad__banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--track);
+  color: var(--ink2);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.training-numpad__banner-tag {
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ── Reps and Weight: [−] value [+] ───────────────────────────────── */
+.training-numpad__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.training-numpad__field-label {
+  flex: none;
+  width: 46px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+
+/* The value is the toggle that says where the keypad types. Pressed is
+ * amber: it marks the lifter's own action (LVTM-0036), never a state. */
+.training-numpad__value {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.training-numpad__value[aria-pressed='true'] {
+  border-color: var(--accent-strong);
+  background: color-mix(in oklch, var(--accent) 14%, var(--bg2));
+  color: var(--accent-strong);
+}
+
+.training-numpad__value:focus-visible {
+  border-color: var(--accent);
+}
+
+.training-numpad__step {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.training-numpad__step:hover,
+.training-numpad__step:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.training-numpad__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.training-numpad__row {
+  display: flex;
+  gap: 8px;
+}
+
+.training-numpad__key {
+  flex: 1;
+  min-height: 48px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.training-numpad__key:hover:not(:disabled),
+.training-numpad__key:focus-visible {
+  border-color: var(--accent);
+}
+
+.training-numpad__key:active:not(:disabled) {
+  background: var(--track);
+}
+
+.training-numpad__key:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+
+/* ── Effort: four buttons, nothing picked until you pick one ──────── */
+.training-numpad__effort {
+  display: flex;
+  gap: 8px;
+}
+
+.training-numpad__effort-option {
+  flex: 1;
+  min-height: 44px;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--bg2);
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.training-numpad__effort-option:hover,
+.training-numpad__effort-option:focus-visible {
+  border-color: var(--accent);
+}
+
+.training-numpad__effort-option[aria-checked='true'] {
+  border-color: var(--accent-strong);
+  background: color-mix(in oklch, var(--accent) 14%, var(--bg2));
+  color: var(--accent-strong);
+}
+
+.training-numpad__remove {
+  margin-top: 6px;
+  min-height: 44px;
+}
+
+/* The sheet scrolls on a short phone; the way out of it must not. */
+/* The bottom padding lives on the footer: a sticky edge is inset by its
+ * scroller's padding, so padding on the sheet would float the footer. */
+.training-numpad.form-body {
+  padding-bottom: 0;
+}
+
+.training-numpad__footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: 10px;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg2);
+  border-top: 1px solid var(--rule-faint);
+}
+
+.training-numpad__footer .form-actions {
+  margin-top: 10px;
+  padding-bottom: 0;
+}
+
+.training-numpad__footer .row-error {
+  margin: 8px 0 0;
+}
+
+/* A short phone (a 320 x 568 SE) cannot spare the roomy layout: every control,
+ * the effort row included, must sit above the action bar with the sheet
+ * unscrolled (ticket 144 D5). It is used standing up, so the keys keep >= 40px;
+ * the savings come from the gaps, the readouts and the bar. The sheet may also
+ * take more of the screen, since nothing else on it is worth the 34px. */
+@media (max-height: 700px) {
+  .sheet:has(.training-numpad) {
+    max-height: 94dvh;
+  }
+
+  .training-numpad__target {
+    margin-bottom: 8px;
+  }
+
+  .training-numpad__field {
+    margin-bottom: 6px;
+  }
+
+  .training-numpad__value {
+    min-height: 44px;
+  }
+
+  .training-numpad__grid {
+    gap: 6px;
+    margin: 8px 0 10px;
+  }
+
+  .training-numpad__key {
+    min-height: 40px;
+  }
+
+  .training-numpad__effort-option {
+    min-height: 40px;
+  }
+
+  .training-numpad__footer {
+    margin-top: 6px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .training-numpad__footer .form-actions {
+    margin-top: 8px;
+  }
+
+  .training-numpad__footer .btn {
+    padding-block: 11px;
+  }
+}
+
+/* Ticket 112's ramp-in cue -- shown only while the load readout above is
+ * still blank ("—"), never once a real weight has been picked. */
+.training-numpad__load-cue {
+  margin: 0 0 4px;
+  text-align: center;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--ink2);
+}
+
+/* ── ⓘ form sheet ─────────────────────────────────────────────────── */
+.training-info__name {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 2px;
+}
+
+/* ── Two-position diagram ─────────────────────────────────────────── */
+.training-info__frames {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+
+.training-info__frame {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.training-info__frame-img {
+  width: 100%;
+  max-width: 160px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  background: var(--bg2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  display: block;
+  margin: 0 auto;
+}
+
+/* The neutral `⊘` unreachable state (LVTM-0028/21) -- a form image with
+ * no network is routine, not broken, so this deliberately borrows the
+ * same calm treatment as `EmptyState`'s `unreachable` zone rather than
+ * `--bad`. */
+.training-info__frame-unreachable {
+  width: 100%;
+  max-width: 160px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg2);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-md);
+  color: var(--ink3);
+  font-size: 20px;
+}
+
+.training-info__frame-caption {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--ink3);
+}
+
+/* ── Cues ──────────────────────────────────────────────────────────── */
+.training-info__cues {
+  margin-bottom: 14px;
+}
+
+.training-info__cues ol {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.training-info__cues li + li {
+  margin-top: 4px;
+}
+
+/* ── Mechanical facts ──────────────────────────────────────────────── */
+.training-info__facts-block {
+  margin-bottom: 14px;
+}
+
+.training-info__facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.training-info__fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.training-info__fact:last-child {
+  border-bottom: none;
+}
+
+.training-info__fact dt {
+  color: var(--ink3);
+}
+
+.training-info__fact dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  text-transform: capitalize;
+}
+
+/* ── Demo link ─────────────────────────────────────────────────────── */
+.training-info__demo {
+  display: inline-block;
+  appearance: none;
+  background: none;
+  border: none;
+  min-height: 24px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.training-info__demo:hover,
+.training-info__demo:focus-visible {
+  text-decoration: underline;
+}
+
+.training-info__demo--disabled {
+  color: var(--ink3);
+  cursor: not-allowed;
+}
+
+.training-info__demo--disabled:hover,
+.training-info__demo--disabled:focus-visible {
+  text-decoration: none;
+}

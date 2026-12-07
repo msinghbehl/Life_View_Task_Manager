@@ -1,0 +1,265 @@
+.zone {
+  background: var(--zone-bg);
+  border: 1px solid var(--zone-rule);
+  border-radius: var(--radius-panel);
+  padding: 6px 16px;
+}
+
+.zone ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.zone li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--zone-rule);
+  font-size: 14px;
+}
+
+.zone li:last-child {
+  border-bottom: 0;
+}
+
+.zone__mark {
+  color: var(--bad);
+  font-weight: 700;
+  flex: none;
+  font-size: 13px;
+}
+
+.zone__txt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+}
+
+.zone__age {
+  color: var(--ink3);
+  font-size: 12.5px;
+  flex: none;
+}
+
+.zone__chev {
+  color: var(--ink3);
+  flex: none;
+}
+
+.zone__terminal {
+  color: var(--bad);
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+
+.inbox-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 16px;
+  border: 1px solid var(--surface-rule);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--lift);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  color: inherit;
+}
+
+.inbox-row__chev {
+  margin-left: auto;
+  color: var(--ink3);
+}
+
+/* ⚠️ A drained queue is the one win this row carries: `--good` text on
+   `--good-bg`, as before the re-skin. */
+.inbox-row--clear {
+  color: var(--good);
+  background: var(--good-bg);
+  border-color: var(--good-rule);
+  font-weight: 600;
+}
+
+.inbox-row__check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The banners and the alert zone sit in the same stack as the panels, so
+   they take the same side gutter. */
+.panel-stack > .stale-banner,
+.panel-stack > .freeze-banner,
+.panel-stack > .zone,
+.panel-stack > .inbox-row {
+  margin-inline: var(--gutter, 16px);
+}
+
+.panel-stack > .stale-banner,
+.panel-stack > .freeze-banner {
+  margin-bottom: 0;
+}
+
+/* ── Hero: date, title, one status line, and the day's ring ───────── */
+.today-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-items: center;
+  padding-bottom: 18px;
+}
+
+.today-hero > :not(.hero__body) {
+  grid-column: 1;
+}
+
+.hero__body {
+  display: contents;
+}
+
+.hero__text {
+  grid-column: 1;
+}
+
+.today-hero__eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+.today-hero h1 {
+  margin: 2px 0 4px;
+}
+
+.hero__status {
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+.hero__status[data-complete='yes'] {
+  color: var(--good);
+  font-weight: 600;
+}
+
+.today-hero .freeze-row {
+  justify-content: flex-start;
+  margin: 10px 0 0;
+}
+
+.today-hero .freeze-row__set {
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border-color: var(--surface-rule);
+  min-height: 30px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.ring {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  width: 72px;
+  height: 72px;
+}
+
+.ring svg {
+  width: 72px;
+  height: 72px;
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.ring__track {
+  stroke: var(--track);
+}
+
+.ring__val {
+  stroke: url(#ring-dusk);
+  transition:
+    stroke-dashoffset 600ms var(--ease-spring),
+    stroke 300ms;
+}
+
+.ring[data-complete='yes'] .ring__val {
+  stroke: var(--good);
+}
+
+.ring__label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ── Two unbounded columns on the Mac (LVTM-0021, LVTM-0036) ──────── */
+.today-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 900px) {
+  .today-cols {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    align-items: start;
+    gap: 14px;
+  }
+}
+
+/* ── A past day (ticket 104) ────────────────────────────────────────
+   ⚠️ Quiet by design. A historical day is a REVIEW surface, so nothing
+   here competes with `Today`'s live signal -- no `--accent`, which
+   LVTM-0028 reserves for your own current activity. */
+.day-back {
+  font-size: 11px;
+  font-family: var(--font-num);
+  color: var(--ink3);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.day-back:hover,
+.day-back:focus-visible {
+  color: var(--ink);
+}
+
+/* ⚠️ Stated, not implied by greyed-out controls. "As it stands now"
+   versus "as it looked then" is exactly the thing a reader would
+   otherwise assume wrongly, and a fold can only ever answer the first. */
+.day-note {
+  margin: 0 var(--gutter, 16px) var(--sec-gap);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink3);
+  border-left: 2px solid var(--rule);
+  padding-left: 10px;
+}
+
+.day-note strong {
+  color: var(--ink2);
+  font-weight: 600;
+}

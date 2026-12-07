@@ -1,0 +1,723 @@
+@import './panel.css';
+
+.page {
+  /* Side gutter shared by every direct child. 16px on a phone; on the Mac
+     `.page__scroll` carries the 40px instead, so panels never double up. */
+  --gutter: 16px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Routes outside `ShellLayout` (the create form, Inbox, Train, curation)
+   have no sidebar to sit beside. On a wide window they centre at a
+   readable column with no frame (LVTM-0036) -- a phone is unchanged. */
+.standalone-page {
+  width: 100%;
+}
+
+/* Not an overflow container: the document scrolls, so `position: sticky`
+   inside a page reaches the viewport (158 D4a). */
+.page__scroll {
+  flex: 1;
+  padding-bottom: 24px;
+}
+
+@media (min-width: 900px) {
+  .page {
+    --gutter: 0px;
+  }
+
+  .page__scroll {
+    width: 100%;
+    max-width: var(--content-max);
+    margin-inline: auto;
+    padding: 34px 40px 60px;
+  }
+
+  .standalone-page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 40px 60px;
+  }
+}
+
+.page__head {
+  padding: 14px var(--gutter) 10px;
+}
+
+.page__head h1 {
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+@media (min-width: 900px) {
+  .page__head {
+    padding-top: 0;
+    padding-bottom: 22px;
+  }
+
+  .page__head h1 {
+    font-size: 44px;
+  }
+}
+
+.page__head .sub {
+  margin-top: 3px;
+  color: var(--ink3);
+  font-size: 12.5px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px var(--gutter, 16px) 14px;
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.header__back {
+  color: var(--ink2);
+  font-size: 20px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  padding: 4px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.header h1 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  flex: 1;
+}
+
+.section {
+  padding: 0 var(--gutter, 16px);
+}
+
+.section + .section {
+  margin-top: var(--sec-gap);
+}
+
+.eyebrow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink2);
+  margin: 0 0 7px;
+  font-weight: 600;
+}
+
+.eyebrow .n {
+  font-family: var(--font-num);
+  color: var(--ink2);
+  font-weight: 600;
+}
+
+.section-hint {
+  font-size: 11.5px;
+  color: var(--ink3);
+  margin: 0 0 10px;
+  line-height: 1.4;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rows > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--row-pad-y) 0;
+  border-bottom: 1px solid var(--rule-faint);
+  min-height: var(--row-min-height);
+}
+
+.rows > li:last-child {
+  border-bottom: 0;
+}
+
+.row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.row-badge {
+  flex: none;
+  font-size: 11px;
+  color: var(--ink3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+}
+
+.row-age {
+  flex: none;
+  color: var(--ink3);
+  font-size: 12.5px;
+}
+
+.row-area {
+  flex: none;
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.field {
+  margin-bottom: 16px;
+}
+
+.field label {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink2);
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.field input[type='text'],
+.field input[type='number'],
+.field input[type='date'],
+.field select,
+.field textarea {
+  width: 100%;
+  border: 1px solid var(--rule);
+  background: var(--bg2);
+  border-radius: 12px;
+  padding: 11px 12px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.field .hint {
+  font-size: 11.5px;
+  color: var(--ink3);
+  margin-top: 5px;
+  line-height: 1.4;
+}
+
+.chiprow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+
+/* A sub-group label inside a period section (ticket 51) — quieter than
+   `.eyebrow`, which names the period itself. Without these the Today
+   group was fifteen undifferentiated rows. */
+.subhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 14px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.subhead:first-of-type {
+  margin-top: 6px;
+}
+
+/* The control that finishes a Task or ticks a Habit. Sized to the row, not
+   to the page -- `.btn` is a full-width form button and would collapse its
+   siblings (the bug ticket 49 fixed in the Inbox).
+   Done is `--accent-strong` (your own activity, LVTM-0028) with a check
+   that draws itself; the pop and burst play only on `--pop`, which the
+   click that succeeded sets (see `TickGlyph.tsx`). */
+.task-check {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ink3) 55%, transparent);
+  background: var(--surface);
+  color: var(--ink2);
+  font-size: 14px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition:
+    background var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    transform 120ms ease;
+}
+
+.task-check:active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+.task-check__mark {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+}
+
+.task-check--done {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.task-check--done .task-check__mark {
+  stroke-dashoffset: 0;
+}
+
+.task-check--pop {
+  animation: task-check-pop 420ms var(--ease-spring);
+}
+
+.task-check--pop .task-check__mark {
+  animation: task-check-draw 300ms 60ms var(--ease-out-expo) both;
+}
+
+@keyframes task-check-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes task-check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Transform and opacity only, so the burst stays on the compositor. */
+.task-check__burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.task-check__burst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--fill);
+  animation: task-check-fly 520ms var(--ease-out-expo) forwards;
+}
+
+@keyframes task-check-fly {
+  from {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(0.2);
+    opacity: 0;
+  }
+}
+
+.task-check--none {
+  border-color: transparent;
+  background: none;
+}
+
+
+/* A finished Task stays visible and reads as finished.
+   ⚠️ Scoped to `.task-row`. Applied to every `[data-done]` row it also
+   struck through completed *Habits*, which reads as cancelled rather
+   than achieved — the opposite of what a done habit means. A Habit shows
+   its completion with the ✓ and streak it already carries. */
+.rows > li.task-row[data-done='yes'] .row-name {
+  color: var(--ink3);
+  text-decoration: line-through;
+}
+
+
+/* A period heading is a disclosure control (ticket 53). Styled as the
+   heading it already was, so folding a group away does not make the page
+   look like a settings list. */
+.eyebrow__toggle {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eyebrow__caret {
+  font-size: 9px;
+  color: var(--ink3);
+}
+
+
+/* A measured Goal's row is a block, not a single line — it carries a
+   chart under its name. */
+.rows > li.measure-row {
+  display: block;
+  padding-bottom: 8px;
+}
+
+
+/* Delete an Idea or a Note from its row (ticket 75).
+   ⚠️ Two-step, never one tap. A soft-delete is recoverable in the
+   database (LVTM-0002) but NOT from any screen the user has, so from
+   where they sit it is one-way — and it sits inside a scrolling list on a
+   phone, which is where a stray tap happens. The confirm is inline rather
+   than a modal: a Sheet for "are you sure" over a two-word Note is
+   heavier than the act itself.
+   ⚠️ `--bad` is reserved for breaches and the alert zone (LVTM-0028), so
+   the resting control is neutral `--ink3` and only the armed `Delete`
+   borrows it — the row is not in a bad state just for offering the
+   option. */
+.row-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.row-del {
+  flex: none;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink3);
+  font-size: 15px;
+  line-height: 1;
+  /* A 28px box around a 15px glyph: the visible mark stays quiet while
+     the touch target clears the 24px minimum, so "subdued" is a visual
+     property and never a smaller thing to hit. */
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.row-del:hover,
+.row-del:focus-visible {
+  color: var(--bad);
+  border-color: var(--rule);
+}
+
+.row-del--confirm,
+.row-del--cancel {
+  font-size: 12px;
+  padding: 0 8px;
+  border-color: var(--rule);
+}
+
+.row-del--confirm {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.row-del[disabled] {
+  opacity: 0.6;
+}
+
+/* Sits on its own line under the row it belongs to -- a delete failure is
+   about that row, and pushing it into the flex line would reflow the name
+   it refers to.
+   ⚠️ `.rows > li` is `display: flex` with no wrap, so `flex-basis: 100%`
+   alone does nothing. Scoped via `:has()` rather than wrapping every row
+   unconditionally, so a long Item body cannot start wrapping its Area
+   chip onto a second line as a side effect. Degrades to an inline message
+   where `:has()` is unsupported, which is legible, just tighter. */
+.task-row:has(.row-error) {
+  flex-wrap: wrap;
+}
+
+.row-error {
+  flex-basis: 100%;
+  color: var(--bad);
+  font-size: 11px;
+}
+
+
+/* A day declared off (ticket 83).
+   ⚠️ Neither `--bad` nor `--good`. A rest day is a deliberate act, not a
+   breach and not a win -- LVTM-0028 reserves `--bad` for breaches and the
+   alert zone, and `--good` for the empty-and-complete wins. This borrows
+   the calm neutral zone, with the accent only on the control. */
+.freeze-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 8px;
+}
+
+.freeze-row__set {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: none;
+  color: var(--ink3);
+  font-size: 11px;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+.freeze-row__set:hover,
+.freeze-row__set:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.freeze-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--surface-rule);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.freeze-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.freeze-banner__undo {
+  flex: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+
+/* "Not due today" — a paused Habit/Allowance, or one covered by a whole-day
+   freeze (ticket 87).
+   ⚠️ A WORD, not a colour or an icon alone. The six heatmap states are
+   encoded by shape precisely because colour alone does not survive a
+   re-skin or a colour-blind reader (LVTM-0022/LVTM-0028); a row deserves
+   the same treatment.
+   ⚠️ Neither `--bad` nor `--good`. Setting something aside is a
+   deliberate act, not a breach and not a win. */
+.row-paused,
+.gauge-row__paused {
+  flex: none;
+  font-size: 11px;
+  color: var(--ink3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  padding: 1px 8px;
+}
+
+/* The row recedes, so a glance down the list separates "still owed" from
+   "set aside" without reading every chip. Opacity only -- the text stays
+   at its own contrast, so nothing drops below AA (the mistake ticket 78
+   found in `.cal__out`). */
+.rows > li[data-paused='yes'] .row-name,
+.gauge-row[data-paused='yes'] .gauge-row__name {
+  color: var(--ink3);
+}
+
+.gauge-row[data-paused='yes'] .gauge-row__bar i {
+  background: var(--rule);
+}
+
+
+/* Ticking a Habit, and taking back a logged Entry (ticket 90).
+   ⚠️ The Habit row now leads with the same `.task-check` a Task uses, so
+   both kinds of "done" share one column and the page scans down a single
+   line of checkboxes rather than two. */
+.habit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The drawer control sits beside `+`, never replacing or overloading it:
+   adding and removing are opposite acts and must not share a gesture. */
+.gauge-row__entries {
+  flex: none;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink3);
+  font-size: 11px;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 6px;
+}
+
+.gauge-row__entries:hover,
+.gauge-row__entries:focus-visible {
+  color: var(--accent);
+  border-color: var(--rule);
+}
+
+/* The drawer is the gauge grid's third row, so it spans the width on its
+   own. */
+.gauge-row__drawer {
+  margin: 0 0 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--radius-md);
+  background: var(--track);
+}
+
+.entries-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entries-list > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.entries-list > li + li {
+  border-top: 1px solid var(--rule-faint);
+}
+
+.entries-list__amount {
+  flex: none;
+  min-width: 68px;
+}
+
+.entries-list__note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink3);
+}
+
+/* ⚠️ Neutral at rest, `--bad` only on hover. LVTM-0028 reserves `--bad`
+   for breaches and the alert zone -- a row is not in a bad state merely
+   for offering an undo. */
+.entries-list__void {
+  flex: none;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink3);
+  font-size: 14px;
+  line-height: 1;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 6px;
+}
+
+.entries-list__void:hover,
+.entries-list__void:focus-visible {
+  color: var(--bad);
+  border-color: var(--rule);
+}
+
+.entries-note {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.entries-note--bad {
+  color: var(--bad);
+}
+
+/* ── Freeze trend (ticket 117) ──────────────────────────────────────
+   ⚠️ What pays for the monthly reset. A count that clears on the 1st is
+   legible but forgiving — eight freezes on 30 September read as zero on
+   1 October — and ticket 98 built that count precisely so freezing could
+   not be invisible. The previous months sitting beside the current one
+   remove the clean slate, at the moment of the decision rather than in a
+   report nobody opens.
+
+   Deliberately tiny and unlabelled: it is context for a choice, not a
+   chart. Neutral ink, not `--accent`: Freeze is glyph-encoded neutral (LVTM-0036),
+   never `--bad` — freezing is legitimate and this must not read as a
+   telling-off. */
+.freeze-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.freeze-trend__count {
+  font-size: 12px;
+  font-family: var(--font-num);
+  color: var(--ink2);
+}
+
+.freeze-trend__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.freeze-trend__bar {
+  display: inline-flex;
+  align-items: flex-end;
+  width: 3px;
+  height: 100%;
+}
+
+/* A month with zero frozen days still draws a 1px floor, so the strip
+   reads as six months rather than as however many were non-zero. */
+.freeze-trend__bar i {
+  display: block;
+  width: 100%;
+  height: max(1px, var(--h));
+  background: var(--ink3);
+  border-radius: 1px;
+}
+

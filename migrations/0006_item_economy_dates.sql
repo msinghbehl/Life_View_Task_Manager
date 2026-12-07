@@ -1,0 +1,34 @@
+-- 0006_item_economy_dates.sql
+--
+-- ⚠️ Phase 5 (ticket 26) touch on a phase-2 table, additive and
+-- backward-compatible: two plain nullable columns on `item`, needed so a
+-- dated Task's completion becomes foldable into the XP economy at all.
+--
+-- `core.items.complete_task` (ticket 23) flips `status` alone -- it has
+-- never recorded *when* a Task was completed, exactly the gap
+-- LVTM-0026/16 D2 named for `item.completed_on`: "a Goal and a Task flip
+-- a field and no shipped ticket says when." Without this column, phase
+-- 5 cannot price "a dated Task completed" at all, let alone at the
+-- as-of-the-date rate in force that day.
+--
+-- `due_date_set_at` is a second, phase-5-only need: the earn rule is "a
+-- dated Task earns only if its due_date was set on a day strictly
+-- earlier than the completion day" (LVTM-0013 D5) -- which needs to know
+-- *when the due_date field was last written*, not merely that it is
+-- non-null. `core.items.create_item`/`set_due_date` (ticket 23) never
+-- recorded that either.
+--
+-- Both are plain event-record columns, not Version side-tables --
+-- LVTM-0026's own "for the next engineer" note is explicit that
+-- LVTM-0024's versioning test governs the *denominator* (`required`),
+-- not the numerator (`satisfied`): "a Task completes once", so an
+-- ordinary column is correct, not a side-table (see core/items.py's
+-- updated module docstring).
+--
+-- No BEGIN/COMMIT here: the migration runner (core/db.py) wraps this
+-- file's statements together with its own schema_version bookkeeping in
+-- one atomic transaction, so applying a migration and recording it can
+-- never be split by a crash.
+
+ALTER TABLE item ADD COLUMN completed_on TEXT;
+ALTER TABLE item ADD COLUMN due_date_set_at TEXT;

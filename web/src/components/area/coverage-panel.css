@@ -1,0 +1,155 @@
+/* Ticket 110's Coverage panel -- the volume-band audit over a Program's
+ * actually logged sets (LVTM-0035). Sodium instrument (LVTM-0028): every
+ * figure in `.num` (IBM Plex Mono, tabular numerals), `--bad` reserved
+ * for a real breach elsewhere in the app and deliberately NOT used here
+ * -- a muscle below its band is a gap to close, never a breach (that
+ * correction is this panel's whole reason to exist, see ADR 0035's
+ * 2026-10-01 amendment), so its own badge gets a quieter warm accent
+ * instead of `--bad`'s alarm red. */
+
+.coverage-panel__window {
+  display: inline-flex;
+  gap: 2px;
+  margin: 2px 0 10px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.coverage-panel__window button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink2);
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border-radius: var(--radius-pill);
+  transition: background-color 250ms, color 250ms;
+}
+
+.coverage-panel__window button[aria-checked='true'] {
+  background: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.coverage-panel__muscle {
+  text-transform: capitalize;
+}
+
+.coverage-panel__badge {
+  font-family: var(--font-num);
+}
+
+/* Quiet, warm, deliberately NOT `--bad` -- a shortfall against a
+ * volume target is not a breach (ADR 0035's amendment). */
+.coverage-panel__badge[data-status='below_mv'] {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+
+.coverage-panel__badge[data-status='maintaining'] {
+  color: var(--ink2);
+}
+
+.coverage-panel__badge[data-status='in_band'] {
+  color: var(--good);
+  border-color: var(--good-rule);
+}
+
+.coverage-panel__badge[data-status='above_mav'] {
+  color: var(--ink2);
+}
+
+.coverage-panel__badge[data-status='unbanded'] {
+  color: var(--ink3);
+}
+
+.coverage-panel__who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.coverage-panel__ago {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+
+.coverage-panel__sets {
+  flex: none;
+  width: 42px;
+  text-align: right;
+  font-size: 13.5px;
+}
+
+.coverage-panel__swap-toggle {
+  flex: none;
+  appearance: none;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.coverage-panel__swap-toggle[aria-expanded='true'] {
+  background: var(--accent-strong);
+  color: var(--on-accent);
+  border-color: var(--accent-strong);
+}
+
+/* `.rows > li` is a no-wrap flex row (ui/layout.css); the expanded swap
+ * panel needs its own full-width line underneath, mirroring `.task-row
+ * :has(.row-error)`'s exact precedent there. */
+.coverage-panel__rows > li:has(.coverage-panel__swap) {
+  flex-wrap: wrap;
+}
+
+.coverage-panel__swap {
+  flex-basis: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  background: var(--rule-faint);
+  border-radius: var(--radius-sm);
+}
+
+.coverage-panel__swap-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink3);
+}
+
+.coverage-panel__swap-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.coverage-panel__swap-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.coverage-panel__swap-name {
+  font-weight: 600;
+}
+
+.coverage-panel__swap-equipment {
+  color: var(--ink3);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.coverage-panel__note {
+  margin-top: 10px;
+}

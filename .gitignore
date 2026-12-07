@@ -18,20 +18,33 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.egg-info/
 
 # Node / web frontend
 node_modules/
 dist/
+dist-e2e/
 build/
 .next/
 .vite/
 coverage/
 *.tsbuildinfo
+playwright-report/
+test-results/
 
 # Local databases
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 
 # macOS
 .DS_Store
+
+# launchd service logs (local-Mac hosting — see docs/provisioning-guide-mac.md)
+logs/
+
+# Verification runs (.claude/skills/verify-lifeview) -- scratch instance + evidence
+.verify-runs/
+.hypothesis/

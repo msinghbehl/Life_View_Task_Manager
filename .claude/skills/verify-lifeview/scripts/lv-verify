@@ -1,0 +1,172 @@
+#!/bin/bash
+# Launch, check and tear down an ISOLATED Life View instance for verification.
+#
+#   lv-verify up                   build web into scratch, start uvicorn on $LV_VERIFY_PORT
+#   lv-verify doctor               read-only: is the running verify instance worth driving?
+#   lv-verify down                 stop what `up` started, delete instance state, keep evidence
+#   lv-verify env                  print the exports a drive script / seed command needs
+#   lv-verify claim                reserve $LV_VERIFY_PORT for the caller (`up` does this itself)
+#
+# Several instances may run at once (ticket 159 D2): give each its own LV_VERIFY_INSTANCE
+# name and LV_VERIFY_PORT. The name picks the directory, .verify-runs/instance-<name>; with
+# no name it is .verify-runs/instance on :8765, as before. A port is claimed in
+# .verify-runs/ports/<port> from before the build until `down`, so two instances cannot
+# both believe they own it. LV_VERIFY_RUNS moves .verify-runs (the tests do).
+#
+# Never touches the live app: the live launchd API serves ./web/dist and
+# ./lifeview.db out of THIS checkout on :8000, so this script builds to a
+# scratch outDir, serves it from a shadow app dir (a copied api.py, whose
+# `Path(__file__)` then points at the scratch dist), and points
+# LVTM_DB_PATH at a scratch DB. It never starts bot.py.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
+PORT="${LV_VERIFY_PORT:-8765}"
+RUNS="${LV_VERIFY_RUNS:-$REPO/.verify-runs}"
+NAME="${LV_VERIFY_INSTANCE:-}"
+INSTANCE="$RUNS/instance${NAME:+-$NAME}"
+STATE="$INSTANCE/state"
+CLAIM="$RUNS/ports/$PORT"
+
+die() { echo "lv-verify: $*" >&2; exit 1; }
+
+case "$NAME" in *[!A-Za-z0-9_-]*) die "LV_VERIFY_INSTANCE must be letters, digits, - and _, got '$NAME'" ;; esac
+
+guard_port() {
+  case "$PORT" in
+    8000|5173|4173) die "port $PORT belongs to the live API or Playwright's own servers; pick another LV_VERIFY_PORT" ;;
+  esac
+}
+
+# `tsc -b` rewrites one shared web/node_modules/.tmp/*.tsbuildinfo, so two instances
+# starting together take turns at it. A lock whose owner is dead is stale and is taken over.
+lock_tsc() {
+  local lock="$RUNS/tsc.lock" waited=0
+  until mkdir "$lock" 2>/dev/null; do
+    kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 0)" 2>/dev/null || { [ -f "$lock/pid" ] && rm -rf "$lock"; }
+    waited=$((waited + 1)); [ "$waited" -gt 240 ] && die "waited 2 minutes for another instance's tsc"
+    sleep 0.5
+  done
+  echo $$ >"$lock/pid"
+}
+
+build_web() {
+  local out="$INSTANCE/app/web/dist" rc=0
+  echo "lv-verify: type-checking and building web into $out"
+  mkdir -p "$RUNS"
+  lock_tsc
+  (cd "$REPO/web" && npx tsc -b) || rc=$?
+  rm -rf "$RUNS/tsc.lock"
+  [ "$rc" = 0 ] || die "tsc -b failed"
+  (cd "$REPO/web" && npx vite build --outDir "$out" --emptyOutDir --logLevel warn)
+}
+
+# Claim the port for an owner pid, or die naming who holds it. A claim whose owner is
+# dead is stale and is taken over; one with no owner yet is a claimer mid-write, so it holds.
+claim_port() {  # claim_port OWNER_PID
+  mkdir -p "$RUNS/ports"
+  if ! mkdir "$CLAIM" 2>/dev/null; then
+    local owner; owner="$(cat "$CLAIM/pid" 2>/dev/null || true)"
+    if [ -z "$owner" ] || kill -0 "$owner" 2>/dev/null; then
+      die "port $PORT is claimed by instance '$(cat "$CLAIM/instance" 2>/dev/null || echo '?')' (pid ${owner:-?}); give this one its own LV_VERIFY_PORT"
+    fi
+    rm -rf "$CLAIM"
+    mkdir "$CLAIM" 2>/dev/null || die "lost the race for port $PORT"
+  fi
+  echo "${NAME:-default}" >"$CLAIM/instance"
+  echo "$1" >"$CLAIM/pid"
+}
+
+release_port() {
+  [ "$(cat "$CLAIM/instance" 2>/dev/null)" = "${NAME:-default}" ] && rm -rf "$CLAIM"
+  return 0
+}
+
+make_shadow_app() {
+  local app="$INSTANCE/app"
+  mkdir -p "$app/web"
+  cp "$REPO/api.py" "$app/api.py"
+  # Every top-level package, found rather than listed: a hard-coded list
+  # broke when telegram_client.py became clients/ (ticket 126).
+  local pkg
+  for pkg in "$REPO"/*/__init__.py; do
+    pkg="$(basename "$(dirname "$pkg")")"
+    ln -sfn "$REPO/$pkg" "$app/$pkg"
+  done
+  ln -sfn "$REPO/migrations" "$app/migrations"
+}
+
+cmd_up() {
+  guard_port
+  [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null && die "already up (pid $(cat "$STATE/pid")); run doctor, or down first"
+  lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 && die "port $PORT is already taken by something this script did not start"
+  claim_port "$$"
+  trap 'rc=$?; [ "$rc" = 0 ] || release_port' EXIT
+  rm -rf "$INSTANCE"
+  mkdir -p "$STATE"
+  make_shadow_app
+  build_web
+  # Fresh, empty DB every time: migrations run in the lifespan hook and
+  # seed the six Areas, which is the whole "day one" state.
+  LVTM_DB_PATH="$STATE/verify.db" \
+    nohup "$REPO/.venv/bin/uvicorn" api:app --app-dir "$INSTANCE/app" \
+      --host 127.0.0.1 --port "$PORT" >"$STATE/api.log" 2>&1 &
+  echo $! >"$STATE/pid"
+  echo $! >"$CLAIM/pid"
+  for _ in $(seq 1 60); do
+    if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 \
+      && curl -fsS -H 'Accept: application/json' "http://127.0.0.1:$PORT/areas" | grep -q Fitness; then
+      echo "lv-verify: up at http://127.0.0.1:$PORT (pid $(cat "$STATE/pid"))"
+      echo "lv-verify: db $STATE/verify.db, log $STATE/api.log"
+      return 0
+    fi
+    kill -0 "$(cat "$STATE/pid")" 2>/dev/null || { tail -30 "$STATE/api.log" >&2; die "uvicorn exited during startup"; }
+    sleep 0.5
+  done
+  tail -30 "$STATE/api.log" >&2
+  die "not ready after 30s"
+}
+
+cmd_doctor() {
+  local ok=1
+  check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; ok=0; fi; }
+  check "pid file present" "[ -f '$STATE/pid' ]"
+  local pid; pid="$(cat "$STATE/pid" 2>/dev/null || echo none)"
+  check "process $pid alive" "kill -0 $pid 2>/dev/null"
+  check "port $PORT owned by pid $pid" "lsof -nP -a -p $pid -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1"
+  check "GET /health answers" "curl -fsS http://127.0.0.1:$PORT/health >/dev/null 2>&1"
+  check "DB is the scratch DB, not lifeview.db" "ps -E -p $pid -o command= 2>/dev/null | grep -q 'LVTM_DB_PATH=$STATE/verify.db'"
+  local index="$INSTANCE/app/web/dist/index.html"
+  check "serving the scratch build (index.html from instance dist)" \
+    "[ -f '$index' ] && [ \"\$(curl -fsS -H 'Accept: text/html' http://127.0.0.1:$PORT/ 2>/dev/null | shasum)\" = \"\$(shasum < '$index')\" ]"
+  check "build is not older than web/src" "[ -f '$index' ] && [ -z \"\$(find '$REPO/web/src' -newer '$index' -type f -print -quit)\" ]"
+  [ "$ok" = 1 ] && echo "doctor: worth driving" || { echo "doctor: NOT worth driving -- run down, then up"; return 1; }
+}
+
+cmd_down() {
+  if [ -f "$STATE/pid" ]; then
+    local pid; pid="$(cat "$STATE/pid")"
+    if kill -0 "$pid" 2>/dev/null; then
+      kill "$pid"
+      for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
+      kill -0 "$pid" 2>/dev/null && kill -9 "$pid"
+    fi
+  fi
+  rm -rf "$INSTANCE"
+  release_port
+  echo "lv-verify: down; evidence kept under $RUNS/evidence/"
+}
+
+cmd_env() {
+  echo "export LV_VERIFY_URL=http://127.0.0.1:$PORT"
+  echo "export LV_VERIFY_DB=$STATE/verify.db"
+}
+
+case "${1:-}" in
+  up) cmd_up ;;
+  doctor) cmd_doctor ;;
+  down) cmd_down ;;
+  env) cmd_env ;;
+  claim) guard_port; claim_port "$PPID"; echo "lv-verify: port $PORT claimed by instance '${NAME:-default}'" ;;
+  *) echo "usage: lv-verify up|doctor|down|env|claim" >&2; exit 2 ;;
+esac

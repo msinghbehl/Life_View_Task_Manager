@@ -1,0 +1,67 @@
+-- 0033_slot_increment.sql
+--
+-- Closes ticket 108's own stated gap: a per-Slot load-increment override.
+-- `core/training/progression_rule.py`'s docstring (shipped in `54133c4`) records
+-- that the ticket called for exactly this column and that it was left
+-- out because adding it meant a migration plus a `core/training/slots.py` edit,
+-- both outside that worker's file set while two other workers ran in
+-- parallel. Measured against the live seeded Program
+-- (`core/training/program_seed.py`, ticket 112a): 17 of 27 Slots use `machine`,
+-- `cable` or `kettlebells` equipment, none of which has a known smallest
+-- real jump, so every one of them reads `needs_increment` forever with
+-- no way to ever resolve it. This column is that resolution.
+--
+-- `increment` is nullable. `NULL` means "no override -- fall back to the
+-- equipment class" (`core.training.progression_rule.equipment_increment_kind`,
+-- unchanged for the fallback case). A non-NULL value takes precedence
+-- over the equipment lookup entirely, including for `machine`/`cable`/
+-- `kettlebells` Slots that would otherwise have no load path at all.
+--
+-- ## Not versioned -- LVTM-0024's test, applied
+--
+-- The test is "does `mark(day) = satisfied / required` read this
+-- field?" Nothing does. `increment` is never read by any closed-period
+-- fold anywhere in this schema -- there is no fold over `slot` at all
+-- (this migration's own predecessor, `0030_training_program_session
+-- .sql`, already establishes that a Session freezes its own
+-- `prescribed_set` row at open time and never re-reads `slot` again,
+-- which is why `slot.load`/`rep_lo`/`rep_hi`/`target_sets`/`exercise_id`
+-- have no version side-table either -- see that migration's header).
+-- `increment` is read by exactly one thing: `core.training.progression_rule
+-- .progress_from_log`, called live from `core.training.progression.progress_for_
+-- slot`/`session_progression` to compute a *suggestion* for the next
+-- outing. That is a configuration input to a live, recomputed-on-every-
+-- call suggestion, structurally identical to `equipment_inventory`
+-- (migration `0032`) being consulted live by the same kind of
+-- suggestion and never by a fold -- not a value any past verdict was
+-- ever priced against. Changing `increment` today cannot alter what any
+-- past, already-frozen `prescribed_set` row says, because nothing here
+-- ever joins back through `slot` to read it.
+--
+-- ## Scaled integer, Python-side guard only (LVTM-0007)
+--
+-- `increment` is a scaled integer exactly like `slot.load`/
+-- `prescribed_set.load`/`logged_set.load` -- 5 lb is `50`, 2.5 lb is
+-- `25`, never a float. Unlike those three columns this one has NO
+-- `CHECK (... >= 0)` paired with it: SQLite's INTEGER column affinity
+-- does not reject a non-integral REAL value (`22.5` stores as `22.5`,
+-- not an error and not a silent truncation) -- a CHECK comparing
+-- `increment > 0` would pass `22.5` right through, since `22.5 > 0` is
+-- true, and would do nothing at all about a Python `bool` (`True` reads
+-- as the int `1` to SQLite, which also satisfies `> 0`). Both traps are
+-- real and already shipped once each in this build (`set_rir` and
+-- elsewhere, per CLAUDE.md). So the guard lives entirely in
+-- `core/training/slots.py` (`isinstance(x, bool)` checked first, then
+-- `isinstance(x, int)`, then `x > 0`), the same place `load`'s own
+-- `isinstance` guard already lives in `_validate_prescription` --
+-- the DB-level CHECK on `load` is redundant defense-in-depth on top of
+-- that Python guard, not a substitute for it, and this column skips the
+-- redundant half rather than ship a CHECK that looks like it guards
+-- against exactly the cases it cannot catch.
+--
+-- The migration runner (core/db.py) wraps this file's statements in one
+-- atomic transaction with schema_version bookkeeping, so applying this
+-- migration and recording it can never be split by a crash. No
+-- BEGIN/COMMIT here for that reason.
+
+ALTER TABLE slot ADD COLUMN increment INTEGER;

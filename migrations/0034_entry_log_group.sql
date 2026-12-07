@@ -1,0 +1,42 @@
+-- 0034_entry_log_group.sql
+--
+-- Ties together the Entries written by ONE act (ticket 113).
+--
+-- ⚠️ A single food capture writes two or three INDEPENDENT Entry rows --
+-- one CALORIES, one GRAMS, and since ticket 97 one per linked COUNT
+-- Allowance. Nothing linked them. They shared a `note` and a
+-- `created_at` within ~50ms and that was all.
+--
+-- So removing a logged item removed a THIRD of it. Observed on
+-- 2026-10-02:
+--
+--     841  1 COUNT    -> Caffeine     VOIDED 23:17:36   (the user's undo)
+--     839  100 CAL    -> Calories   still live        (orphaned)
+--     840  3 GRAMS    -> Protein    still live        (orphaned)
+--
+-- The Caffeine cap read correctly at 3 while 400 calories of coffee stayed
+-- on the day. The same user had already hand-voided a Chobani
+-- calories/protein pair 64 minutes apart, hunting the halves down one at
+-- a time -- the workaround that proves the gap.
+--
+-- ⚠️ **Not a heuristic.** Grouping by `(occurred_on, note, created_at
+-- within a second)` would have needed no migration and would have been
+-- wrong the first time two identical coffees were logged in the same
+-- second, or the first time a note was edited. This project has been
+-- bitten repeatedly by matching on labels (ticket 36's classifier,
+-- `sweep`'s substring candidates); an explicit id cannot drift.
+--
+-- ⚠️ **Nullable, and NULL means "stands alone".** Every pre-existing
+-- row carries NULL honestly, and so does a manual single-Allowance
+-- Entry, which has nothing to be grouped with. A NULL group never
+-- matches another NULL -- `void_entry` must test for the column being
+-- non-NULL before it widens, or voiding one old Entry would void every
+-- old Entry in the database.
+--
+-- ⚠️ Not a fold input (LVTM-0024): `mark(day) = satisfied / required`
+-- never reads it. It is write-time provenance, exactly like `source`
+-- (0023), so it stays a plain column and is not versioned.
+
+ALTER TABLE entry ADD COLUMN log_group TEXT;
+
+CREATE INDEX idx_entry_log_group ON entry (log_group);
