@@ -36,6 +36,8 @@ export interface SwapResult {
 
 export const SEARCH_LIMIT = 50;
 
+export type ExerciseKind = 'strength' | 'cardio';
+
 /** The server's own refusal reason (`{"detail": "..."}`), or `null`. */
 export function refusalReason(error: unknown): string | null {
   if (!(error instanceof ApiError)) return null;
@@ -48,8 +50,9 @@ export function refusalReason(error: unknown): string | null {
 }
 
 export const slotSwapApi = {
-  searchExercises: (q: string) =>
-    api.get<ExercisePage>(`/exercises?q=${encodeURIComponent(q)}&limit=${SEARCH_LIMIT}`),
+  /** `kind` is the Exercise's kind (ticket 175); the route defaults to strength. */
+  searchExercises: (q: string, kind: ExerciseKind = 'strength') =>
+    api.get<ExercisePage>(`/exercises?kind=${kind}&q=${encodeURIComponent(q)}&limit=${SEARCH_LIMIT}`),
   swapExercise: (sessionId: number, prescribedSetId: number, exerciseId: number, forGood: boolean) =>
     api.post<SwapResult>(`/sessions/${sessionId}/swap`, {
       prescribed_set_id: prescribedSetId,

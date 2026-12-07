@@ -8,12 +8,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
 import { SlotEditSheet } from './SlotEditSheet';
+import { CardioSlotEditSheet } from './CardioSlotEditSheet';
+import { CardioSlotList } from './CardioSlotList';
 import { previewParts } from './targetLine';
 import { useTrainingPrograms } from '../../hooks/useTraining';
 import { useProgramNext, useReorderSlots } from '../../hooks/useCardEdit';
 import type { NextCard, NextSlot } from '../../lib/cardEditApi';
 
-type Editing = { cardId: number; slotId: number | null } | null;
+type Editing = { cardId: number; slotId: number | null; cardio: boolean } | null;
 
 /** `ids` with the one at `index` swapped with its neighbour `by` away. */
 function moved(ids: number[], index: number, by: -1 | 1): number[] {
@@ -71,7 +73,7 @@ function SlotRow({ slot, canUp, canDown, onEdit, onMove }: SlotRowProps) {
   );
 }
 
-function CardPanel({ card, onEdit }: { card: NextCard; onEdit: (slotId: number | null) => void }) {
+function CardPanel({ card, onEdit }: { card: NextCard; onEdit: (slotId: number | null, cardio: boolean) => void }) {
   const reorder = useReorderSlots();
   const ids = card.slots.map((s) => s.id);
   const headingId = `card-${card.id}-heading`;
@@ -80,7 +82,7 @@ function CardPanel({ card, onEdit }: { card: NextCard; onEdit: (slotId: number |
     <section className="section panel card-editor" aria-labelledby={headingId}>
       <h2 className="eyebrow" id={headingId}>
         <span>{card.name}</span>
-        <span className="n">{card.slots.length}</span>
+        <span className="n">{card.slots.length + card.cardio_slots.length}</span>
       </h2>
       <ol className="rows card-editor__slots">
         {card.slots.map((slot, index) => (
@@ -89,7 +91,7 @@ function CardPanel({ card, onEdit }: { card: NextCard; onEdit: (slotId: number |
             slot={slot}
             canUp={index > 0 && !reorder.isPending}
             canDown={index < card.slots.length - 1 && !reorder.isPending}
-            onEdit={() => onEdit(slot.id)}
+            onEdit={() => onEdit(slot.id, false)}
             onMove={(by) => move(index, by)}
           />
         ))}
@@ -99,10 +101,11 @@ function CardPanel({ card, onEdit }: { card: NextCard; onEdit: (slotId: number |
         variant="secondary"
         className="card-editor__add"
         aria-label={`Add exercise to ${card.name}`}
-        onClick={() => onEdit(null)}
+        onClick={() => onEdit(null, false)}
       >
         Add exercise
       </Button>
+      <CardioSlotList card={card} onEdit={(slotId) => onEdit(slotId, true)} />
     </section>
   );
 }
@@ -125,7 +128,10 @@ export function CardEditorPage() {
   const [editing, setEditing] = useState<Editing>(null);
 
   const card = editing && data?.cards.find((c) => c.id === editing.cardId);
-  const slot = card && editing?.slotId != null ? card.slots.find((s) => s.id === editing.slotId) : null;
+  const strength = card && !editing?.cardio;
+  const slot = strength && editing?.slotId != null ? card.slots.find((s) => s.id === editing.slotId) : null;
+  const cardioSlot =
+    card && editing?.cardio && editing.slotId != null ? card.cardio_slots.find((s) => s.id === editing.slotId) : null;
 
   return (
     <main className="page standalone-page" data-testid="card-editor-page">
@@ -150,12 +156,20 @@ export function CardEditorPage() {
               </p>
             )}
             {data.cards.map((c) => (
-              <CardPanel key={c.id} card={c} onEdit={(slotId) => setEditing({ cardId: c.id, slotId })} />
+              <CardPanel key={c.id} card={c} onEdit={(slotId, cardio) => setEditing({ cardId: c.id, slotId, cardio })} />
             ))}
           </div>
         )}
       </div>
-      {card && (slot || editing?.slotId == null) && (
+      {card && editing?.cardio && (cardioSlot || editing.slotId == null) && (
+        <CardioSlotEditSheet
+          key={`cardio-${card.id}-${editing.slotId ?? 'add'}`}
+          card={card}
+          slot={cardioSlot ?? null}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {card && strength && (slot || editing?.slotId == null) && (
         <SlotEditSheet
           key={`${card.id}-${editing?.slotId ?? 'add'}`}
           card={card}

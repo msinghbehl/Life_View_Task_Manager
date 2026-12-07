@@ -69,6 +69,7 @@ node .claude/skills/verify-lifeview/journeys/train-four-efforts.mjs        # als
 node .claude/skills/verify-lifeview/journeys/train-sheet-geometry.mjs      # four phone sizes, both themes
 node .claude/skills/verify-lifeview/journeys/train-timed-hold.mjs          # also LV_SCHEME=dark, LV_DEVICE='iPhone SE'
 node .claude/skills/verify-lifeview/journeys/train-edit-cards.mjs          # also LV_SCHEME=dark, LV_DEVICE='iPhone SE'
+node .claude/skills/verify-lifeview/journeys/train-cardio.mjs              # also LV_SCHEME=dark, LV_DEVICE='iPhone SE'
 node .claude/skills/verify-lifeview/journeys/change-set-review.mjs         # also LV_SCHEME=dark, LV_DEVICE='iPhone SE'
 ```
 

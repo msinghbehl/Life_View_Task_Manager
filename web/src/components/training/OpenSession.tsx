@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { CardioBlock } from './CardioBlock';
 import { ExerciseBlock } from './ExerciseBlock';
 import { FinishSession } from './FinishSession';
 import { RestTimer } from './RestTimer';
@@ -84,6 +85,9 @@ export function OpenSession({ programId, detail, onFinished }: OpenSessionProps)
               `${detail.session.card_id}:${exercise.prescribed_set.exercise_id}`,
             )}
           />
+        ))}
+        {detail.bouts.map((block) => (
+          <CardioBlock key={`bout-${block.prescribed_bout.id}`} block={block} sessionId={detail.session.id} finished={false} />
         ))}
       </ul>
       <FinishSession

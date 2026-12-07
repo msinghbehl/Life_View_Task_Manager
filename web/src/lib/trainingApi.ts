@@ -10,6 +10,7 @@
  * parameter, not `boolean | number`.
  */
 import { api } from './apiClient';
+import type { CardioSlot, SessionCardioBlock } from './cardioApi';
 import type { CoverageResponse, CoverageWindow } from './coverageTypes';
 
 export interface ProgramSummary {
@@ -137,6 +138,8 @@ export interface SessionDetail {
   prescribed_sets: number;
   /** COUNT of live (non-voided) logged sets, across every exercise. */
   logged_sets: number;
+  /** Ticket 176: each cardio prescription with its live Bouts, after the strength blocks. */
+  bouts: SessionCardioBlock[];
 }
 
 /** `GET /sessions/today`'s own two-shape response -- a `preview` is a
@@ -149,6 +152,7 @@ export type TodaySessionResponse =
       status: 'preview';
       card: { id: number; name: string; position: number };
       slots: PreviewSlot[];
+      cardio_slots: CardioSlot[];
     };
 
 export interface ExerciseDetail {

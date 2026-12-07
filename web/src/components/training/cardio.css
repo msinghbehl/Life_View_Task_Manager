@@ -1,0 +1,105 @@
+/* Cardio (ticket 176): Bout rows in a Session, the Bout sheet's fields, the
+ * standalone entry on /train. Tokens only (LVTM-0036); every figure is `.num`. */
+.cardio-block__notes {
+  margin: -6px 0 10px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+
+.cardio-block__bouts {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* A logged Bout is your own activity: the amber signal, like a done chip. */
+.cardio-bout {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--accent-strong);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklch, var(--accent) 12%, var(--bg2));
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+
+.cardio-bout:hover,
+.cardio-bout:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cardio-block__add {
+  width: 100%;
+  min-height: 44px;
+  border: 1.5px dashed var(--rule);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cardio-block__add:hover,
+.cardio-block__add:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+/* ── The Bout sheet ──────────────────────────────────────────────── */
+.bout-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bout-fields__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.bout-sheet .training-numpad__effort-option {
+  font-size: 15px;
+}
+
+/* ── Standalone cardio on /train (D5): secondary, below the Session ─ */
+.cardio-standalone {
+  margin: 18px 16px 0;
+}
+
+.cardio-recent {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cardio-recent .cardio-bout {
+  border-color: var(--rule);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cardio-recent__name {
+  font-weight: 600;
+}
+
+.cardio-recent__line {
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+.cardio-standalone__date {
+  max-width: 100%;
+}

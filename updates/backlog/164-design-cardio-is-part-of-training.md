@@ -45,7 +45,7 @@ already shipped — [144](../shipped/144-bodyweight-is-a-load-not-an-unknown.md)
 1. **Schema + kind** ([175](../in-progress/175-cardio-schema.md)) — `exercise.kind`, import the 14 cardio rows, user-added
    cardio Exercises, cardio Slots (duration range, Zone, increment), `bout`
    table (Session-bound or standalone), void/correct like a Set.
-2. **Logging** — the Bout sheet in a Session and standalone; finished-Session
+2. **Logging** ([176](../in-progress/176-cardio-logging.md)) — the Bout sheet in a Session and standalone; finished-Session
    and next-Session preview wording.
 3. **Folds** — next range, Gain, Stall, cardio Coverage row, Completeness unit;
    property checks extending `formal-verify-progression`.

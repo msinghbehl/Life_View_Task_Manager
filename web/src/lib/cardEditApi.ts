@@ -8,6 +8,7 @@
  * the page sends back what it shows (D3).
  */
 import { api } from './apiClient';
+import type { CardioSlot } from './cardioApi';
 import type { PreviewSlot } from './trainingApi';
 
 /** A live Slot as the next Session opens it, plus its exercise's name. */
@@ -20,6 +21,8 @@ export interface NextCard {
   name: string;
   position: number;
   slots: NextSlot[];
+  /** Ticket 176: rendered after the strength Slots, in their own order. */
+  cardio_slots: CardioSlot[];
 }
 
 export interface ProgramNext {

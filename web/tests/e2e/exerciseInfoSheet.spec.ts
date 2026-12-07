@@ -56,11 +56,13 @@ async function mockOneExerciseSession(page: Page, overrides: ExerciseOverrides =
           exercises: [{ prescribed_set: PRESCRIBED_SET, logged_sets: [], warmups: [] }],
           prescribed_sets: PRESCRIBED_SET.target_sets,
           logged_sets: 0,
+          bouts: [],
         },
       },
     }),
   );
   await page.route('**/exercises/101', (route) => route.fulfill({ json: exerciseDetail(overrides) }));
+  await page.route(/\/bouts\?since=/, (route) => route.fulfill({ json: [] }));
 }
 
 /** A 1x1 transparent PNG -- stands in for the real upstream image so

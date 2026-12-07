@@ -1,13 +1,13 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { slotSwapApi } from '../lib/slotSwapApi';
+import { slotSwapApi, type ExerciseKind } from '../lib/slotSwapApi';
 
 /** The picker's search over the exercise catalogue (`GET /exercises?q=`).
  * The previous page stays on screen while the next query loads, so the list
  * does not blink empty on every keystroke. */
-export function useExerciseSearch(q: string) {
+export function useExerciseSearch(q: string, kind: ExerciseKind = 'strength') {
   return useQuery({
-    queryKey: ['training', 'exercise-search', q],
-    queryFn: () => slotSwapApi.searchExercises(q),
+    queryKey: ['training', 'exercise-search', kind, q],
+    queryFn: () => slotSwapApi.searchExercises(q, kind),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   });

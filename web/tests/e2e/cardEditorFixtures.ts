@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import listBase from './fixtures/training/exercise-list.json' with { type: 'json' };
 import nextBase from './fixtures/training/program-next.json' with { type: 'json' };
 import { DEFAULT_PROGRAM } from './trainingFixtures';
+import { CARDIO_CATALOGUE } from './cardioFixtures';
 
 /**
  * Route mocks for `/train/program` (ticket 153). The state is server-shaped
@@ -13,8 +14,10 @@ import { DEFAULT_PROGRAM } from './trainingFixtures';
  */
 const [{ slots: [SLOT_BASE] }] = nextBase.cards;
 const [EXERCISE_BASE] = listBase.items;
+const [CARDIO_SLOT_BASE] = nextBase.cards[0].cardio_slots;
 
 type Slot = typeof SLOT_BASE;
+export type CardioSlotFixture = (typeof nextBase.cards)[number]['cardio_slots'][number];
 
 const slot = (id: number, cardId: number, exerciseId: number, name: string, rest: Partial<Slot>): Slot => ({
   ...SLOT_BASE,
@@ -31,6 +34,7 @@ export function defaultCards() {
       id: 1,
       name: 'Full Body A',
       position: 0,
+      cardio_slots: [] as CardioSlotFixture[],
       slots: [
         slot(11, 1, 201, 'Goblet Squat', { position: 0, target_sets: 3, rep_lo: 8, rep_hi: 10, load: 300 }),
         slot(12, 1, 202, 'Plank', { position: 1, target_sets: 3, rep_lo: 30, rep_hi: 60, load: 0, bodyweight: true, timed: true }),
@@ -40,6 +44,7 @@ export function defaultCards() {
       id: 2,
       name: 'Full Body B',
       position: 1,
+      cardio_slots: [] as CardioSlotFixture[],
       slots: [
         slot(21, 2, 211, 'Leg Press', { position: 0, target_sets: 3, rep_lo: 8, rep_hi: 10, load: 2200 }),
         slot(22, 2, 212, 'Dumbbell Bicep Curl', { position: 1, target_sets: 2, rep_lo: 12, rep_hi: 15, load: 250 }),
@@ -51,6 +56,7 @@ export function defaultCards() {
       id: 3,
       name: 'Full Body C',
       position: 2,
+      cardio_slots: [] as CardioSlotFixture[],
       slots: [slot(31, 3, 221, 'Hack Squat', { position: 0, target_sets: 3, rep_lo: 8, rep_hi: 10, load: 900 })],
     },
   ];
@@ -69,6 +75,10 @@ export interface CardEditorCalls {
   adds: { cardId: number; body: Record<string, unknown> }[];
   removes: number[];
   orders: { cardId: number; body: Record<string, unknown> }[];
+  /** Ticket 176: cardio Slot writes and add-your-own Exercises. */
+  cardioAdds: { cardId: number; body: Record<string, unknown> }[];
+  cardioEdits: { slotId: number; body: Record<string, unknown> }[];
+  ownExercises: Record<string, unknown>[];
 }
 
 export interface CardEditorScenario {
@@ -79,7 +89,7 @@ export interface CardEditorScenario {
 
 export async function mockCardEditor(page: Page, scenario: CardEditorScenario = {}): Promise<CardEditorCalls> {
   const cards = defaultCards();
-  const calls: CardEditorCalls = { edits: [], adds: [], removes: [], orders: [] };
+  const calls: CardEditorCalls = { edits: [], adds: [], removes: [], orders: [], cardioAdds: [], cardioEdits: [], ownExercises: [] };
   const all = () => cards.flatMap((c) => c.slots);
   let nextId = 900;
 
@@ -162,5 +172,58 @@ export async function mockCardEditor(page: Page, scenario: CardEditorScenario = 
     return route.fulfill({ json: { ok: true } });
   });
 
+  await mockCardioSlots(page, cards, calls);
   return calls;
+}
+
+/** Ticket 176: the cardio picker, Add your own, and the cardio Slot writes. */
+async function mockCardioSlots(page: Page, cards: ReturnType<typeof defaultCards>, calls: CardEditorCalls) {
+  const catalogue = [...CARDIO_CATALOGUE];
+  let nextId = 950;
+  await page.route('**/equipment', (route) =>
+    route.fulfill({ json: ['machine', 'body only'].map((equipment) => ({ equipment, available: true })) }),
+  );
+  await page.route(/\/exercises\?.*kind=cardio/, (route) => {
+    const q = (new URL(route.request().url()).searchParams.get('q') ?? '').toLowerCase();
+    const items = catalogue
+      .filter((e) => e.name.toLowerCase().includes(q))
+      .map((e) => ({ ...EXERCISE_BASE, ...e, slug: `cardio-${e.id}`, force: null, mechanic: null, timed: false }));
+    return route.fulfill({ json: { ...listBase, items, total: items.length } });
+  });
+  await page.route('**/exercises/cardio', (route) => {
+    const body = route.request().postDataJSON() as { name: string; equipment: string | null };
+    calls.ownExercises.push(body);
+    const id = nextId++;
+    catalogue.push({ id, name: body.name, equipment: body.equipment ?? 'none' });
+    return route.fulfill({ status: 201, json: { id } });
+  });
+  await page.route(/\/cards\/\d+\/cardio-slots$/, (route) => {
+    const cardId = Number(route.request().url().split('/').at(-2));
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    calls.cardioAdds.push({ cardId, body });
+    const card = cards.find((c) => c.id === cardId);
+    const picked = catalogue.find((e) => e.id === body.exercise_id);
+    if (card == null || picked == null) return route.fulfill({ status: 400, json: { detail: 'bad add' } });
+    const id = nextId++;
+    card.cardio_slots = [
+      ...card.cardio_slots,
+      { ...CARDIO_SLOT_BASE, id, card_id: cardId, exercise_id: picked.id, exercise_name: picked.name,
+        position: card.cardio_slots.length, min_lo: body.min_lo as number, min_hi: body.min_hi as number,
+        zone: body.zone as number, increment: body.increment as number, notes: body.notes as string },
+    ];
+    return route.fulfill({ status: 201, json: { id } });
+  });
+  await page.route(/\/cardio-slots\/\d+$/, (route) => {
+    const slotId = Number(route.request().url().split('/').at(-1));
+    const card = cards.find((c) => c.cardio_slots.some((s) => s.id === slotId));
+    if (card == null) return route.fulfill({ status: 404, json: { detail: 'no such cardio slot' } });
+    if (route.request().method() === 'DELETE') {
+      card.cardio_slots = card.cardio_slots.filter((s) => s.id !== slotId);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    calls.cardioEdits.push({ slotId, body });
+    card.cardio_slots = card.cardio_slots.map((s) => (s.id === slotId ? { ...s, ...body } : s));
+    return route.fulfill({ json: { ok: true } });
+  });
 }

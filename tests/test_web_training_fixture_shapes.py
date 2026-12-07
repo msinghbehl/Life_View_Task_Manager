@@ -23,6 +23,8 @@ from pathlib import Path
 import pytest
 
 from core.sources import Source
+from core.training.bouts import log_bout, log_standalone_bout
+from core.training.cardio_slots import create_cardio_slot
 from core.training.programs import create_card, create_program
 from core.training.session_log import log_set
 from core.training.sessions import finish_session, open_session
@@ -81,7 +83,8 @@ def fixture_json(name: str) -> object:
 @pytest.fixture
 def seeded(conn: sqlite3.Connection, client_factory):
     """A barbell Bench Press with cues, images, a demo link and both muscle
-    roles, on a Card of a Program."""
+    roles, on a Card of a Program, then a Stationary Bike cardio Slot with
+    notes (ticket 176) so every cardio key carries a non-null sample."""
     area_id = conn.execute("SELECT id FROM area WHERE label = 'Fitness'").fetchone()["id"]
     exercise_id = conn.execute(
         "INSERT INTO exercise (slug, name, force, mechanic, equipment, level, cues_json, images_json, demo_url) "
@@ -100,6 +103,12 @@ def seeded(conn: sqlite3.Connection, client_factory):
     program_id = create_program(conn, area_id, "Push day", today=TODAY)
     card_id = create_card(conn, program_id, "Push day")
     create_slot(conn, card_id, exercise_id, 3, 8, 10, 1350)
+    bike_id = conn.execute(
+        "INSERT INTO exercise (slug, name, equipment, level, cues_json, images_json, kind) "
+        "VALUES ('stationary-bike', 'Stationary Bike', 'machine', 'beginner', '[]', '[]', 'cardio')"
+    ).lastrowid
+    conn.commit()
+    create_cardio_slot(conn, card_id, bike_id, 25, 35, 2, increment=5, notes="Easy spin")
     return {"client": client_factory(today=TODAY), "exercise_id": exercise_id, "program_id": program_id, "conn": conn}
 
 
@@ -108,6 +117,8 @@ def _open_with_a_logged_set(seeded: dict) -> int:
     session_id = open_session(conn, seeded["program_id"], TODAY, source=Source.WEB)
     prescribed = conn.execute("SELECT id FROM prescribed_set WHERE session_id = ?", (session_id,)).fetchone()["id"]
     log_set(conn, session_id, prescribed, 8, 1350, source=Source.WEB, rir=1)
+    bout = conn.execute("SELECT id FROM prescribed_bout WHERE session_id = ?", (session_id,)).fetchone()["id"]
+    log_bout(conn, session_id, bout, 1925, 2, 5400, 141, source=Source.WEB)
     return session_id
 
 
@@ -187,3 +198,11 @@ class TestFixturesHaveTheServersShape:
         assert response.status_code == 200
         fixture = fixture_json("swap.json") | ({} if for_good else {"slot_id": None})
         assert shape_diffs(shape_of(response.json()), shape_of(fixture)) == []
+
+    def test_recent_standalone_bouts(self, seeded):
+        """Ticket 176 D5: `GET /bouts?since=`, the Train page's Recent cardio."""
+        conn = seeded["conn"]
+        bike = conn.execute("SELECT id FROM exercise WHERE slug = 'stationary-bike'").fetchone()["id"]
+        log_standalone_bout(conn, bike, TODAY, 1800, 2, 5000, 138, source=Source.WEB, today=TODAY)
+        real = seeded["client"].get("/bouts?since=2026-10-27").json()
+        assert shape_diffs(shape_of(real), shape_of(fixture_json("recent-bouts.json"))) == []

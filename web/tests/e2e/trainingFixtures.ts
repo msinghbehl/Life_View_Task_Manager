@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { FinishGain } from '../../src/lib/trainingApi';
+import { cardioMock, type CardioMock } from './cardioFixtures';
 import exerciseBase from './fixtures/training/exercise-detail.json' with { type: 'json' };
 import sessionBase from './fixtures/training/session-detail.json' with { type: 'json' };
 import previewBase from './fixtures/training/today-preview.json' with { type: 'json' };
@@ -165,6 +166,8 @@ export interface TrainingScenario {
   /** The open Session is already finished when the page loads (the
    * `/train/sessions/:id` review screen). Needs `openSessionId`. */
   startFinished?: boolean;
+  /** Cardio Slots and Bouts (ticket 176); default none. */
+  cardio?: CardioMock;
 }
 
 export async function mockTraining(
@@ -174,6 +177,7 @@ export async function mockTraining(
   let sessionId: number | null = scenario.openSessionId ?? null;
   let finished = scenario.startFinished ?? false;
   const slots = scenario.slots ?? DEFAULT_SLOTS;
+  const cardio = scenario.cardio ?? cardioMock();
   let nextLoggedId = 9001;
   const calls: TrainingCalls = { posts: [], puts: [], deletes: [], backfills: [] };
   const stored: Record<number, StoredSet[]> = {};
@@ -263,6 +267,7 @@ export async function mockTraining(
       exercises,
       prescribed_sets: exercises.reduce((n, e) => n + e.prescribed_set.target_sets, 0),
       logged_sets: exercises.reduce((n, e) => n + e.logged_sets.length, 0),
+      bouts: cardio.blocks(sessionId),
     };
   }
 
@@ -289,6 +294,7 @@ export async function mockTraining(
               bodyweight: s.load === 0 && (s.bodyweight ?? false),
               timed: isTimed(s.exercise_id),
             })),
+            cardio_slots: cardio.slots,
           },
     }),
   );
@@ -421,5 +427,6 @@ export async function mockTraining(
     if (last === 'unavailable') return route.fulfill({ json: [] });
     return route.fulfill({ json: exerciseDetail(Number(last)) });
   });
+  await cardio.install(page, () => finished);
   return { calls };
 }
