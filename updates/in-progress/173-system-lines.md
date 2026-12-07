@@ -67,3 +67,15 @@ Gate: `scripts/verify-all` green.
 ## Out of scope
 
 Push windows (above); cardio (164, then slice 9).
+
+## Decided 2026-12-07 (orchestrator, on the implementer's stop-and-report)
+
+- **`task_reminder_lead` is dropped.** Nothing writes `item.reminder_lead_minutes`
+  and nothing but Snooze writes `due_time`, so no Task can fire a Reminder;
+  the line would be a write that changes nothing observable. Moved to
+  [174](../backlog/174-tasks-need-a-due-time.md). 173 ships `area_create`,
+  `area_rename`, `area_merge`, `xp_rate_set`; D3 drops the reminder context.
+- **Merge nouns.** `item` holds every Item kind, and `view`/`motivation` carry
+  `area_id` too: the merge impact counts Items by `kind` (Tasks, Notes, …) and
+  names every other area-bearing table through a table→noun map; a table with
+  no noun in the map is still counted (as its table name), never skipped.
