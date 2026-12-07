@@ -75,3 +75,11 @@ Gate: `scripts/verify-all` green.
 ## Out of scope
 
 Change set lines (179); per-Zone bands (refused, LVTM-0043).
+
+## Carried from 177
+
+- Every Zone digit in a receipt or row is in the mono face ("Zone **2**").
+  Today the 177 receipt sets it in the text face.
+- The Card editor's `/programs/{id}/next` shows a cardio Slot's own range
+  while strength Slots show progressed values. Show the progressed range
+  (`next_cardio_prescription`) there too.

@@ -136,3 +136,25 @@ auto-tick question.
   Session is unchanged (C6 still holds).
 - A cardio-only Session's open bar does not say "0 of 0 sets". It counts Bouts
   instead (e.g. "0 of 1 bouts").
+
+## Comments
+
+**2026-12-07 — accepted by the orchestrator at `d1817e7`** (feature `c484a5c`
++ fix). Implementer's `verify-all` PASS 54 steps on the final tree
+(`.verify-runs/verify-all-2026-12-07T16-16-38Z.txt`; pytest 5240 passed / 19
+skipped, Playwright 1532 passed, `train-cardio` both devices; `tests/formal`
+14 passed incl. shown-peaks). Re-verified by hand: mutants "drop the mixed
+set cap" (1 red) and "top test ignores zone" (2 red), each restored. Receipt
+snapshot read.
+
+Departures accepted: equal-ended range reads `20 min`; `no_bout` and plain
+hold wordings; an interval that reached the top is `hold` + `interval: true`;
+`above_zone` only when long enough; the `min` formatter applies to every Bout
+line; the receipt verdict uses the frozen `prescribed_bout` with the live
+increment; "N of M bout(s)" pluralises on M; the 175 keep-a-strength-Slot test
+was removed (this ticket reverses it).
+
+**Follow-up, carried into 178:** the receipt line's "Zone 2" sets the digit in
+the text face (LVTM-0036: every figure in the mono face). Also: the Card
+editor (`/programs/{id}/next`) shows a cardio Slot's own values, while strength
+Slots show progressed ones. Make them consistent.
