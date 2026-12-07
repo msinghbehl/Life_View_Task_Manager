@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/train?program_id=1');
         await setTheme(page, theme);
         await page.reload();
-        await expect(page.getByRole('button', { name: /^Edit bout 32:05/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Edit bout 32:05 min/ })).toBeVisible();
         await expect(page).toHaveScreenshot(`cardio-open-session-${theme}-${size.name}.png`, { fullPage: true });
       });
 
@@ -62,6 +62,25 @@ for (const theme of ['light', 'dark'] as const) {
         await d.getByLabel('Distance (mi)').fill('3.36');
         await expect(d.getByRole('radio', { name: 'Zone 2' })).toHaveAttribute('aria-checked', 'true');
         await expect(page).toHaveScreenshot(`cardio-bout-sheet-${theme}-${size.name}.png`);
+      });
+
+      test('finish receipt with cardio verdicts', async ({ page }) => {
+        await mockTraining(page, {
+          openSessionId: 501,
+          cardio: cardioMock(LOGGED),
+          finishCardio: [
+            { exercise_id: 150, exercise_name: 'Stationary Bike', status: 'progress', interval: false, min_lo: 30, min_hi: 40, zone: 2 },
+            { exercise_id: 151, exercise_name: 'Rowing Machine', status: 'above_zone', interval: false, min_lo: 20, min_hi: 30, zone: 2 },
+          ],
+        });
+        await page.goto('/train?program_id=1');
+        await setTheme(page, theme);
+        await page.reload();
+        const finish = page.getByRole('button', { name: /^Finish/ });
+        await finish.click();
+        await finish.click();
+        await expect(page.locator('.session-cardio')).toHaveCount(2);
+        await expect(page).toHaveScreenshot(`cardio-finish-receipt-${theme}-${size.name}.png`, { fullPage: true });
       });
 
       test('standalone sheet', async ({ page }) => {

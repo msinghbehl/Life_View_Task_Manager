@@ -118,7 +118,7 @@ export async function mockCardEditor(page: Page, scenario: CardEditorScenario = 
     if (target == null || card == null) return route.fulfill({ status: 404, json: { detail: 'no such slot' } });
     if (route.request().method() === 'DELETE') {
       calls.removes.push(slotId);
-      if (card.slots.length === 1) return route.fulfill({ status: 409, json: { detail: 'the last one' } });
+      if (card.slots.length + card.cardio_slots.length === 1) return route.fulfill({ status: 409, json: { detail: 'the last one' } });
       card.slots = card.slots.filter((s) => s.id !== slotId);
       return route.fulfill({ status: 204, body: '' });
     }
@@ -218,6 +218,7 @@ async function mockCardioSlots(page: Page, cards: ReturnType<typeof defaultCards
     const card = cards.find((c) => c.cardio_slots.some((s) => s.id === slotId));
     if (card == null) return route.fulfill({ status: 404, json: { detail: 'no such cardio slot' } });
     if (route.request().method() === 'DELETE') {
+      if (card.slots.length + card.cardio_slots.length === 1) return route.fulfill({ status: 409, json: { detail: 'the last one' } });
       card.cardio_slots = card.cardio_slots.filter((s) => s.id !== slotId);
       return route.fulfill({ status: 204, body: '' });
     }

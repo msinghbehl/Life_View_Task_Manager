@@ -9,6 +9,7 @@ import { SessionPreview } from './SessionPreview';
 import { OpenSession } from './OpenSession';
 import { SessionFinished } from './SessionFinished';
 import { StandaloneCardio } from './StandaloneCardio';
+import type { CardioVerdict } from '../../lib/cardioApi';
 import type { FinishGain } from '../../lib/trainingApi';
 import { useOpenSession, useTodaySession, useTrainingPrograms } from '../../hooks/useTraining';
 
@@ -55,6 +56,7 @@ export function TrainPage() {
     total: number;
     sessionId: number;
     gains: FinishGain[];
+    cardio: CardioVerdict[];
   } | null>(null);
 
   return (
@@ -72,6 +74,7 @@ export function TrainPage() {
             total={finishedSummary.total}
             sessionId={finishedSummary.sessionId}
             gains={finishedSummary.gains}
+            cardio={finishedSummary.cardio}
           />
         ) : programsLoading ? (
           <p className="section-hint">Loading…</p>
@@ -108,6 +111,7 @@ export function TrainPage() {
                 total: today.session.prescribed_sets,
                 sessionId: today.session.session.id,
                 gains: response.gains,
+                cardio: response.cardio,
               })
             }
           />

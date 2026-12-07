@@ -91,7 +91,7 @@ def test_finish_returns_the_strongest_gain_per_exercise_in_session_order(
     assert body == {"ok": True, "gains": [
         {"exercise_id": ids["squat"], "name": "Squat", "load": 1000, "reps": 11, "timed": False},
         {"exercise_id": ids["plank"], "name": "Plank", "load": 0, "reps": 45, "timed": True},
-    ]}
+    ], "cardio": []}
 
 
 def test_a_session_without_a_gain_returns_an_empty_list(
@@ -101,7 +101,7 @@ def test_a_session_without_a_gain_returns_an_empty_list(
     _baseline(conn, program_id, ids)
     session_id, _ = _log(conn, program_id, _day(5), {ids["squat"]: [(1000, 9)]}, finish=False)
 
-    assert _finish(client_factory, session_id, _day(5)) == {"ok": True, "gains": []}
+    assert _finish(client_factory, session_id, _day(5)) == {"ok": True, "gains": [], "cardio": []}
 
 
 def test_the_first_ever_session_has_no_bar_and_so_no_gain(

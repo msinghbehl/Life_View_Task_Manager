@@ -4,7 +4,7 @@
  * Duration is typed as minutes and seconds and stored as seconds. Fields stay
  * text until they are sent, like `setEntry.ts`.
  */
-import type { BoutValues, Zone } from './cardioApi';
+import type { BoutValues, CardioVerdict, Zone } from './cardioApi';
 
 export const DISTANCE_UNIT = 'mi';
 const METRES_PER_MILE = 1609.344;
@@ -27,9 +27,12 @@ export function metresToMiles(metres: number): string {
   return (metres / METRES_PER_MILE).toFixed(2);
 }
 
+/** `20 min` or `20:05 min`: never a bare `20:00`, which reads as a clock time
+ * after a date (ticket 177 D5). */
 export function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
-  return `${mins}:${String(seconds % 60).padStart(2, '0')}`;
+  const secs = seconds % 60;
+  return secs === 0 ? `${mins} min` : `${mins}:${String(secs).padStart(2, '0')} min`;
 }
 
 export function fieldsFromBout(bout: BoutValues): BoutFields {
@@ -75,7 +78,7 @@ export function sameBout(a: BoutValues, b: BoutValues): boolean {
   return a.duration_s === b.duration_s && a.zone === b.zone && a.distance_m === b.distance_m && a.avg_hr === b.avg_hr;
 }
 
-/** `32:05 · 3.36 mi · Zone 2 · 141 bpm`, leaving out what was not logged. */
+/** `32:05 min · 3.36 mi · Zone 2 · 141 bpm`, leaving out what was not logged. */
 export function boutLine(bout: BoutValues): string {
   return [
     formatDuration(bout.duration_s),
@@ -87,8 +90,24 @@ export function boutLine(bout: BoutValues): string {
     .join(' · ');
 }
 
+type Range = { min_lo: number; min_hi: number };
+const rangeText = (p: Range) => (p.min_lo === p.min_hi ? `${p.min_lo}` : `${p.min_lo}–${p.min_hi}`);
+
 /** `Zone 2 · 25–35 min` (D3, D6). */
-export function prescriptionLine(p: { zone: number; min_lo: number; min_hi: number }): string {
-  const range = p.min_lo === p.min_hi ? `${p.min_lo}` : `${p.min_lo}–${p.min_hi}`;
-  return `Zone ${p.zone} · ${range} min`;
+export function prescriptionLine(p: Range & { zone: number }): string {
+  return `Zone ${p.zone} · ${rangeText(p)} min`;
+}
+
+/** The finish receipt's cardio line (ticket 177 D5), e.g.
+ * `Stationary Bike: top reached in Zone 2 — next 30–40 min`. */
+export function cardioVerdictLine(v: CardioVerdict): string {
+  const range = `${rangeText(v)} min`;
+  if (v.interval) return `${v.exercise_name}: interval, holds at ${range}`;
+  const said = {
+    progress: `top reached in Zone ${v.zone} — next ${range}`,
+    above_zone: `held — above Zone ${v.zone}`,
+    hold: `held at ${range}`,
+    no_bout: `no bout logged — holds at ${range}`,
+  }[v.status];
+  return `${v.exercise_name}: ${said}`;
 }

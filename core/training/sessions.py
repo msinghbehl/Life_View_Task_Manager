@@ -29,7 +29,7 @@ from datetime import date
 
 from core.training.programs import get_live_program_or_raise
 from core.repair_hooks import on_backfill, on_correction
-from core.training.cardio_slots import freeze_cardio_slots
+from core.training.cardio_slots import freeze_cardio_slots, live_cardio_slots_for_card
 from core.training.prescription import next_prescription
 from core.training.ring import next_card
 from core.training.slots import _validate_prescription, live_slots_for_card
@@ -87,10 +87,11 @@ def open_session(
     own values when there is no history since it was last set by hand. The
     freeze itself is unchanged: once written, nothing here reads it back.
 
-    Raises `ValueError` if the resolved Card has no live Slots -- opening
-    a Session against an empty Card would freeze `prescribed_sets = 0`,
-    which makes ticket 109's `Completeness = min(1, logged/prescribed)`
-    divide by zero. Exactly the `goal_readings.progress` tripwire CLAUDE.md
+    Raises `ValueError` if the resolved Card has no live Slots of either
+    kind (a cardio-only Card opens, ticket 177 D4) -- opening
+    a Session against an empty Card would freeze zero Completeness units
+    (sets plus prescribed Bouts), which makes ticket 109's
+    `Completeness = min(1, logged/units)` divide by zero. Exactly the `goal_readings.progress` tripwire CLAUDE.md
     names: a guard stated in prose (`create_slot`/`edit_slot` refuse an
     empty prescription) that a second path -- opening a Session against a
     Card nobody ever put a Slot on -- never asked for. Checked, and the
@@ -105,7 +106,7 @@ def open_session(
 
     card = next_card(conn, program_id)
     slots = live_slots_for_card(conn, card["id"])
-    if not slots:
+    if not slots and not live_cardio_slots_for_card(conn, card["id"]):
         raise ValueError(
             f"card {card['id']} has no live slots -- cannot open a session against an "
             "empty card"

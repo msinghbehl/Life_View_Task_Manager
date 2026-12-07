@@ -129,11 +129,16 @@ export function CardioSlotEditSheet({ card, slot, onClose }: CardioSlotEditSheet
                 {write.isPending ? 'Saving…' : slot ? 'Save' : `Add ${picked.name}`}
               </Button>
             </div>
-            {slot && (
-              <Button variant="secondary" className="card-editor-sheet__remove" onClick={() => setStep('remove')}>
-                Remove {slot.exercise_name}
-              </Button>
-            )}
+            {slot &&
+              (card.slots.length + card.cardio_slots.length > 1 ? (
+                <Button variant="secondary" className="card-editor-sheet__remove" onClick={() => setStep('remove')}>
+                  Remove {slot.exercise_name}
+                </Button>
+              ) : (
+                <p className="section-hint card-editor-sheet__remove">
+                  {card.name} needs at least one exercise, so this one stays.
+                </p>
+              ))}
           </>
         )}
       </div>

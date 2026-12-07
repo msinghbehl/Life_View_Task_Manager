@@ -10,7 +10,7 @@
  * parameter, not `boolean | number`.
  */
 import { api } from './apiClient';
-import type { CardioSlot, SessionCardioBlock } from './cardioApi';
+import type { CardioSlot, CardioVerdict, SessionCardioBlock } from './cardioApi';
 import type { CoverageResponse, CoverageWindow } from './coverageTypes';
 
 export interface ProgramSummary {
@@ -129,6 +129,7 @@ export interface FinishGain {
 export interface FinishResponse {
   ok: true;
   gains: FinishGain[];
+  cardio: CardioVerdict[];
 }
 
 export interface SessionDetail {

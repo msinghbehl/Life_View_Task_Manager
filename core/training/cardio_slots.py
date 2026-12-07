@@ -10,9 +10,8 @@ The seed (ticket 129's rule, on its own column): a hand edit of the
 exercise, the range or the Zone re-seeds past every Session that exists now;
 an increment-only or notes-only edit does not.
 
-Deleting a cardio Slot never empties a Card: a Card keeps at least one live
-strength Slot in this slice (175, amended D5), because `open_session`
-refuses a Card with none.
+A Card may hold only cardio (ticket 177 D4), so deleting a cardio Slot is
+refused when it is the Card's last live Slot of either kind.
 
 `freeze_cardio_slots` is the one read `core.training.sessions.open_session`
 copies onto `prescribed_bout`; nothing reads a Session's cardio back
@@ -24,9 +23,10 @@ from __future__ import annotations
 
 import sqlite3
 
+from core.training.cardio_progression import next_cardio_prescription
 from core.training.exercises import get_exercise_or_raise, require_kind
 from core.training.programs import get_live_card_or_raise
-from core.training.slot_rules import SlotConflict
+from core.training.slot_rules import SlotConflict, refuse_emptying_card
 from core.training.slots import _UNSET, _Unset, _validate_position
 
 _MAX_SESSION_ID_SQL = "(SELECT COALESCE(MAX(id), 0) FROM session)"
@@ -185,7 +185,8 @@ def reorder_cardio_slots(
 
 def delete_cardio_slot(conn: sqlite3.Connection, slot_id: int) -> None:
     """Soft-delete a cardio Slot. Never reaches a frozen `prescribed_bout`."""
-    get_live_cardio_slot_or_raise(conn, slot_id)
+    slot = get_live_cardio_slot_or_raise(conn, slot_id)
+    refuse_emptying_card(conn, slot["card_id"])
     conn.execute(
         "UPDATE cardio_slot SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
         (slot_id,),
@@ -194,14 +195,16 @@ def delete_cardio_slot(conn: sqlite3.Connection, slot_id: int) -> None:
 
 
 def freeze_cardio_slots(conn: sqlite3.Connection, session_id: int, card_id: int) -> None:
-    """Copy the Card's live cardio Slots onto `prescribed_bout` at their own
-    range and Zone (progression of the range is slice 3). Does not commit:
-    `open_session` commits the whole freeze at once."""
+    """Copy the Card's live cardio Slots onto `prescribed_bout` at the range
+    the progression fold opens them at (ticket 177 D2): the Slot's own values
+    until a finished Session follows its seed. Does not commit: `open_session`
+    commits the whole freeze at once."""
     for slot in live_cardio_slots_for_card(conn, card_id):
-        _validate_range(slot["min_lo"], slot["min_hi"], slot["zone"])
+        opens_at = next_cardio_prescription(conn, slot)
+        _validate_range(opens_at["min_lo"], opens_at["min_hi"], opens_at["zone"])
         conn.execute(
             "INSERT INTO prescribed_bout (session_id, exercise_id, position, min_lo, min_hi, "
             "zone, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (session_id, slot["exercise_id"], slot["position"], slot["min_lo"],
-             slot["min_hi"], slot["zone"], slot["notes"]),
+            (session_id, slot["exercise_id"], slot["position"], opens_at["min_lo"],
+             opens_at["min_hi"], opens_at["zone"], slot["notes"]),
         )

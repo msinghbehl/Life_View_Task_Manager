@@ -157,7 +157,7 @@ export function SlotEditSheet({ card, slot, onClose }: SlotEditSheetProps) {
               </Button>
             </div>
             {slot &&
-              (card.slots.length > 1 ? (
+              (card.slots.length + card.cardio_slots.length > 1 ? (
                 <Button variant="secondary" className="card-editor-sheet__remove" onClick={() => setStep('remove')}>
                   Remove {slot.exercise_name}
                 </Button>

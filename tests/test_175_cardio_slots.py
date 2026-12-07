@@ -1,5 +1,5 @@
-"""Ticket 175 D5/D6: cardio Slot writers, the seed rule, the strength Slot a
-Card keeps, and `open_session` freezing cardio Slots onto `prescribed_bout`."""
+"""Ticket 175 D5/D6: cardio Slot writers, the seed rule, and
+`open_session` freezing cardio Slots onto `prescribed_bout`."""
 from __future__ import annotations
 
 import sqlite3
@@ -17,7 +17,7 @@ from core.training.cardio_slots import (
 )
 from core.training.programs import create_card, create_program
 from core.training.sessions import finish_session, open_session, void_session
-from core.training.slots import create_slot, delete_slot
+from core.training.slots import create_slot
 
 DAY = date(2026, 3, 2)
 
@@ -159,16 +159,6 @@ class TestDeleteAndReorder:
         _, card_id = card
         slot = create_cardio_slot(conn, card_id, _exercise(conn, "run"), 5, 10, 2)
         delete_cardio_slot(conn, slot)
-
-    def test_a_card_keeps_its_last_strength_slot_even_with_cardio(self, conn, card):
-        program, card_id = card
-        create_cardio_slot(conn, card_id, _exercise(conn, "run"), 5, 10, 2)
-        strength = conn.execute(
-            "SELECT id FROM slot_live WHERE card_id = ?", (card_id,)
-        ).fetchone()["id"]
-        with pytest.raises(ValueError, match="last one"):
-            delete_slot(conn, strength)
-        assert open_session(conn, program, DAY, source=Source.SCRIPT) > 0
 
 
 class TestOpenSessionFreezesCardio:
