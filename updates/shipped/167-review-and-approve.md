@@ -1,7 +1,7 @@
 # 167 — Review a Change set on the web, approve it in Telegram
 
 Status: ready-for-agent
-Batch: goal-shaping agent, slice 2 of [165](../backlog/165-the-goal-shaping-agent.md).
+Batch: goal-shaping agent, slice 2 of [165](../shipped/165-the-goal-shaping-agent.md).
 Builds on [166](166-change-set-core.md) (`core/change_sets/`). Decisions:
 [LVTM-0042](../../docs/adr/0042-the-agent-proposes-only-the-app-applies.md).
 

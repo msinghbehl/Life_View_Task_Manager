@@ -1,7 +1,7 @@
 # 179 — Cardio lines: the agent re-shapes cardio, never a range
 
 Status: ready-for-agent
-Batch: goal-shaping agent, slice 9 of [165](../backlog/165-the-goal-shaping-agent.md),
+Batch: goal-shaping agent, slice 9 of [165](../shipped/165-the-goal-shaping-agent.md),
 and cardio slice 4 of [164](../backlog/164-design-cardio-is-part-of-training.md).
 Builds on [172](172-program-lines.md) (Program lines) and 175–178 (cardio).
 

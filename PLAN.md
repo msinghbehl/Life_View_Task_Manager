@@ -2,21 +2,21 @@
 
 ## ⏩ Designed 2026-12-06, unstarted: the goal-shaping agent
 
-Grilled to a resolved design: [165](updates/backlog/165-the-goal-shaping-agent.md)
+Grilled to a resolved design: [165](updates/shipped/165-the-goal-shaping-agent.md)
 (9 slices), decisions in [LVTM-0042](docs/adr/0042-the-agent-proposes-only-the-app-applies.md),
 terms **Change set** / **Re-shape** / **Standing fact** in `CONTEXT.md`.
 Prerequisite for its cardio lines only: [164](updates/backlog/164-design-cardio-is-part-of-training.md)
 (design resolved the same day: [LVTM-0043](docs/adr/0043-cardio-is-a-bout-folded-like-a-set.md),
 terms **Bout** / **Zone**, 5 slices). Neither is ordered against the backlog yet.
 
-**165 slice 1 = [166](updates/in-progress/166-change-set-core.md) ✅ accepted
+**165 slice 1 = [166](updates/shipped/166-change-set-core.md) ✅ accepted
 2026-12-06 at `2e36c4b`** on `claude/life-view-ai-agent-1b8b5e` (core only, no
-surface; migration `0046_change_set.sql` — append-only once shipped). Slice 2 = [167](updates/in-progress/167-review-and-approve.md) ✅ accepted at `b7072b2`
-(migration `0047`). Slice 3 = [168](updates/in-progress/168-the-mcp-server.md) ✅ accepted at `e41a2d5`
+surface; migration `0046_change_set.sql` — append-only once shipped). Slice 2 = [167](updates/shipped/167-review-and-approve.md) ✅ accepted at `b7072b2`
+(migration `0047`). Slice 3 = [168](updates/shipped/168-the-mcp-server.md) ✅ accepted at `e41a2d5`
 (`python -m mcp_server`, five tools, none approves). Specs drafted: 169 Standing facts,
 170 Re-shape, 171 history lines, 172 Program lines, 173 system lines (uncommitted drafts in
 `updates/backlog/`). **169 ✅ `894924d`, 170 ✅ `62a7bec`, 171 ✅ `9228f07`, 172 ✅ `003c185`, 173 ✅ `abb6672` (reminder lead → 174), 175 ✅ `4a8dcda` (cardio schema), 176 ✅ `19486af` (cardio logging), 177 ✅ `d1817e7` (next range + Completeness), 178 ✅ `dcfabab` (Gain/Stall/Coverage), 179 ✅ `a4256b7` (cardio lines). **165 slices 1–9 and 164 slices 1–4 done.** Backlog from this run: 174 (Task due time), 180 (Area NaN requests), 164 slice 5 (Apple Health).**
-Still needs the user: `deploy.sh ship` and adding `python -m mcp_server` to Claude desktop's config.
+Shipped live 2026-12-07 at `86b3370` (migrations 0046–0049 applied; pre-ship snapshot `lifeview-pre-ship-86b3370-20261207-165705.db`). Still needs the user: adding `python -m mcp_server` to Claude desktop's config.
 
 ## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
 
