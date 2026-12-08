@@ -16,7 +16,7 @@ surface; migration `0046_change_set.sql` — append-only once shipped). Slice 2 
 (`python -m mcp_server`, five tools, none approves). Specs drafted: 169 Standing facts,
 170 Re-shape, 171 history lines, 172 Program lines, 173 system lines (uncommitted drafts in
 `updates/backlog/`). **169 ✅ `894924d`, 170 ✅ `62a7bec`, 171 ✅ `9228f07`, 172 ✅ `003c185`, 173 ✅ `abb6672` (reminder lead → 174), 175 ✅ `4a8dcda` (cardio schema), 176 ✅ `19486af` (cardio logging), 177 ✅ `d1817e7` (next range + Completeness), 178 ✅ `dcfabab` (Gain/Stall/Coverage), 179 ✅ `a4256b7` (cardio lines). **165 slices 1–9 and 164 slices 1–4 done.** Backlog from this run: 174 (Task due time), 180 (Area NaN requests), 164 slice 5 (Apple Health).**
-Shipped live 2026-12-07 at `86b3370` (migrations 0046–0049 applied; pre-ship snapshot `lifeview-pre-ship-86b3370-20261207-165705.db`). Still needs the user: adding `python -m mcp_server` to Claude desktop's config.
+Shipped live 2026-12-07 at `86b3370` (migrations 0046–0049 applied; pre-ship snapshot `lifeview-pre-ship-86b3370-20261207-165705.db`). Claude desktop connected 2026-12-07: `life-view` in claude_desktop_config.json runs the live app venv's `python -m mcp_server` (backup `.bak-20261207`).
 
 ## ⏩ RESUME HERE (2026-11-28): finish 160, then 157
 
