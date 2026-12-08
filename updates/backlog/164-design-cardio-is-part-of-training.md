@@ -42,14 +42,14 @@ already shipped — [144](../shipped/144-bodyweight-is-a-load-not-an-unknown.md)
 
 ## Slices (each its own ticket when started)
 
-1. **Schema + kind** ([175](../in-progress/175-cardio-schema.md)) — `exercise.kind`, import the 14 cardio rows, user-added
+1. **Schema + kind** ([175](../shipped/175-cardio-schema.md)) — `exercise.kind`, import the 14 cardio rows, user-added
    cardio Exercises, cardio Slots (duration range, Zone, increment), `bout`
    table (Session-bound or standalone), void/correct like a Set.
-2. **Logging** ([176](../in-progress/176-cardio-logging.md)) — the Bout sheet in a Session and standalone; finished-Session
+2. **Logging** ([176](../shipped/176-cardio-logging.md)) — the Bout sheet in a Session and standalone; finished-Session
    and next-Session preview wording.
-3. **Folds** ([177](../in-progress/177-cardio-progression-and-completeness.md) + [178](../in-progress/178-cardio-gain-stall-coverage.md)) — next range, Gain, Stall, cardio Coverage row, Completeness unit;
+3. **Folds** ([177](../shipped/177-cardio-progression-and-completeness.md) + [178](../shipped/178-cardio-gain-stall-coverage.md)) — next range, Gain, Stall, cardio Coverage row, Completeness unit;
    property checks extending `formal-verify-progression`.
-4. **Agent lines** ([179](../in-progress/179-cardio-lines.md)) — cardio Slots and Exercises as Change set lines (165).
+4. **Agent lines** ([179](../shipped/179-cardio-lines.md)) — cardio Slots and Exercises as Change set lines (165).
 5. **Apple Health import** — later; own design.
 
 ## Still open
